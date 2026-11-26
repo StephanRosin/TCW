@@ -2,12 +2,13 @@
  * Zwei Fastify-Instanzen im selben Prozess:
  * - öffentlich (tcwhelfer.sterostxc.ch): nur die Auswertung, ohne Namen;
  * - Admin (nur Heimnetz, kein Proxy-Host): Daten lesen und ändern.
- * Der Admin hat keine Anmeldung; geschützt ist er allein dadurch, dass sein Port
- * nicht nach aussen geht — wie der Admin des Spielbetriebs.
+ * Der Admin hat keine eigene Anmeldung; von aussen schützt ihn die Basic-Auth der
+ * Access-List im Reverse-Proxy (tcwhelfer-admin.sterostxc.ch), im Heimnetz nichts.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
+import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { auswerten } from "@tcw/shared";
 import { gleicheAb } from "./abgleich.js";
@@ -23,6 +24,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const LOGGER = { redact: { paths: ["req.remoteAddress", "req.remotePort"], remove: true } };
+/** Eine Seite lädt rund zehn Dateien; das Limit bremst nur Missbrauch. */
+const ANFRAGEN_PRO_MINUTE = 300;
+/**
+ * Von aussen kommt alles über den Reverse-Proxy; ohne trustProxy teilten sich alle Besucher
+ * ein Limit. Vertraut wird nur privaten Adressen (Proxy-Container, Heimnetz).
+ */
+const VERTRAUTE_PROXYS = ["127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 
 const ID_PARAMS = {
   type: "object",
@@ -81,11 +89,13 @@ const KONFIG_SCHEMA = {
   },
 } as const;
 
-function basisApp(): FastifyInstance {
-  const app = Fastify({ logger: LOGGER });
-  app.addHook("onSend", async (_request, reply, payload) => {
+async function basisApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: LOGGER, trustProxy: VERTRAUTE_PROXYS });
+  // Vor allen Routen registrieren, sonst gilt das globale Limit für sie nicht.
+  await app.register(rateLimit, { max: ANFRAGEN_PRO_MINUTE, timeWindow: "1 minute" });
+  app.addHook("onSend", (_request, reply, payload, done) => {
     for (const [header, value] of Object.entries(SECURITY_HEADERS)) reply.header(header, value);
-    return payload;
+    done(null, payload);
   });
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
     if (error instanceof EingabeFehler) return reply.code(400).send({ error: error.message });
@@ -97,13 +107,13 @@ function basisApp(): FastifyInstance {
     request.log.error(error);
     return reply.code(500).send({ error: "Interner Serverfehler" });
   });
-  app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/health", () => ({ ok: true }));
   return app;
 }
 
-export function buildPublicApp(db: HelferDb): FastifyInstance {
-  const app = basisApp();
-  app.get("/api/auswertung", async () => auswerten(ladeDaten(db)));
+export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
+  const app = await basisApp();
+  app.get("/api/auswertung", () => auswerten(ladeDaten(db)));
   if (existsSync(WEB_DIST_DIR)) app.register(fastifyStatic, { root: WEB_DIST_DIR });
   // Kein SPA-Fallback: /admin gibt es öffentlich nicht.
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Nicht gefunden" }));
@@ -111,11 +121,11 @@ export function buildPublicApp(db: HelferDb): FastifyInstance {
 }
 
 /** Neue Personen haben nie ein Team; IC-Spieler kommen aus dem Abgleich. */
-export function buildAdminApp(db: HelferDb): FastifyInstance {
-  const app = basisApp();
-  app.get("/api/auswertung", async () => auswerten(ladeDaten(db)));
-  app.get("/api/admin/daten", async () => ladeDaten(db));
-  app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, async (request) => {
+export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
+  const app = await basisApp();
+  app.get("/api/auswertung", () => auswerten(ladeDaten(db)));
+  app.get("/api/admin/daten", () => ladeDaten(db));
+  app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, (request) => {
     speichereKonfiguration(db, request.body);
     return ladeDaten(db);
   });
@@ -123,15 +133,15 @@ export function buildAdminApp(db: HelferDb): FastifyInstance {
     await gleicheAb(db);
     return ladeDaten(db);
   });
-  app.post<{ Body: PersonEingabe }>("/api/admin/personen", { schema: { body: PERSON_SCHEMA } }, async (request) => ({
+  app.post<{ Body: PersonEingabe }>("/api/admin/personen", { schema: { body: PERSON_SCHEMA } }, (request) => ({
     id: speicherePerson(db, null, request.body),
   }));
   app.put<{ Params: { id: number }; Body: PersonEingabe }>(
     "/api/admin/personen/:id",
     { schema: { params: ID_PARAMS, body: PERSON_SCHEMA } },
-    async (request) => ({ id: speicherePerson(db, request.params.id, request.body) }),
+    (request) => ({ id: speicherePerson(db, request.params.id, request.body) }),
   );
-  app.delete<{ Params: { id: number } }>("/api/admin/personen/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
+  app.delete<{ Params: { id: number } }>("/api/admin/personen/:id", { schema: { params: ID_PARAMS } }, (request, reply) => {
     if (!loeschePerson(db, request.params.id)) return reply.code(404).send({ error: "Person nicht gefunden" });
     return { ok: true };
   });
@@ -139,7 +149,7 @@ export function buildAdminApp(db: HelferDb): FastifyInstance {
   if (existsSync(WEB_DIST_DIR)) {
     app.register(fastifyStatic, { root: WEB_DIST_DIR });
     const indexHtml = readFileSync(resolve(WEB_DIST_DIR, "index.html"), "utf8");
-    app.get("/admin", async (_request, reply) => reply.type("text/html").send(indexHtml));
+    app.get("/admin", (_request, reply) => reply.type("text/html").send(indexHtml));
   }
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Nicht gefunden" }));
   return app;

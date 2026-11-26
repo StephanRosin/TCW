@@ -30,12 +30,10 @@ interface Plan {
 
 /** Alle Namen des Plans; „?“ steht für eine offene Schicht. */
 export function planNamen(plan: Plan): string[] {
-  const namen = new Set<string>();
-  for (const tag of plan.DAYS)
-    for (const zelle of Object.values(tag.cells))
-      for (const zeile of zelle?.lines ?? [])
-        for (const name of zeile.names.split(";").map((n) => n.trim())) if (name && name !== "?") namen.add(name);
-  return [...namen].sort((a, b) => a.localeCompare(b, "de"));
+  const alle = plan.DAYS.flatMap((tag) => Object.values(tag.cells))
+    .flatMap((zelle) => zelle?.lines ?? [])
+    .flatMap((zeile) => zeile.names.split(";").map((n) => n.trim()));
+  return [...new Set(alle.filter((name) => name && name !== "?"))].sort((a, b) => a.localeCompare(b, "de"));
 }
 
 export interface PlanPerson {
@@ -79,7 +77,7 @@ export function ordnePlanZu(
 }
 
 async function main(): Promise<void> {
-  const [zuordnungsDatei] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const zuordnungsDatei = process.argv.slice(2).find((a) => !a.startsWith("--"));
   if (!zuordnungsDatei) throw new Error("Aufruf: import-waidcup -- <zuordnung.json> [--anwenden]");
   const anwenden = process.argv.includes("--anwenden");
   const zuordnung = JSON.parse(readFileSync(zuordnungsDatei, "utf8")) as Record<string, string | null>;
@@ -125,14 +123,17 @@ async function main(): Promise<void> {
   })();
   const imPlan = new Set(ergebnisse.flatMap((e) => (e.treffer.art === "person" ? [e.treffer.id] : [])));
   const nurExcel = daten.personen.filter((p) => p.eventIds.includes(event.id) && !imPlan.has(p.id));
-  console.log(`\nWaidcup-Haken ohne Eintrag im Plan (bleiben): ${nurExcel.map((p) => `${p.vorname} ${p.nachname}`).join(", ") || "keine"}`);
+  const nurExcelNamen = nurExcel.map((p) => p.vorname + " " + p.nachname).join(", ") || "keine";
+  console.log(`\nWaidcup-Haken ohne Eintrag im Plan (bleiben): ${nurExcelNamen}`);
   console.log(anwenden ? "Angewendet." : "Probelauf – mit --anwenden übernehmen.");
   db.close();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main().catch((error: unknown) => {
+  try {
+    await main();
+  } catch (error) {
     console.error((error as Error).message);
     process.exit(1);
-  });
+  }
 }

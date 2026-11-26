@@ -12,8 +12,8 @@ const ABGLEICH_INTERVALL_MS = 60 * 60 * 1000;
 
 try {
   const db = openHelferDb(DB_PATH);
-  const publicApp = buildPublicApp(db);
-  const adminApp = buildAdminApp(db);
+  const publicApp = await buildPublicApp(db);
+  const adminApp = await buildAdminApp(db);
   await publicApp.listen({ host: HOST, port: PUBLIC_PORT });
   await adminApp.listen({ host: HOST, port: ADMIN_PORT });
   const abgleichen = async () => {

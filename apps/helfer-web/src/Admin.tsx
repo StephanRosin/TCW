@@ -58,7 +58,7 @@ function punkteVon(person: HelferPerson, events: HelferEvent[]): number {
   return events.filter((e) => person.eventIds.includes(e.id)).reduce((s, e) => s + e.punkte, 0);
 }
 
-function Einsaetze({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Promise<void> }) {
+function Einsaetze({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden: () => Promise<void> }>) {
   const [suche, setSuche] = useState("");
   const [teamFilter, setTeamFilter] = useState(FILTER_ALLE);
   const sichtbar = useMemo(() => {
@@ -74,11 +74,11 @@ function Einsaetze({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Pr
       <NeuePerson angelegt={neuLaden} />
       <div className="filter">
         <label>
-          Suchen
+          <span>Suchen</span>
           <input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Name" />
         </label>
         <label>
-          Anzeigen
+          <span>Anzeigen</span>
           <select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}>
             <option value={FILTER_ALLE}>Alle Personen</option>
             <option value={FILTER_IC}>Alle IC-Spieler</option>
@@ -145,7 +145,7 @@ function Einsaetze({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Pr
 
 type ZeilenStatus = { art: "ruhig" } | { art: "speichert" } | { art: "gespeichert" } | { art: "fehler"; text: string };
 
-function PersonZeile(props: { person: HelferPerson; events: HelferEvent[]; teams: HelferTeam[]; geloescht: () => Promise<void> }) {
+function PersonZeile(props: Readonly<{ person: HelferPerson; events: HelferEvent[]; teams: HelferTeam[]; geloescht: () => Promise<void> }>) {
   const [person, setPerson] = useState(props.person);
   const [status, setStatus] = useState<ZeilenStatus>({ art: "ruhig" });
   const [loeschenFragen, setLoeschenFragen] = useState(false);
@@ -230,7 +230,7 @@ function PersonZeile(props: { person: HelferPerson; events: HelferEvent[]; teams
   );
 }
 
-function NeuePerson({ angelegt }: { angelegt: () => Promise<void> }) {
+function NeuePerson({ angelegt }: Readonly<{ angelegt: () => Promise<void> }>) {
   const [vorname, setVorname] = useState("");
   const [nachname, setNachname] = useState("");
   const [meldung, setMeldung] = useState<string | null>(null);
@@ -254,11 +254,11 @@ function NeuePerson({ angelegt }: { angelegt: () => Promise<void> }) {
       <form className="neu" onSubmit={(e) => void anlegen(e)}>
         <p className="leise">IC-Spieler und ihre Teams kommen automatisch von tcw.sterostxc.ch.</p>
         <label>
-          Vorname
+          <span>Vorname</span>
           <input value={vorname} onChange={(e) => setVorname(e.target.value)} />
         </label>
         <label>
-          Nachname
+          <span>Nachname</span>
           <input required value={nachname} onChange={(e) => setNachname(e.target.value)} />
         </label>
         <button className="knopf" type="submit">
@@ -276,13 +276,19 @@ function NeuePerson({ angelegt }: { angelegt: () => Promise<void> }) {
 
 /* ---------- Abgleich mit tcw.sterostxc.ch ---------- */
 
-function Abgleich({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Promise<void> }) {
+function Abgleich({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden: () => Promise<void> }>) {
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const bericht = daten.abgleich;
   const verloren = daten.personen.filter((p) => p.teamVerloren);
   const fehlerText = fehler ?? bericht?.fehler ?? null;
   const warnungen = verloren.length + (bericht?.unscharf.length ?? 0) + (bericht?.neuAngelegt.length ?? 0) + (fehlerText ? 1 : 0);
+
+  let stand = " · noch nie";
+  if (bericht) {
+    const zeit = new Date(bericht.zeit).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" });
+    stand = ` · ${zeit} Uhr · ` + (bericht.fehler ? "gescheitert" : `${bericht.teams} Teams, ${bericht.spieler} Spieler`);
+  }
 
   const abgleichen = async () => {
     setLaeuft(true);
@@ -300,12 +306,9 @@ function Abgleich({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Pro
   return (
     <details className={`klappe ${warnungen > 0 ? "klappe-warnung" : ""}`} open={warnungen > 0}>
       <summary>
-        Abgleich mit der Teamliste
+        <span>Abgleich mit der Teamliste</span>
         <span className="leise">
-          {bericht
-            ? ` · ${new Date(bericht.zeit).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" })} Uhr` +
-              (bericht.fehler ? " · gescheitert" : ` · ${bericht.teams} Teams, ${bericht.spieler} Spieler`)
-            : " · noch nie"}
+          {stand}
           {verloren.length > 0 && ` · ${verloren.length} ohne Team`}
         </span>
       </summary>
@@ -356,7 +359,7 @@ function Abgleich({ daten, neuLaden }: { daten: HelferDaten; neuLaden: () => Pro
 /* ---------- Punkte, Teams und Ziele ---------- */
 
 /** Zahlfeld mit Punkt als Dezimaltrenner (Komma wird angenommen), passend zur Anzeige „12.5“. */
-function ZahlFeld({ wert, setzen, label, ganz = false }: { wert: number; setzen: (n: number) => void; label: string; ganz?: boolean }) {
+function ZahlFeld({ wert, setzen, label, ganz = false }: Readonly<{ wert: number; setzen: (n: number) => void; label: string; ganz?: boolean }>) {
   const [text, setText] = useState(String(wert));
   return (
     <input
@@ -365,7 +368,7 @@ function ZahlFeld({ wert, setzen, label, ganz = false }: { wert: number; setzen:
       aria-label={label}
       value={text}
       required
-      pattern={ganz ? "\\d+" : "\\d+([.,]\\d+)?"}
+      pattern={ganz ? String.raw`\d+` : String.raw`\d+([.,]\d+)?`}
       onChange={(e) => {
         setText(e.target.value);
         const zahlWert = Number(e.target.value.replace(",", "."));
@@ -381,7 +384,7 @@ let naechsterSchluessel = 0;
 const schluessel = () => `neu-${naechsterSchluessel++}`;
 const ausgangsEvents = (d: HelferDaten): EventEntwurf[] => d.events.map((e) => ({ ...e, schluessel: String(e.id) }));
 
-function Konfiguration({ daten, gespeichert }: { daten: HelferDaten; gespeichert: (d: HelferDaten) => void }) {
+function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; gespeichert: (d: HelferDaten) => void }>) {
   const [saison, setSaison] = useState(daten.saison);
   const [regeln, setRegeln] = useState(daten.regeln);
   const [events, setEvents] = useState<EventEntwurf[]>(ausgangsEvents(daten));
@@ -405,6 +408,9 @@ function Konfiguration({ daten, gespeichert }: { daten: HelferDaten; gespeichert
   const geloeschteEvents = daten.events.filter((e) => !events.some((x) => x.id === e.id));
   const einsaetzeWeg = daten.personen.reduce((n, p) => n + p.eventIds.filter((id) => geloeschteEvents.some((e) => e.id === id)).length, 0);
 
+  let statusText = meldung?.text ?? "Alles gespeichert";
+  if (ungespeichert && !meldung?.fehler) statusText = "Ungespeicherte Änderungen";
+
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -423,19 +429,19 @@ function Konfiguration({ daten, gespeichert }: { daten: HelferDaten; gespeichert
       <fieldset className="konfig-streifen">
         <legend>Saison und Ziele</legend>
         <label>
-          Saison
+          <span>Saison</span>
           <input value={saison} onChange={(e) => setSaison(e.target.value)} required maxLength={20} className="schmal" />
         </label>
         <label>
-          Punkteziel des Basisteams
+          <span>Punkteziel des Basisteams</span>
           <ZahlFeld wert={regeln.basisZiel} setzen={(n) => setRegeln({ ...regeln, basisZiel: n })} label="Punkteziel des Basisteams" />
         </label>
         <label>
-          Einzel des Basisteams
+          <span>Einzel des Basisteams</span>
           <ZahlFeld wert={regeln.basisEinzel} setzen={(n) => setRegeln({ ...regeln, basisEinzel: n })} label="Einzel des Basisteams" ganz />
         </label>
         <label>
-          Beteiligungs-Soll (% des Kaders)
+          <span>Beteiligungs-Soll (% des Kaders)</span>
           <ZahlFeld
             wert={regeln.beteiligungProzent}
             setzen={(n) => setRegeln({ ...regeln, beteiligungProzent: n })}
@@ -527,7 +533,7 @@ function Konfiguration({ daten, gespeichert }: { daten: HelferDaten; gespeichert
 
       <div className="speichern-leiste">
         <p className={`speichern-status ${meldung?.fehler ? "fehler" : ""}`} role="status">
-          {meldung?.fehler ? meldung.text : ungespeichert ? "Ungespeicherte Änderungen" : (meldung?.text ?? "Alles gespeichert")}
+          {statusText}
         </p>
         <button className="knopf" type="submit" disabled={!ungespeichert}>
           Änderungen speichern

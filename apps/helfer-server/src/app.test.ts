@@ -99,8 +99,8 @@ test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID, auch in ein
 
 test("Admin pflegt Konfiguration und Einsätze, öffentlich gibt es nur Summen", async () => {
   const db = openHelferDb(":memory:");
-  const admin = buildAdminApp(db);
-  const oeffentlich = buildPublicApp(db);
+  const admin = await buildAdminApp(db);
+  const oeffentlich = await buildPublicApp(db);
 
   const konfig = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: KONFIG });
   assert.equal(konfig.statusCode, 200);
@@ -122,7 +122,9 @@ test("Admin pflegt Konfiguration und Einsätze, öffentlich gibt es nur Summen",
   });
   assert.equal(ladeDaten(db).personen[0]!.teamId, anna.teamId, "Team ist im Admin nicht änderbar");
 
-  const auswertung = (await oeffentlich.inject({ url: "/api/auswertung" })).json<HelferAuswertung>();
+  const antwort = await oeffentlich.inject({ url: "/api/auswertung" });
+  assert.ok(antwort.headers["x-ratelimit-limit"], "öffentliche API ist rate-limitiert");
+  const auswertung = antwort.json<HelferAuswertung>();
   assert.equal(auswertung.teams[0]!.punkte, 3);
   assert.equal(auswertung.teams[0]!.captain, "Anna Muster");
   const { captain: _, ...ohneCaptain } = auswertung.teams[0]!;

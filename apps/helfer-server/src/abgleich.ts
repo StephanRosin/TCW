@@ -34,7 +34,7 @@ export interface ExternesTeam {
 export function pruefeTeams(json: unknown): ExternesTeam[] {
   const antwort = json as { damen?: unknown; herren?: unknown };
   if (!Array.isArray(antwort?.damen) || !Array.isArray(antwort?.herren)) {
-    throw new Error("Antwort von /api/teams hat keine Listen „damen“ und „herren“.");
+    throw new TypeError("Antwort von /api/teams hat keine Listen „damen“ und „herren“.");
   }
   const teams = [...antwort.damen, ...antwort.herren] as ExternesTeam[];
   for (const team of teams) {
@@ -45,7 +45,7 @@ export function pruefeTeams(json: unknown): ExternesTeam[] {
       typeof team.category === "string" &&
       Array.isArray(team.players) &&
       team.players.every((p) => Number.isInteger(p?.id) && typeof p.name === "string" && p.name.trim() !== "");
-    if (!ok) throw new Error(`Team in /api/teams hat ein unerwartetes Format: ${JSON.stringify(team).slice(0, 200)}`);
+    if (!ok) throw new TypeError(`Team in /api/teams hat ein unerwartetes Format: ${JSON.stringify(team).slice(0, 200)}`);
   }
   if (teams.length === 0) throw new Error("/api/teams liefert keine Teams; Abgleich abgebrochen, damit nicht alle Zuordnungen verloren gehen.");
   return teams;

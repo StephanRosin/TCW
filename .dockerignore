@@ -1,0 +1,12 @@
+# Build-Kontext der Helferpunkte (apps/helfer-server/Dockerfile) ist die Repo-Wurzel:
+# keine Datenbanken, Abhängigkeiten oder Build-Reste ins Image.
+.git
+**/node_modules
+**/dist
+data
+docs
+*.sqlite*
+*.xlsx
+.env*
+apps/web-public/public
+apps/waidcup-public/public

@@ -52,7 +52,7 @@ export function Auswertung() {
       <main className="inhalt">
         {fehler && <p className="hinweis hinweis-fehler">Die Auswertung konnte nicht geladen werden: {fehler}</p>}
         {!daten && !fehler && <p className="laden">Auswertung wird geladen …</p>}
-        {daten && daten.teams.length === 0 && <p className="hinweis">Für diese Saison sind noch keine Teams erfasst.</p>}
+        {daten?.teams.length === 0 && <p className="hinweis">Für diese Saison sind noch keine Teams erfasst.</p>}
         {daten && daten.teams.length > 0 && (
           <>
             <div className="leiste">
@@ -89,10 +89,13 @@ export function Auswertung() {
   );
 }
 
-function TeamZeile({ team, index }: { team: TeamStand; index: number }) {
+function TeamZeile({ team, index }: Readonly<{ team: TeamStand; index: number }>) {
   const ballPos = (Math.min(team.anteil, SKALA) / SKALA) * 100;
   const differenz = team.punkte - team.ziel;
   const beteiligungOk = team.beteiligte >= team.zielBeteiligte;
+  const fehlend = `${-differenz === 1 ? "fehlt" : "fehlen"} ${zahl(-differenz)}`;
+  const abstand = differenz >= 0 ? `+${zahl(differenz)}` : fehlend;
+  const stand = differenz >= 0 ? "Ziel erreicht" : "es " + fehlend;
   return (
     <li id={`team-${team.teamId}`} className={`team ${differenz >= 0 ? "team-drueben" : ""}`} style={{ "--i": index } as CSSProperties}>
       <div className="team-name">
@@ -105,7 +108,7 @@ function TeamZeile({ team, index }: { team: TeamStand; index: number }) {
       <div
         className="bahn"
         role="img"
-        aria-label={`${zahl(team.punkte)} von ${zahl(team.ziel)} Punkten, ${differenz >= 0 ? "Ziel erreicht" : `es fehlen ${zahl(-differenz)}`}`}
+        aria-label={`${zahl(team.punkte)} von ${zahl(team.ziel)} Punkten, ${stand}`}
       >
         <div className="bahn-spur" style={{ width: `${ballPos}%` }} />
         <div className="bahn-netz" />
@@ -116,14 +119,14 @@ function TeamZeile({ team, index }: { team: TeamStand; index: number }) {
           <b>{zahl(team.punkte)}</b>/{zahl(team.ziel)}
         </span>
         <span className={differenz >= 0 ? "plus" : "fehlt"}>
-          {differenz >= 0 ? `+${zahl(differenz)}` : `${-differenz === 1 ? "fehlt" : "fehlen"} ${zahl(-differenz)}`}
+          {abstand}
         </span>
       </div>
     </li>
   );
 }
 
-function Erklaerung({ daten }: { daten: HelferAuswertung }) {
+function Erklaerung({ daten }: Readonly<{ daten: HelferAuswertung }>) {
   const { regeln } = daten;
   const einzelZahlen = [...new Set(daten.teams.map((t) => t.einzel))].sort((a, b) => a - b);
   // Am Handy zugeklappt, damit die Rangliste nicht unter einer langen Erklärung verschwindet.
