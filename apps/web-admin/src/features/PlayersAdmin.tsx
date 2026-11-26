@@ -111,7 +111,7 @@ export function PlayersAdmin(): JSX.Element {
     <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
       <option value={0} disabled>– Team –</option>
       {teams.map((team) => (
-        <option key={team.id} value={team.id}>{team.displayName}</option>
+        <option key={team.id} value={team.id}>{team.captain ? `${team.displayName} · ${team.captain}` : team.displayName}</option>
       ))}
     </select>
   );

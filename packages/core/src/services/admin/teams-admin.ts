@@ -2,7 +2,7 @@
  * Admin-CRUD für Teams. Der Anzeigename ergibt sich aus Geschlecht, Kategorie
  * und Liga und ist nicht editierbar.
  */
-import { compareTeamsWithinGender, genderRank, type AdminTeam, type Gender } from "@tcw/shared";
+import { CAPTAIN_STATUS, compareTeamsWithinGender, genderRank, type AdminTeam, type Gender } from "@tcw/shared";
 import type { TcwDatabase } from "../../db/connection.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 
@@ -47,12 +47,14 @@ interface TeamRow {
   liga: string;
   teamziel: string;
   trainingstag: string;
+  captain: string | null;
 }
 
 function toAdminTeam(row: TeamRow): AdminTeam {
   return {
     id: row.id,
     displayName: `${row.gender} ${row.category} ${row.liga}`.replace(/\s+/g, " ").trim(),
+    captain: row.captain,
     gender: row.gender as Gender,
     category: row.category,
     liga: row.liga,
@@ -63,7 +65,11 @@ function toAdminTeam(row: TeamRow): AdminTeam {
 
 export function listTeams(database: TcwDatabase): AdminTeam[] {
   const rows = database
-    .prepare("SELECT id, gender, category, liga, teamziel, trainingstag FROM teams")
+    .prepare(
+      `SELECT t.id, t.gender, t.category, t.liga, t.teamziel, t.trainingstag,
+              (SELECT p.name FROM players p WHERE p.team_id = t.id AND p.captain_status = ${CAPTAIN_STATUS.captain} ORDER BY p.id LIMIT 1) AS captain
+       FROM teams t`,
+    )
     .all() as TeamRow[];
   return rows
     .map(toAdminTeam)

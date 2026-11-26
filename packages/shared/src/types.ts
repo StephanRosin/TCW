@@ -345,6 +345,8 @@ export interface SiteSettings {
 export interface AdminTeam {
   id: number;
   displayName: string;
+  /** Name des Captains (captain_status = 1) oder null, zur Unterscheidung in Auswahllisten. */
+  captain: string | null;
   gender: Gender;
   category: string;
   liga: string;

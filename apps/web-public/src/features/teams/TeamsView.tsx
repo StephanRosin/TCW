@@ -51,13 +51,13 @@ function TeamCard({
 }>): JSX.Element {
   const { t, translateKnown } = useI18n();
   const displayTitle = translateKnown(team.title);
-  const photoUrl = teamPhotoUrl(team.title);
-  const panelUrl = teamPhotoPanelUrl(team.title);
+  const photoUrl = teamPhotoUrl(team.id);
+  const panelUrl = teamPhotoPanelUrl(team.id);
   const photoStyle = panelUrl
     ? ({
         "--team-photo": `url('${panelUrl}')`,
-        "--team-photo-y": teamPhotoFocusY(team.title) ?? "35%",
-        ...(teamPhotoZoom(team.title) ? { "--team-photo-zoom": teamPhotoZoom(team.title) } : {}),
+        "--team-photo-y": teamPhotoFocusY(team.id) ?? "35%",
+        ...(teamPhotoZoom(team.id) ? { "--team-photo-zoom": teamPhotoZoom(team.id) } : {}),
       } as CSSProperties)
     : undefined;
 

@@ -171,7 +171,7 @@ export function TrainingAdmin(): JSX.Element {
                       <option value={FREE_VALUE}>– Frei –</option>
                       <optgroup label="Teams">
                         {teams.map((team) => (
-                          <option key={team.id} value={`team:${team.id}`}>{team.displayName}</option>
+                          <option key={team.id} value={`team:${team.id}`}>{team.captain ? `${team.displayName} · ${team.captain}` : team.displayName}</option>
                         ))}
                       </optgroup>
                       {labels.length > 0 ? (
