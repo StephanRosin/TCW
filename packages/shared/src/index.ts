@@ -8,3 +8,4 @@ export * from "./domain/url.js";
 export * from "./domain/mytennis-id.js";
 export * from "./domain/errors.js";
 export * from "./i18n/known-text.js";
+export * from "./domain/helfer.js";

@@ -7,6 +7,8 @@ gemeinsamen Obsidian-Vault:
 
     ~/Vault/10-Projekte/TCW/Spielbetrieb/Spielbetrieb.md
     ~/Vault/10-Projekte/TCW/Waidcup/Waidcup.md
+    ~/Vault/10-Projekte/TCW/Helferpunkte/Helferpunkte.md
 
-Dieses Monorepo beherbergt **zwei** dokumentierte Anwendungen: den Spielbetrieb (Ports 8092/8093)
-und den Waidcup (8096). Beide teilen sich Datenbank und Kernlogik.
+Dieses Monorepo beherbergt **drei** dokumentierte Anwendungen: den Spielbetrieb (Ports 8092/8093)
+und den Waidcup (8096), die sich Datenbank und Kernlogik teilen, sowie die Helferpunkte
+(`apps/helfer-*`, TrueNAS 3108/3109, eigene Datenbank).
