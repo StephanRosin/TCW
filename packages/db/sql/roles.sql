@@ -3,7 +3,7 @@
 --
 --   tcw_migrator  owns all schemas, applies migrations
 --   tcw_reader    group: SELECT on all TCW schemas
---   tcw_writer    group: SELECT/INSERT/UPDATE/DELETE/TRUNCATE on all TCW schemas
+--   tcw_writer    group: SELECT/INSERT/UPDATE/DELETE on all TCW schemas (no TRUNCATE)
 --   tcw_shadow    retired: login of the SQLite -> PostgreSQL shadow copy until B4; kept because
 --                 migrations 0001/0002 grant to it, but NOLOGIN and no group
 --   tcw_public    login of the public Spielbetrieb server (member of tcw_reader)

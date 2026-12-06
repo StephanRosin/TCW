@@ -86,13 +86,14 @@ test("Helferpunkte and the TCW apps cannot reach each other's tables", async () 
   }
 });
 
-test("only tcw_migrator changes the cut-over marker; the retired shadow role cannot log in", async () => {
+test("only tcw_migrator changes the cut-over marker, nobody truncates, the retired shadow role cannot log in", async () => {
   for (const role of ["tcw_admin", "tcw_waidcup", "tcw_helfer"]) {
     await asRole(role, async () => {
       await client.query("SELECT count(*) FROM core.cutover");
       await assert.rejects(client.query("DELETE FROM core.cutover"), /permission denied/);
     });
   }
+  await asRole("tcw_admin", () => assert.rejects(client.query("TRUNCATE spielbetrieb.settings"), /permission denied/));
   const { rows } = await admin.query<{ rolcanlogin: boolean }>("SELECT rolcanlogin FROM pg_roles WHERE rolname = 'tcw_shadow'");
   assert.equal(rows[0]?.rolcanlogin, false);
   const { rows: member } = await admin.query("SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE r.rolname = 'tcw_writer' AND u.rolname = 'tcw_shadow'");

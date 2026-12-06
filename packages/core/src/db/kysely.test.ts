@@ -3,6 +3,10 @@ import { test } from "node:test";
 import Database from "better-sqlite3";
 import { sql } from "kysely";
 import { assertSwitchedToPostgres, databaseHealth, sqliteKysely } from "./kysely.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MOVED_TO_POSTGRES, openDatabase } from "./connection.js";
 import { openTestDb } from "./test-db.js";
 import type { TcwSchema } from "./types.js";
 
@@ -30,12 +34,26 @@ test("assertSwitchedToPostgres: Schreiber auf PostgreSQL erst nach der Umstellun
   const { db, close } = await openTestDb();
   try {
     if (process.env.TCW_TEST_PG_URL) {
-      // Fresh database: no source switched, the nightly copy would drop every write.
+      // Fresh database: no source marked, so a writer must refuse it.
       await assert.rejects(assertSwitchedToPostgres(db, "ic"), /nicht als umgestellt markiert/);
     } else {
       await assertSwitchedToPostgres(db, "ic");
     }
   } finally {
     await close();
+  }
+});
+
+test("openDatabase verweigert eine auf PostgreSQL umgezogene Datei", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tcw-moved-"));
+  try {
+    const file = join(dir, "ic_teams.sqlite");
+    const frozen = new Database(file);
+    frozen.exec(`CREATE TABLE ${MOVED_TO_POSTGRES} (x INTEGER)`);
+    frozen.close();
+    assert.throws(() => openDatabase({ filePath: file }), /umgezogen/);
+    assert.throws(() => openDatabase({ filePath: file, readonly: true }), /umgezogen/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

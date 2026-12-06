@@ -101,8 +101,8 @@ export async function databaseHealth<S>(db: Kysely<S>): Promise<{ database: "pos
 
 /**
  * A writing app on PostgreSQL only where its source is marked as switched (core.cutover, migration
- * 0002, set by the B4 cut-over). Guards against pointing a writer at a database that is not the live
- * one (e.g. a restored copy without the marker). No-op on SQLite.
+ * 0002, set by the B4 cut-over). Guards against pointing a writer at a freshly migrated, empty
+ * database instead of the live one. No-op on SQLite.
  */
 export async function assertSwitchedToPostgres<S>(db: Kysely<S>, source: "ic" | "helfer"): Promise<void> {
   if (!isPostgres(db)) return;

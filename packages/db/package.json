@@ -12,10 +12,7 @@
   },
   "types": "./src/index.ts",
   "devDependencies": {
-    "@tcw/core": "*",
-    "@types/better-sqlite3": "^7.6.13",
-    "@types/pg": "^8.23.1",
-    "better-sqlite3": "^12.2.0"
+    "@types/pg": "^8.23.1"
   },
   "dependencies": {
     "pg": "^8.23.1"
