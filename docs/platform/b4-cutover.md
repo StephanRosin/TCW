@@ -79,17 +79,19 @@ SQLite file. So run `pg-cutover.ts rollback` first.
    and additionally `--env-from-file /mnt/Appspool/apps/tcw-helfer/secrets/db.env.neu`. It must print
    "keine Quelle" and "App-Login erreichbar: tcw_helfer". That proves the `pg_hba` lines, the CA path in the
    container and all three URLs.
-3. **Stop:** delete TrueNAS cron 12 (shadow copy Helferpunkte), then
+3. **Stop:** disable TrueNAS cron 12 (shadow copy Helferpunkte), then
    `docker compose stop tcw-helfer` and confirm with `docker ps` that it is gone.
 4. **Switch:** run it as root, as a one-off container on the same image and volume:
    `docker compose run --rm --no-deps --env-from-file /mnt/Appspool/apps/tcw-postgres/secrets/helfer-cutover.env tcw-helfer node_modules/.bin/tsx scripts/pg-cutover.ts switch --helfer /data/helfer.sqlite`.
 5. `mv db.env.neu db.env`, `docker compose up -d`, then `/api/health` must show
    `{"ok":true,"database":"postgres"}`. Then check one page and one admin save.
-6. **Monitoring:** take `helfer-copy.ok` off the t640 watcher (`hole.sh`), otherwise it alarms after 30 h.
+6. **Monitoring:** comment out `tcw_helfer_kopie` in `~/wacht/stempel.conf` on the t640, otherwise
+   the watcher alarms after 30 h.
 
 **Rollback:** stop the container, `mv db.env db.env.aus`, run the same one-off container with
 `rollback --helfer /data/helfer.sqlite`, start it, and `/api/health` must show `database: "sqlite"`.
-Re-create cron 12.
+Re-enable cron 12 (`midclt call cronjob.update 12 '{"enabled": true}'`) and the `tcw_helfer_kopie`
+line on the t640.
 
 ## Spielbetrieb + Waidcup (`ic`): Node and gate
 
@@ -100,9 +102,9 @@ allows that exact binary. The rule is stored per path and build in
 - `~/.local/node22/bin/node` (22.23.1, what the wrappers use today): `EHOSTUNREACH`. A LaunchDaemon
   with `UserName` fails the same way.
 
-So for the cut-over the `bin/run-*.sh` wrappers put `/opt/homebrew/opt/node@22/bin` first in `PATH`,
-and `brew pin node@22` keeps an upgrade from swapping the binary. A new build needs the permission
-again (a click on the Mac Mini screen), and until then the apps lose the database, which
+So for the cut-over the `bin/run-*.sh` wrappers put `/opt/homebrew/opt/node@22/bin` first in `PATH`.
+`node@22` is pinned (`brew pin`, since 06.12.2026) so an upgrade cannot swap the binary. A new build
+needs the permission again (a click on the Mac Mini screen), and until then the apps lose the database, which
 `/api/health` shows as 503.
 
 **Gate before anything is stopped:** an instance started by launchd, the same way as the real
@@ -113,21 +115,24 @@ read-only public instance on 127.0.0.1:8099; teams, matches, tournaments and tic
 
 After the gate, the procedure mirrors Helferpunkte:
 1. Passwords for `tcw_public`, `tcw_admin`, `tcw_waidcup` into one env file per app outside the
-   repo. The `bin/run-*.sh` wrappers source it and use the Homebrew Node (`brew pin node@22`).
+   repo. The `bin/run-*.sh` wrappers source it and use the Homebrew Node.
 2. Unload `ch.tcw.pg-copy`, stop all three LaunchAgents, and confirm with `lsof data/ic_teams.sqlite`
    that nothing still holds the file.
 3. `bin/run-pg-copy.sh`-style environment: `tsx scripts/pg-cutover.ts switch --ic data/ic_teams.sqlite`.
 4. Activate the env files and start the apps. All three must show `database: "postgres"`, then run the
    page checks of the B3 deploy.
 
-**Before `ic` goes live, also settle:**
-- **Restore drill:** it compares a restore with live. After the switch, the tournament refresh
-  writes every 30 min, so live moves away from the restore point. The reference has to be taken at
-  the restore target (see open questions in the PR).
-- **Readers of the frozen `ic_teams.sqlite`:**
-  - The t640 backup pull would keep fetching a file that never changes. Backups then come from
-    pgBackRest and pg_dump.
-  - The `state/pg-copy.ok` stamp ages and the watcher alarms after 30 h.
-  - The CM tool `tools_backfill_results.py --tcw-db` reads `ic_teams.sqlite`.
-  - `scripts/migrate.ts`, `seed-waidcup-test-data.ts` and the other maintenance scripts use
-    `openDatabase` and refuse the moved file, which is correct.
+**Settled for `ic`:**
+- **Restore drill:** `ops/backup/restore-drill.sh` takes its reference on live and a named restore
+  point in one transaction (all app tables locked against writes for that moment) and restores to
+  exactly that point, so app writes no longer show up as differences.
+- **CM tool:** `tools_backfill_results.py` (CM-App repo) reads the results from the public API
+  (`--tcw-url`, default `http://127.0.0.1:8092`) instead of `ic_teams.sqlite`.
+
+**After the `ic` switch, also:**
+- The `state/pg-copy.ok` stamp ages: comment out `tcw_ic_kopie` in `~/wacht/stempel.conf` on the
+  t640, as for Helferpunkte.
+- The t640 backup pull keeps fetching a file that never changes. Backups then come from pgBackRest
+  and pg_dump.
+- `scripts/migrate.ts`, `seed-waidcup-test-data.ts` and the other maintenance scripts use
+  `openDatabase` and refuse the moved file, which is correct.
