@@ -12,7 +12,7 @@ import readXlsxFile from "read-excel-file/node";
 import { STANDARD_REGELN } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speichereKonfiguration, speicherePerson } from "./db.js";
 
-const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../data/helfer.sqlite");
+const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
 const BLATT = "Helfer";
 
 /** Punkte je Event aus „Berechnung Helfereinsätze.xlsx“, Blatt „Punktemodell“. */

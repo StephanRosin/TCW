@@ -3,7 +3,7 @@
  *
  * - Basis: ESLint- und typescript-eslint-Empfehlungen (ohne typgestützte Regeln,
  *   damit der Lauf schnell bleibt; Typprüfung übernimmt `tsc -b`).
- * - Browser-Pakete (web-public/web-admin) zusätzlich mit den React-Hooks-Regeln.
+ * - Browser-Pakete (die web-Ordner unter products) zusätzlich mit den React-Hooks-Regeln.
  * - Node-Pakete (Server, Core, Shared, Skripte) mit Node-Globals.
  */
 import js from "@eslint/js";

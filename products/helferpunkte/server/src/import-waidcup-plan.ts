@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { playerNameKey } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speicherePerson } from "./db.js";
 
-const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../data/helfer.sqlite");
+const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
 const PLAN_PFAD =
   process.env.WAIDCUP_PLAN ?? resolve(import.meta.dirname, "../../../waidcup/web/src/features/helpers/planData.ts");
 const EVENT = "Waidcup";

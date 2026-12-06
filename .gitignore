@@ -3,9 +3,10 @@ dist/
 *.log
 logs/
 backups/
-data/*.sqlite
-data/*.sqlite-shm
-data/*.sqlite-wal
+# Überall: Datenbanken enthalten Namen von Mitgliedern, das Repo ist öffentlich.
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 data/matches.json
 data/backups/
 data/seeds/live_*.json
