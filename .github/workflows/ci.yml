@@ -22,9 +22,9 @@ jobs:
           # Wie in Produktion (Mac Mini node22, Docker node:22).
           node-version: 22
           cache: npm
-      - run: npm ci
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      # Install-Skripte nur für die zwei Pakete, die sie brauchen (native SQLite, esbuild-Binary).
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3 esbuild
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck:apps

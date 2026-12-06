@@ -60,13 +60,17 @@ const RATE_WINDOW_MS = 60_000;
 const SAFE_REQUESTS_PER_WINDOW = 120;
 const requestTimes = new Map<string, number[]>();
 
-async function throttle(page: Page, url: string): Promise<void> {
-  const host = new URL(url).host;
+function recentRequests(host: string): number {
   const recent = (requestTimes.get(host) ?? []).filter((t) => Date.now() - t < RATE_WINDOW_MS);
   requestTimes.set(host, recent);
-  if (recent.length > SAFE_REQUESTS_PER_WINDOW) {
-    await page.waitForTimeout(RATE_WINDOW_MS - (Date.now() - (recent[0] ?? Date.now())) + 500);
-  }
+  return recent.length;
+}
+
+async function throttle(page: Page, url: string): Promise<void> {
+  const host = new URL(url).host;
+  await expect
+    .poll(() => recentRequests(host), { timeout: RATE_WINDOW_MS + 10_000, intervals: [1_000] })
+    .toBeLessThanOrEqual(SAFE_REQUESTS_PER_WINDOW);
   page.on("request", (request) => {
     const requestHost = new URL(request.url()).host;
     requestTimes.set(requestHost, [...(requestTimes.get(requestHost) ?? []), Date.now()]);
