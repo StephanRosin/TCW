@@ -10,7 +10,7 @@
 #    throwaway postgres (same image, no network) on it until recovery has finished.
 # 3. Compares row count and md5 of every table in the app schemas with the live database
 #    (LIVE_PSQL, a command that runs `psql -d tcw` on the live instance and reads SQL from stdin),
-#    plus domain checks. Exit 1 on any difference; success stamp in $STATE/restore-drill.ok.
+#    plus domain checks. Exit 1 on any difference (the stamp is written by run.sh).
 #
 # Live writes between step 1 and 3 would show up as a difference: run it outside the copy window
 # (03:30-03:45) — today nothing else writes to PostgreSQL.
@@ -64,7 +64,7 @@ for _ in $(seq 1 120); do
 done
 [[ $($DOCKER exec "$name" psql -XAtqc 'SELECT NOT pg_is_in_recovery()') == t ]] || { echo "Recovery nicht fertig"; exit 1; }
 
-restored=$($DOCKER exec -i "$name" psql -XAtq -d tcw <<<"$HASH_SQL")
+restored=$($DOCKER exec -i "$name" psql -XAtq -v ON_ERROR_STOP=1 -d tcw <<<"$HASH_SQL")
 live=$(eval "$LIVE_PSQL" <<<"$HASH_SQL")
 tables=$(wc -l <<<"$restored")
 if [[ "$restored" != "$live" ]]; then
@@ -78,5 +78,4 @@ backup=$($DOCKER exec "$REPO_CONTAINER" pgbackrest --stanza=tcw --output=json in
 if [[ ${REQUIRE_DATA:-1} == 1 ]] && (( teams == 0 || events == 0 )); then
   echo "Wiederhergestellt, aber leer: teams=$teams, helferpunkte.events=$events"; exit 1
 fi
-echo "ok: $tables Tabellen identisch mit live, teams=$teams, helferpunkte.events=$events, Sicherung ${backup#*:}, $(( $(date +%s) - started )) s"
-date '+%F %T' >"$STATE/restore-drill.ok"
+echo "ok: $tables Tabellen identisch mit live, teams=$teams, helferpunkte.events=$events, Sicherung $(tr -d '"' <<<"${backup#*:}"), $(( $(date +%s) - started )) s"

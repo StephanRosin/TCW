@@ -12,11 +12,12 @@ echo "== $(date '+%F %T') $job"
 case $job in
   full|diff) docker exec tcw-pgbackrest-repo pgbackrest --stanza=tcw --type="$job" backup \
                && docker exec tcw-pgbackrest-repo pgbackrest --stanza=tcw check ;;
-  drill) LIVE_PSQL="ssh -i /home/stephan/.ssh/id_truenas_sicherung -o BatchMode=yes root@192.168.178.94 docker exec -i tcw-postgres gosu postgres psql -XAtq -d tcw" \
+  drill) LIVE_PSQL="ssh -i /home/stephan/.ssh/id_truenas_sicherung -o BatchMode=yes -o UserKnownHostsFile=/home/stephan/.ssh/known_hosts root@192.168.178.94 docker exec -i tcw-postgres gosu postgres psql -XAtq -v ON_ERROR_STOP=1 -d tcw" \
            "$BASE/restore-drill.sh" ;;
   # Third copy of the encrypted dumps (D4): the t640 pulls them from the TrueNAS at 07:00 and pushes
   # them to the Raspberry Pi with a key that the Pi restricts to `rrsync -wo ~/tcw-dumps` (write
-  # only: no reading, no deleting; the Pi drops dumps older than 400 days itself).
+  # only, no deleting or overwriting: rrsync -wo -no-del -no-overwrite; the Pi drops dumps older than
+# 400 days itself).
   pi) rsync -a --include='tcw-*.dump.age' --exclude='*' \
         -e "ssh -i /home/stephan/.ssh/id_pi_tcwdump -o BatchMode=yes -o UserKnownHostsFile=/home/stephan/.ssh/known_hosts" \
         /home/stephan/sicherung/aktuell/daten/mnt_Appspool_apps_tcw-postgres_dumps/ stephan@192.168.178.98:/ ;;

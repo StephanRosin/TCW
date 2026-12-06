@@ -8,6 +8,9 @@ services:
     build: .
     image: tcw-postgres-local
     container_name: tcw-postgres
+    # An init as PID 1: pgBackRest's async archive-push forks a background process; reparented to
+    # the postmaster as PID 1, its exit counted as a crashed child and restarted the whole server.
+    init: true
     restart: unless-stopped
     # POSTGRES_PASSWORD, TCW_MIGRATOR_PASSWORD, TCW_SHADOW_PASSWORD
     env_file: ./secrets/postgres.env

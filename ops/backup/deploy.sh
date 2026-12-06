@@ -10,7 +10,9 @@ TARGET_DIR="/home/stephan/tcw-backup"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 ssh "${HOST}" "mkdir -p ${TARGET_DIR}/image ${TARGET_DIR}/systemd"
-rsync -a "${REPO_ROOT}/ops/backup/compose.yaml" "${REPO_ROOT}/ops/backup/pgbackrest.conf" \
+# --inplace: pgbackrest.conf is a single-file bind mount; a replaced inode stays invisible to the
+# running container.
+rsync -a --inplace "${REPO_ROOT}/ops/backup/compose.yaml" "${REPO_ROOT}/ops/backup/pgbackrest.conf" \
   "${REPO_ROOT}/ops/backup/run.sh" "${REPO_ROOT}/ops/backup/restore-drill.sh" "${HOST}:${TARGET_DIR}/"
 rsync -a "${REPO_ROOT}/ops/postgres/Dockerfile" "${HOST}:${TARGET_DIR}/image/"
 rsync -a --delete "${REPO_ROOT}/ops/backup/systemd/" "${HOST}:${TARGET_DIR}/systemd/"

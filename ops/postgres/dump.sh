@@ -18,6 +18,12 @@ docker exec tcw-postgres bash -o pipefail -c \
   'gosu postgres pg_dump -Fc -d tcw | age -r "$(cat /etc/pgbackrest/backup-age.pub)"' >"$file.tmp"
 grep -q "age-encryption.org/v1" < <(head -c 21 "$file.tmp") || { echo "Dump ohne age-Kopf"; exit 1; }
 mv "$file.tmp" "$file"
+# A WAL drop (archive queue full while the t640 was away) is logged only here: fail the job so the
+# watcher raises it. The dump itself is written either way.
+if grep -q "dropped WAL file" < <(docker logs --since 25h tcw-postgres 2>&1); then
+  echo "WAL verworfen (Archiv-Warteschlange voll): Luecke in der Zeitpunkt-Wiederherstellung, neue Vollsicherung noetig"
+  exit 1
+fi
 cd "$D"
 # Names are tcw-YYYY-MM-DD.dump.age: field 2-3 is the month.
 keep=$( { ls -1 tcw-*.dump.age | sort -r | head -n 30
