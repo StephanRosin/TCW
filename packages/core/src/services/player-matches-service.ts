@@ -607,11 +607,12 @@ export async function suggestPlayers(db: TcwDb, q: string, limit = 10): Promise<
   if (query.length < 3) return [];
   // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
   // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
+  const pattern = likePattern(db, `%${query}%`);
   const rows = await db
     .selectFrom("players as p")
     .leftJoin("player_registry as r", "r.id", "p.registry_id")
     .select(["p.name as name", "r.klassierung as klassierung", "r.profile_url as profile_url"])
-    .where(sql`lower(p.name)`, "like", sql`lower(${likePattern(db, `%${query}%`)})`)
+    .where(sql`lower(p.name)`, "like", sql`lower(${pattern})`)
     .orderBy("p.name")
     .orderBy("p.id")
     .execute();

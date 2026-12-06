@@ -44,7 +44,8 @@ const NO_DB = [
 mock.timers.enable({ apis: ["Date"], now: Date.now() });
 
 globalThis.fetch = async (input) => {
-  throw new Error(`Netzwerk im Paritätstest gesperrt: ${String(input)}`);
+  const url = input instanceof Request ? input.url : input.toString();
+  throw new Error(`Netzwerk im Paritätstest gesperrt: ${url}`);
 };
 
 type App = { name: string; app: FastifyInstance; cookie?: string };
@@ -87,7 +88,7 @@ async function get(entry: App, url: string): Promise<{ status: number; body: str
 }
 
 /** Concrete URLs per route; parametrised routes get real keys from the data. */
-async function urlsFor(route: string, sqlite: Database.Database): Promise<string[] | undefined> {
+function urlsFor(route: string, sqlite: Database.Database): string[] | undefined {
   if (NO_DB.some((pattern) => pattern.test(route))) return [];
   if (route.includes(":")) return undefined;
   if (route === "/api/player-matches") {
@@ -126,7 +127,7 @@ async function compareAll(backends: [Backend, Backend], sqlite: Database.Databas
   for (let i = 0; i < backends[0].apps.length; i += 1) {
     const [a, b] = [backends[0].apps[i], backends[1].apps[i]];
     for (const route of getRoutes(a.app)) {
-      const urls = await urlsFor(route, sqlite);
+      const urls = urlsFor(route, sqlite);
       if (urls === undefined) {
         failures += 1;
         console.error(`KEIN FALL für ${a.name} GET ${route} — in urlsFor oder NO_DB eintragen.`);
@@ -198,7 +199,7 @@ async function writeSequence(backends: [Backend, Backend]): Promise<void> {
   const tournaments = (await adminGet("/api/tournaments")) as { items: Tournament[] };
   await send(1, "POST", "/api/tournaments", {
     items: tournaments.items.map((t, i) => ({
-      name: t.name, swisstennis_tournament_id: t.swisstennisTournamentId, active: (i === 0 ? !t.active : t.active) ? 1 : 0, sort_order: t.sortOrder,
+      name: t.name, swisstennis_tournament_id: t.swisstennisTournamentId, active: t.active !== (i === 0) ? 1 : 0, sort_order: t.sortOrder,
     })),
   });
 

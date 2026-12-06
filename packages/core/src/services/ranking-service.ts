@@ -39,14 +39,23 @@ const LATEST_RUN_WINDOW_DAYS = 30;
 
 // Input grammar of SQLite's datetime(): date, optional time (fraction truncated), optional Z/±HH:MM.
 // shortcut: bare times and Julian day numbers give null, 24:xx always rolls over to the next day; stored values are all 'YYYY-MM-DD HH:MM:SS', extend if that changes.
+// Applied after trimming trailing ASCII whitespace, so no two whitespace runs can compete for the same characters (no backtracking blow-up).
 const SQLITE_DATETIME =
-  /^(\d{4})-(\d{2})-(\d{2})[ \t\n\v\f\rT]*(?:(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?[ \t\n\v\f\r]*(?:[Zz]|([+-])(\d{2}):(\d{2}))?)?[ \t\n\v\f\r]*$/;
+  /^(\d{4})-(\d{2})-(\d{2})[ \t\n\v\f\rT]*(?:(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?[ \t\n\v\f\r]*(?:[Zz]|([+-])(\d{2}):(\d{2}))?)?$/;
+const ASCII_SPACE = " \t\n\v\f\r";
+
+/** Drops trailing whitespace as SQLite does (ASCII only; leading whitespace stays invalid), without a regex. */
+function trimEndAsciiSpace(value: string): string {
+  let end = value.length;
+  while (end > 0 && ASCII_SPACE.includes(value[end - 1]!)) end -= 1;
+  return value.slice(0, end);
+}
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 
 /** JS twin of SQLite `datetime(value, '<shiftDays> days')`: UTC 'YYYY-MM-DD HH:MM:SS', null when unparseable. */
 export function sqliteDatetime(value: string, shiftDays = 0): string | null {
-  const match = SQLITE_DATETIME.exec(value);
+  const match = SQLITE_DATETIME.exec(trimEndAsciiSpace(value));
   if (!match) return null;
   const [year, month, day, hour, minute, second, tzHour, tzMinute] = [1, 2, 3, 4, 5, 6, 8, 9].map((i) => Number(match[i] ?? 0)) as [
     number, number, number, number, number, number, number, number,

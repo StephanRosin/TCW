@@ -107,7 +107,7 @@ export function ordneZu(personen: BekanntePerson[], spieler: ExternerSpieler[]):
 }
 
 /** Schreibt Teams und Zuordnung in einer Transaktion; gibt den gespeicherten Bericht zurück. */
-export async function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<AbgleichBericht> {
+export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<AbgleichBericht> {
   return db.transaction().execute(async (trx) => {
     const bericht: AbgleichBericht = {
       zeit: new Date().toISOString(),

@@ -135,11 +135,17 @@ test("sqliteDatetime: entspricht SQLite datetime() für die gespeicherten Format
       "2026-10-07 06:30:00", "2026-07-04T10:00:00.000Z", "2026-07-04", "2026-07-04 10:00",
       "2026-07-04T10:00:00+02:00", "2026-07-04 10:00:00 -05:30", "2026-07-04 10:00:59.9996", "2026-02-30 10:00:00",
       "2026-12-31 23:30:00-05:30", "0099-01-01 00:00:00", "", "kaputt", " 2026-07-04", "2026-7-04", "2026-07-04 10:00:60",
+      "2026-07-04 \t", "2026-07-04T", "2026-07-0410:00", "2026-07-04  10:00  Z", "2026-07-04 10:00 \n", "2026-07-04 T 10:00",
+      `2026-07-04${"\t".repeat(5000)}x`,
     ];
     for (const value of samples) {
       const expected = sqlite.prepare("SELECT datetime(?) AS d, datetime(?, '-30 days') AS m").get(value, value);
-      assert.deepEqual({ d: sqliteDatetime(value), m: sqliteDatetime(value, -30) }, expected, value);
+      assert.deepEqual({ d: sqliteDatetime(value), m: sqliteDatetime(value, -30) }, expected, value.slice(0, 40));
     }
+    // Linear time even on hostile input (CodeQL js/polynomial-redos).
+    const started = performance.now();
+    sqliteDatetime(`2026-07-04${"\t".repeat(50_000)}x`);
+    assert.ok(performance.now() - started < 50, "datetime parse must not backtrack");
   } finally {
     sqlite.close();
   }

@@ -25,6 +25,8 @@ export default tseslint.config(
       "products/waidcup/web/public/tcw3d/**",
       // Werkzeug-Skripte der Claude-Skills, kein Anwendungscode.
       ".claude/skills/**",
+      // Lokale Arbeitskopien von Agenten (git worktree), eigene Kopie des Repos.
+      ".claude/worktrees/**",
     ],
   },
   js.configs.recommended,

@@ -533,7 +533,7 @@ export async function loadTournamentEvents(
   let latestUpdate = "";
   const events: TournamentEventView[] = [];
   for (const eventRow of eventRows) {
-    latestUpdate = eventRow.updated_at > latestUpdate ? eventRow.updated_at : latestUpdate;
+    if (eventRow.updated_at > latestUpdate) latestUpdate = eventRow.updated_at;
     // ranking/ranking_2 kommen aus dem zentralen Register (aktuelle Klassierung),
     // nicht mehr aus dem Import-Snapshot in tournament_players. LEFT JOIN, damit
     // eine (noch) fehlende Verknüpfung (registry_id NULL) die Registrierung nicht
