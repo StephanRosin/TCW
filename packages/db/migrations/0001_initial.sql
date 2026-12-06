@@ -309,13 +309,17 @@ CREATE TABLE helferpunkte.einsaetze (
 
 GRANT USAGE ON SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_reader, tcw_writer;
 GRANT SELECT ON ALL TABLES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_reader;
-GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_writer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_writer;
+-- Only the shadow copy replaces whole tables; app logins (B3) inherit tcw_writer and must not.
+GRANT TRUNCATE ON ALL TABLES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_shadow;
 -- Writers keep original ids and reset the identity sequences after a copy.
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte TO tcw_writer;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte
   GRANT SELECT ON TABLES TO tcw_reader;
 ALTER DEFAULT PRIVILEGES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte
-  GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO tcw_writer;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tcw_writer;
+ALTER DEFAULT PRIVILEGES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte
+  GRANT TRUNCATE ON TABLES TO tcw_shadow;
 ALTER DEFAULT PRIVILEGES IN SCHEMA core, spielbetrieb, tournament, waidcup, helferpunkte
   GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO tcw_writer;

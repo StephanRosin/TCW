@@ -7,7 +7,7 @@
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -55,6 +55,8 @@ before(async () => {
   const ic = openDatabase({ filePath: join(tmp, "ic_teams.sqlite") });
   const helfer = openHelferDb(join(tmp, "helfer.sqlite"));
   for (const spec of TABLES) fillSynthetic(spec.source === "ic" ? ic : helfer, spec.table, 2);
+  // AUTOINCREMENT has handed out ids up to 10 before (rows deleted since): PostgreSQL must not reuse them.
+  ic.prepare("UPDATE sqlite_sequence SET seq = 10 WHERE name = 'teams'").run();
   sources = { ic, helfer };
 });
 
@@ -83,11 +85,11 @@ test("shadow role copies everything and the verifier agrees", async () => {
   assert.ok(Object.values(counts).every((n) => n === 2));
   const checks = await verifySqliteVsPg(sources, client);
   assert.deepEqual(checks.filter((c) => !c.ok), []);
-  // A second run replaces instead of duplicating, and new rows continue after the copied ids.
+  // A second run replaces instead of duplicating, and new ids continue after sqlite_sequence.
   await copySqliteToPg(sources, client);
   const { rows } = await client.query<{ id: number }>("INSERT INTO spielbetrieb.teams (gender, category, liga) VALUES ('x', 'x', 'x') RETURNING id");
-  assert.equal(rows[0]?.id, 3);
-  await client.query("DELETE FROM spielbetrieb.teams WHERE id = 3");
+  assert.equal(rows[0]?.id, 11);
+  await client.query("DELETE FROM spielbetrieb.teams WHERE id = 11");
   await client.query("RESET ROLE");
 });
 
@@ -113,6 +115,21 @@ test("a new SQLite column or table fails loudly", async () => {
   sources.helfer.exec("CREATE TABLE unbekannt (id INTEGER)");
   await assert.rejects(verifySqliteVsPg(sources, client), /helfer: tables not mapped to PostgreSQL: unbekannt/);
   sources.helfer.exec("DROP TABLE unbekannt");
+});
+
+test("only the shadow role may truncate", async () => {
+  await client.query("SET ROLE tcw_writer");
+  try {
+    await assert.rejects(client.query("TRUNCATE spielbetrieb.settings"), /permission denied/);
+  } finally {
+    await client.query("RESET ROLE");
+  }
+});
+
+test("a misnamed migration file is an error, not silently skipped", async () => {
+  const dir = mkdtempSync(join(tmp, "migrations-"));
+  writeFileSync(join(dir, "0002-falsch.sql"), "SELECT 1;");
+  await assert.rejects(migrate(client, dir), /NNNN_name\.sql: 0002-falsch\.sql/);
 });
 
 test("tcw_reader can read but not write", async () => {

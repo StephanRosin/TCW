@@ -120,6 +120,14 @@ async function checkSchemas(sources: Sources, client: pg.ClientBase): Promise<Ma
   return columns;
 }
 
+/** Last id handed out by an AUTOINCREMENT table, 0 when SQLite keeps no sequence for it. */
+function autoincrementSeq(db: Database.Database, table: string): number {
+  const hasSequences = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'").get();
+  if (!hasSequences) return 0;
+  const row = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table) as { seq: number } | undefined;
+  return row?.seq ?? 0;
+}
+
 /** Replaces the target tables of the given sources with the SQLite contents, in one transaction. */
 export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): Promise<Record<string, number>> {
   const columns = await checkSchemas(sources, client);
@@ -142,10 +150,12 @@ export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): P
         );
       }
       if (cols.includes("id") && spec.key.length === 1 && spec.key[0] === "id") {
-        // Identity sequences continue after the highest copied id.
+        // Identity continues after the highest id ever handed out: SQLite AUTOINCREMENT never reuses
+        // ids of deleted rows (sqlite_sequence), so neither may PostgreSQL.
+        const last = Math.max(0, autoincrementSeq(sources[spec.source] as Database.Database, spec.table));
         await client.query(
-          `SELECT setval(pg_get_serial_sequence($1, 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM ${quoteTarget(spec.target)}`,
-          [spec.target],
+          `SELECT setval(pg_get_serial_sequence($1, 'id'), GREATEST(COALESCE(MAX(id), 0), $2::integer, 1), GREATEST(COALESCE(MAX(id), 0), $2::integer) > 0) FROM ${quoteTarget(spec.target)}`,
+          [spec.target, last],
         );
       }
       counts[spec.target] = rows.length;
@@ -170,6 +180,8 @@ export interface TableCheck {
 }
 
 function canonical(value: unknown, where: string): unknown {
+  // JSON would turn Infinity and NaN into null and hide a change between them.
+  if (typeof value === "number" && !Number.isFinite(value)) throw new Error(`${where}: non-finite number ${value}`);
   if (value === null || typeof value === "string" || typeof value === "number") return value;
   throw new Error(`${where}: unsupported value type ${typeof value}`);
 }

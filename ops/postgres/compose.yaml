@@ -34,5 +34,7 @@ services:
       # As OS user postgres: pg_hba allows only peer for postgres, as root every check logs a FATAL.
       test: ["CMD", "gosu", "postgres", "pg_isready"]
       interval: 30s
+      start_period: 60s
+      start_interval: 2s
       timeout: 5s
       retries: 5

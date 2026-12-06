@@ -21,7 +21,10 @@ export interface MigrationResult {
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
 export async function migrate(client: pg.ClientBase, dir = MIGRATIONS_DIR): Promise<MigrationResult> {
-  const files = readdirSync(dir).filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name)).sort();
+  const sqlFiles = readdirSync(dir).filter((name) => name.endsWith(".sql"));
+  const misnamed = sqlFiles.filter((name) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(name));
+  if (misnamed.length > 0) throw new Error(`Migration files must be named NNNN_name.sql: ${misnamed.join(", ")}`);
+  const files = sqlFiles.sort((a, b) => a.localeCompare(b));
   const result: MigrationResult = { applied: [], skipped: [] };
 
   await client.query("SELECT pg_advisory_lock($1)", [LOCK_KEY]);

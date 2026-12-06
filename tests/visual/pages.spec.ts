@@ -121,10 +121,14 @@ for (const shot of SHOTS) {
   test(shot.name, async ({ page }, testInfo) => {
     if (shot.afterHelferSync) await waitForHelferSync(page);
     await prepare(page, shot, testInfo.project.name);
-    // A 429, a HAR miss or a 5xx must fail the shot, not end up in the baseline.
+    // A 429, a 5xx or a HAR miss must fail the shot, not end up in the baseline.
     const failed: string[] = [];
     page.on("response", (response) => {
       if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
+    });
+    // A HAR miss aborts the request (notFound: "abort") instead of answering with an error status.
+    page.on("requestfailed", (request) => {
+      if (LIVE_API.test(request.url())) failed.push(`abgebrochen ${request.url()}`);
     });
     await page.goto(shot.url);
     await page.waitForLoadState("networkidle");

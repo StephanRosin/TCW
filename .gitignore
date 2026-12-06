@@ -28,3 +28,6 @@ playwright-report/
 ops/postgres/data/
 ops/postgres/tls/
 ops/postgres/secrets/
+
+# Worktrees von Claude-Agenten
+.claude/worktrees/
