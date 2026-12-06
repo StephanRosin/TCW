@@ -201,7 +201,9 @@ const TOURNAMENT_LOCK = 72_390_003;
 /**
  * Serialises writers of one tournament (refresh button, hourly job, cron script). SQLite already
  * does that with its single writer; under READ COMMITTED both would see a new row as missing and
- * the second insert fails on the primary key. Lock order: tournament, then registry (upsertPlayer).
+ * the second insert fails on the primary key. Also taken by the CM dates (applyReservations) and the
+ * order-of-play extras (upsertEventExtras), which read-modify-write bracket_json. Lock order:
+ * tournament, then registry (upsertPlayer).
  */
 export async function lockTournament(trx: TcwDb, tournamentId: number): Promise<void> {
   if (isPostgres(trx)) await sql`SELECT pg_advisory_xact_lock(${TOURNAMENT_LOCK}, ${tournamentId})`.execute(trx);
@@ -317,7 +319,8 @@ export async function upsertScheduledMatches(
 /**
  * Aktualisiert gezielt die Zusatzdaten (Tableau/Round-robin-Pools) eines Events,
  * ohne den übrigen Import anzufassen. Für den Order-of-Play-Refresh, der damit
- * auch das Tableau aktuell hält.
+ * auch das Tableau aktuell hält. Unter der Turniersperre: sonst überschreibt die CM-Termin-Übernahme
+ * (liest bracket_json, schreibt es zurück) ein gerade geschriebenes Tableau mit dem alten.
  */
 export async function upsertEventExtras(
   database: TcwDb,
@@ -326,21 +329,24 @@ export async function upsertEventExtras(
   pools: PoolStanding[],
   bracket: TournamentBracket | null,
 ): Promise<void> {
-  await database
-    .insertInto("tournament_event_extras")
-    .values({
-      tournament_id: tournamentId,
-      event_id: eventId,
-      pools_json: JSON.stringify(pools),
-      bracket_json: bracket ? JSON.stringify(bracket) : null,
-    })
-    .onConflict((oc) =>
-      oc.columns(["tournament_id", "event_id"]).doUpdateSet((eb) => ({
-        pools_json: eb.ref("excluded.pools_json"),
-        bracket_json: eb.ref("excluded.bracket_json"),
-      })),
-    )
-    .execute();
+  await database.transaction().execute(async (trx) => {
+    await lockTournament(trx, tournamentId);
+    await trx
+      .insertInto("tournament_event_extras")
+      .values({
+        tournament_id: tournamentId,
+        event_id: eventId,
+        pools_json: JSON.stringify(pools),
+        bracket_json: bracket ? JSON.stringify(bracket) : null,
+      })
+      .onConflict((oc) =>
+        oc.columns(["tournament_id", "event_id"]).doUpdateSet((eb) => ({
+          pools_json: eb.ref("excluded.pools_json"),
+          bracket_json: eb.ref("excluded.bracket_json"),
+        })),
+      )
+      .execute();
+  });
 }
 
 /** Ersetzt alle importierten Daten eines Turniers atomar (alte bleiben bei Fehler erhalten). */
@@ -452,7 +458,7 @@ export async function replaceTournamentData(
           pools_json: JSON.stringify(event.pools),
           bracket_json: event.bracket ? JSON.stringify(event.bracket) : null,
         })
-        // The order-of-play refresh writes extras outside the tournament lock (upsertEventExtras).
+        // Safety net only: every extras writer takes the tournament lock, and the rows were deleted above.
         .onConflict((oc) =>
           oc.columns(["tournament_id", "event_id"]).doUpdateSet((eb) => ({
             pools_json: eb.ref("excluded.pools_json"),

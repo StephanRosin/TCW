@@ -167,7 +167,7 @@ test("applyReservations: wartet auf die Turniersperre des Imports (PostgreSQL)",
       locked();
       await held;
     });
-    await isLocked;
+    await Promise.race([isLocked, importer]); // a failing lockTournament rejects instead of hanging
     let done = false;
     const apply = applyReservations(database, [mapCourtRequestToReservation(row({}))!]).then((result) => {
       done = true;
