@@ -1,0 +1,40 @@
+# PostgreSQL of the TCW platform on the TrueNAS (Phase B1).
+# Lives in /mnt/Appspool/apps/tcw-postgres (synced by ops/postgres/deploy.sh); data, TLS key and
+# the env file with the role passwords stay on the box and never in the repo.
+name: tcw-postgres
+services:
+  tcw-postgres:
+    # postgres:18.7-bookworm, pinned to the multi-arch digest.
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    container_name: tcw-postgres
+    restart: unless-stopped
+    # POSTGRES_PASSWORD, TCW_MIGRATOR_PASSWORD, TCW_SHADOW_PASSWORD
+    env_file: ./secrets/postgres.env
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/postgresql/tls/server.crt
+      - -c
+      - ssl_key_file=/etc/postgresql/tls/server.key
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    ports:
+      - "3111:5432"
+    volumes:
+      # From PostgreSQL 18 on the image keeps PGDATA in /var/lib/postgresql/18/docker:
+      # mount the parent, not the old .../data, or the data ends up in the container layer.
+      - ./data:/var/lib/postgresql
+      - ./tls:/etc/postgresql/tls:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
+      - ./init/10-tcw.sh:/docker-entrypoint-initdb.d/10-tcw.sh:ro
+    healthcheck:
+      # As OS user postgres: pg_hba allows only peer for postgres, as root every check logs a FATAL.
+      test: ["CMD", "gosu", "postgres", "pg_isready"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+      timeout: 5s
+      retries: 5

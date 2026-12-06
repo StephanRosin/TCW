@@ -121,6 +121,15 @@ for (const shot of SHOTS) {
   test(shot.name, async ({ page }, testInfo) => {
     if (shot.afterHelferSync) await waitForHelferSync(page);
     await prepare(page, shot, testInfo.project.name);
+    // A 429, a 5xx or a HAR miss must fail the shot, not end up in the baseline.
+    const failed: string[] = [];
+    page.on("response", (response) => {
+      if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
+    });
+    // A HAR miss aborts the request (notFound: "abort") instead of answering with an error status.
+    page.on("requestfailed", (request) => {
+      if (LIVE_API.test(request.url())) failed.push(`abgebrochen ${request.url()}`);
+    });
     await page.goto(shot.url);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
@@ -138,6 +147,7 @@ for (const shot of SHOTS) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     if (!shot.viewportOnly) await fitViewportToPage(page);
     await page.evaluate(() => document.fonts.ready);
+    expect(failed, "Anfragen mit Fehlerstatus").toEqual([]);
     await expect(page).toHaveScreenshot(`${shot.name}.png`, {
       mask: [page.locator("iframe"), page.locator("canvas")],
     });

@@ -23,3 +23,11 @@ tests/visual/.run/
 tests/visual/__baseline__/
 test-results/
 playwright-report/
+
+# PostgreSQL-Betrieb: Daten, Schlüssel und Passwörter nur auf dem Server
+ops/postgres/data/
+ops/postgres/tls/
+ops/postgres/secrets/
+
+# Worktrees von Claude-Agenten
+.claude/worktrees/

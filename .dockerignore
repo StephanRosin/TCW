@@ -8,6 +8,9 @@ docs
 **/*.sqlite*
 **/*.xlsx
 .env*
+ops/postgres/secrets
+ops/postgres/tls
+ops/postgres/data
 # Muster gelten ab der Wurzel; Tests und Werkzeugordner braucht das Image nicht.
 tests
 test-results
