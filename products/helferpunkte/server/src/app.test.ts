@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { HelferAuswertung, HelferDaten } from "@tcw/shared";
 import { ordneZu, pruefeTeams, uebernimmTeams, type ExternesTeam } from "./abgleich.js";
 import { buildAdminApp, buildPublicApp } from "./app.js";
-import { ladeDaten, speichereKonfiguration, speicherePerson } from "./db.js";
+import { ladeDaten, openHelferSqlite, speichereKonfiguration, speicherePerson } from "./db.js";
 import { openHelferTestDb } from "./test-db.js";
 
 const KONFIG = {
@@ -175,4 +175,12 @@ test("Importe schreiben Konfiguration und Personen in einer gemeinsamen Transakt
   } finally {
     await close();
   }
+});
+
+test("openHelferSqlite verweigert eine auf PostgreSQL umgezogene Datei", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "helfer-moved-")), "helfer.sqlite");
+  const frozen = new Database(file);
+  frozen.exec("CREATE TABLE moved_to_postgres (x INTEGER)");
+  frozen.close();
+  assert.throws(() => openHelferSqlite(file), /umgezogen/);
 });

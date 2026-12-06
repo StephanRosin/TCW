@@ -12,7 +12,7 @@ services:
     # the postmaster as PID 1, its exit counted as a crashed child and restarted the whole server.
     init: true
     restart: unless-stopped
-    # POSTGRES_PASSWORD, TCW_MIGRATOR_PASSWORD, TCW_SHADOW_PASSWORD
+    # POSTGRES_PASSWORD, TCW_MIGRATOR_PASSWORD
     env_file: ./secrets/postgres.env
     command:
       - postgres

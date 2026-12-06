@@ -74,11 +74,9 @@ which row wins when keys collide (`resolveOpponentUrls`, backfill scans).
 ## Verification
 
 - `npm test` (SQLite) and `npm run test:pg` with `TCW_TEST_PG_URL` (PostgreSQL) run the same tests.
-- `npm run test:parity` with `TCW_TEST_PG_URL` and `PARITY_SQLITE=<copy of ic_teams.sqlite>`
-  copies the file into PostgreSQL and builds the public, admin and Waidcup apps on both backends.
-  On PostgreSQL each app uses its own login role. It compares every `GET /api` route, runs 13 admin
-  and Waidcup writes on both backends, then compares the routes and all tables again. A new route
-  without a test case fails the run. Real data stays local, because the repository is public.
+- Until the cut-over, a parity harness (`tests/parity`, removed after B4 together with the SQLite ->
+  PostgreSQL copy it relied on) compared every `GET /api` route and 13 admin and Waidcup writes on
+  both backends against a local copy of the live file.
 - The visual baseline (`tests/visual`) runs once with the servers on SQLite and once with
   `DATABASE_URL` set. Since B4 the writing servers need `INSERT INTO core.cutover VALUES ('ic'),
   ('helfer')` in that throwaway database first (`assertSwitchedToPostgres`).
@@ -86,4 +84,4 @@ which row wins when keys collide (`resolveOpponentUrls`, backfill scans).
 ## Switching an app (B4)
 
 Each app picks PostgreSQL when `DATABASE_URL` is set. Without it, the app uses the SQLite file. The
-switch itself, its guards and the rollback are in `docs/platform/b4-cutover.md`.
+switch itself is recorded in `docs/platform/b4-cutover.md`.

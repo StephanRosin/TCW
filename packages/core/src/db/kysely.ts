@@ -100,14 +100,14 @@ export async function databaseHealth<S>(db: Kysely<S>): Promise<{ database: "pos
 }
 
 /**
- * A writing app on PostgreSQL only after its source is switched (core.cutover, migration 0002).
- * Before that the nightly shadow copy replaces the PostgreSQL tables and would silently drop every
- * write, so a DATABASE_URL set too early is an error. No-op on SQLite.
+ * A writing app on PostgreSQL only where its source is marked as switched (core.cutover, migration
+ * 0002, set by the B4 cut-over). Guards against pointing a writer at a freshly migrated, empty
+ * database instead of the live one. No-op on SQLite.
  */
 export async function assertSwitchedToPostgres<S>(db: Kysely<S>, source: "ic" | "helfer"): Promise<void> {
   if (!isPostgres(db)) return;
   const { rows } = await sql<{ n: number }>`select count(*) as n from core.cutover where source = ${source}`.execute(db);
   if (Number(rows[0]?.n) === 0) {
-    throw new Error(`DATABASE_URL ist gesetzt, aber „${source}“ ist noch nicht auf PostgreSQL umgestellt (scripts/pg-cutover.ts switch): die nächtliche Schattenkopie würde jeden Schreibvorgang löschen.`);
+    throw new Error(`DATABASE_URL ist gesetzt, aber „${source}“ ist in dieser Datenbank nicht als umgestellt markiert (core.cutover): falsche Datenbank?`);
   }
 }
