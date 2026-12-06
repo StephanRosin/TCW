@@ -100,6 +100,10 @@ export async function updateTeam(database: TcwDb, id: number, input: Partial<Tea
 /** Deletes the team with its assignments (all seasons); people who lose their Hauptteam get another. */
 export async function deleteTeam(database: TcwDb, id: number): Promise<void> {
   await database.transaction().execute(async (trx) => {
+    // Same lock as the player writes: no concurrent add may see this team's assignments as Hauptteam.
+    await trx.selectFrom("person").select("id")
+      .where("id", "in", (eb) => eb.selectFrom("team_assignment").select("person_id").where("team_id", "=", id))
+      .orderBy("id").forUpdate().execute();
     await trx.deleteFrom("team").where("id", "=", id).execute();
     await repairPrimaries(trx);
   });

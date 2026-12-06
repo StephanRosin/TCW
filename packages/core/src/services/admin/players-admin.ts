@@ -148,23 +148,30 @@ async function syncRosterIdentity(
  */
 async function holderOfRegistryTarget(db: TcwDb, url: string | null, name: string): Promise<number | undefined> {
   const mytennisId = parseMyTennisId(url);
-  let target = db.selectFrom("player_registry").select("id");
-  target = mytennisId
-    ? target.where("mytennis_id", "=", mytennisId)
-    : target.where("mytennis_id", "is", null).where("name_key", "=", playerNameKey(name)).orderBy("id").limit(1);
-  const row = await db.selectFrom("person").select("id").where("registry_id", "in", target).executeTakeFirst();
+  const byId = mytennisId
+    ? await db.selectFrom("player_registry").select("id").where("mytennis_id", "=", mytennisId).executeTakeFirst()
+    : undefined;
+  // An ID the registry does not know yet lands on the name-only entry, as in upsertPlayer.
+  const target = byId ?? await db.selectFrom("player_registry").select("id")
+    .where("mytennis_id", "is", null).where("name_key", "=", playerNameKey(name)).orderBy("id").limit(1).executeTakeFirst();
+  if (!target) return undefined;
+  const row = await db.selectFrom("person").select("id").where("registry_id", "=", target.id).executeTakeFirst();
   return row?.id;
 }
 
-/** Without a mytennis-ID: the one person whose registry entry has this name, whatever its ID. */
+/**
+ * Without a mytennis-ID: the one person with this name, by its own name or by its registry entry
+ * (an import can rewrite the registry name, e.g. with a middle name).
+ */
 async function personByName(db: TcwDb, name: string): Promise<number | undefined> {
+  const key = playerNameKey(name);
   const rows = await db.selectFrom("person as p")
-    .innerJoin("player_registry as r", "r.id", "p.registry_id")
-    .select("p.id")
-    .where("r.name_key", "=", playerNameKey(name))
+    .leftJoin("player_registry as r", "r.id", "p.registry_id")
+    .select(["p.id", "p.name", "r.name_key"])
     .execute();
-  if (rows.length > 1) throw new ConflictError(`Es gibt mehrere Personen namens ${name}: bitte die mytennis-ID angeben.`);
-  return rows[0]?.id;
+  const ids = new Set(rows.filter((r) => r.name_key === key || playerNameKey(r.name) === key).map((r) => r.id));
+  if (ids.size > 1) throw new ConflictError(`Es gibt mehrere Personen namens ${name}: bitte die mytennis-ID angeben.`);
+  return [...ids][0];
 }
 
 /** Serialises all assignment writes of one person (Hauptteam invariants). */
@@ -201,11 +208,8 @@ export async function createPlayer(
     : 0;
   const { personId, isNew } = await database.transaction().execute(async (trx) => {
     const season = await currentSeason(trx);
-    const known = byName !== undefined
-      ? { id: byName }
-      : regId > 0
-        ? await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst()
-        : undefined;
+    let known = byName === undefined ? undefined : { id: byName };
+    if (!known && regId > 0) known = await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst();
     const person = known ?? await runDatabaseWrite(() =>
       trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),
     );

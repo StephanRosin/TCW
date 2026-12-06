@@ -111,6 +111,21 @@ export function ordneZu(personen: BekanntePerson[], spieler: ExternerSpieler[]):
   return treffer;
 }
 
+/**
+ * A person in several teams appears once per team with the same id: one entry per id, the
+ * Hauptteam, else (no Hauptteam marked) the first team listed.
+ */
+function einEintragJeSpieler(teams: ExternesTeam[], teamIdJeExtern: Map<number, number>): Array<ExternerSpieler & { teamId: number }> {
+  const jeId = new Map<number, ExternerSpieler & { teamId: number }>();
+  for (const team of teams) {
+    for (const s of team.players) {
+      const bisher = jeId.get(s.id);
+      if (!bisher || (bisher.secondary && !s.secondary)) jeId.set(s.id, { ...s, teamId: teamIdJeExtern.get(team.id)! });
+    }
+  }
+  return [...jeId.values()];
+}
+
 /** Schreibt Teams und Zuordnung in einer Transaktion; gibt den gespeicherten Bericht zurück. */
 export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<AbgleichBericht> {
   return db.transaction().execute(async (trx) => {
@@ -145,16 +160,7 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<Abg
       .select(["id", sql<string>`vorname || ' ' || nachname`.as("name"), "spieler_id as spielerId", "team_id as teamId", "nachname", "vorname"])
       .orderBy("id")
       .execute();
-    // A person in several teams appears once per team with the same id: one entry per id, the
-    // Hauptteam, else (no Hauptteam marked) the first team listed.
-    const jeId = new Map<number, ExternerSpieler & { teamId: number }>();
-    for (const team of teams) {
-      for (const s of team.players) {
-        const bisher = jeId.get(s.id);
-        if (!bisher || (bisher.secondary && !s.secondary)) jeId.set(s.id, { ...s, teamId: teamIdJeExtern.get(team.id)! });
-      }
-    }
-    const alleSpieler = [...jeId.values()];
+    const alleSpieler = einEintragJeSpieler(teams, teamIdJeExtern);
     bericht.spieler = alleSpieler.length;
     const treffer = ordneZu(personen, alleSpieler);
 

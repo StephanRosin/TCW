@@ -144,6 +144,12 @@ test("Ohne mytennis-ID: bekannte Person wird per Name wiederverwendet, Namensgle
     assert.equal(new Set(rows.map((r) => r.personId)).size, 1);
     assert.equal((await db.selectFrom("player_registry").select("id").execute()).length, 1, "kein zweiter Registereintrag");
 
+    // An import rewrote the registry name (middle name): the person's own name still finds it.
+    await db.updateTable("player_registry").set({ name_key: "beat hans weg" }).execute();
+    const { id: c } = await db.insertInto("team").values({ ...team, liga: "2. Liga" }).returning("id").executeTakeFirstOrThrow();
+    await createPlayer(db, { name: "Beat Weg", klassierung: "", mytennisId: "", team_id: c, captain_status: 0 }, 1000);
+    assert.equal(new Set((await listPlayers(db)).map((r) => r.personId)).size, 1);
+
     // A second, different Beat Weg (own ID) exists: by name alone it is ambiguous.
     await createPlayer(db, { name: "Beat Weg", klassierung: "R9", mytennisId: "888", team_id: b, captain_status: 0 }, 1000);
     await assert.rejects(
