@@ -167,3 +167,10 @@ test("importMatches: Playoff-Abruf scheitert → Import scheitert laut, Playoff-
   await assert.rejects(matches.importMatches(PREVIOUS_YEAR));
   assert.equal((await getMatches(database)).matches.find((match) => match.playoff)?.playoffTitle, "Aufstiegsrunde");
 });
+
+test("importMatches: zwei gleichzeitige Importe (Knopf + Stundenjob) speichern das Jahr nur einmal", async () => {
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  const { database, importer: matches } = await importer();
+  await Promise.all([matches.importMatches(PREVIOUS_YEAR), matches.importMatches(PREVIOUS_YEAR), matches.importMatches(PREVIOUS_YEAR)]);
+  assert.deepEqual(await matchYears(database), [{ year: PREVIOUS_YEAR, n: 2 }]);
+});
