@@ -6,7 +6,7 @@
  * UI nicht leer bleibt.
  */
 import { parseSwisstennisXml } from "./xml.js";
-import { requestSwisstennis, readResponseText } from "./http.js";
+import { requestSwisstennis, readResponseText, SwisstennisHttpError } from "./http.js";
 
 const USER_AGENT = "TCW-Interclub/1.0";
 
@@ -31,7 +31,7 @@ export class SwisstennisClient {
   async fetchData(url: string): Promise<unknown> {
     const cached = this.cache.get(url);
     const now = Date.now();
-    if (cached && now - cached.fetchedAt < this.ttlMs) {
+    if (cached && this.isFresh(url, now)) {
       return cached.payload;
     }
     try {
@@ -44,6 +44,37 @@ export class SwisstennisClient {
       }
       throw error;
     }
+  }
+
+  /**
+   * Wie `fetchData`, aber für die Kandidaten-URLs einer Saison (siehe
+   * `urls.ts`): Der nächste Kandidat wird nur versucht, wenn der vorige nicht
+   * existiert (HTTP 404). Andere Fehler brechen ab, damit nie die Daten einer
+   * anderen Saison erscheinen. Ein frischer Cache-Treffer auf irgendeinem
+   * Kandidaten gewinnt, sonst kostete jeder Aufruf in der Saison einen 404.
+   */
+  async fetchSeasonData(urls: readonly string[]): Promise<unknown> {
+    const now = Date.now();
+    const fresh = urls.find((url) => this.isFresh(url, now));
+    if (fresh !== undefined) {
+      return this.fetchData(fresh);
+    }
+    for (const [index, url] of urls.entries()) {
+      try {
+        return await this.fetchData(url);
+      } catch (error) {
+        const isNotFound = error instanceof SwisstennisHttpError && error.status === 404;
+        if (!isNotFound || index === urls.length - 1) {
+          throw error;
+        }
+      }
+    }
+    throw new Error("fetchSeasonData ohne URL aufgerufen.");
+  }
+
+  private isFresh(url: string, now: number): boolean {
+    const cached = this.cache.get(url);
+    return cached !== undefined && now - cached.fetchedAt < this.ttlMs;
   }
 
   private async requestData(url: string): Promise<unknown> {
