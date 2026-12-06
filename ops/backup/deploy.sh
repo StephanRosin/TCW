@@ -18,5 +18,5 @@ rsync -a --delete "${REPO_ROOT}/ops/backup/systemd/" "${HOST}:${TARGET_DIR}/syst
 ssh "${HOST}" "cd ${TARGET_DIR} && sudo -n docker compose up -d --build \
   && sudo -n install -m 644 systemd/tcw-backup-* /etc/systemd/system/ \
   && sudo -n systemctl daemon-reload \
-  && sudo -n systemctl enable --now tcw-backup-full.timer tcw-backup-diff.timer tcw-backup-drill.timer"
+  && sudo -n systemctl enable --now tcw-backup-full.timer tcw-backup-diff.timer tcw-backup-drill.timer tcw-backup-pi.timer"
 ssh "${HOST}" "sudo -n docker inspect --format '{{.State.Status}}' tcw-pgbackrest-repo"

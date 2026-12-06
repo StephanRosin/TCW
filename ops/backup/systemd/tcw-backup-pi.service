@@ -1,0 +1,8 @@
+[Unit]
+Description=TCW PostgreSQL: copy encrypted dumps to the Raspberry Pi
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/stephan/tcw-backup/run.sh pi
