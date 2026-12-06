@@ -163,7 +163,7 @@ async function writeMatches(
   await database.transaction().execute(async (trx) => {
     // Button and hourly job may overlap. SQLite serialises the two writers by itself; under READ
     // COMMITTED both deletes would see the old rows and both inserts would stay: the year twice.
-    if (isPostgres(trx)) await sql`SELECT pg_advisory_xact_lock(${MATCHES_LOCK})`.execute(trx);
+    if (isPostgres(database)) await sql`SELECT pg_advisory_xact_lock(${MATCHES_LOCK})`.execute(trx);
     await trx.deleteFrom("matches").where("year", "=", year).execute();
     await trx
       .insertInto("matches")
