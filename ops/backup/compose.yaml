@@ -1,0 +1,22 @@
+# pgBackRest repository of the TCW PostgreSQL on the backup box (t640), Phase B2.
+# Lives in ~/tcw-backup (synced by ops/backup/deploy.sh). repo/ holds the encrypted backups and WAL,
+# tls/ and secrets/ stay on the box. Backups are started by the systemd timers in ops/backup/.
+name: tcw-backup
+services:
+  tcw-pgbackrest-repo:
+    # deploy.sh copies ops/postgres/Dockerfile to image/: the same image as on the TrueNAS.
+    build: ./image
+    image: tcw-postgres-local
+    container_name: tcw-pgbackrest-repo
+    restart: unless-stopped
+    user: "999:999"
+    command: ["pgbackrest", "server"]
+    env_file: ./secrets/backup.env   # PGBACKREST_REPO1_CIPHER_PASS
+    ports:
+      - "3113:8432"
+    volumes:
+      - ./repo:/var/lib/pgbackrest
+      - ./pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ./tls:/etc/pgbackrest/tls:ro
+    extra_hosts:
+      - "tcw-pg:192.168.178.94"

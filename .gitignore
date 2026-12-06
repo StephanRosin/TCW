@@ -31,3 +31,10 @@ ops/postgres/secrets/
 
 # Worktrees von Claude-Agenten
 .claude/worktrees/
+
+# B2: pgBackRest certificates and repository state stay on the boxes
+ops/postgres/pgbackrest/tls/
+ops/backup/repo/
+ops/backup/tls/
+ops/backup/secrets/
+ops/backup/image/

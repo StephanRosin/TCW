@@ -1,0 +1,3 @@
+# Build context is the whole box directory (data/, secrets/, tls/ on the TrueNAS): send only the Dockerfile.
+*
+!Dockerfile

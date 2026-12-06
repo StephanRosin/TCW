@@ -1,0 +1,9 @@
+[Unit]
+Description=TCW PostgreSQL: weekly full backup
+
+[Timer]
+OnCalendar=Sun 01:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

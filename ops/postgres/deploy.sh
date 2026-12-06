@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Syncs the PostgreSQL container config to the TrueNAS and (re)starts it.
-# One-time bootstrap (dataset, TLS key, env file with the passwords): see the vault page
-# TCW/Plattform/PostgreSQL. data/, tls/ and secrets/ on the box are never touched by this script.
+# One-time bootstrap (dataset, TLS key, env file with the passwords, pgbackrest/tls): see the vault
+# page TCW/Plattform/PostgreSQL. data/, tls/, secrets/ and pgbackrest/tls/ are never touched here.
 set -euo pipefail
 
 SYNC_HOST="truenas_admin@192.168.178.94"
@@ -15,8 +15,12 @@ rsync -a --inplace --stats \
   "${REPO_ROOT}/ops/postgres/compose.yaml" "${REPO_ROOT}/ops/postgres/pg_hba.conf" \
   "${REPO_ROOT}/packages/db/sql/roles.sql" "${SYNC_HOST}:${TARGET_DIR}/" | grep -E "transferred"
 rsync -a "${REPO_ROOT}/ops/postgres/init/" "${SYNC_HOST}:${TARGET_DIR}/init/"
+# Image (pgBackRest + age), dump job and pgBackRest config; pgbackrest/tls/ stays on the box.
+rsync -a "${REPO_ROOT}/ops/postgres/Dockerfile" "${REPO_ROOT}/ops/postgres/.dockerignore" "${REPO_ROOT}/ops/postgres/dump.sh" "${SYNC_HOST}:${TARGET_DIR}/"
+rsync -a "${REPO_ROOT}/ops/postgres/pgbackrest/pgbackrest.conf" "${REPO_ROOT}/ops/postgres/pgbackrest/backup-age.pub" \
+  "${SYNC_HOST}:${TARGET_DIR}/pgbackrest/"
 
-ssh "${DEPLOY_HOST}" "cd ${TARGET_DIR} && sudo -n docker compose up -d"
+ssh "${DEPLOY_HOST}" "cd ${TARGET_DIR} && sudo -n docker compose up -d --build"
 
 state=""
 for _ in $(seq 1 45); do

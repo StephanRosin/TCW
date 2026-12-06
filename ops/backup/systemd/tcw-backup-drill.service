@@ -1,0 +1,8 @@
+[Unit]
+Description=TCW PostgreSQL: pgBackRest drill
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/stephan/tcw-backup/run.sh drill
