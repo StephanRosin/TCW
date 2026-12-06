@@ -115,3 +115,14 @@ test("clubResultPage: Link folgt der Saison-Adresse – Vorjahr, nach und vor de
   mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 503 } });
   assert.equal(await service().clubResultPage(CURRENT_YEAR), page("ic"));
 });
+
+test("clubResultPage: bekannter Link kommt sofort, auch wenn SwissTennis danach hängt", async () => {
+  const results = service(0); // TTL 0: jeder Aufruf gilt als abgelaufen und frischt im Hintergrund auf
+  mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 200, body: ENTRY_PAGE_EMPTY } });
+  const first = await results.clubResultPage(CURRENT_YEAR);
+
+  globalThis.fetch = (() => new Promise<Response>(() => undefined)) as typeof fetch; // hängt für immer
+  const started = Date.now();
+  assert.equal(await results.clubResultPage(CURRENT_YEAR), first);
+  assert.ok(Date.now() - started < 100);
+});

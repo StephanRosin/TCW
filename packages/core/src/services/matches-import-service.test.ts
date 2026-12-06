@@ -128,3 +128,30 @@ test("importMatches: Störung am Jahrespfad (503) in der Saison scheitert laut s
   assert.notEqual(state.last_error, "");
   assert.deepEqual(matchYears(database), [{ year: CURRENT_YEAR, n: 2 }]);
 });
+
+test("importMatches: eine einzelne zufällig gleiche Id blockiert die neue Saison nicht", async () => {
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  const { importer: matches } = importer();
+  await matches.importMatches(PREVIOUS_YEAR);
+
+  // Neue Saison: Gruppe neu (101, 102, 103), nur die Playoff-Id 200 kommt zufällig wieder vor.
+  const nextSeason = CLUB_RESULT.replace('id="100"', 'id="101"').replace(
+    "</Encounts>",
+    '<Encount id="102" nbRound="2" validated="0"><HomeTeam>Heim</HomeTeam><VisitTeam>Gast</VisitTeam></Encount><Encount id="103" nbRound="3" validated="0"><HomeTeam>Heim</HomeTeam><VisitTeam>Gast</VisitTeam></Encount></Encounts>',
+  );
+  mockSwisstennis({ ic: { ClubResult: nextSeason, DrawResults: DRAW_META } });
+  assert.equal(await matches.importMatches(CURRENT_YEAR), 4);
+});
+
+test("importMatches: Playoff-Abruf scheitert → Import scheitert laut, Playoff-Daten bleiben", async () => {
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  const { database, importer: matches } = importer();
+  await matches.importMatches(PREVIOUS_YEAR);
+
+  globalThis.fetch = (async (input: string | URL | Request) =>
+    String(input).includes("DrawResults")
+      ? new Response("Service Unavailable", { status: 503 })
+      : new Response(CLUB_RESULT, { status: 200, headers: { "content-type": "text/xml" } })) as typeof fetch;
+  await assert.rejects(matches.importMatches(PREVIOUS_YEAR));
+  assert.equal(getMatches(database).matches.find((match) => match.playoff)?.playoffTitle, "Aufstiegsrunde");
+});

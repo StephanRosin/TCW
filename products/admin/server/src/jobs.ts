@@ -101,7 +101,10 @@ export function startBackgroundJobs(
         logger.info(`Spieltermine importiert: ${count} Einträge.`);
       } catch (error) {
         // In der Saison (Mai/Juni) ist ein leerer ClubResult auffällig: Warnung, aber kein Datenverlust.
-        if (error instanceof MatchesNotPublishedError) logger.warn(error.message);
+        if (error instanceof MatchesNotPublishedError) {
+          if (isInterclubSeason()) logger.warn(error.message);
+          else logger.info(error.message); // März/April: der Normalfall vor der Veröffentlichung
+        }
         else logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },

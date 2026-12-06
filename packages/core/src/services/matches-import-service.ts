@@ -95,18 +95,15 @@ async function loadPlayoffMeta(
   if (encountId <= 0) {
     return { type: "", title: "", ligueId: 0 };
   }
-  try {
-    const payload = (await client.fetchData(drawMetaByEncountUrl(clubResultUrl, encountId))) as {
-      I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
-    };
-    const draw = payload.I2cm?.DrawResults;
-    const promotion = toNumber(draw?.Promotion, -1);
-    const nonPromotion = promotion === 0 ? "relegation" : "";
-    const type = promotion === 1 ? "promotion" : nonPromotion;
-    return { type, title: cleanText(draw?.Title ?? ""), ligueId: toNumber(draw?.LigueId) };
-  } catch {
-    return { type: "", title: "", ligueId: 0 };
-  }
+  // No catch: a failed lookup fails the import (data stays) instead of blanking the playoff fields.
+  const payload = (await client.fetchData(drawMetaByEncountUrl(clubResultUrl, encountId))) as {
+    I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
+  };
+  const draw = payload.I2cm?.DrawResults;
+  const promotion = toNumber(draw?.Promotion, -1);
+  const nonPromotion = promotion === 0 ? "relegation" : "";
+  const type = promotion === 1 ? "promotion" : nonPromotion;
+  return { type, title: cleanText(draw?.Title ?? ""), ligueId: toNumber(draw?.LigueId) };
 }
 
 async function toImportedMatch(
@@ -188,9 +185,13 @@ function yearAlreadyHolding(database: TcwDatabase, year: string, encountIds: num
   const ids = encountIds.filter((id) => id > 0);
   if (ids.length === 0) return undefined;
   const row = database
-    .prepare(`SELECT year FROM matches WHERE year <> ? AND encount_id IN (${ids.map(() => "?").join(", ")}) ORDER BY year DESC LIMIT 1`)
-    .get(year, ...ids) as { year: string } | undefined;
-  return row?.year;
+    .prepare(
+      `SELECT year, count(*) AS n FROM matches WHERE year <> ? AND encount_id IN (${ids.map(() => "?").join(", ")})
+       GROUP BY year ORDER BY n DESC, year DESC LIMIT 1`,
+    )
+    .get(year, ...ids) as { year: string; n: number } | undefined;
+  // A single coincidental id must not block a season: only a substantial overlap means "old season".
+  return row !== undefined && row.n * 2 >= ids.length ? row.year : undefined;
 }
 
 function recordImportError(database: TcwDatabase, message: string): void {

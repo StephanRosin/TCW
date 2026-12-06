@@ -68,6 +68,7 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
     case "results":
       return (
         <ResultsView
+          key="ic"
           api={publicApi.ic}
           pendingEncounter={state.pendingEncounter}
           onConsumePending={state.consumePending}
@@ -77,6 +78,7 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
     case "team-challenge":
       return (
         <ResultsView
+          key="tc"
           api={publicApi.tc}
           pendingEncounter={null}
           onConsumePending={noop}

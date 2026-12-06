@@ -305,7 +305,7 @@ export function ResultsView({
   // Vor dem Saisonstart (IC bis etwa April, Team Challenge über den Jahreswechsel) hat das neue Jahr
   // noch keine Teams: dann das Vorjahr zeigen, solange niemand selbst ein Jahr gewählt hat.
   useEffect(() => {
-    const empty = teamsState.status === "error" || (teamsState.status === "ready" && teamsState.data.items.length === 0);
+    const empty = teamsState.status === "ready" && teamsState.data.items.length === 0;
     if (!yearPicked && empty && year === YEARS[0] && YEARS[1] !== undefined) setYear(YEARS[1]);
   }, [teamsState, year, yearPicked]);
 
