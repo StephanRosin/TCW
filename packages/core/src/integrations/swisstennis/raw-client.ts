@@ -65,6 +65,10 @@ export class SwisstennisClient {
       } catch (error) {
         const isNotFound = error instanceof SwisstennisHttpError && error.status === 404;
         if (!isNotFound || index === urls.length - 1) {
+          // Outage (5xx, timeout): stale data of any candidate beats an error. In season the cache
+          // sits on a later candidate, which fetchData(url) for the first one never consults.
+          const stale = urls.find((candidate) => this.cache.has(candidate));
+          if (stale !== undefined) return this.cache.get(stale)?.payload;
           throw error;
         }
       }

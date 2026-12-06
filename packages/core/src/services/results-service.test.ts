@@ -86,3 +86,12 @@ test("listTeams: Serverfehler im Jahrespfad bricht ab statt eine andere Saison z
   await assert.rejects(service().listTeams(CURRENT_YEAR), /HTTP 500/);
   assert.equal(calls.length, 1);
 });
+
+test("listTeams: Ausfall in der Saison liefert die zuletzt geladenen Daten statt eines Fehlers", async () => {
+  mockSwisstennis({ ic: { status: 200, body: ENTRY_PAGE_WITH_TEAM } });
+  const stale = service(0); // TTL 0: jeder Aufruf fragt neu, der Cache dient nur noch als Rückfall
+  await stale.listTeams(CURRENT_YEAR);
+  mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 503 }, ic: { status: 503 } });
+  const { items } = await stale.listTeams(CURRENT_YEAR);
+  assert.deepEqual(items.map((team) => team.teamId), [4711]);
+});
