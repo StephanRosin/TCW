@@ -10,6 +10,17 @@ export interface SwisstennisRequestOptions {
   timeoutMs: number;
 }
 
+/** Nicht-200-Antwort von Swisstennis; der Status erlaubt es, 404 gezielt zu behandeln. */
+export class SwisstennisHttpError extends Error {
+  constructor(
+    readonly status: number,
+    url: string,
+  ) {
+    super(`Swisstennis antwortete mit HTTP ${status} für ${url}`);
+    this.name = "SwisstennisHttpError";
+  }
+}
+
 /** Führt eine Anfrage mit Timeout aus und wirft bei Nicht-200-Status. */
 export async function requestSwisstennis(url: string, options: SwisstennisRequestOptions): Promise<Response> {
   const controller = new AbortController();
@@ -22,7 +33,7 @@ export async function requestSwisstennis(url: string, options: SwisstennisReques
       signal: controller.signal,
     });
     if (!response.ok) {
-      throw new Error(`Swisstennis antwortete mit HTTP ${response.status} für ${url}`);
+      throw new SwisstennisHttpError(response.status, url);
     }
     return response;
   } finally {
