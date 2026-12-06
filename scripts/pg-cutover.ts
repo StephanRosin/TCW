@@ -1,7 +1,7 @@
 /**
  * Cut-over SQLite <-> PostgreSQL (Phase B4), runbook in docs/platform/b4-cutover.md.
  *
- *   tsx scripts/pg-cutover.ts status
+ *   tsx scripts/pg-cutover.ts status            (with DATABASE_URL: also checks the app login)
  *   tsx scripts/pg-cutover.ts switch   [--ic <ic_teams.sqlite>] [--helfer <helfer.sqlite>]
  *   tsx scripts/pg-cutover.ts rollback [--ic <ic_teams.sqlite>] [--helfer <helfer.sqlite>]
  *
@@ -20,6 +20,8 @@ const { values, positionals } = parseArgs({
 const command = positionals[0];
 const shadowUrl = process.env.TCW_PG_SHADOW_URL;
 const migratorUrl = process.env.TCW_PG_MIGRATOR_URL;
+/** status only: the app's future DATABASE_URL (from its env file), checked as preflight before the switch. */
+const appUrl = process.env.DATABASE_URL;
 const files: Partial<Record<SourceName, string>> = { ic: values.ic, helfer: values.helfer };
 const needsFiles = command === "switch" || command === "rollback";
 if (!shadowUrl || !migratorUrl || !["status", "switch", "rollback"].includes(command ?? "") || (needsFiles && !files.ic && !files.helfer)) {
@@ -44,11 +46,30 @@ try {
       await db.backup(backup);
       console.log(`Sicherung: ${backup}`);
     }
-    await (command === "switch" ? switchToPostgres : rollbackToSqlite)(sources, shadow, migrator);
-    console.log(`${command === "switch" ? "Umgestellt auf PostgreSQL" : "Zurück auf SQLite"}: ${Object.keys(sources).join(", ")} (kopiert und geprüft).`);
+    if (command === "switch") {
+      await switchToPostgres(sources, shadow, migrator);
+      console.log(`Umgestellt auf PostgreSQL: ${Object.keys(sources).join(", ")} (kopiert und geprüft).`);
+    } else {
+      const result = await rollbackToSqlite(sources, shadow, migrator);
+      if (result.restored.length > 0) console.log(`Zurück auf SQLite: ${result.restored.join(", ")} (kopiert und geprüft).`);
+      if (result.markerOnly.length > 0) {
+        console.log(`Nur Markierung entfernt (Datei ohne moved_to_postgres, nicht überschrieben): ${result.markerOnly.join(", ")}`);
+      }
+    }
   }
   const switched = await switchedSources(migrator);
   console.log(`Auf PostgreSQL: ${switched.length > 0 ? switched.join(", ") : "keine Quelle"}`);
+  if (command === "status" && appUrl) {
+    // Preflight: the app's own login (its future DATABASE_URL) reaches the database and the marker.
+    const app = new pg.Client({ connectionString: appUrl });
+    await app.connect();
+    try {
+      const { rows } = await app.query<{ u: string }>("SELECT current_user AS u, (SELECT count(*) FROM core.cutover) AS n");
+      console.log(`App-Login erreichbar: ${rows[0]?.u}`);
+    } finally {
+      await app.end();
+    }
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

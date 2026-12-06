@@ -247,6 +247,8 @@ try {
   const sqlite = new Database(file);
   try {
     await copySqliteToPg({ ic: sqlite }, target);
+    // The writing apps run on PostgreSQL only after the cut-over (assertSwitchedToPostgres).
+    await target.query("INSERT INTO core.cutover (source) VALUES ('ic')");
   } finally {
     await target.end();
   }

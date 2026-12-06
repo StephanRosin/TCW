@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Database from "better-sqlite3";
 import { sql } from "kysely";
-import { databaseHealth, sqliteKysely } from "./kysely.js";
+import { assertSwitchedToPostgres, databaseHealth, sqliteKysely } from "./kysely.js";
 import { openTestDb } from "./test-db.js";
 import type { TcwSchema } from "./types.js";
 
@@ -24,4 +24,18 @@ test("databaseHealth: nennt das Backend und meldet eine tote Verbindung", async 
   const health = await databaseHealth(lost);
   assert.equal(health.database, "sqlite");
   assert.match(health.error ?? "", /not open/);
+});
+
+test("assertSwitchedToPostgres: Schreiber auf PostgreSQL erst nach der Umstellung", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    if (process.env.TCW_TEST_PG_URL) {
+      // Fresh database: no source switched, the nightly copy would drop every write.
+      await assert.rejects(assertSwitchedToPostgres(db, "ic"), /noch nicht auf PostgreSQL umgestellt/);
+    } else {
+      await assertSwitchedToPostgres(db, "ic");
+    }
+  } finally {
+    await close();
+  }
 });

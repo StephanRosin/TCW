@@ -80,10 +80,10 @@ which row wins when keys collide (`resolveOpponentUrls`, backfill scans).
   and Waidcup writes on both backends, then compares the routes and all tables again. A new route
   without a test case fails the run. Real data stays local, because the repository is public.
 - The visual baseline (`tests/visual`) runs once with the servers on SQLite and once with
-  `DATABASE_URL` set.
+  `DATABASE_URL` set. Since B4 the writing servers need `INSERT INTO core.cutover VALUES ('ic'),
+  ('helfer')` in that throwaway database first (`assertSwitchedToPostgres`).
 
 ## Switching an app (B4)
 
-Each app picks PostgreSQL when `DATABASE_URL` is set. Without it, the app uses the SQLite file
-exactly as before, which is also the rollback. The per-app login roles are in
-`packages/db/sql/roles.sql`; they get their passwords on the server.
+Each app picks PostgreSQL when `DATABASE_URL` is set. Without it, the app uses the SQLite file. The
+switch itself, its guards and the rollback are in `docs/platform/b4-cutover.md`.

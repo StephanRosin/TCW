@@ -59,7 +59,12 @@ const NOT_COPIED: Record<SourceName, readonly string[]> = {
 /** Marker table in a switched SQLite file (same name as MOVED_TO_POSTGRES in @tcw/core). */
 export const MOVED_TO_POSTGRES = "moved_to_postgres";
 
-/** Advisory lock shared with switchToPostgres/rollbackToSqlite: copy and cut-over exclude each other. */
+/** True when the SQLite file carries the cut-over marker table. */
+export function isMoved(db: Database.Database): boolean {
+  return db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(MOVED_TO_POSTGRES) !== undefined;
+}
+
+/** Advisory lock shared with the marker change in cutover.ts: a copy never runs while a marker is set or cleared. */
 export const CUTOVER_LOCK = 72_390_010;
 
 /** PostgreSQL allows 65,535 bind parameters per statement. */
@@ -150,6 +155,10 @@ async function switchedAmong(sources: Sources, client: pg.ClientBase): Promise<s
 
 /** Replaces the target tables of the given sources with the SQLite contents, in one transaction. */
 export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): Promise<Record<string, number>> {
+  const moved = Object.entries(sources).filter(([, db]) => db !== undefined && isMoved(db)).map(([name]) => name);
+  if (moved.length > 0) {
+    throw new Error(`Schattenkopie verweigert: ${moved.join(", ")} ist als umgezogen markiert (${MOVED_TO_POSTGRES}) – die Daten liegen in PostgreSQL.`);
+  }
   const columns = await checkSchemas(sources, client);
   const specs = specsFor(sources);
   const counts: Record<string, number> = {};

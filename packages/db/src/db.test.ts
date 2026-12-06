@@ -276,3 +276,58 @@ test("cut-over and rollback: live files, markers, app refusal, round trip", asyn
     await client.query("DELETE FROM core.cutover");
   }
 });
+
+test("half-finished switch and rollback: the next run finishes, nothing is overwritten", async () => {
+  const icFile = join(tmp, "half-ic.sqlite");
+  const live = { ic: openDatabase({ filePath: icFile }) };
+  fillSynthetic(live.ic, "teams", 3);
+  const shadow = await connectAs("tcw_shadow");
+  const migrator = await connectAs("tcw_migrator");
+  try {
+    // Switch fails at the PostgreSQL marker (wrong login): file marked, core.cutover empty.
+    await assert.rejects(switchToPostgres(live, shadow, shadow), /permission denied/);
+    assert.deepEqual(await switchedSources(migrator), []);
+    // The nightly copy still refuses: the file says the data lives in PostgreSQL.
+    await assert.rejects(copySqliteToPg(live, shadow), /ist als umgezogen markiert/);
+    await shadow.query("UPDATE spielbetrieb.teams SET liga = 'nach Umstellung' WHERE id = 1");
+    await assert.rejects(switchToPostgres(live, shadow, migrator), /Prüfung fehlgeschlagen: spielbetrieb\.teams/);
+    await shadow.query("UPDATE spielbetrieb.teams SET liga = $1 WHERE id = 1", [(live.ic.prepare("SELECT liga FROM teams WHERE id = 1").get() as { liga: string }).liga]);
+    // Re-run: verifies and sets the marker, without copying again.
+    await switchToPostgres(live, shadow, migrator);
+    assert.deepEqual(await switchedSources(migrator), ["ic"]);
+    assert.equal((live.ic.prepare("SELECT count(*) AS n FROM moved_to_postgres").get() as { n: number }).n, 1);
+
+    // Rollback fails at clearing the marker: file restored and unmarked, core.cutover still set.
+    await shadow.query("UPDATE spielbetrieb.teams SET liga = 'auf PostgreSQL' WHERE id = 2");
+    await assert.rejects(rollbackToSqlite(live, shadow, shadow), /permission denied/);
+    assert.deepEqual(await switchedSources(migrator), ["ic"]);
+    // The app is back on SQLite and writes; the repeated rollback must not overwrite that.
+    live.ic.prepare("UPDATE teams SET liga = 'auf SQLite' WHERE id = 3").run();
+    assert.deepEqual(await rollbackToSqlite(live, shadow, migrator), { restored: [], markerOnly: ["ic"] });
+    assert.equal((live.ic.prepare("SELECT liga FROM teams WHERE id = 2").get() as { liga: string }).liga, "auf PostgreSQL");
+    assert.equal((live.ic.prepare("SELECT liga FROM teams WHERE id = 3").get() as { liga: string }).liga, "auf SQLite");
+    assert.deepEqual(await switchedSources(migrator), []);
+  } finally {
+    live.ic.close();
+    await shadow.end();
+    await migrator.end();
+    await client.query("DELETE FROM core.cutover");
+  }
+});
+
+test("rollback into a file that was never switched leaves it untouched", async () => {
+  const wrong = openDatabase({ filePath: join(tmp, "falsch-ic.sqlite") });
+  fillSynthetic(wrong, "teams", 1);
+  const migrator = await connectAs("tcw_migrator");
+  const shadow = await connectAs("tcw_shadow");
+  try {
+    await migrator.query("INSERT INTO core.cutover (source) VALUES ('ic')");
+    assert.deepEqual(await rollbackToSqlite({ ic: wrong }, shadow, migrator), { restored: [], markerOnly: ["ic"] });
+    assert.equal((wrong.prepare("SELECT count(*) AS n FROM teams").get() as { n: number }).n, 1);
+  } finally {
+    wrong.close();
+    await shadow.end();
+    await migrator.end();
+    await client.query("DELETE FROM core.cutover");
+  }
+});
