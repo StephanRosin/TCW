@@ -10,7 +10,8 @@ TARGET_DIR="/mnt/Appspool/apps/tcw-helfer/repo"
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 
 # Bilder der anderen Apps braucht der Build nicht; /data/ ist das Datenverzeichnis des Spielbetriebs.
-rsync -a --delete --stats \
+# Was Git ignoriert (Testkopien der Datenbanken, Baseline-Bilder, Werkzeugordner), bleibt lokal.
+rsync -a --delete --delete-excluded --stats --filter=':- .gitignore' \
   --exclude '.git' --exclude 'node_modules' --exclude 'dist' --exclude '/data/' --exclude '/docs/' \
   --exclude '/backups/' --exclude '/logs/' --exclude '.env' \
   --exclude '/products/spielbetrieb/web/public/' --exclude '/products/waidcup/web/public/' \

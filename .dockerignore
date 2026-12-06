@@ -5,8 +5,13 @@
 **/dist
 data
 docs
-*.sqlite*
-*.xlsx
+**/*.sqlite*
+**/*.xlsx
 .env*
+# Muster gelten ab der Wurzel; Tests und Werkzeugordner braucht das Image nicht.
+tests
+test-results
+.claude
+.superpowers
 products/spielbetrieb/web/public
 products/waidcup/web/public
