@@ -67,8 +67,8 @@ test("applyRegistryKlassierung: schreibt Register + Log bei echter Änderung, pl
     const changesAfter = await db.selectFrom("ranking_changes").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow();
     assert.equal(changesAfter.n, 1);
 
-    // players-Tabelle bleibt komplett unberührt (in diesem Test nie befüllt).
-    const playersCount = await db.selectFrom("players").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow();
+    // Personen bleiben unberührt (in diesem Test nie befüllt).
+    const playersCount = await db.selectFrom("person").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow();
     assert.equal(playersCount.n, 0);
   } finally {
     await close();

@@ -40,7 +40,7 @@ interface SlotRow {
 export async function listTrainingSlots(database: TcwDb): Promise<AdminTrainingSlot[]> {
   const rows: SlotRow[] = await database
     .selectFrom("training_slots as s")
-    .leftJoin("teams as t", "t.id", "s.team_id")
+    .leftJoin("team as t", "t.id", "s.team_id")
     .select([
       "s.id", "s.day", "s.time_from", "s.time_to", "s.court_number", "s.team_id", "s.label_override",
       sql<string>`CASE WHEN s.team_id IS NOT NULL

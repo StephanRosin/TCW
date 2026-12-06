@@ -13,6 +13,7 @@ import {
 } from "@tcw/shared";
 import { sql } from "kysely";
 import { sqliteNow, type TcwDb } from "../db/kysely.js";
+import { currentSeason } from "./roster.js";
 
 interface RankingChangeRow {
   id: number;
@@ -91,7 +92,8 @@ export async function getRankingChanges(database: TcwDb): Promise<RankingChanges
   //  - nur der letzte Lauf: Swiss Tennis klassiert zweimal im Jahr neu, ältere
   //    Runden bleiben in der Tabelle, werden aber nicht mehr gezeigt,
   //  - je Spieler nur die neueste Änderung,
-  //  - Name aus dem Kader ("Vorname Nachname"), nicht der Importname.
+  //  - Name aus dem Kader der aktuellen Saison ("Vorname Nachname"), nicht der Importname.
+  const season = await currentSeason(database);
   const visible: RankingChangeRow[] = await database
     .selectFrom("ranking_changes as rc")
     .innerJoin("player_registry as r", (join) =>
@@ -99,9 +101,11 @@ export async function getRankingChanges(database: TcwDb): Promise<RankingChanges
     )
     .select((eb) => [
       "rc.id", "rc.player_name", "rc.myTennisID", "rc.old_klassierung", "rc.new_klassierung", "rc.changed_at",
-      eb.selectFrom("players as p")
+      eb.selectFrom("team_assignment as a")
+        .innerJoin("person as p", "p.id", "a.person_id")
         .select("p.name")
         .whereRef("p.registry_id", "=", "r.id")
+        .where("a.season", "=", season)
         .orderBy("p.id")
         .limit(1)
         .as("roster_name"),

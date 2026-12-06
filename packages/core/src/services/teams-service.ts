@@ -12,6 +12,7 @@ import {
   type PublicTeamsResponse,
 } from "@tcw/shared";
 import type { TcwDb } from "../db/kysely.js";
+import { currentSeason, rosterOf } from "./roster.js";
 
 interface TeamRow {
   id: number;
@@ -27,8 +28,9 @@ interface PlayerRow {
   name: string;
   klassierung: string | null;
   profile_url: string | null;
-  team_id: number | null;
+  team_id: number;
   captain_status: number;
+  is_primary: boolean;
 }
 
 function buildTeamTitle(gender: string, category: string, liga: string): string {
@@ -42,25 +44,27 @@ function toPublicPlayer(row: PlayerRow): PublicPlayer {
     klassierung: row.klassierung ?? "",
     myTennisUrl: safeExternalUrl(row.profile_url),
     captainStatus: row.captain_status as CaptainStatus,
+    // Only on a person's other teams: a consumer that needs one team per person (Helferpunkte) skips these.
+    ...(row.is_primary ? {} : { secondary: true as const }),
   };
 }
 
 export async function getPublicTeams(database: TcwDb): Promise<PublicTeamsResponse> {
   const teamRows: TeamRow[] = await database
-    .selectFrom("teams")
+    .selectFrom("team")
     .select(["id", "gender", "category", "liga", "teamziel", "trainingstag"])
     .orderBy("id")
     .execute();
-  // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
-  // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
-  const playerRows: PlayerRow[] = await database
-    .selectFrom("players as p")
+  // Kader der aktuellen Saison; Klassierung + Profil-URL kommen aus dem zentralen Register.
+  // The public player id is the person id (Helferpunkte stores it as spieler_id).
+  const playerRows: PlayerRow[] = await rosterOf(database, await currentSeason(database))
     .leftJoin("player_registry as r", "r.id", "p.registry_id")
-    .select(["p.id", "p.name", "r.klassierung", "r.profile_url", "p.team_id", "p.captain_status"])
+    .select(["p.id", "p.name", "r.klassierung", "r.profile_url", "a.team_id", "a.captain_status", "a.is_primary"])
     .orderBy("p.id")
+    .orderBy("a.id")
     .execute();
 
-  const playersByTeam = new Map<number | null, PublicPlayer[]>();
+  const playersByTeam = new Map<number, PublicPlayer[]>();
   for (const row of playerRows) {
     const list = playersByTeam.get(row.team_id) ?? [];
     list.push(toPublicPlayer(row));

@@ -51,6 +51,32 @@ test("Abgleich verlangt das bekannte Format und mindestens ein Team", () => {
   assert.throws(() => pruefeTeams({ damen: [{ id: 1, title: "x" }], herren: [] }), /unerwartetes Format/);
 });
 
+test("Abgleich bricht bei nur leeren Teams ab und nimmt bei zwei Teams das Hauptteam", async () => {
+  assert.throws(() => pruefeTeams({ damen: [team(1, "Damen Aktiv NLC", [])], herren: [] }), /nur leere Teams/);
+  const { db, close } = await openHelferTestDb();
+  try {
+    const zweitteam = team(14, "Herren 45+ 2. Liga", [[11, "Beat Weg"]], "45+");
+    zweitteam.players[0]!.secondary = true;
+    await uebernimmTeams(db, [team(1, "Herren Aktiv NLB", [[11, "Beat Weg"]]), zweitteam]);
+    const daten = await ladeDaten(db);
+    const beat = daten.personen.find((p) => p.spielerId === 11)!;
+    assert.equal(daten.teams.find((t) => t.id === beat.teamId)!.name, "Herren Aktiv NLB");
+    assert.equal(daten.personen.length, 1);
+    // Captain of both teams, also where the team is only his second.
+    assert.deepEqual(daten.teams.map((t) => t.captain), ["Beat Weg", "Beat Weg"]);
+
+    // Only secondary entries (no Hauptteam marked): the person keeps the first team instead of being dropped.
+    const nurZweit = team(1, "Herren Aktiv NLB", [[11, "Beat Weg"]]);
+    nurZweit.players[0]!.secondary = true;
+    await uebernimmTeams(db, [nurZweit, zweitteam]);
+    const danach = await ladeDaten(db);
+    const beat2 = danach.personen.find((p) => p.spielerId === 11)!;
+    assert.deepEqual([danach.teams.find((t) => t.id === beat2.teamId)!.name, beat2.teamVerloren], ["Herren Aktiv NLB", false]);
+  } finally {
+    await close();
+  }
+});
+
 test("Abgleich übernimmt Teams, legt Fehlende an und meldet verlorene Zuordnungen", async () => {
   const { db, close } = await openHelferTestDb();
   try {

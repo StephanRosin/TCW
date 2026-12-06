@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TcwDb } from "../db/kysely.js";
 import { sqliteNow } from "../db/kysely.js";
-import { openTestDb } from "../db/test-db.js";
+import { addRosterPlayer, openTestDb } from "../db/test-db.js";
 import { backfillPlayerRegistry } from "./player-registry-backfill.js";
 import { resolveUrlByNameKey, listMembers, upsertPlayer } from "./player-registry.js";
 import { playerNameKey } from "@tcw/shared";
 
 async function insertTeam(db: TcwDb): Promise<number> {
-  const { id } = await db.insertInto("teams").values({ gender: "m", category: "Aktive", liga: "1. Liga" }).returning("id").executeTakeFirstOrThrow();
+  const { id } = await db.insertInto("team").values({ gender: "m", category: "Aktive", liga: "1. Liga" }).returning("id").executeTakeFirstOrThrow();
   return id;
 }
 
 async function seed(db: TcwDb): Promise<void> {
   const teamId = await insertTeam(db);
-  await db.insertInto("players").values({ name: "Markus Rauch", team_id: teamId }).execute();
+  await addRosterPlayer(db, { name: "Markus Rauch", team_id: teamId });
   await db.insertInto("tournaments").values({ name: "T", swisstennis_tournament_id: 158138, registration_url: "", active: 1, sort_order: 1 }).execute();
   await db
     .insertInto("tournament_events")
@@ -52,12 +52,12 @@ test("Backfill: Kader wird Mitglied, Turnierspieler non-member, URLs aufloesbar"
     // Kader-URL kommt beim Backfill nicht mehr aus players.myTennisID — geprüft wird
     // nur noch, dass der Kaderspieler Mitglied ist und registry_id gesetzt wurde.
     const linked = await db
-      .selectFrom("players as p")
+      .selectFrom("person as p")
       .innerJoin("player_registry as r", "r.id", "p.registry_id")
       .select(["p.registry_id", "r.is_tcw_member"])
       .where("p.name", "=", "Markus Rauch")
       .executeTakeFirst();
-    assert.ok(linked && linked.registry_id! > 0, "players.registry_id gesetzt");
+    assert.ok(linked && linked.registry_id! > 0, "person.registry_id gesetzt");
     assert.equal(linked.is_tcw_member, 1, "Kaderspieler ist Mitglied");
   } finally {
     await close();
@@ -74,8 +74,8 @@ test("Backfill: bereits URL-verknuepfter Kaderspieler erzeugt KEINE Dublette", a
     const regId = await upsertPlayer(db, { name: "Markus Rauch", url: "https://www.mytennis.ch/de/spieler/177712" });
     assert.ok(regId > 0);
 
-    // players-Zeile für dieselbe Person ist bereits per hartem FK verknüpft.
-    await db.insertInto("players").values({ name: "Markus Rauch", team_id: teamId, registry_id: regId }).execute();
+    // Kaderperson ist bereits per hartem FK verknüpft.
+    await addRosterPlayer(db, { name: "Markus Rauch", team_id: teamId, registry_id: regId });
 
     const nameKey = playerNameKey("Markus Rauch");
 

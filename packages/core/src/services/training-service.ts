@@ -44,7 +44,7 @@ function isPublicCourt(courtNumber: number): boolean {
 export async function getTrainingPlan(database: TcwDb): Promise<TrainingPlanResponse> {
   const rows: SlotRow[] = await database
     .selectFrom("training_slots as s")
-    .leftJoin("teams as t", "t.id", "s.team_id")
+    .leftJoin("team as t", "t.id", "s.team_id")
     .select([
       "s.day", "s.time_from", "s.time_to", "s.court_number", "s.label_override",
       "t.gender as team_gender", "t.category as team_category", "t.liga as team_liga",

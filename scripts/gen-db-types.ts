@@ -17,7 +17,9 @@ const TARGETS = [
 
 const TS_TYPE: Record<string, string> = {
   integer: "number", bigint: "number", smallint: "number", "double precision": "number", real: "number",
-  numeric: "number", text: "string", "character varying": "string",
+  numeric: "number", text: "string", "character varying": "string", boolean: "boolean",
+  // pg's default parser turns timestamptz into a Date.
+  "timestamp with time zone": "Date",
 };
 
 interface Column { table_name: string; column_name: string; data_type: string; is_nullable: string; column_default: string | null; is_identity: string }
@@ -29,6 +31,8 @@ try {
     const { rows } = await client.query<Column>(
       `SELECT table_name, column_name, data_type, is_nullable, column_default, is_identity
          FROM information_schema.columns WHERE table_schema = ANY($1)
+          -- Archives (e.g. players_pre_b5) are not granted to any app; no type, so no query can name them.
+          AND table_name !~ '_pre_'
         ORDER BY table_name, ordinal_position`, [target.schemas]);
     const tables = new Map<string, string[]>();
     for (const c of rows) {

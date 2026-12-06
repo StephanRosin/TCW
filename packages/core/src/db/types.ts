@@ -15,6 +15,11 @@ export interface AgendaEventsTable {
   updated_at: string;
 }
 
+export interface CutoverTable {
+  source: string;
+  switched_at: Generated<Date>;
+}
+
 export interface EncounterDetailStateTable {
   competition_code: string;
   encount_id: number;
@@ -48,6 +53,13 @@ export interface MatchesTable {
   playoff_title: Generated<string>;
   playoff_ligue_id: Generated<number>;
   sort_index: Generated<number>;
+}
+
+export interface PersonTable {
+  id: Generated<number>;
+  name: string;
+  registry_id: number | null;
+  created_at: Generated<string>;
 }
 
 export interface PlayerMatchesTable {
@@ -93,15 +105,6 @@ export interface PlayerRegistryTable {
   updated_at: Generated<string>;
 }
 
-export interface PlayersTable {
-  id: Generated<number>;
-  name: string;
-  team_id: number | null;
-  captain_status: Generated<number>;
-  created_at: Generated<string>;
-  registry_id: number | null;
-}
-
 export interface RankingChangesTable {
   id: Generated<number>;
   player_id: number;
@@ -110,6 +113,11 @@ export interface RankingChangesTable {
   old_klassierung: Generated<string>;
   new_klassierung: Generated<string>;
   changed_at: Generated<string>;
+}
+
+export interface SeasonTable {
+  year: number;
+  is_current: Generated<boolean>;
 }
 
 export interface SettingsTable {
@@ -123,13 +131,23 @@ export interface SwisstennisCacheTable {
   fetched_at: string;
 }
 
-export interface TeamsTable {
+export interface TeamTable {
   id: Generated<number>;
   gender: string;
   category: string;
   liga: string;
   teamziel: Generated<string>;
   trainingstag: Generated<string>;
+  created_at: Generated<string>;
+}
+
+export interface TeamAssignmentTable {
+  id: Generated<number>;
+  person_id: number;
+  team_id: number;
+  season: number;
+  captain_status: Generated<number>;
+  is_primary: Generated<boolean>;
   created_at: Generated<string>;
 }
 
@@ -233,16 +251,19 @@ export interface WaidcupPaymentsTable {
 
 export interface TcwSchema {
   agenda_events: AgendaEventsTable;
+  cutover: CutoverTable;
   encounter_detail_state: EncounterDetailStateTable;
   import_state: ImportStateTable;
   matches: MatchesTable;
+  person: PersonTable;
   player_matches: PlayerMatchesTable;
   player_registry: PlayerRegistryTable;
-  players: PlayersTable;
   ranking_changes: RankingChangesTable;
+  season: SeasonTable;
   settings: SettingsTable;
   swisstennis_cache: SwisstennisCacheTable;
-  teams: TeamsTable;
+  team: TeamTable;
+  team_assignment: TeamAssignmentTable;
   tournament_event_extras: TournamentEventExtrasTable;
   tournament_events: TournamentEventsTable;
   tournament_matches: TournamentMatchesTable;

@@ -27,6 +27,7 @@ import {
 } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
 import type { TcwDb } from "../db/kysely.js";
+import { currentSeason, rosterOf } from "./roster.js";
 import { createResultsService } from "./results-service.js";
 import { INTERCLUB, TEAM_CHALLENGE } from "../integrations/swisstennis/competition.js";
 import { registrationUrl } from "../integrations/swisstennis/tournament-urls.js";
@@ -605,11 +606,9 @@ export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: Sync
 export async function suggestPlayers(db: TcwDb, q: string, limit = 10): Promise<PlayerSuggestion[]> {
   const query = q.trim();
   if (query.length < 3) return [];
-  // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
-  // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
+  // Kader der aktuellen Saison; Klassierung + Profil-URL kommen aus dem zentralen Register.
   const pattern = likePattern(`%${query}%`);
-  const rows = await db
-    .selectFrom("players as p")
+  const rows = await rosterOf(db, await currentSeason(db))
     .leftJoin("player_registry as r", "r.id", "p.registry_id")
     .select(["p.name as name", "r.klassierung as klassierung", "r.profile_url as profile_url"])
     .where(sql`lower(p.name)`, "like", sql`lower(${pattern})`)
