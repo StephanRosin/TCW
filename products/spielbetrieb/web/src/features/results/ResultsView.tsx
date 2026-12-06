@@ -7,7 +7,7 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import {
-  RESULTS_YEARS,
+  resultsYears,
   type ResultsTeam,
   type ResultType,
   type TeamResultsResponse,
@@ -20,10 +20,7 @@ import { useI18n } from "../../i18n/I18nProvider.js";
 import { BracketGrid } from "./BracketGrid.js";
 import { EncountDetail, type EncountRef } from "./EncountDetail.js";
 
-const CURRENT_YEAR = String(new Date().getFullYear());
-const DEFAULT_YEAR = (RESULTS_YEARS as readonly string[]).includes(CURRENT_YEAR)
-  ? CURRENT_YEAR
-  : RESULTS_YEARS[0];
+const YEARS = resultsYears();
 
 type OpenEncount = (encountId: number, year: string, type: ResultType) => void;
 
@@ -31,7 +28,7 @@ function YearTabs({ year, onSelect }: Readonly<{ year: string; onSelect: (year: 
   const { t } = useI18n();
   return (
     <div className="scroll-row" role="tablist" aria-label={t("results.yearSelect")}>
-      {RESULTS_YEARS.map((option) => (
+      {YEARS.map((option) => (
         <button
           key={option}
           type="button"
@@ -297,12 +294,20 @@ export function ResultsView({
   onBackToMatches,
 }: Readonly<ResultsViewProps>): JSX.Element {
   const { t } = useI18n();
-  const [year, setYear] = useState<string>(DEFAULT_YEAR);
+  const [year, setYear] = useState<string>(YEARS[0]!);
+  const [yearPicked, setYearPicked] = useState(false);
   const [activeTeamId, setActiveTeamId] = useState<number | null>(null);
   const [detail, setDetail] = useState<EncountRef | null>(null);
   const [detailFromMatches, setDetailFromMatches] = useState(false);
 
   const teamsState = useResource(() => api.teams(year), [api, year]);
+
+  // Vor dem Saisonstart (IC bis etwa April, Team Challenge über den Jahreswechsel) hat das neue Jahr
+  // noch keine Teams: dann das Vorjahr zeigen, solange niemand selbst ein Jahr gewählt hat.
+  useEffect(() => {
+    const empty = teamsState.status === "error" || (teamsState.status === "ready" && teamsState.data.items.length === 0);
+    if (!yearPicked && empty && year === YEARS[0] && YEARS[1] !== undefined) setYear(YEARS[1]);
+  }, [teamsState, year, yearPicked]);
 
   useEffect(() => {
     if (pendingEncounter) {
@@ -343,7 +348,13 @@ export function ResultsView({
 
   return (
     <section>
-      <YearTabs year={year} onSelect={setYear} />
+      <YearTabs
+        year={year}
+        onSelect={(picked) => {
+          setYearPicked(true);
+          setYear(picked);
+        }}
+      />
       <ResourceView state={teamsState} errorKey="results.loadError">
         {(data) =>
           data.items.length === 0 ? (

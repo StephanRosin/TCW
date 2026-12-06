@@ -54,21 +54,26 @@ export class SwisstennisClient {
    * Kandidaten gewinnt, sonst kostete jeder Aufruf in der Saison einen 404.
    */
   async fetchSeasonData(urls: readonly string[]): Promise<unknown> {
+    return (await this.fetchSeason(urls)).payload;
+  }
+
+  /** Wie `fetchSeasonData`, nennt aber auch den Kandidaten, der geantwortet hat (die Saison-Adresse). */
+  async fetchSeason(urls: readonly string[]): Promise<{ url: string; payload: unknown }> {
     const now = Date.now();
     const fresh = urls.find((url) => this.isFresh(url, now));
     if (fresh !== undefined) {
-      return this.fetchData(fresh);
+      return { url: fresh, payload: await this.fetchData(fresh) };
     }
     for (const [index, url] of urls.entries()) {
       try {
-        return await this.fetchData(url);
+        return { url, payload: await this.fetchData(url) };
       } catch (error) {
         const isNotFound = error instanceof SwisstennisHttpError && error.status === 404;
         if (!isNotFound || index === urls.length - 1) {
           // Outage (5xx, timeout): stale data of any candidate beats an error. In season the cache
           // sits on a later candidate, which fetchData(url) for the first one never consults.
           const stale = urls.find((candidate) => this.cache.has(candidate));
-          if (stale !== undefined) return this.cache.get(stale)?.payload;
+          if (stale !== undefined) return { url: stale, payload: this.cache.get(stale)?.payload };
           throw error;
         }
       }

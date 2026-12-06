@@ -18,6 +18,7 @@ import {
   writeWebcamSnapshot,
   type AppConfig,
   type TcwDatabase,
+  MatchesNotPublishedError,
 } from "@tcw/core";
 import type { FastifyBaseLogger } from "fastify";
 
@@ -86,7 +87,9 @@ export function startBackgroundJobs(
         const count = await matchesImporter.importMatches();
         logger.info(`Spieltermine importiert: ${count} Einträge.`);
       } catch (error) {
-        logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        // In der Saison (Mai/Juni) ist ein leerer ClubResult auffällig: Warnung, aber kein Datenverlust.
+        if (error instanceof MatchesNotPublishedError) logger.warn(error.message);
+        else logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     HOUR_MS,

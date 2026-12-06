@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { AppConfig } from "../config.js";
 import { openDatabase } from "../db/connection.js";
-import { createMatchesImporter } from "./matches-import-service.js";
+import { createMatchesImporter, MatchesNotPublishedError } from "./matches-import-service.js";
 import { getMatches } from "./matches-service.js";
 
 const CURRENT_YEAR = String(new Date().getFullYear());
@@ -74,4 +74,45 @@ test("importMatches: laufende Saison noch nicht archiviert (404) → Pfad ohne J
   assert.equal(await matches.importMatches(CURRENT_YEAR), 2);
   assert.ok(calls.some((path) => path.startsWith("/ic/servlet/ClubResult")));
   assert.equal(getMatches(database).matches.find((match) => match.playoff)?.playoffLigueId, 17);
+});
+
+const PREVIOUS_YEAR = String(Number(CURRENT_YEAR) - 1);
+
+function matchYears(database: ReturnType<typeof importer>["database"]): Array<{ year: string; n: number }> {
+  return database.prepare("SELECT year, count(*) AS n FROM matches GROUP BY year ORDER BY year").all() as Array<{ year: string; n: number }>;
+}
+
+test("importMatches: liefert /ic/ noch die Vorsaison, wird nichts doppelt unter dem neuen Jahr gespeichert", async () => {
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  const { database, importer: matches } = importer();
+  assert.equal(await matches.importMatches(PREVIOUS_YEAR), 2);
+
+  // Neues Jahr: Jahrespfad 404, `/ic/` zeigt noch dieselben Begegnungen (Saisonwechsel bei SwissTennis aus).
+  mockSwisstennis({ ic: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  await assert.rejects(matches.importMatches(CURRENT_YEAR), MatchesNotPublishedError);
+  assert.deepEqual(matchYears(database), [{ year: PREVIOUS_YEAR, n: 2 }]);
+
+  // Erneuter Import desselben Jahres ersetzt nur, verdoppelt nicht.
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  assert.equal(await matches.importMatches(PREVIOUS_YEAR), 2);
+  assert.deepEqual(matchYears(database), [{ year: PREVIOUS_YEAR, n: 2 }]);
+});
+
+test("importMatches: neue Saison noch ohne Termine → freundliche Meldung, gespeicherte Termine bleiben, kein Fehlereintrag", async () => {
+  mockSwisstennis({ [`ic${PREVIOUS_YEAR}`]: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  const { database, importer: matches } = importer();
+  await matches.importMatches(PREVIOUS_YEAR);
+
+  mockSwisstennis({ ic: { ClubResult: EMPTY_SEASON, DrawResults: EMPTY_SEASON } });
+  await assert.rejects(matches.importMatches(CURRENT_YEAR), (error: Error) =>
+    error instanceof MatchesNotPublishedError && error.message.includes(`für ${CURRENT_YEAR} noch keine`));
+  assert.deepEqual(matchYears(database), [{ year: PREVIOUS_YEAR, n: 2 }]);
+  const state = database.prepare("SELECT last_error FROM import_state WHERE key = 'matches'").get() as { last_error: string };
+  assert.equal(state.last_error, "");
+});
+
+test("importMatches: unlesbare Antwort bleibt ein echter Fehler", async () => {
+  mockSwisstennis({ ic: { ClubResult: "<html>Wartung</html>", DrawResults: "" } });
+  const { importer: matches } = importer();
+  await assert.rejects(matches.importMatches(CURRENT_YEAR), (error: Error) => !(error instanceof MatchesNotPublishedError));
 });

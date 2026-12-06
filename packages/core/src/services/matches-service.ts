@@ -49,7 +49,8 @@ function toScheduledMatch(row: MatchRow): ScheduledMatch {
   };
 }
 
-export function getMatches(database: TcwDatabase): MatchesResponse {
+/** Ohne `swisstennisUrl`: die Saison-Adresse kennt nur SwissTennis, die Route ergänzt sie. */
+export function getMatches(database: TcwDatabase): Omit<MatchesResponse, "swisstennisUrl"> {
   const latestYearRow = database
     .prepare("SELECT year FROM matches ORDER BY year DESC LIMIT 1")
     .get() as { year: string } | undefined;

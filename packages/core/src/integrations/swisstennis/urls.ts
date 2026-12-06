@@ -43,9 +43,18 @@ export function clubResultUrl(competition: string, year: string | undefined): st
   return seasonServlet(competition, year, `ClubResult?ClubName=${OWN_CLUB_ID}&Lang=de&outputFormat=XML`);
 }
 
-/** DrawResults nach EncountId (für Playoff-Metadaten der Spieltermine). */
-export function drawMetaByEncountUrl(competition: string, encountId: number, year: string | undefined): string[] {
-  return seasonServlet(competition, year, `DrawResults?EncountId=${encountId}&Lang=D&outputFormat=XML`);
+/**
+ * DrawResults nach EncountId (Playoff-Metadaten der Spieltermine), unter derselben Saison-Adresse
+ * wie der ClubResult, der geantwortet hat – so stammen Termine und Playoff-Daten nie aus zwei Saisons.
+ */
+export function drawMetaByEncountUrl(clubResultUrl: string, encountId: number): string {
+  const servletBase = clubResultUrl.slice(0, clubResultUrl.indexOf("/servlet/") + "/servlet/".length);
+  return `${servletBase}DrawResults?EncountId=${encountId}&Lang=D&outputFormat=XML`;
+}
+
+/** Öffentliche (HTML-)Seite zu einer ClubResult-Abfrage. */
+export function clubResultPageUrl(clubResultUrl: string): string {
+  return clubResultUrl.replace("&outputFormat=XML", "");
 }
 
 export function teamResultsUrl(competition: string, teamId: number, year: string | undefined): string[] {
