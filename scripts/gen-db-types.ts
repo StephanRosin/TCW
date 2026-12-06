@@ -32,7 +32,7 @@ try {
       `SELECT table_name, column_name, data_type, is_nullable, column_default, is_identity
          FROM information_schema.columns WHERE table_schema = ANY($1)
           -- Archives (e.g. players_pre_b5) are not granted to any app; no type, so no query can name them.
-          AND table_name NOT LIKE '%\\_pre\\_%'
+          AND table_name !~ '_pre_'
         ORDER BY table_name, ordinal_position`, [target.schemas]);
     const tables = new Map<string, string[]>();
     for (const c of rows) {

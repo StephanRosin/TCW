@@ -64,6 +64,14 @@ test("Abgleich bricht bei nur leeren Teams ab und nimmt bei zwei Teams das Haupt
     assert.equal(daten.personen.length, 1);
     // Captain of both teams, also where the team is only his second.
     assert.deepEqual(daten.teams.map((t) => t.captain), ["Beat Weg", "Beat Weg"]);
+
+    // Only secondary entries (no Hauptteam marked): the person keeps the first team instead of being dropped.
+    const nurZweit = team(1, "Herren Aktiv NLB", [[11, "Beat Weg"]]);
+    nurZweit.players[0]!.secondary = true;
+    await uebernimmTeams(db, [nurZweit, zweitteam]);
+    const danach = await ladeDaten(db);
+    const beat2 = danach.personen.find((p) => p.spielerId === 11)!;
+    assert.deepEqual([danach.teams.find((t) => t.id === beat2.teamId)!.name, beat2.teamVerloren], ["Herren Aktiv NLB", false]);
   } finally {
     await close();
   }

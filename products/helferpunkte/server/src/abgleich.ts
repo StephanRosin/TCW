@@ -145,10 +145,16 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<Abg
       .select(["id", sql<string>`vorname || ' ' || nachname`.as("name"), "spieler_id as spielerId", "team_id as teamId", "nachname", "vorname"])
       .orderBy("id")
       .execute();
-    // A person in several teams appears once per team with the same id: only the Hauptteam counts here.
-    const alleSpieler = teams.flatMap((team) =>
-      team.players.filter((s) => !s.secondary).map((s) => ({ ...s, teamId: teamIdJeExtern.get(team.id)! })),
-    );
+    // A person in several teams appears once per team with the same id: one entry per id, the
+    // Hauptteam, else (no Hauptteam marked) the first team listed.
+    const jeId = new Map<number, ExternerSpieler & { teamId: number }>();
+    for (const team of teams) {
+      for (const s of team.players) {
+        const bisher = jeId.get(s.id);
+        if (!bisher || (bisher.secondary && !s.secondary)) jeId.set(s.id, { ...s, teamId: teamIdJeExtern.get(team.id)! });
+      }
+    }
+    const alleSpieler = [...jeId.values()];
     bericht.spieler = alleSpieler.length;
     const treffer = ordneZu(personen, alleSpieler);
 

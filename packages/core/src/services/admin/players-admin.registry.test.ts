@@ -129,3 +129,46 @@ test("Zweites Team: gleiche Person, eigenes Hauptteam, Konflikt im selben Team, 
     await close();
   }
 });
+
+test("Ohne mytennis-ID: bekannte Person wird per Name wiederverwendet, Namensgleiche brauchen die ID", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const team = { gender: "Herren", category: "Aktiv", liga: "NLC" };
+    const { id: a } = await db.insertInto("team").values(team).returning("id").executeTakeFirstOrThrow();
+    const { id: b } = await db.insertInto("team").values({ ...team, liga: "1. Liga" }).returning("id").executeTakeFirstOrThrow();
+    // Two-word name: a new person would trigger the (blocked) MyTennis search, a known one must not.
+    await createPlayer(db, { name: "Beat Weg", klassierung: "R3", mytennisId: "777", team_id: a, captain_status: 0 }, 1000);
+    await createPlayer(db, { name: "Beat Weg", klassierung: "", mytennisId: "", team_id: b, captain_status: 0 }, 1000);
+    const rows = await listPlayers(db);
+    assert.deepEqual(rows.map((r) => [r.teamId, r.mytennisId, r.klassierung]).sort(), [[a, "777", "R3"], [b, "777", "R3"]]);
+    assert.equal(new Set(rows.map((r) => r.personId)).size, 1);
+    assert.equal((await db.selectFrom("player_registry").select("id").execute()).length, 1, "kein zweiter Registereintrag");
+
+    // A second, different Beat Weg (own ID) exists: by name alone it is ambiguous.
+    await createPlayer(db, { name: "Beat Weg", klassierung: "R9", mytennisId: "888", team_id: b, captain_status: 0 }, 1000);
+    await assert.rejects(
+      createPlayer(db, { name: "Beat Weg", klassierung: "", mytennisId: "", team_id: a, captain_status: 0 }, 1000),
+      /mehrere Personen namens Beat Weg/,
+    );
+  } finally {
+    await close();
+  }
+});
+
+test("Fremde mytennis-ID: 409 bevor etwas geschrieben wird", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const { id: teamId } = await db.insertInto("team").values({ gender: "Damen", category: "Aktiv", liga: "NLC" }).returning("id").executeTakeFirstOrThrow();
+    await createPlayer(db, { name: "Anna Eins", klassierung: "R5", mytennisId: "111", team_id: teamId, captain_status: 0 }, 1000);
+    await createPlayer(db, { name: "Berta Zwei", klassierung: "R2", mytennisId: "222", team_id: teamId, captain_status: 0 }, 1000);
+    const before = await listPlayers(db);
+    const anna = before.find((p) => p.name === "Anna Eins")!;
+    await assert.rejects(
+      updatePlayer(db, anna.id, { name: "Anna Neu", klassierung: "R1", mytennisId: "222", team_id: teamId, captain_status: 1 }, 1000),
+      /anderen Person/,
+    );
+    assert.deepEqual(await listPlayers(db), before, "weder Name, Captain noch Bertas Registereintrag geändert");
+  } finally {
+    await close();
+  }
+});

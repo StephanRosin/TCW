@@ -5,6 +5,7 @@
  */
 import { upsertPlayer } from "./player-registry.js";
 import { sqliteNow, type TcwDb } from "../db/kysely.js";
+import { currentSeason, rosterOf } from "./roster.js";
 
 export async function backfillPlayerRegistry(db: TcwDb): Promise<{ total: number }> {
   await db.transaction().execute(async (trx) => {
@@ -19,13 +20,16 @@ export async function backfillPlayerRegistry(db: TcwDb): Promise<{ total: number
 }
 
 /**
- * Kaderpersonen -> Mitglied (und harter FK person.registry_id, sofern gültige id).
+ * Kaderpersonen der aktuellen Saison -> Mitglied (und harter FK person.registry_id, sofern gültige id).
  * WICHTIG: Ist person.registry_id bereits gesetzt (harter FK), NICHT erneut per
  * Namensschlüssel upserten — sonst entsteht bei bereits URL-verknüpften Registerzeilen
  * eine name-only-Dublette. Stattdessen die bestehende Zeile idempotent als Mitglied markieren.
  */
 async function backfillRosterMembers(db: TcwDb): Promise<void> {
-  for (const r of await db.selectFrom("person").select(["id", "name", "registry_id"]).orderBy("id").execute()) {
+  // Only people on a team this season: someone removed from every team is not made a member again.
+  const roster = await rosterOf(db, await currentSeason(db))
+    .select(["p.id", "p.name", "p.registry_id"]).distinct().orderBy("p.id").execute();
+  for (const r of roster) {
     if (r.registry_id && r.registry_id > 0) {
       // Schon verknüpft → nur Mitgliedschaft sicherstellen (KEIN Duplikat).
       // member_source='admin' nie überschreiben; is_tcw_member nie degradieren.

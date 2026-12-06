@@ -74,7 +74,13 @@ export async function linkPersonRegistryId(db: TcwDb, personId: number, registry
   if (registryId <= 0) return;
   const holder = await db.selectFrom("person").select("id").where("registry_id", "=", registryId).executeTakeFirst();
   if (holder && holder.id !== personId) throw new ConflictError("Dieses MyTennis-Profil gehört schon zu einer anderen Person.");
-  await db.updateTable("person").set({ registry_id: registryId }).where("id", "=", personId).execute();
+  try {
+    await db.updateTable("person").set({ registry_id: registryId }).where("id", "=", personId).execute();
+  } catch (error) {
+    // A concurrent write linked the entry to another person first (unique registry_id).
+    if ((error as { code?: string }).code === "23505") throw new ConflictError("Dieses MyTennis-Profil gehört schon zu einer anderen Person.");
+    throw error;
+  }
 }
 
 function normalizeUrl(value: string): string {

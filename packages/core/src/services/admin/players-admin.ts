@@ -9,6 +9,8 @@ import {
   compareTeamsWithinGender,
   genderRank,
   myTennisUrlFromId,
+  parseMyTennisId,
+  playerNameKey,
   type AdminPlayer,
   type CaptainStatus,
 } from "@tcw/shared";
@@ -140,6 +142,36 @@ async function syncRosterIdentity(
   if (!url) await enrichPlayer(database, personId, myTennisTimeoutMs);
 }
 
+/**
+ * The person that already holds the registry entry these inputs resolve to, the same way
+ * upsertPlayer resolves it: by mytennis-ID, else by a name-only entry with the name key.
+ */
+async function holderOfRegistryTarget(db: TcwDb, url: string | null, name: string): Promise<number | undefined> {
+  const mytennisId = parseMyTennisId(url);
+  let target = db.selectFrom("player_registry").select("id");
+  target = mytennisId
+    ? target.where("mytennis_id", "=", mytennisId)
+    : target.where("mytennis_id", "is", null).where("name_key", "=", playerNameKey(name)).orderBy("id").limit(1);
+  const row = await db.selectFrom("person").select("id").where("registry_id", "in", target).executeTakeFirst();
+  return row?.id;
+}
+
+/** Without a mytennis-ID: the one person whose registry entry has this name, whatever its ID. */
+async function personByName(db: TcwDb, name: string): Promise<number | undefined> {
+  const rows = await db.selectFrom("person as p")
+    .innerJoin("player_registry as r", "r.id", "p.registry_id")
+    .select("p.id")
+    .where("r.name_key", "=", playerNameKey(name))
+    .execute();
+  if (rows.length > 1) throw new ConflictError(`Es gibt mehrere Personen namens ${name}: bitte die mytennis-ID angeben.`);
+  return rows[0]?.id;
+}
+
+/** Serialises all assignment writes of one person (Hauptteam invariants). */
+async function lockPerson(trx: TcwDb, personId: number): Promise<void> {
+  await trx.selectFrom("person").select("id").where("id", "=", personId).forUpdate().execute();
+}
+
 /** Makes `assignmentId` the Hauptteam of its person in its season. */
 async function makePrimary(trx: TcwDb, assignmentId: number, personId: number, season: number): Promise<void> {
   await trx.updateTable("team_assignment").set({ is_primary: false })
@@ -158,19 +190,26 @@ export async function createPlayer(
 ): Promise<void> {
   const player = validatePlayer(input);
   const url = myTennisUrlFromId(player.mytennisId);
-  const regId = await syncPlayerToRegistry(database, {
-    name: player.name,
-    klassierung: player.klassierung.trim() === "" ? null : player.klassierung,
-    myTennisID: url,
-  });
+  // Without an ID the name decides: a known person keeps its registry entry (and its mytennis-ID).
+  const byName = url ? undefined : await personByName(database, player.name);
+  const regId = byName === undefined
+    ? await syncPlayerToRegistry(database, {
+      name: player.name,
+      klassierung: player.klassierung.trim() === "" ? null : player.klassierung,
+      myTennisID: url,
+    })
+    : 0;
   const { personId, isNew } = await database.transaction().execute(async (trx) => {
     const season = await currentSeason(trx);
-    const known = regId > 0
-      ? await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst()
-      : undefined;
+    const known = byName !== undefined
+      ? { id: byName }
+      : regId > 0
+        ? await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst()
+        : undefined;
     const person = known ?? await runDatabaseWrite(() =>
       trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),
     );
+    await lockPerson(trx, person.id);
     const inTeam = await trx.selectFrom("team_assignment").select("id")
       .where("person_id", "=", person.id).where("team_id", "=", player.team_id).where("season", "=", season).executeTakeFirst();
     if (inTeam) throw new ConflictError(`${player.name} ist in diesem Team schon eingetragen.`);
@@ -197,7 +236,15 @@ export async function updatePlayer(
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const player = validatePlayer(input);
+  const assignment = await database.selectFrom("team_assignment").select("person_id").where("id", "=", id).executeTakeFirst();
+  if (!assignment) throw new ValidationError("Diese Teamzuordnung gibt es nicht mehr. Seite neu laden.");
+  // Refuse before writing anything: the registry entry these inputs point to belongs to someone else.
+  const holder = await holderOfRegistryTarget(database, myTennisUrlFromId(player.mytennisId), player.name);
+  if (holder !== undefined && holder !== assignment.person_id) {
+    throw new ConflictError("Dieses MyTennis-Profil gehört schon zu einer anderen Person.");
+  }
   const personId = await database.transaction().execute(async (trx) => {
+    await lockPerson(trx, assignment.person_id);
     const current = await trx.selectFrom("team_assignment").select(["person_id", "season"]).where("id", "=", id).executeTakeFirst();
     if (!current) throw new ValidationError("Diese Teamzuordnung gibt es nicht mehr. Seite neu laden.");
     await runDatabaseWrite(async () => {
@@ -216,6 +263,9 @@ export async function updatePlayer(
 /** Removes one assignment; the person stays (other teams, other seasons, later the member list). */
 export async function deletePlayer(database: TcwDb, id: number): Promise<void> {
   await database.transaction().execute(async (trx) => {
+    const current = await trx.selectFrom("team_assignment").select("person_id").where("id", "=", id).executeTakeFirst();
+    if (!current) return;
+    await lockPerson(trx, current.person_id);
     await trx.deleteFrom("team_assignment").where("id", "=", id).execute();
     await repairPrimaries(trx);
   });
