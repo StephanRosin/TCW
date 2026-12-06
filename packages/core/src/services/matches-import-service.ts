@@ -19,6 +19,12 @@ const MONTHS_DE = [
 
 const NO_RESULT = "–:–";
 
+/**
+ * Kein Fehler, sondern der Normalfall vor einer neuen Saison: SwissTennis hat für das Jahr noch keine
+ * Spieltermine veröffentlicht. Es wird nichts geschrieben, die gespeicherten Termine bleiben.
+ */
+export class MatchesNotPublishedError extends Error {}
+
 interface RawScheduleMatch {
   HomeTeam?: { content?: string };
   VisitTeam?: { content?: string };
@@ -84,23 +90,20 @@ function formatUpdatedAt(today: { day?: number; month?: number; year?: number } 
 async function loadPlayoffMeta(
   client: SwisstennisClient,
   encountId: number,
-  year: string,
+  clubResultUrl: string,
 ): Promise<{ type: string; title: string; ligueId: number }> {
   if (encountId <= 0) {
     return { type: "", title: "", ligueId: 0 };
   }
-  try {
-    const payload = (await client.fetchData(drawMetaByEncountUrl("ic", encountId, year))) as {
-      I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
-    };
-    const draw = payload.I2cm?.DrawResults;
-    const promotion = toNumber(draw?.Promotion, -1);
-    const nonPromotion = promotion === 0 ? "relegation" : "";
-    const type = promotion === 1 ? "promotion" : nonPromotion;
-    return { type, title: cleanText(draw?.Title ?? ""), ligueId: toNumber(draw?.LigueId) };
-  } catch {
-    return { type: "", title: "", ligueId: 0 };
-  }
+  // No catch: a failed lookup fails the import (data stays) instead of blanking the playoff fields.
+  const payload = (await client.fetchData(drawMetaByEncountUrl(clubResultUrl, encountId))) as {
+    I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
+  };
+  const draw = payload.I2cm?.DrawResults;
+  const promotion = toNumber(draw?.Promotion, -1);
+  const nonPromotion = promotion === 0 ? "relegation" : "";
+  const type = promotion === 1 ? "promotion" : nonPromotion;
+  return { type, title: cleanText(draw?.Title ?? ""), ligueId: toNumber(draw?.LigueId) };
 }
 
 async function toImportedMatch(
@@ -108,10 +111,11 @@ async function toImportedMatch(
   isPlayoff: boolean,
   year: string,
   client: SwisstennisClient,
+  clubResultUrl: string,
 ): Promise<ImportedMatch> {
   const encountId = toNumber(raw.id);
   const playoffMeta = isPlayoff
-    ? await loadPlayoffMeta(client, encountId, year)
+    ? await loadPlayoffMeta(client, encountId, clubResultUrl)
     : { type: "", title: "", ligueId: 0 };
   const schedule = raw.Schedule;
   return {
@@ -172,6 +176,24 @@ function writeMatches(
   run();
 }
 
+/**
+ * Doppelt-Schutz: SwissTennis-Begegnungs-Ids sind saisonübergreifend eindeutig. Stehen sie schon unter
+ * einem anderen Jahr, liefert `/ic/` noch die alte Saison (Wechsel bei SwissTennis noch nicht erfolgt) –
+ * gespeichert unter dem neuen Jahr wären alle Spiele doppelt.
+ */
+function yearAlreadyHolding(database: TcwDatabase, year: string, encountIds: number[]): string | undefined {
+  const ids = encountIds.filter((id) => id > 0);
+  if (ids.length === 0) return undefined;
+  const row = database
+    .prepare(
+      `SELECT year, count(*) AS n FROM matches WHERE year <> ? AND encount_id IN (${ids.map(() => "?").join(", ")})
+       GROUP BY year ORDER BY n DESC, year DESC LIMIT 1`,
+    )
+    .get(year, ...ids) as { year: string; n: number } | undefined;
+  // A single coincidental id must not block a season: only a substantial overlap means "old season".
+  return row !== undefined && row.n * 2 >= ids.length ? row.year : undefined;
+}
+
 function recordImportError(database: TcwDatabase, message: string): void {
   database
     .prepare(
@@ -187,39 +209,51 @@ export interface MatchesImporter {
 }
 
 export function createMatchesImporter(config: AppConfig, database: TcwDatabase): MatchesImporter {
-  // TTL 0: jeder Import holt frische Daten; bei Fehlern greift der Stale-Fallback.
-  const client = new SwisstennisClient(0, config.swisstennisTimeoutMs);
+  // TTL 0 und ohne Altdaten bei Fehlern: jeder Import holt frisch oder scheitert, die DB behält den letzten Stand.
+  const client = new SwisstennisClient(0, config.swisstennisTimeoutMs, false);
 
   return {
     async importMatches(yearInput) {
       const year = normalizeYear(yearInput);
       try {
-        const payload = (await client.fetchData(clubResultUrl("ic", year))) as {
+        const season = await client.fetchSeason(clubResultUrl("ic", year));
+        const payload = season.payload as {
           I2cm?: {
             Today?: { day?: number; month?: number; year?: number };
             Encounts?: { Encount?: unknown };
             Tableaux?: { Encount?: unknown };
           };
         };
-        const root = payload.I2cm ?? {};
+        const root = payload.I2cm;
+        if (root === undefined) {
+          throw new Error("ClubResult lieferte keine lesbare Antwort.");
+        }
         const group = asArray<RawScheduleMatch>(root.Encounts?.Encount as never);
         const tableaux = asArray<RawScheduleMatch>(root.Tableaux?.Encount as never);
+        if (group.length === 0 && tableaux.length === 0) {
+          throw new MatchesNotPublishedError(
+            `SwissTennis hat für ${year} noch keine Interclub-Spieltermine veröffentlicht. Die bisherigen Spieltermine bleiben auf der Webseite.`,
+          );
+        }
+        const heldBy = yearAlreadyHolding(database, year, [...group, ...tableaux].map((raw) => toNumber(raw.id)));
+        if (heldBy !== undefined) {
+          throw new MatchesNotPublishedError(
+            `SwissTennis zeigt noch die Spieltermine ${heldBy}, die Saison ${year} ist dort noch nicht eröffnet. Nichts importiert, damit keine Spiele doppelt gespeichert werden.`,
+          );
+        }
 
         const matches: ImportedMatch[] = [];
         for (const raw of group) {
-          matches.push(await toImportedMatch(raw, false, year, client));
+          matches.push(await toImportedMatch(raw, false, year, client, season.url));
         }
         for (const raw of tableaux) {
-          matches.push(await toImportedMatch(raw, true, year, client));
-        }
-        if (matches.length === 0) {
-          throw new Error("ClubResult lieferte keine Spieltermine.");
+          matches.push(await toImportedMatch(raw, true, year, client, season.url));
         }
         matches.sort(compareMatches);
         writeMatches(database, year, matches, formatUpdatedAt(root.Today));
         return matches.length;
       } catch (error) {
-        recordImportError(database, toErrorMessage(error));
+        if (!(error instanceof MatchesNotPublishedError)) recordImportError(database, toErrorMessage(error));
         throw error;
       }
     },

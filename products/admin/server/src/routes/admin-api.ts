@@ -32,6 +32,7 @@ import {
   type MatchesImporter,
   type TcwDatabase,
   type TournamentService,
+  MatchesNotPublishedError,
 } from "@tcw/core";
 
 interface AdminDependencies {
@@ -203,8 +204,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
   app.get("/api/actions/update-klassierung/status", async () => klassierungJob);
   app.post("/api/actions/import-matches", async () => {
-    const count = await deps.matchesImporter.importMatches();
-    return { ok: true, count };
+    try {
+      const count = await deps.matchesImporter.importMatches();
+      return { ok: true, count };
+    } catch (error) {
+      if (error instanceof MatchesNotPublishedError) return { ok: true, count: 0, message: error.message };
+      throw error;
+    }
   });
   app.post("/api/actions/import-agenda", async () => {
     const count = await deps.agendaImporter.importAgenda();

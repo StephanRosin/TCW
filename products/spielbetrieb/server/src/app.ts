@@ -55,8 +55,8 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
     time: new Date().toISOString(),
   }));
 
-  registerPublicCoreRoutes(app, database);
-  registerIcResultRoutes(app, config);
+  const interclub = registerIcResultRoutes(app, config);
+  registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));
   registerWebcamRoute(app, config);
   registerCourtsRoute(app, config);
 
