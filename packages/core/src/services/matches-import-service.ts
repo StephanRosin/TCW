@@ -90,7 +90,7 @@ async function loadPlayoffMeta(
     return { type: "", title: "", ligueId: 0 };
   }
   try {
-    const payload = (await client.fetchData(drawMetaByEncountUrl("ic", encountId, year))) as {
+    const payload = (await client.fetchSeasonData(drawMetaByEncountUrl("ic", encountId, year))) as {
       I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
     };
     const draw = payload.I2cm?.DrawResults;
@@ -188,13 +188,15 @@ export interface MatchesImporter {
 
 export function createMatchesImporter(config: AppConfig, database: TcwDatabase): MatchesImporter {
   // TTL 0: jeder Import holt frische Daten; bei Fehlern greift der Stale-Fallback.
+  // shortcut: in der Saison (Mai/Juni) kostet jeder Abruf vorab einen 404 auf `/ic{YYYY}/`,
+  // auch je Playoff-Begegnung; erst wenn das stört, den Kandidaten des ClubResult weiterreichen.
   const client = new SwisstennisClient(0, config.swisstennisTimeoutMs);
 
   return {
     async importMatches(yearInput) {
       const year = normalizeYear(yearInput);
       try {
-        const payload = (await client.fetchData(clubResultUrl("ic", year))) as {
+        const payload = (await client.fetchSeasonData(clubResultUrl("ic", year))) as {
           I2cm?: {
             Today?: { day?: number; month?: number; year?: number };
             Encounts?: { Encount?: unknown };
