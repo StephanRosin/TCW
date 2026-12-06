@@ -5,9 +5,13 @@
  * switch:   copy SQLite -> PostgreSQL, verify, mark the SQLite file as moved (the apps and the
  *           shadow copy refuse it), then mark the source in core.cutover. A re-run after a failed
  *           marker only verifies and sets the marker: the file no longer changes.
- * rollback: copy PostgreSQL -> SQLite, verify, unmark the SQLite file, then unmark core.cutover.
- *           A file without the marker is never overwritten (already restored, or the wrong path):
- *           only core.cutover is cleared.
+ * rollback: copy PostgreSQL -> SQLite, verify, unmark core.cutover, and only then the SQLite file.
+ *           It needs the SQLite marker: a file without it (never switched, or the wrong path) is
+ *           refused. Marked file but no PostgreSQL marker (a half-finished run in either direction):
+ *           nothing can have written since, so it only verifies and unmarks the file.
+ *
+ * Every half state keeps the SQLite marker until the end, so no app opens the file and the shadow
+ * copy refuses it, and either command can finish it.
  *
  * shadow: connection of tcw_shadow (copies). migrator: connection of tcw_migrator (owner of the
  * marker table). The apps must be stopped; rollback checks that no app login is connected.
@@ -73,7 +77,7 @@ export async function switchToPostgres(sources: Sources, shadow: pg.ClientBase, 
   if (done.length > 0) throw new Error(`Schon auf PostgreSQL: ${done.join(", ")}`);
   const halfBack = wanted.filter((name) => switched.includes(name));
   if (halfBack.length > 0) {
-    throw new Error(`${halfBack.join(", ")}: in PostgreSQL umgestellt, die SQLite-Datei aber nicht – ein Rollback ist halb gelaufen, erst rollback wiederholen.`);
+    throw new Error(`${halfBack.join(", ")}: in PostgreSQL umgestellt, die SQLite-Datei aber nicht markiert – falscher Pfad?`);
   }
 
   const fresh = pick(sources, wanted, false);
@@ -100,33 +104,27 @@ export async function switchToPostgres(sources: Sources, shadow: pg.ClientBase, 
   await setMarkers(migrator, wanted, true);
 }
 
-export interface RollbackResult {
-  /** Copied back from PostgreSQL and verified. */
-  restored: SourceName[];
-  /** File carried no marker: left untouched, only core.cutover cleared. */
-  markerOnly: SourceName[];
-}
-
 /** Writes PostgreSQL back into the SQLite files. Back them up first (the CLI does). */
-export async function rollbackToSqlite(sources: Sources, shadow: pg.ClientBase, migrator: pg.ClientBase): Promise<RollbackResult> {
+export async function rollbackToSqlite(sources: Sources, shadow: pg.ClientBase, migrator: pg.ClientBase): Promise<void> {
   const wanted = names(sources);
-  const switched = await switchedSources(migrator);
-  const notSwitched = wanted.filter((name) => !switched.includes(name));
-  if (notSwitched.length > 0) throw new Error(`Nicht auf PostgreSQL umgestellt: ${notSwitched.join(", ")}`);
-  const logins = wanted.flatMap((name) => APP_LOGINS[name]);
-  const { rows } = await migrator.query<{ usename: string }>(
-    "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = current_database() AND usename = ANY($1) ORDER BY usename",
-    [logins],
-  );
-  if (rows.length > 0) throw new Error(`Apps sind noch verbunden (${rows.map((r) => r.usename).join(", ")}): erst stoppen, sonst gehen ihre Schreibvorgänge verloren.`);
-
-  const moved = pick(sources, wanted, true);
-  const restored = names(moved);
-  if (restored.length > 0) {
-    await copyPgToSqlite(moved, shadow);
-    await verify(moved, shadow);
-    for (const name of restored) (moved[name] as Database.Database).exec(`DROP TABLE ${MOVED_TO_POSTGRES}`);
+  const unmarked = wanted.filter((name) => !isMoved(sources[name] as Database.Database));
+  if (unmarked.length > 0) {
+    throw new Error(`${unmarked.join(", ")}: SQLite-Datei ohne ${MOVED_TO_POSTGRES} – nicht umgestellt oder falscher Pfad, nichts geändert.`);
   }
+  const switched = await switchedSources(migrator);
+  const live = wanted.filter((name) => switched.includes(name));
+  if (live.length > 0) {
+    const logins = live.flatMap((name) => APP_LOGINS[name]);
+    const { rows } = await migrator.query<{ usename: string }>(
+      "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = current_database() AND usename = ANY($1) ORDER BY usename",
+      [logins],
+    );
+    if (rows.length > 0) throw new Error(`Apps sind noch verbunden (${rows.map((r) => r.usename).join(", ")}): erst stoppen, sonst gehen ihre Schreibvorgänge verloren.`);
+    const liveSources = Object.fromEntries(live.map((name) => [name, sources[name]])) as Sources;
+    await copyPgToSqlite(liveSources, shadow);
+  }
+  // Half-finished runs (no PostgreSQL marker): no app could write since, PostgreSQL must still match.
+  await verify(sources, shadow);
   await setMarkers(migrator, wanted, false);
-  return { restored, markerOnly: wanted.filter((name) => !restored.includes(name)) };
+  for (const name of wanted) (sources[name] as Database.Database).exec(`DROP TABLE ${MOVED_TO_POSTGRES}`);
 }

@@ -30,8 +30,10 @@ Helferpunkte goes first. `ic` additionally needs the Homebrew Node on the Mac Mi
   sets or clears both markers. During `switch` it holds the SQLite write lock. Both commands can be
   repeated after a failure, and the SQLite marker decides what is left to do:
   - a marked file is not copied again, only verified;
-  - `rollback` never overwrites a file without the marker (already restored, or the wrong path). It
-    then only clears `core.cutover` and says so ("Nur Markierung entfernt").
+  - `rollback` needs the marker in the file and refuses any other file (never switched, or the
+    wrong path) without changing anything;
+  - `rollback` removes the file marker last, after `core.cutover`. Every half-finished state therefore
+    keeps the file locked, and `rollback` can also back out a half-finished switch.
 - `rollback` copies PostgreSQL back into the SQLite file. AUTOINCREMENT counters continue after
   the highest id PostgreSQL handed out. It refuses while an app login is connected. That check is
   best effort: an idle pool closes its connections after 10 s, so **also confirm that the apps are
@@ -70,6 +72,9 @@ SQLite file. So run `pg-cutover.ts rollback` first.
    and store it in Vaultwarden "TCW Plattform". Never print it.
    Write it to `db.env.neu` first: with `db.env` present before the switch, the next container
    restart would stop at "noch nicht auf PostgreSQL umgestellt".
+   Then, as root, build `/mnt/Appspool/apps/tcw-postgres/secrets/helfer-cutover.env` (mode 600) with
+   `TCW_PG_SHADOW_URL=` (the shadow URL from `helfer-copy.env`) and `TCW_PG_MIGRATOR_URL=` (built from
+   the migrator password in `postgres.env`). Keep it until a rollback is no longer wanted.
 2. **Preflight, before anything is stopped:** the same one-off container as in step 4, with `status`
    and additionally `--env-from-file /mnt/Appspool/apps/tcw-helfer/secrets/db.env.neu`. It must print
    "keine Quelle" and "App-Login erreichbar: tcw_helfer". That proves the `pg_hba` lines, the CA path in the
@@ -78,9 +83,6 @@ SQLite file. So run `pg-cutover.ts rollback` first.
    `docker compose stop tcw-helfer` and confirm with `docker ps` that it is gone.
 4. **Switch:** run it as root, as a one-off container on the same image and volume:
    `docker compose run --rm --no-deps --env-from-file /mnt/Appspool/apps/tcw-postgres/secrets/helfer-cutover.env tcw-helfer node_modules/.bin/tsx scripts/pg-cutover.ts switch --helfer /data/helfer.sqlite`.
-   Build `helfer-cutover.env` (mode 600, root) from the shadow URL in `helfer-copy.env` and the
-   migrator password in `postgres.env`, as `TCW_PG_SHADOW_URL=` and `TCW_PG_MIGRATOR_URL=`. Delete it
-   after the switch, or keep it for a rollback.
 5. `mv db.env.neu db.env`, `docker compose up -d`, then `/api/health` must show
    `{"ok":true,"database":"postgres"}`. Then check one page and one admin save.
 6. **Monitoring:** take `helfer-copy.ok` off the t640 watcher (`hole.sh`), otherwise it alarms after 30 h.

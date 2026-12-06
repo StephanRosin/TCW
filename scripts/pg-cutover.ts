@@ -50,11 +50,8 @@ try {
       await switchToPostgres(sources, shadow, migrator);
       console.log(`Umgestellt auf PostgreSQL: ${Object.keys(sources).join(", ")} (kopiert und geprüft).`);
     } else {
-      const result = await rollbackToSqlite(sources, shadow, migrator);
-      if (result.restored.length > 0) console.log(`Zurück auf SQLite: ${result.restored.join(", ")} (kopiert und geprüft).`);
-      if (result.markerOnly.length > 0) {
-        console.log(`Nur Markierung entfernt (Datei ohne moved_to_postgres, nicht überschrieben): ${result.markerOnly.join(", ")}`);
-      }
+      await rollbackToSqlite(sources, shadow, migrator);
+      console.log(`Zurück auf SQLite: ${Object.keys(sources).join(", ")} (geprüft).`);
     }
   }
   const switched = await switchedSources(migrator);
