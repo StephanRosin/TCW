@@ -75,7 +75,7 @@ export async function revokeUserSessions(db: AuthDb, now: Date, userId: number):
 
 /** Deletes what can never be used again: expired sessions, tokens, challenges and old counters. */
 export async function purgeExpired(db: AuthDb, now: Date): Promise<number> {
-  const day = new Date(now.getTime() - 24 * 3600_000);
+  const day = new Date(now.getTime() - 24 * 3_600_000);
   const idle = new Date(now.getTime() - LIFETIMES.sessionIdleMs);
   const results = await Promise.all([
     db.deleteFrom("admin_session").where((eb) => eb.or([eb("expires_at", "<=", now), eb("last_seen_at", "<=", idle), eb("revoked_at", "is not", null)])).executeTakeFirst(),

@@ -37,10 +37,15 @@ app.get("/api/teams", { config: { auth: { module: "ic_teams", level: "read" } } 
 - **Passkey** (main path): discoverable credentials, user verification required, no email needed.
 - **Invite**: a user with `users=write` (or the CLI) creates an account and gets a link
   `…/login#invite=<token>` (72 h, single use). Redeeming it registers the first passkey; the invite is
-  used up in the same transaction that stores the passkey. A new invite cancels the old one.
+  used up in the same transaction that stores the passkey. A second device is added while logged
+  in (`/api/auth/passkeys/*`).
+- **Lost device**: a new invite (API or `user:invite`) removes all passkeys of the account, ends its
+  sessions and cancels older invites. Disabling an account also cancels its open invites and magic
+  links; re-enabling does not revive them.
 - **Magic link** (fallback): `…/login#magic=<token>`, 15 min, single use. Refused (503) while no
   mailer is configured; the real mailer comes with C4. The answer is the same whether or not the
-  address has an account.
+  address has an account, also in timing: the mail is sent after the response, a mailer failure is
+  only logged.
 
 Tokens travel in the URL fragment and the POST body only, never in a query string: request URLs
 are logged.
@@ -54,12 +59,14 @@ are logged.
 | Requests per IP on login/invite/magic-link routes | 30 per 15 min |
 | Magic-link mails per address | 5 per 15 min |
 
-`purgeExpired` (also `cli purge`) deletes what can no longer be used.
+`purgeExpired` (also `cli purge`) deletes what can no longer be used. It runs only by hand until B7
+adds a timer.
 
 ## Break-glass CLI
 
 For when nobody can log in. Runs where the database is reachable as `tcw_admin`; audit actor `cli`.
-It may remove the last user manager, the API may not.
+The API refuses any change that leaves no active user manager with a passkey (serialised by an
+advisory lock); the CLI may.
 
     DATABASE_URL=… ADMIN_ORIGIN=https://tcwadmin.sterostxc.ch npm -w @tcw/auth run cli -- user:list
 

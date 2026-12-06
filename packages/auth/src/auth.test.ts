@@ -11,7 +11,7 @@ import type { Permissions } from "./permissions.js";
 import { installAuth } from "./plugin.js";
 import { createSession, purgeExpired } from "./sessions.js";
 import { SoftAuthenticator } from "./test-authenticator.js";
-import { createUser, replacePermissions } from "./users.js";
+import { createUser, replacePermissions, setDisabled } from "./users.js";
 
 const ORIGIN = "https://tcwadmin.example.test";
 const RP_ID = "tcwadmin.example.test";
@@ -20,8 +20,16 @@ const CHALLENGE = "__Host-tcw_admin_wa";
 
 class CapturingMailer implements Mailer {
   readonly sent: Array<{ to: string; link: string }> = [];
+  constructor(private readonly behaviour: "ok" | "slow" | "fail" = "ok") {}
   async sendMagicLink(to: string, link: string): Promise<void> {
+    if (this.behaviour === "slow") await new Promise((resolve) => setTimeout(resolve, 400));
+    if (this.behaviour === "fail") throw new Error(`smtp down for ${link}`);
     this.sent.push({ to, link });
+  }
+  /** The mail goes out after the response; wait for it. */
+  async waitFor(count: number): Promise<void> {
+    for (let i = 0; i < 100 && this.sent.length < count; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(this.sent.length, count);
   }
 }
 
@@ -56,6 +64,8 @@ async function setup(mailer: Mailer | null = null): Promise<Harness> {
 /** A user with these permissions and a session for them; returns the session cookie. */
 async function userWithSession(h: Harness, email: string, permissions: Permissions): Promise<{ id: number; cookie: string }> {
   const { id } = await createUser(h.db, h.clock.t, CLI_ACTOR, { email, displayName: email.split("@")[0]!, permissions }, { force: true });
+  // A registered passkey (only its row): makes the user count as a manager who can log in.
+  await h.db.insertInto("admin_passkey").values({ credential_id: `test-${id}`, user_id: id, public_key: Buffer.alloc(1), created_at: h.clock.t }).execute();
   const token = await createSession(h.db, h.clock.t, id, { ip: null, userAgent: null });
   return { id, cookie: `${SESSION}=${token}` };
 }
@@ -206,7 +216,10 @@ test("Einladung → Passkey → Anmeldung; Einladung, Challenge und fremde Antwo
     const ok = await call(h, "POST", "/api/auth/login/verify", { cookie: binding, body: { response: answer } });
     assert.equal(ok.statusCode, 200);
     assert.equal((await call(h, "GET", "/api/whoami", { cookie: cookieValue(ok, SESSION) })).statusCode, 200);
-    assert.equal((await call(h, "POST", "/api/auth/login/verify", { cookie: binding, body: { response: answer } })).statusCode, 401, "challenge used up");
+    // A fresh, valid signature (counter moves on) against the used binding: only single use stops it.
+    const replay = await call(h, "POST", "/api/auth/login/verify", { cookie: binding, body: { response: device.login(login.json()) } });
+    assert.equal(replay.statusCode, 401, "challenge used up");
+    assert.equal((await call(h, "POST", "/api/auth/login/verify", { cookie: binding, body: { response: { id: 1, response: null } } })).statusCode, 401, "malformed answer");
 
     for (const [label, response] of [
       ["without user verification", (o: never) => device.login(o, { userVerified: false })],
@@ -254,6 +267,7 @@ test("Magic Link: ohne Mailer zu, gleiche Antwort für unbekannte Adressen, einm
     const unknown = await call(h, "POST", "/api/auth/magic-link", { body: { email: "nobody@example.test" } });
     const known = await call(h, "POST", "/api/auth/magic-link", { body: { email: "A@example.test" } });
     assert.deepEqual([unknown.statusCode, unknown.body], [known.statusCode, known.body]);
+    await mailer.waitFor(1);
     assert.deepEqual(mailer.sent.map((m) => m.to), ["a@example.test"]);
     const token = mailer.sent[0]!.link.split("#magic=")[1]!;
     assert.ok(mailer.sent[0]!.link.startsWith(`${ORIGIN}/login#magic=`));
@@ -264,6 +278,7 @@ test("Magic Link: ohne Mailer zu, gleiche Antwort für unbekannte Adressen, einm
     assert.equal((await call(h, "POST", "/api/auth/magic-link/consume", { body: { token } })).statusCode, 400);
 
     await call(h, "POST", "/api/auth/magic-link", { body: { email: "a@example.test" } });
+    await mailer.waitFor(2);
     h.advance(LIFETIMES.magicLinkMs + 1);
     assert.equal((await call(h, "POST", "/api/auth/magic-link/consume", { body: { token: mailer.sent[1]!.link.split("#magic=")[1]! } })).statusCode, 400);
 
@@ -271,6 +286,46 @@ test("Magic Link: ohne Mailer zu, gleiche Antwort für unbekannte Adressen, einm
     const statuses = [];
     for (let i = 0; i < 6; i++) statuses.push((await call(h, "POST", "/api/auth/magic-link", { body: { email: "a@example.test" } })).statusCode);
     assert.deepEqual(statuses, [202, 202, 202, 202, 202, 429]);
+    await mailer.waitFor(7);
+  } finally {
+    await h.close();
+  }
+  // A slow or broken mailer must not reveal that the address exists.
+  for (const behaviour of ["slow", "fail"] as const) {
+    const m = await setup(new CapturingMailer(behaviour));
+    try {
+      await userWithSession(m, "a@example.test", {});
+      const started = Date.now();
+      const r = await call(m, "POST", "/api/auth/magic-link", { body: { email: "a@example.test" } });
+      assert.deepEqual([r.statusCode, r.body], [202, JSON.stringify({ ok: true })], behaviour);
+      assert.ok(Date.now() - started < 300, `${behaviour}: answer does not wait for the mailer`);
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    } finally {
+      await m.close();
+    }
+  }
+});
+
+test("Letzter Verwalter: gleichzeitiges gegenseitiges Entmachten lässt genau einen übrig", async () => {
+  const h = await setup();
+  try {
+    const a = await userWithSession(h, "a@example.test", { users: "write" });
+    const b = await userWithSession(h, "b@example.test", { users: "write" });
+    const actor = { userId: null, label: "test" };
+    const managers = () => h.db.selectFrom("admin_permission").select("user_id").where("module", "=", "users").execute();
+    // Warm both pool connections, so the two calls really overlap.
+    await Promise.all([managers(), managers()]);
+    const demote = await Promise.allSettled([
+      replacePermissions(h.db, h.clock.t, actor, a.id, {}), replacePermissions(h.db, h.clock.t, actor, b.id, {}),
+    ]);
+    assert.deepEqual(demote.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+    assert.equal((await managers()).length, 1);
+
+    const c = await userWithSession(h, "c@example.test", { users: "write" });
+    const remaining = (await managers()).map((r) => r.user_id);
+    const disable = await Promise.allSettled(remaining.map((id) => setDisabled(h.db, h.clock.t, actor, id, true)));
+    assert.deepEqual(disable.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+    assert.ok(c.id > 0);
   } finally {
     await h.close();
   }
@@ -284,12 +339,26 @@ test("Benutzerverwaltung: der letzte Verwalter bleibt (ausser per CLI), Audit oh
     assert.equal((await call(h, "POST", `/api/auth/users/${manager.id}/disable`, { cookie: manager.cookie })).statusCode, 400);
     assert.equal((await call(h, "PUT", `/api/auth/users/${manager.id}/permissions`, { cookie: manager.cookie, body: { permissions: { nope: "write" } } })).statusCode, 400);
 
+    // A second manager who has not redeemed the invite yet does not count.
+    const pending = await call(h, "POST", "/api/auth/users", { cookie: manager.cookie, body: { email: "p@example.test", displayName: "P", permissions: { users: "write" } } });
+    assert.equal(pending.statusCode, 201);
+    assert.equal((await call(h, "PUT", `/api/auth/users/${manager.id}/permissions`, { cookie: manager.cookie, body: { permissions: {} } })).statusCode, 400);
+
     const created = await call(h, "POST", "/api/auth/users", { cookie: manager.cookie, body: { email: "b@example.test", displayName: "B", permissions: {} } });
     const { id, inviteLink } = created.json() as { id: number; inviteLink: string };
+    // Lost device: a new invite removes the passkeys and ends the sessions of the account.
+    await h.db.insertInto("admin_passkey").values({ credential_id: "b-old", user_id: id, public_key: Buffer.alloc(1), created_at: h.clock.t }).execute();
+    const bSession = `${SESSION}=${await createSession(h.db, h.clock.t, id, { ip: null, userAgent: null })}`;
     const again = await call(h, "POST", `/api/auth/users/${id}/invite`, { cookie: manager.cookie });
+    assert.equal((await h.db.selectFrom("admin_passkey").select("credential_id").where("user_id", "=", id).execute()).length, 0);
+    assert.equal((await call(h, "GET", "/api/whoami", { cookie: bSession })).statusCode, 401);
     const tokens = [inviteLink, again.json().inviteLink as string].map((l) => l.split("#invite=")[1]!);
     assert.equal((await call(h, "POST", "/api/auth/invite/options", { body: { token: tokens[0] } })).statusCode, 400, "old invite replaced");
     assert.equal((await call(h, "POST", "/api/auth/invite/options", { body: { token: tokens[1] } })).statusCode, 200);
+    // Disabling cancels the open invite for good, re-enabling does not revive it.
+    assert.equal((await call(h, "POST", `/api/auth/users/${id}/disable`, { cookie: manager.cookie })).statusCode, 200);
+    assert.equal((await call(h, "POST", `/api/auth/users/${id}/enable`, { cookie: manager.cookie })).statusCode, 200);
+    assert.equal((await call(h, "POST", "/api/auth/invite/options", { body: { token: tokens[1] } })).statusCode, 400, "invite of a disabled user");
 
     await replacePermissions(h.db, h.clock.t, CLI_ACTOR, manager.id, {}, { force: true });
     const audit = (await call(h, "GET", "/api/auth/audit", { cookie: manager.cookie })).statusCode;
@@ -298,7 +367,9 @@ test("Benutzerverwaltung: der letzte Verwalter bleibt (ausser per CLI), Audit oh
     const rows = await h.db.selectFrom("audit").selectAll().orderBy("id").execute();
     assert.deepEqual(rows.map((r) => [r.actor, r.action]), [
       ["cli", "user.create"], ["cli", "user.invite"],
+      [`user:${manager.id}`, "user.create"], [`user:${manager.id}`, "user.invite"],
       [`user:${manager.id}`, "user.create"], [`user:${manager.id}`, "user.invite"], [`user:${manager.id}`, "user.invite"],
+      [`user:${manager.id}`, "user.disable"], [`user:${manager.id}`, "user.enable"],
       ["cli", "user.permissions"],
     ]);
     const text = JSON.stringify(rows);

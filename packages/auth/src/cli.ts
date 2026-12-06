@@ -7,7 +7,7 @@
  *
  *   user:list
  *   user:add <email> <name> [module=read|write …]   creates the account, prints an invite link
- *   user:invite <email>                             new invite link (old ones stop working)
+ *   user:invite <email>                             lost device: removes passkeys and sessions, new invite link
  *   user:grant <email> module=read|write …          adds or changes permissions
  *   user:revoke <email> module …                    removes permissions
  *   user:disable <email> | user:enable <email>
@@ -51,7 +51,7 @@ async function run(db: AuthDb, [command, ...args]: string[], origin: string): Pr
       return;
     }
     case "user:invite":
-      console.log(`Einladung (72 h gültig, nur einmal): ${link(await reinvite(db, now, CLI_ACTOR, await userId(db, args[0])))}`);
+      console.log(`Einladung (72 h gültig, nur einmal): ${link(await reinvite(db, now, CLI_ACTOR, await userId(db, args[0]), force))}`);
       return;
     case "user:grant": {
       const id = await userId(db, args[0]);

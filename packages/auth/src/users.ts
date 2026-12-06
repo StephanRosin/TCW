@@ -34,7 +34,7 @@ function normaliseEmail(email: string): string {
   return value;
 }
 
-async function inUserTransaction<T>(db: AuthDb, run: (trx: AuthDb) => Promise<T>, options: ManageOptions): Promise<T> {
+function inUserTransaction<T>(db: AuthDb, run: (trx: AuthDb) => Promise<T>, options: ManageOptions): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(${USERS_LOCK})`.execute(trx);
     const result = await run(trx);
@@ -44,8 +44,12 @@ async function inUserTransaction<T>(db: AuthDb, run: (trx: AuthDb) => Promise<T>
         .innerJoin("admin_user as u", "u.id", "p.user_id")
         .select((eb) => eb.fn.countAll<number>().as("n"))
         .where("p.module", "=", "users").where("p.level", "=", "write").where("u.disabled_at", "is", null)
+        // Only someone who can actually log in counts: an unredeemed invite is no manager yet.
+        .where(({ exists, selectFrom }) => exists(selectFrom("admin_passkey as k").select("k.user_id").whereRef("k.user_id", "=", "u.id")))
         .executeTakeFirstOrThrow();
-      if (Number(n) === 0) throw new AuthInputError("Mindestens eine aktive Person muss Benutzer verwalten können.");
+      if (Number(n) === 0) {
+        throw new AuthInputError("Mindestens eine aktive Person mit Passkey muss Benutzer verwalten können.");
+      }
     }
     return result;
   });
@@ -113,28 +117,36 @@ export async function replacePermissions(
   }, options);
 }
 
-/** Disables or re-enables a user; disabling also ends all sessions. Passkeys stay. */
+/** Disables or re-enables a user; disabling also ends all sessions and open invites/magic links. Passkeys stay. */
 export async function setDisabled(
   db: AuthDb, now: Date, actor: Actor, userId: number, disabled: boolean, options: ManageOptions = {},
 ): Promise<void> {
   await inUserTransaction(db, async (trx) => {
     const email = await emailOf(trx, userId);
     await trx.updateTable("admin_user").set({ disabled_at: disabled ? now : null }).where("id", "=", userId).execute();
-    if (disabled) await revokeUserSessions(trx, now, userId);
+    if (disabled) {
+      await revokeUserSessions(trx, now, userId);
+      await trx.updateTable("admin_token").set({ used_at: now }).where("user_id", "=", userId).where("used_at", "is", null).execute();
+    }
     await audit(trx, now, actor, disabled ? "user.disable" : "user.enable", email);
   }, options);
 }
 
-/** A new invite (e.g. passkey lost); earlier unused invites of the user stop working. */
-export async function reinvite(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<string> {
-  return db.transaction().execute(async (trx) => {
+/**
+ * Starts over for a user who lost a device: removes all passkeys, ends all sessions, cancels open
+ * invites and returns a new invite. A second device is added while logged in, not by invite.
+ */
+export function reinvite(db: AuthDb, now: Date, actor: Actor, userId: number, options: ManageOptions = {}): Promise<string> {
+  return inUserTransaction(db, async (trx) => {
     const email = await emailOf(trx, userId);
+    const removed = await trx.deleteFrom("admin_passkey").where("user_id", "=", userId).executeTakeFirst();
+    await revokeUserSessions(trx, now, userId);
     await trx.updateTable("admin_token").set({ used_at: now })
       .where("user_id", "=", userId).where("purpose", "=", "invite").where("used_at", "is", null).execute();
     const token = await issueToken(trx, now, userId, "invite", LIFETIMES.inviteMs);
-    await audit(trx, now, actor, "user.invite", email);
+    await audit(trx, now, actor, "user.invite", email, `passkeys_removed=${Number(removed.numDeletedRows)}`);
     return token;
-  });
+  }, options);
 }
 
 export async function endSessions(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<void> {

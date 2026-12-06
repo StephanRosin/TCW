@@ -53,7 +53,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
 
   app.addHook("onRoute", (route) => {
     const url = route.url ?? route.path;
-    if (url.startsWith("/api/") && route.config?.auth === undefined) {
+    if ((url === "/api" || url.startsWith("/api/")) && route.config?.auth === undefined) {
       throw new Error(`Route ${String(route.method)} ${url} hat keine Auth-Angabe (config.auth).`);
     }
   });
@@ -79,9 +79,9 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     request.admin ? { userId: request.admin.userId, label: `user:${request.admin.userId}`, ip: ip(request) } : { userId: null, label: "anonymous", ip: ip(request) };
 
   async function throttle(request: FastifyRequest, ...keys: Array<[string, number]>): Promise<void> {
-    for (const [key, limit] of [[`ip:${ip(request)}`, LIMITS.perIp] as [string, number], ...keys]) {
-      if (await overLimit(db, now(), key, limit, WINDOW_MS)) throw new HttpError(429, "Zu viele Versuche. Bitte später nochmals.");
-    }
+    const all: Array<[string, number]> = [[`ip:${ip(request)}`, LIMITS.perIp], ...keys];
+    const over = await Promise.all(all.map(([key, limit]) => overLimit(db, now(), key, limit, WINDOW_MS)));
+    if (over.some(Boolean)) throw new HttpError(429, "Zu viele Versuche. Bitte später nochmals.");
   }
 
   async function startSession(request: FastifyRequest, reply: FastifyReply, userId: number, how: string): Promise<void> {
@@ -129,7 +129,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     const response = objectField<RegistrationResponseJSON>(request.body, "response");
     const binding = readCookie(request, challengeCookie);
     const pending = binding ? await verifyRegistration(db, config, now(), binding, response) : null;
-    if (!pending?.tokenHash || pending.tokenHash.compare(hashToken(token)) !== 0) {
+    if (pending?.tokenHash?.compare(hashToken(token)) !== 0) {
       throw new HttpError(400, "Passkey konnte nicht gespeichert werden. Bitte nochmals versuchen.");
     }
     // The invite is used up together with storing the passkey, never before.
@@ -147,16 +147,18 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
 
   // ----- A logged-in user adds a passkey (e.g. a second device) -----
   app.post("/api/auth/passkeys/options", { config: { auth: "session" } }, handled(async (request, reply) => {
+    await throttle(request);
     const { options, binding } = await registrationOptions(db, config, now(), request.admin!.userId, null);
     setCookies(reply, [cookie(challengeCookie, binding, LIFETIMES.challengeMs / 1000, secure)]);
     return options;
   }));
 
   app.post("/api/auth/passkeys/verify", { config: { auth: "session" } }, handled(async (request, reply) => {
+    await throttle(request);
     const response = objectField<RegistrationResponseJSON>(request.body, "response");
     const binding = readCookie(request, challengeCookie);
     const pending = binding ? await verifyRegistration(db, config, now(), binding, response) : null;
-    if (!pending || pending.tokenHash !== null || pending.userId !== request.admin!.userId) {
+    if (pending?.tokenHash !== null || pending.userId !== request.admin!.userId) {
       throw new HttpError(400, "Passkey konnte nicht gespeichert werden. Bitte nochmals versuchen.");
     }
     await db.transaction().execute(async (trx) => {
@@ -174,9 +176,14 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     await throttle(request, [`magic:${email}`, LIMITS.magicPerEmail]);
     const user = /^[^@\s]+@[^@\s]+$/.test(email) ? await findUserByEmail(db, email) : null;
     if (user && !user.disabled) {
-      const token = await issueToken(db, now(), user.id, "magic_link", LIFETIMES.magicLinkMs);
-      await config.mailer.sendMagicLink(email, `${config.origin}/login#magic=${token}`);
-      await audit(db, now(), actorOf(request), "magic_link.send", email);
+      // Not awaited: neither the mailer's speed nor its failure may tell whether the address has an account.
+      const mailer = config.mailer;
+      const actor = actorOf(request);
+      void (async () => {
+        const token = await issueToken(db, now(), user.id, "magic_link", LIFETIMES.magicLinkMs);
+        await mailer.sendMagicLink(email, `${config.origin}/login#magic=${token}`);
+        await audit(db, now(), actor, "magic_link.send", email);
+      })().catch(() => request.log.error("Magic-Link-Mail konnte nicht verschickt werden."));
     }
     // Same answer whether or not the address has an account.
     return reply.code(202).send({ ok: true });
@@ -260,6 +267,8 @@ function handled(fn: Handler): Handler {
     } catch (error) {
       if (error instanceof HttpError) return reply.code(error.status).send({ error: error.message });
       if (error instanceof AuthInputError) return reply.code(400).send({ error: error.message });
+      // Unique violation, e.g. a passkey registered twice: never pass the database message on.
+      if ((error as { code?: string }).code === "23505") return reply.code(409).send({ error: "Das gibt es schon." });
       throw error;
     }
   };
@@ -297,6 +306,7 @@ function cookie(name: string, value: string, maxAgeSeconds: number, secure: bool
 
 function setCookies(reply: FastifyReply, cookies: string[]): void {
   const existing = reply.getHeader("set-cookie");
-  const list = existing === undefined ? [] : Array.isArray(existing) ? existing.map(String) : [String(existing)];
+  const list = Array.isArray(existing) ? existing.map(String) : [];
+  if (existing !== undefined && !Array.isArray(existing)) list.push(String(existing));
   reply.header("set-cookie", [...list, ...cookies]);
 }

@@ -30,7 +30,7 @@ async function storeChallenge(
 }
 
 /** Takes the challenge bound to this browser out of the table (single use). */
-async function takeChallenge(db: AuthDb, now: Date, binding: string, purpose: ChallengePurpose) {
+function takeChallenge(db: AuthDb, now: Date, binding: string, purpose: ChallengePurpose) {
   return db.deleteFrom("webauthn_challenge")
     .where("binding_hash", "=", hashToken(binding))
     .where("purpose", "=", purpose)
@@ -115,7 +115,7 @@ export async function verifyAuthentication(
   db: AuthDb, config: AuthConfig, now: Date, binding: string, response: AuthenticationResponseJSON,
 ): Promise<number | null> {
   const challenge = await takeChallenge(db, now, binding, "login");
-  if (!challenge) return null;
+  if (!challenge || typeof response.id !== "string") return null;
   const key = await db
     .selectFrom("admin_passkey as k")
     .innerJoin("admin_user as u", "u.id", "k.user_id")
@@ -125,8 +125,8 @@ export async function verifyAuthentication(
     .executeTakeFirst();
   if (!key) return null;
   // A discoverable credential names its user; it must be the one the passkey was stored for.
-  const handle = response.response.userHandle;
-  if (handle !== undefined && Buffer.from(handle, "base64url").compare(key.webauthn_user_id) !== 0) return null;
+  const handle: unknown = response.response?.userHandle;
+  if (handle !== undefined && (typeof handle !== "string" || Buffer.from(handle, "base64url").compare(key.webauthn_user_id) !== 0)) return null;
   const result = await verifyAuthenticationResponse({
     response,
     expectedChallenge: challenge.challenge,
