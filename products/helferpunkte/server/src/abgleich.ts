@@ -19,6 +19,8 @@ export interface ExternerSpieler {
   name: string;
   /** 1 = Captain, 2 = Co-Captain, 0 = Spieler */
   captainStatus?: number;
+  /** The person's other team in the season; Helferpunkte keeps only the Hauptteam. */
+  secondary?: boolean;
 }
 
 const CAPTAIN = 1;
@@ -49,6 +51,9 @@ export function pruefeTeams(json: unknown): ExternesTeam[] {
     if (!ok) throw new TypeError(`Team in /api/teams hat ein unerwartetes Format: ${JSON.stringify(team).slice(0, 200)}`);
   }
   if (teams.length === 0) throw new Error("/api/teams liefert keine Teams; Abgleich abgebrochen, damit nicht alle Zuordnungen verloren gehen.");
+  if (teams.every((t) => t.players.length === 0)) {
+    throw new Error("/api/teams liefert nur leere Teams; Abgleich abgebrochen, damit nicht alle Zuordnungen verloren gehen.");
+  }
   return teams;
 }
 
@@ -140,7 +145,10 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<Abg
       .select(["id", sql<string>`vorname || ' ' || nachname`.as("name"), "spieler_id as spielerId", "team_id as teamId", "nachname", "vorname"])
       .orderBy("id")
       .execute();
-    const alleSpieler = teams.flatMap((team) => team.players.map((s) => ({ ...s, teamId: teamIdJeExtern.get(team.id)! })));
+    // A person in several teams appears once per team with the same id: only the Hauptteam counts here.
+    const alleSpieler = teams.flatMap((team) =>
+      team.players.filter((s) => !s.secondary).map((s) => ({ ...s, teamId: teamIdJeExtern.get(team.id)! })),
+    );
     bericht.spieler = alleSpieler.length;
     const treffer = ordneZu(personen, alleSpieler);
 

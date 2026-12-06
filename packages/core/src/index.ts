@@ -5,6 +5,7 @@ export * from "./http/security-headers.js";
 export * from "./http/logger.js";
 export * from "./integrations/webcam/webcam-cache.js";
 export * from "./services/teams-service.js";
+export * from "./services/roster.js";
 export * from "./services/training-service.js";
 export * from "./services/ranking-service.js";
 export * from "./services/matches-service.js";

@@ -108,7 +108,7 @@ if [[ "$restored" != "$live" ]]; then
   diff <(echo "$live") <(echo "$restored") | head -20
   exit 1
 fi
-teams=$($DOCKER exec "$name" psql -XAtq -d tcw -c 'SELECT count(*) FROM spielbetrieb.teams')
+teams=$($DOCKER exec "$name" psql -XAtq -d tcw -c 'SELECT count(*) FROM core.team')
 events=$($DOCKER exec "$name" psql -XAtq -d tcw -c 'SELECT count(*) FROM helferpunkte.events')
 if [[ ${REQUIRE_DATA:-1} == 1 ]] && (( teams == 0 || events == 0 )); then
   echo "Wiederhergestellt, aber leer: teams=$teams, helferpunkte.events=$events"; exit 1

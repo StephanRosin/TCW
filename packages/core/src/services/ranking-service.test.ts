@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Database from "better-sqlite3";
 import type { TcwDb } from "../db/kysely.js";
-import { openTestDb } from "../db/test-db.js";
+import { addRosterPlayer, openTestDb } from "../db/test-db.js";
 import { listRankingChanges } from "./admin/ranking-admin.js";
 import { getRankingChanges, sqliteDatetime } from "./ranking-service.js";
 
@@ -99,11 +99,11 @@ test("getRankingChanges: Name kommt aus dem Kader, nicht aus dem Importnamen", a
   try {
     const regId = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
     const { id: teamId } = await db
-      .insertInto("teams")
+      .insertInto("team")
       .values({ gender: "Damen", category: "Aktive", liga: "NLA" })
       .returning("id")
       .executeTakeFirstOrThrow();
-    await db.insertInto("players").values({ team_id: teamId, name: "Anna Mitglied", registry_id: regId }).execute();
+    await addRosterPlayer(db, { team_id: teamId, name: "Anna Mitglied", registry_id: regId });
     await addChanges(db, [
       { player_id: regId, player_name: "Mitglied Anna (R5)", myTennisID: URL_MEMBER, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-10-07 06:30:00" },
     ]);

@@ -53,3 +53,16 @@ export async function openPgTestDb<S>(searchPath: readonly string[], role: strin
 export function openTestDb(): Promise<TestDb<TcwSchema>> {
   return openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin");
 }
+
+/** Tests: a person with one assignment in the current season (the migrations seed 2027); returns both ids. */
+export async function addRosterPlayer(
+  db: Kysely<TcwSchema>,
+  player: { name: string; team_id: number; registry_id?: number | null; captain_status?: number; season?: number },
+): Promise<{ personId: number; assignmentId: number }> {
+  const { id: personId } = await db.insertInto("person")
+    .values({ name: player.name, registry_id: player.registry_id ?? null }).returning("id").executeTakeFirstOrThrow();
+  const { id: assignmentId } = await db.insertInto("team_assignment")
+    .values({ person_id: personId, team_id: player.team_id, season: player.season ?? 2027, captain_status: player.captain_status ?? 0, is_primary: true })
+    .returning("id").executeTakeFirstOrThrow();
+  return { personId, assignmentId };
+}

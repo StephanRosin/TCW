@@ -1,6 +1,7 @@
 /**
- * Spieler pflegen. Neuer Spieler oder geänderter Name löst serverseitig eine
- * MyTennis-Suche aus (Klassierung/Profil-URL werden übernommen).
+ * Kader der aktuellen Saison pflegen: eine Zeile ist eine Teamzuordnung einer Person. Eine Person
+ * kann in mehreren Teams spielen, eines davon ist ihr Hauptteam. Neuer Spieler oder geänderter
+ * Name löst serverseitig eine MyTennis-Suche aus (Klassierung/Profil-URL werden übernommen).
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { CAPTAIN_STATUS, parseMyTennisId, type AdminTeam } from "@tcw/shared";
@@ -24,24 +25,29 @@ const CAPTAIN_OPTIONS: Array<{ value: number; label: string }> = [
 
 interface PlayerDraft {
   id: number;
+  personId: number;
   name: string;
   klassierung: string;
   mytennisId: string;
   teamId: number;
   captainStatus: number;
+  isPrimary: boolean;
 }
 
-function emptyPlayer(teamId: number): Omit<PlayerDraft, "id"> {
-  return { name: "", klassierung: "", mytennisId: "", teamId, captainStatus: CAPTAIN_STATUS.none };
+type NewPlayer = Omit<PlayerDraft, "id" | "personId">;
+
+function emptyPlayer(teamId: number): NewPlayer {
+  return { name: "", klassierung: "", mytennisId: "", teamId, captainStatus: CAPTAIN_STATUS.none, isPrimary: false };
 }
 
-function toBody(player: Omit<PlayerDraft, "id">): Record<string, unknown> {
+function toBody(player: NewPlayer): Record<string, unknown> {
   return {
     name: player.name,
     klassierung: player.klassierung,
     mytennisId: player.mytennisId,
     team_id: player.teamId,
     captain_status: player.captainStatus,
+    is_primary: player.isPrimary,
   };
 }
 
@@ -50,7 +56,7 @@ export function PlayersAdmin(): JSX.Element {
   const teamsState = useAsync(adminApi.teams);
   const { status, busy, run } = useMutation(playersState.reload);
   const [drafts, setDrafts] = useState<PlayerDraft[]>([]);
-  const [newPlayer, setNewPlayer] = useState<Omit<PlayerDraft, "id">>(emptyPlayer(0));
+  const [newPlayer, setNewPlayer] = useState<NewPlayer>(emptyPlayer(0));
   const [memberHits, setMemberHits] = useState<MemberHit[]>([]);
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suggestSeq = useRef(0);
@@ -94,15 +100,19 @@ export function PlayersAdmin(): JSX.Element {
 
   const teams: AdminTeam[] = teamsState.data ?? [];
 
-  const updateDraft = (id: number, field: keyof PlayerDraft, value: string | number): void => {
+  const updateDraft = (id: number, field: keyof PlayerDraft, value: string | number | boolean): void => {
     setDrafts((current) => current.map((player) => (player.id === id ? { ...player, [field]: value } : player)));
   };
 
   const remove = (player: PlayerDraft): void => {
-    if (window.confirm("Spieler wirklich löschen?")) {
-      void run(() => adminApi.deletePlayer(player.id), "Spieler gelöscht.");
+    if (window.confirm(`${player.name} aus diesem Team entfernen?`)) {
+      void run(() => adminApi.deletePlayer(player.id), "Spieler aus dem Team entfernt.");
     }
   };
+
+  // Persons with more than one team in the season: only for them the Hauptteam choice matters.
+  const teamCount = new Map<number, number>();
+  for (const p of playersState.data ?? []) teamCount.set(p.personId, (teamCount.get(p.personId) ?? 0) + 1);
 
   if (playersState.loading || teamsState.loading) return <p className="muted">Lädt…</p>;
   if (playersState.error) return <div className="msg msg--err">{playersState.error}</div>;
@@ -120,6 +130,7 @@ export function PlayersAdmin(): JSX.Element {
     <div>
       <h2>Spieler</h2>
       <p className="hint">Neuer Spieler oder geänderter Name löst automatisch eine MyTennis-Suche aus – das kann einen Moment dauern.</p>
+      <p className="hint">Spielt jemand in einem zweiten Team: die Person unten mit gleichem Namen (oder gleicher mytennis-ID) beim zweiten Team hinzufügen. Das Hauptteam zählt für die Helferpunkte.</p>
       <StatusMessage status={status} />
       <div className="table-scroll">
         <table className="grid">
@@ -130,6 +141,7 @@ export function PlayersAdmin(): JSX.Element {
               <th>mytennis-ID</th>
               <th>Team</th>
               <th>Captain</th>
+              <th>Hauptteam</th>
               <th>Aktion</th>
             </tr>
           </thead>
@@ -146,6 +158,18 @@ export function PlayersAdmin(): JSX.Element {
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
+                </td>
+                <td>
+                  {(teamCount.get(player.personId) ?? 1) > 1 ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`Hauptteam von ${player.name}`}
+                      checked={player.isPrimary}
+                      // Unchecking alone has no meaning: the Hauptteam moves by checking it at the other team.
+                      disabled={playersState.data?.find((p) => p.id === player.id)?.isPrimary ?? false}
+                      onChange={(e) => updateDraft(player.id, "isPrimary", e.target.checked)}
+                    />
+                  ) : null}
                 </td>
                 <td className="actions-cell">
                   <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => adminApi.updatePlayer(player.id, toBody(player)), "Spieler gespeichert.")}>Speichern</button>
@@ -183,6 +207,7 @@ export function PlayersAdmin(): JSX.Element {
                   ))}
                 </select>
               </td>
+              <td />
               <td>
                 <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(async () => {
                   await adminApi.createPlayer(toBody(newPlayer));

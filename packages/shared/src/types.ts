@@ -33,6 +33,8 @@ export interface PublicPlayer {
   klassierung: string;
   myTennisUrl: string;
   captainStatus: CaptainStatus;
+  /** Set only on a person's other teams in the season, never on the Hauptteam. */
+  secondary?: true;
 }
 
 export interface PublicTeam {
@@ -358,8 +360,12 @@ export interface AdminTeam {
   trainingstag: string;
 }
 
+/** One team assignment of the current season (id = assignment id, personId = the person). */
 export interface AdminPlayer {
   id: number;
+  personId: number;
+  /** The person's Hauptteam in this season (exactly one per person). */
+  isPrimary: boolean;
   name: string;
   klassierung: string;
   mytennisId: string;

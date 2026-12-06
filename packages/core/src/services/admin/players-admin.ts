@@ -1,8 +1,8 @@
 /**
- * Admin-CRUD für Spieler. Klassierung und die numerische mytennis-ID werden
- * ausschliesslich übers zentrale Register (`player_registry`) gelesen und
- * geschrieben; die players-Spalten `klassierung`/`myTennisID` werden nicht mehr
- * angefasst (Drop folgt in Task 6).
+ * Admin-CRUD für die Kader der aktuellen Saison. Eine Zeile ist eine Teamzuordnung
+ * (core.team_assignment) einer Person (core.person); der Name gehört der Person und gilt in all
+ * ihren Teams. Klassierung und mytennis-ID leben ausschliesslich im zentralen Register
+ * (`player_registry`).
  */
 import {
   comparePlayers,
@@ -13,8 +13,9 @@ import {
   type CaptainStatus,
 } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
-import { runDatabaseWrite, ValidationError } from "./errors.js";
-import { enrichPlayer, syncPlayerToRegistry, linkPlayerRegistryId } from "./enrich.js";
+import { currentSeason, repairPrimaries, rosterOf } from "../roster.js";
+import { ConflictError, runDatabaseWrite, ValidationError } from "./errors.js";
+import { enrichPlayer, syncPlayerToRegistry, linkPersonRegistryId } from "./enrich.js";
 
 export interface PlayerInput {
   name: string;
@@ -22,6 +23,8 @@ export interface PlayerInput {
   mytennisId: string;
   team_id: number;
   captain_status: number;
+  /** true makes this assignment the person's Hauptteam; false/absent leaves the Hauptteam as it is. */
+  is_primary?: boolean;
 }
 
 function validatePlayer(input: Partial<PlayerInput>): PlayerInput {
@@ -46,11 +49,14 @@ function validatePlayer(input: Partial<PlayerInput>): PlayerInput {
     mytennisId: String(input.mytennisId ?? "").trim(),
     team_id: teamId,
     captain_status: captainStatus,
+    is_primary: input.is_primary === true,
   };
 }
 
 interface PlayerRow {
   id: number;
+  person_id: number;
+  is_primary: boolean;
   name: string;
   klassierung: string | null;
   mytennisId: string | null;
@@ -64,6 +70,8 @@ interface PlayerRow {
 function toAdminPlayer(row: PlayerRow): AdminPlayer {
   return {
     id: row.id,
+    personId: row.person_id,
+    isPrimary: row.is_primary,
     name: row.name,
     klassierung: row.klassierung ?? "",
     mytennisId: row.mytennisId ?? "",
@@ -74,24 +82,24 @@ function toAdminPlayer(row: PlayerRow): AdminPlayer {
 }
 
 export async function listPlayers(database: TcwDb): Promise<AdminPlayer[]> {
-  // The JS sort below is stable, so ties keep the SQLite scan order (players.id).
-  const rows: PlayerRow[] = await database
-    .selectFrom("players as p")
-    .innerJoin("teams as t", "t.id", "p.team_id")
+  // The JS sort below is stable, so ties keep the old scan order (assignment id = old players.id).
+  const rows: PlayerRow[] = await rosterOf(database, await currentSeason(database))
+    .innerJoin("team as t", "t.id", "a.team_id")
     .leftJoin("player_registry as r", "r.id", "p.registry_id")
     .select([
-      "p.id",
+      "a.id",
+      "a.person_id",
+      "a.is_primary",
       "p.name",
       "r.klassierung as klassierung",
       "r.mytennis_id as mytennisId",
-      "p.team_id",
-      "p.captain_status",
+      "a.team_id",
+      "a.captain_status",
       "t.gender as team_gender",
       "t.category as team_category",
       "t.liga as team_liga",
     ])
-    .orderBy("p.id")
-    .$narrowType<{ team_id: number }>()
+    .orderBy("a.id")
     .execute();
 
   return rows.map(toAdminPlayer).sort((a, b) => {
@@ -113,43 +121,75 @@ function parseTeam(displayName: string): { gender: string; category: string; lig
   return { gender, category, liga: rest.join(" ") };
 }
 
-/** Sorgt dafür, dass der Kaderspieler als Mitglied im Register steht (auch ohne URL)
- *  und players.registry_id gesetzt ist. Ohne ID wird per Namenssuche angereichert. */
+/** Registers the person as a member (also without URL) and links person.registry_id. Without an
+ *  ID it enriches by name search. A registry entry held by another person is a conflict. */
 async function syncRosterIdentity(
   database: TcwDb,
-  playerId: number,
+  personId: number,
   input: { name: string; klassierung: string; mytennisId: string },
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const url = myTennisUrlFromId(input.mytennisId);
-  // Immer als Mitglied ins Register (auch ohne URL → name-only Mitglied) + harter FK.
   const regId = await syncPlayerToRegistry(database, {
     name: input.name,
     klassierung: input.klassierung.trim() === "" ? null : input.klassierung,
     myTennisID: url,
   });
-  await linkPlayerRegistryId(database, playerId, regId);
+  await linkPersonRegistryId(database, personId, regId);
   // Keine ID gepflegt → per Namenssuche URL + Klassierung ergänzen (schreibt ins Register).
-  if (!url) await enrichPlayer(database, playerId, myTennisTimeoutMs);
+  if (!url) await enrichPlayer(database, personId, myTennisTimeoutMs);
 }
 
+/** Makes `assignmentId` the Hauptteam of its person in its season. */
+async function makePrimary(trx: TcwDb, assignmentId: number, personId: number, season: number): Promise<void> {
+  await trx.updateTable("team_assignment").set({ is_primary: false })
+    .where("person_id", "=", personId).where("season", "=", season).where("id", "<>", assignmentId).execute();
+  await trx.updateTable("team_assignment").set({ is_primary: true }).where("id", "=", assignmentId).execute();
+}
+
+/**
+ * New assignment in the current season. A person already known by the same registry entry
+ * (same MyTennis profile or name) gets an additional team instead of a second person.
+ */
 export async function createPlayer(
   database: TcwDb,
   input: Partial<PlayerInput>,
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const player = validatePlayer(input);
-  // INSERT ohne klassierung/myTennisID — diese leben ausschliesslich im Register.
-  const { id: playerId } = await runDatabaseWrite(() =>
-    database
-      .insertInto("players")
-      .values({ name: player.name, team_id: player.team_id, captain_status: player.captain_status })
-      .returning("id")
-      .executeTakeFirstOrThrow(),
-  );
-  await syncRosterIdentity(database, playerId, player, myTennisTimeoutMs);
+  const url = myTennisUrlFromId(player.mytennisId);
+  const regId = await syncPlayerToRegistry(database, {
+    name: player.name,
+    klassierung: player.klassierung.trim() === "" ? null : player.klassierung,
+    myTennisID: url,
+  });
+  const { personId, isNew } = await database.transaction().execute(async (trx) => {
+    const season = await currentSeason(trx);
+    const known = regId > 0
+      ? await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst()
+      : undefined;
+    const person = known ?? await runDatabaseWrite(() =>
+      trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),
+    );
+    const inTeam = await trx.selectFrom("team_assignment").select("id")
+      .where("person_id", "=", person.id).where("team_id", "=", player.team_id).where("season", "=", season).executeTakeFirst();
+    if (inTeam) throw new ConflictError(`${player.name} ist in diesem Team schon eingetragen.`);
+    const hasPrimary = await trx.selectFrom("team_assignment").select("id")
+      .where("person_id", "=", person.id).where("season", "=", season).where("is_primary", "=", true).executeTakeFirst();
+    const { id } = await runDatabaseWrite(() =>
+      trx.insertInto("team_assignment")
+        .values({ person_id: person.id, team_id: player.team_id, season, captain_status: player.captain_status, is_primary: !hasPrimary })
+        .returning("id")
+        .executeTakeFirstOrThrow(),
+    );
+    if (player.is_primary) await makePrimary(trx, id, person.id, season);
+    return { personId: person.id, isNew: !known };
+  });
+  // A known person keeps the profile it has; only a new one is looked up by name.
+  if (!url && isNew) await enrichPlayer(database, personId, myTennisTimeoutMs);
 }
 
+/** Changes one assignment (team, captain, Hauptteam) and the name of its person. */
 export async function updatePlayer(
   database: TcwDb,
   id: number,
@@ -157,16 +197,26 @@ export async function updatePlayer(
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const player = validatePlayer(input);
-  await runDatabaseWrite(() =>
-    database
-      .updateTable("players")
-      .set({ name: player.name, team_id: player.team_id, captain_status: player.captain_status })
-      .where("id", "=", id)
-      .execute(),
-  );
-  await syncRosterIdentity(database, id, player, myTennisTimeoutMs);
+  const personId = await database.transaction().execute(async (trx) => {
+    const current = await trx.selectFrom("team_assignment").select(["person_id", "season"]).where("id", "=", id).executeTakeFirst();
+    if (!current) throw new ValidationError("Diese Teamzuordnung gibt es nicht mehr. Seite neu laden.");
+    await runDatabaseWrite(async () => {
+      await trx.updateTable("person").set({ name: player.name }).where("id", "=", current.person_id).execute();
+      await trx.updateTable("team_assignment")
+        .set({ team_id: player.team_id, captain_status: player.captain_status })
+        .where("id", "=", id)
+        .execute();
+    });
+    if (player.is_primary) await makePrimary(trx, id, current.person_id, current.season);
+    return current.person_id;
+  });
+  await syncRosterIdentity(database, personId, player, myTennisTimeoutMs);
 }
 
+/** Removes one assignment; the person stays (other teams, other seasons, later the member list). */
 export async function deletePlayer(database: TcwDb, id: number): Promise<void> {
-  await database.deleteFrom("players").where("id", "=", id).execute();
+  await database.transaction().execute(async (trx) => {
+    await trx.deleteFrom("team_assignment").where("id", "=", id).execute();
+    await repairPrimaries(trx);
+  });
 }

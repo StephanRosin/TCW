@@ -9,6 +9,7 @@ import { sql } from "kysely";
 import { sqliteNow, type TcwDb } from "../../db/kysely.js";
 import { chooseBestHit, searchPlayers } from "../../integrations/mytennis/search.js";
 import { upsertPlayer } from "../player-registry.js";
+import { ConflictError } from "./errors.js";
 
 export interface EnrichResult {
   klassierung: string;
@@ -23,13 +24,13 @@ function splitName(name: string): { firstName: string; lastName: string } | null
   return { firstName: parts[0]!, lastName: parts.at(-1)! };
 }
 
-/** Sucht den besten MyTennis-Treffer und schreibt Klassierung + URL zurück. */
+/** Sucht den besten MyTennis-Treffer für die Person und schreibt Klassierung + URL zurück. */
 export async function enrichPlayer(
   database: TcwDb,
-  playerId: number,
+  personId: number,
   timeoutMs: number,
 ): Promise<EnrichResult | null> {
-  const player = await database.selectFrom("players").select("name").where("id", "=", playerId).executeTakeFirst();
+  const player = await database.selectFrom("person").select("name").where("id", "=", personId).executeTakeFirst();
   if (!player) {
     return null;
   }
@@ -44,7 +45,13 @@ export async function enrichPlayer(
   }
   const klassierung = best.classification.trim().toUpperCase();
   const registryId = await syncPlayerToRegistry(database, { name: player.name, klassierung, myTennisID: best.url });
-  await linkPlayerRegistryId(database, playerId, registryId);
+  try {
+    await linkPersonRegistryId(database, personId, registryId);
+  } catch (error) {
+    // The name search found a profile that already belongs to another person: leave the link alone.
+    if (error instanceof ConflictError) return null;
+    throw error;
+  }
   return { klassierung, myTennisID: best.url };
 }
 
@@ -62,9 +69,12 @@ export function syncPlayerToRegistry(
   });
 }
 
-/** Verknüpft players.registry_id mit dem Register (nur bei gültiger id > 0). */
-export async function linkPlayerRegistryId(db: TcwDb, playerId: number, registryId: number): Promise<void> {
-  if (registryId > 0) await db.updateTable("players").set({ registry_id: registryId }).where("id", "=", playerId).execute();
+/** Verknüpft person.registry_id mit dem Register (nur bei gültiger id > 0); ein Registereintrag gehört höchstens einer Person. */
+export async function linkPersonRegistryId(db: TcwDb, personId: number, registryId: number): Promise<void> {
+  if (registryId <= 0) return;
+  const holder = await db.selectFrom("person").select("id").where("registry_id", "=", registryId).executeTakeFirst();
+  if (holder && holder.id !== personId) throw new ConflictError("Dieses MyTennis-Profil gehört schon zu einer anderen Person.");
+  await db.updateTable("person").set({ registry_id: registryId }).where("id", "=", personId).execute();
 }
 
 function normalizeUrl(value: string): string {

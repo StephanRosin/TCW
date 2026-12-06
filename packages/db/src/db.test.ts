@@ -75,15 +75,20 @@ test("Helferpunkte and the TCW apps cannot reach each other's tables", async () 
   await asRole("tcw_helfer", async () => {
     await client.query("SELECT count(*) FROM helferpunkte.personen");
     await client.query("UPDATE helferpunkte.einstellungen SET wert = wert");
-    await assert.rejects(client.query("SELECT count(*) FROM spielbetrieb.teams"), /permission denied/);
-    await assert.rejects(client.query("SELECT count(*) FROM core.player_registry"), /permission denied/);
+    for (const table of ["core.team", "core.person", "core.team_assignment", "core.season", "core.player_registry"]) {
+      await assert.rejects(client.query(`SELECT count(*) FROM ${table}`), /permission denied/);
+    }
   });
   for (const role of ["tcw_admin", "tcw_waidcup", "tcw_public"]) {
     await asRole(role, async () => {
-      await client.query("SELECT count(*) FROM spielbetrieb.teams");
+      for (const table of ["core.team", "core.person", "core.team_assignment", "core.season"]) await client.query(`SELECT count(*) FROM ${table}`);
       await assert.rejects(client.query("SELECT count(*) FROM helferpunkte.personen"), /permission denied/);
+      // The pre-B5 archive is for the owner only.
+      await assert.rejects(client.query("SELECT count(*) FROM spielbetrieb.players_pre_b5"), /permission denied/);
     });
   }
+  await asRole("tcw_admin", () => client.query("UPDATE core.team_assignment SET is_primary = is_primary"));
+  await asRole("tcw_public", () => assert.rejects(client.query("UPDATE core.team_assignment SET is_primary = is_primary"), /permission denied/));
 });
 
 test("only tcw_migrator changes the cut-over marker, nobody truncates, the retired shadow role cannot log in", async () => {

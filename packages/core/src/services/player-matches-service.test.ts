@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { playerNameKey } from "@tcw/shared";
 import type { TcwDb } from "../db/kysely.js";
 import { sqliteNow } from "../db/kysely.js";
-import { openTestDb } from "../db/test-db.js";
+import { addRosterPlayer, openTestDb } from "../db/test-db.js";
 import {
   getPlayerMatches,
   getTickerMatches,
@@ -74,7 +74,7 @@ async function seedMatch(db: TcwDb): Promise<void> {
 }
 
 async function insertTeam1(db: TcwDb): Promise<void> {
-  await db.insertInto("teams").values({ id: 1, gender: "Herren", category: "Aktiv", liga: "NLC" }).execute();
+  await db.insertInto("team").values({ id: 1, gender: "Herren", category: "Aktiv", liga: "NLC" }).execute();
 }
 
 /** Ticker fixture: every row carries the same columns (multi-row inserts default differently per dialect). */
@@ -143,9 +143,9 @@ test("suggestPlayers ab 3 Zeichen, dedupliziert über Namens-Schlüssel", () =>
   withDb(async (db) => {
     await insertTeam1(db);
     const regId = await upsertPlayer(db, { name: "Stephan Rosin", url: "https://www.mytennis.ch/de/spieler/19799802", klassierung: "R4" });
-    // Gleicher Spieler in zwei Teams → ein Vorschlag.
-    await db.insertInto("players").values({ name: "Stephan Rosin", team_id: 1, registry_id: regId }).execute();
-    await db.insertInto("players").values({ name: "Stephan Rosin", team_id: 1, registry_id: regId }).execute();
+    // Zwei Kaderpersonen mit gleichem Namen → ein Vorschlag.
+    await addRosterPlayer(db, { name: "Stephan Rosin", team_id: 1, registry_id: regId });
+    await addRosterPlayer(db, { name: "Stephan Rosin", team_id: 1 });
     assert.equal((await suggestPlayers(db, "Ro")).length, 0); // < 3 Zeichen
     const hits = await suggestPlayers(db, "Rosin");
     assert.equal(hits.length, 1);
@@ -163,7 +163,7 @@ test("suggestPlayers liest Klassierung + mytennis-URL aus dem Register, nicht au
     const regId = await upsertPlayer(db, { name: "Markus Rauch", url: registryUrl, klassierung: "R7" });
     // Der Spieler wird nur noch über registry_id mit dem Register verknüpft; Klassierung
     // und URL liegen ausschließlich im Register (players-Spalten wurden gedroppt).
-    await db.insertInto("players").values({ name: "Markus Rauch", team_id: 1, registry_id: regId }).execute();
+    await addRosterPlayer(db, { name: "Markus Rauch", team_id: 1, registry_id: regId });
     const hits = await suggestPlayers(db, "Rauch");
     assert.equal(hits.length, 1);
     assert.equal(hits[0]!.klassierung, "R7", "Klassierung muss aus dem Register kommen, nicht aus players.klassierung");
