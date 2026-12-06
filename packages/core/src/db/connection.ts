@@ -19,6 +19,21 @@ function ensureColumn(database: TcwDatabase, table: string, column: string, defi
   }
 }
 
+/**
+ * Written into the SQLite file by the cut-over (scripts/pg-cutover.ts, same name in @tcw/db):
+ * the data lives in PostgreSQL now. Opening the file anyway would let an app without
+ * DATABASE_URL write into a frozen copy that nobody reads, so it is an error.
+ */
+export const MOVED_TO_POSTGRES = "moved_to_postgres";
+
+export function assertNotMovedToPostgres(database: Database.Database, filePath: string): void {
+  const moved = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(MOVED_TO_POSTGRES);
+  if (moved) {
+    database.close();
+    throw new Error(`${filePath} ist auf PostgreSQL umgezogen: DATABASE_URL fehlt (Rückweg nur über scripts/pg-cutover.ts rollback).`);
+  }
+}
+
 export interface DatabaseOptions {
   /** Pfad zur SQLite-Datei. */
   filePath: string;
@@ -35,6 +50,7 @@ export function openDatabase(options: DatabaseOptions): TcwDatabase {
     mkdirSync(dirname(options.filePath), { recursive: true });
   }
   const database = new Database(options.filePath, { readonly: options.readonly ?? false });
+  assertNotMovedToPostgres(database, options.filePath);
   database.pragma("journal_mode = WAL");
   database.pragma("foreign_keys = ON");
   if (!options.readonly) {

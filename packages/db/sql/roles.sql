@@ -8,7 +8,7 @@
 --   tcw_public    login of the public Spielbetrieb server (member of tcw_reader)
 --   tcw_admin     login of the Spielbetrieb admin server and its jobs (member of tcw_writer)
 --   tcw_waidcup   login of the Waidcup server: payments and check-in (member of tcw_writer)
---   tcw_helfer    login of the Helferpunkte server (member of tcw_writer)
+--   tcw_helfer    login of the Helferpunkte server (schema helferpunkte only, migration 0002)
 --
 -- New logins get no password here: they cannot log in until one is set on the box (B4).
 DO $$
@@ -40,5 +40,7 @@ BEGIN
 END
 $$;
 
-GRANT tcw_writer TO tcw_shadow, tcw_admin, tcw_waidcup, tcw_helfer;
+GRANT tcw_writer TO tcw_shadow, tcw_admin, tcw_waidcup;
+-- Helferpunkte is a separate app: no access to the TCW schemas (it was a member before B4).
+REVOKE tcw_writer FROM tcw_helfer;
 GRANT tcw_reader TO tcw_public;

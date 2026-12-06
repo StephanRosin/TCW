@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
+import { databaseHealth } from "@tcw/core";
 import { auswerten } from "@tcw/shared";
 import { gleicheAb } from "./abgleich.js";
 import { EingabeFehler, ladeDaten, loeschePerson, speichereKonfiguration, speicherePerson, type HelferDb, type Konfiguration, type PersonEingabe } from "./db.js";
@@ -89,7 +90,7 @@ const KONFIG_SCHEMA = {
   },
 } as const;
 
-async function basisApp(): Promise<FastifyInstance> {
+async function basisApp(db: HelferDb): Promise<FastifyInstance> {
   const app = Fastify({ logger: LOGGER, trustProxy: VERTRAUTE_PROXYS });
   // Vor allen Routen registrieren, sonst gilt das globale Limit für sie nicht.
   await app.register(rateLimit, { max: ANFRAGEN_PRO_MINUTE, timeWindow: "1 minute" });
@@ -108,12 +109,19 @@ async function basisApp(): Promise<FastifyInstance> {
     request.log.error(error);
     return reply.code(500).send({ error: "Interner Serverfehler" });
   });
-  app.get("/api/health", () => ({ ok: true }));
+  app.get("/api/health", async (request, reply) => {
+    const { database, error } = await databaseHealth(db);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, database };
+  });
   return app;
 }
 
 export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
-  const app = await basisApp();
+  const app = await basisApp(db);
   app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   if (existsSync(WEB_DIST_DIR)) app.register(fastifyStatic, { root: WEB_DIST_DIR });
   // Kein SPA-Fallback: /admin gibt es öffentlich nicht.
@@ -123,7 +131,7 @@ export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
 
 /** Neue Personen haben nie ein Team; IC-Spieler kommen aus dem Abgleich. */
 export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
-  const app = await basisApp();
+  const app = await basisApp(db);
   app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   app.get("/api/admin/daten", () => ladeDaten(db));
   app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, async (request) => {

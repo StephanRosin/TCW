@@ -1,5 +1,6 @@
 /**
- * Copies the SQLite databases into PostgreSQL and verifies the result (Phase B1 shadow copy).
+ * Copies the SQLite databases into PostgreSQL and verifies the result (Phase B1 shadow copy), and
+ * back from PostgreSQL into SQLite for the rollback after the cut-over (Phase B4).
  *
  * The copy replaces the target tables in one transaction, keeping original ids. The verifier
  * compares row count and a sha256 per table: rows are sorted by primary key in JS (not by either
@@ -55,6 +56,17 @@ const NOT_COPIED: Record<SourceName, readonly string[]> = {
   helfer: [],
 };
 
+/** Marker table in a switched SQLite file (same name as MOVED_TO_POSTGRES in @tcw/core). */
+export const MOVED_TO_POSTGRES = "moved_to_postgres";
+
+/** True when the SQLite file carries the cut-over marker table. */
+export function isMoved(db: Database.Database): boolean {
+  return db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(MOVED_TO_POSTGRES) !== undefined;
+}
+
+/** Advisory lock shared with the marker change in cutover.ts: a copy never runs while a marker is set or cleared. */
+export const CUTOVER_LOCK = 72_390_010;
+
 /** PostgreSQL allows 65,535 bind parameters per statement. */
 const MAX_PARAMS = 60_000;
 
@@ -100,7 +112,7 @@ async function targetColumns(client: pg.ClientBase, target: string): Promise<str
 async function checkSchemas(sources: Sources, client: pg.ClientBase): Promise<Map<string, string[]>> {
   const columns = new Map<string, string[]>();
   for (const [name, db] of Object.entries(sources) as Array<[SourceName, Database.Database]>) {
-    const listed = new Set([...TABLES.filter((s) => s.source === name).map((s) => s.table), ...NOT_COPIED[name]]);
+    const listed = new Set([...TABLES.filter((s) => s.source === name).map((s) => s.table), ...NOT_COPIED[name], MOVED_TO_POSTGRES]);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map((t) => t.name);
     const unknown = tables.filter((table) => !listed.has(table));
     if (unknown.length > 0) throw new Error(`${name}: tables not mapped to PostgreSQL: ${unknown.join(", ")}`);
@@ -128,14 +140,37 @@ function autoincrementSeq(db: Database.Database, table: string): number {
   return row?.seq ?? 0;
 }
 
+/**
+ * Sources already switched to PostgreSQL (migration 0002, core.cutover). Copying SQLite over them
+ * would TRUNCATE what the apps wrote since the cut-over.
+ */
+async function switchedAmong(sources: Sources, client: pg.ClientBase): Promise<string[]> {
+  const names = Object.keys(sources).filter((name) => sources[name as SourceName] !== undefined);
+  const { rows } = await client.query<{ source: string }>(
+    "SELECT source FROM core.cutover WHERE source = ANY($1) ORDER BY source",
+    [names],
+  );
+  return rows.map((row) => row.source);
+}
+
 /** Replaces the target tables of the given sources with the SQLite contents, in one transaction. */
 export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): Promise<Record<string, number>> {
+  const moved = Object.entries(sources).filter(([, db]) => db !== undefined && isMoved(db)).map(([name]) => name);
+  if (moved.length > 0) {
+    throw new Error(`Schattenkopie verweigert: ${moved.join(", ")} ist als umgezogen markiert (${MOVED_TO_POSTGRES}) – die Daten liegen in PostgreSQL.`);
+  }
   const columns = await checkSchemas(sources, client);
   const specs = specsFor(sources);
   const counts: Record<string, number> = {};
 
   await client.query("BEGIN");
   try {
+    // Same lock as the cut-over script takes to set the marker: a copy and a cut-over never overlap.
+    await client.query("SELECT pg_advisory_xact_lock($1)", [CUTOVER_LOCK]);
+    const switched = await switchedAmong(sources, client);
+    if (switched.length > 0) {
+      throw new Error(`Schattenkopie verweigert: ${switched.join(", ")} läuft schon auf PostgreSQL – die Kopie würde Live-Daten löschen.`);
+    }
     await client.query(`TRUNCATE ${specs.map((s) => quoteTarget(s.target)).join(", ")}`);
     for (const spec of specs) {
       const cols = columns.get(spec.target) as string[];
@@ -164,6 +199,73 @@ export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): P
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
+  }
+  return counts;
+}
+
+/** Highest id PostgreSQL has handed out for a table with an identity column, 0 when none yet. */
+async function lastIdentity(client: pg.ClientBase, target: string): Promise<number> {
+  const { rows } = await client.query<{ seq: string | null }>("SELECT pg_get_serial_sequence($1, 'id') AS seq", [target]);
+  const seq = rows[0]?.seq;
+  if (!seq) return 0;
+  const state = await client.query<{ last_value: number; is_called: boolean }>(`SELECT last_value, is_called FROM ${seq}`);
+  const row = state.rows[0];
+  return row?.is_called ? Number(row.last_value) : 0;
+}
+
+/**
+ * Replaces the SQLite tables of the given sources with the PostgreSQL contents (rollback after the
+ * cut-over). Children are emptied before parents and parents filled first, all in one SQLite
+ * transaction per source. AUTOINCREMENT tables keep counting after the highest id PostgreSQL ever
+ * handed out, so no id is reused after a switch back. Verify afterwards with verifySqliteVsPg.
+ */
+export async function copyPgToSqlite(sources: Sources, client: pg.ClientBase): Promise<Record<string, number>> {
+  const columns = await checkSchemas(sources, client);
+  const specs = specsFor(sources);
+  const rowsByTarget = new Map<string, Row[]>();
+  const lastIds = new Map<string, number>();
+  // Read everything in one snapshot, so the copy is consistent even while the apps keep writing.
+  await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+  try {
+    for (const spec of specs) {
+      const cols = columns.get(spec.target) as string[];
+      const { rows } = await client.query<Row>(
+        `SELECT ${cols.map(quote).join(", ")} FROM ${quoteTarget(spec.target)} ORDER BY ${spec.key.map(quote).join(", ")}`,
+      );
+      rowsByTarget.set(spec.target, rows);
+      if (cols.includes("id")) lastIds.set(spec.target, await lastIdentity(client, spec.target));
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+
+  const counts: Record<string, number> = {};
+  for (const [name, db] of Object.entries(sources) as Array<[SourceName, Database.Database | undefined]>) {
+    if (!db) continue;
+    const own = specs.filter((spec) => spec.source === name);
+    const hasSequences = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'").get();
+    db.transaction(() => {
+      for (const spec of [...own].reverse()) db.prepare(`DELETE FROM ${quote(spec.table)}`).run();
+      for (const spec of own) {
+        const cols = columns.get(spec.target) as string[];
+        const insert = db.prepare(`INSERT INTO ${quote(spec.table)} (${cols.map(quote).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`);
+        const rows = rowsByTarget.get(spec.target) as Row[];
+        for (const row of rows) insert.run(...cols.map((col) => row[col]));
+        counts[spec.target] = rows.length;
+        const autoincrement = hasSequences && db.prepare("SELECT 1 FROM sqlite_sequence WHERE name = ?").get(spec.table);
+        const isAutoincrement = /AUTOINCREMENT/i.test(
+          (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(spec.table) as { sql: string }).sql,
+        );
+        if (isAutoincrement) {
+          const maxId = (db.prepare(`SELECT coalesce(max(id), 0) AS m FROM ${quote(spec.table)}`).get() as { m: number }).m;
+          const seq = Math.max(maxId, lastIds.get(spec.target) ?? 0);
+          if (autoincrement) db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = ?").run(seq, spec.table);
+          else if (seq > 0) db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)").run(spec.table, seq);
+        }
+      }
+    })();
   }
   return counts;
 }

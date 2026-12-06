@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { assertSwitchedToPostgres } from "@tcw/core";
 import { gleicheAb } from "./abgleich.js";
 import { openHelferDb } from "./db.js";
 import { buildAdminApp, buildPublicApp } from "./app.js";
@@ -14,6 +15,7 @@ const ABGLEICH_INTERVALL_MS = 60 * 60 * 1000;
 
 try {
   const db = openHelferDb({ databaseUrl: DATABASE_URL, filePath: DB_PATH });
+  await assertSwitchedToPostgres(db, "helfer");
   const publicApp = await buildPublicApp(db);
   const adminApp = await buildAdminApp(db);
   await publicApp.listen({ host: HOST, port: PUBLIC_PORT });

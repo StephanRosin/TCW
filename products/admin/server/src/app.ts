@@ -11,6 +11,8 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
+  assertSwitchedToPostgres,
+  databaseHealth,
   ADMIN_SECURITY_HEADERS,
   ConflictError,
   createAgendaImporter,
@@ -32,6 +34,7 @@ const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/admin/web/dist");
 export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS }, bodyLimit: 2 * 1024 * 1024 });
   const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  await assertSwitchedToPostgres(database, "ic");
   const tournamentService = createTournamentService(config, database);
   const matchesImporter = createMatchesImporter(config, database);
   const agendaImporter = createAgendaImporter(config, database);
@@ -65,11 +68,14 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
     return reply.code(500).send({ error: "Interner Serverfehler" });
   });
 
-  app.get("/api/health", async (): Promise<HealthResponse> => ({
-    ok: true,
-    service: "admin",
-    time: new Date().toISOString(),
-  }));
+  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
+    const { database: backend, error } = await databaseHealth(database);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, service: "admin", time: new Date().toISOString(), database: backend };
+  });
 
   registerAdminRoutes(app, { database, config, tournamentService, matchesImporter, agendaImporter });
 

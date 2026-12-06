@@ -13,6 +13,11 @@ services:
       - "3109:3109" # Admin, nur Heimnetz, kein Proxy-Host
     volumes:
       - /mnt/Appspool/apps/tcw-helfer/daten:/data
+    # DATABASE_URL (login tcw_helfer) after the cut-over to PostgreSQL, outside the synced tree.
+    # Without the file the app stays on /data/helfer.sqlite (docs/platform/b4-cutover.md).
+    env_file:
+      - path: /mnt/Appspool/apps/tcw-helfer/secrets/db.env
+        required: false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3108/api/auswertung').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 60s

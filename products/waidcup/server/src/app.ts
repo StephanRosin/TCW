@@ -11,6 +11,8 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
+  assertSwitchedToPostgres,
+  databaseHealth,
   getWaidcupBrackets,
   getWaidcupLive,
   getWaidcupMatches,
@@ -53,6 +55,8 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   // (PostgreSQL: the schema comes from the migrations.)
   if (!config.databaseUrl) openDatabase({ filePath: config.dbFilePath }).close();
   const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath, readonly: true });
+  // Waidcup writes payments, check-ins and the order of play.
+  await assertSwitchedToPostgres(database, "ic");
   const tournamentId = config.waidcupTournamentId;
 
   await app.register(rateLimit, {
@@ -85,11 +89,14 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
     await database.destroy();
   });
 
-  app.get("/api/health", async (): Promise<HealthResponse> => ({
-    ok: true,
-    service: "waidcup",
-    time: new Date().toISOString(),
-  }));
+  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
+    const { database: backend, error } = await databaseHealth(database);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, service: "waidcup", time: new Date().toISOString(), database: backend };
+  });
 
   app.get("/api/waidcup/brackets", async () => ({
     events: await getWaidcupBrackets(database, tournamentId),
