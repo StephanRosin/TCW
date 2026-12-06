@@ -5,6 +5,8 @@
  *   damit der Lauf schnell bleibt; Typprüfung übernimmt `tsc -b`).
  * - Browser-Pakete (die web-Ordner unter products) zusätzlich mit den React-Hooks-Regeln.
  * - Node-Pakete (Server, Core, Shared, Skripte) mit Node-Globals.
+ * - Server- und Core-Code zusätzlich typgestützt gegen vergessene `await` (seit B3 ist jeder
+ *   Datenbankzugriff asynchron; ein nicht abgewarteter Schreibzugriff liefe sonst still daneben).
  */
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
@@ -56,5 +58,15 @@ export default tseslint.config(
   {
     files: ["products/*/server/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
     languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    files: ["products/*/server/src/**/*.ts", "packages/core/src/**/*.ts", "packages/db/src/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/await-thenable": "error",
+    },
   },
 );

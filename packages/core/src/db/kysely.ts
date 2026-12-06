@@ -41,6 +41,11 @@ export function openPgKysely<S>(options: PgOptions): Kysely<S> {
     options: `-c search_path=${searchPath}`,
     types: PG_TYPES,
   });
+  // An idle connection that breaks (database restart) emits 'error'; unhandled it would end the process.
+  // The pool drops the client and the next query opens a new one.
+  pool.on("error", (error) => {
+    console.error(`PostgreSQL-Verbindung verloren (${searchPath}): ${error.message}`);
+  });
   return new Kysely<S>({ dialect: new PostgresDialect({ pool }) });
 }
 

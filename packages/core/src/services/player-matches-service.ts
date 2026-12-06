@@ -398,7 +398,7 @@ export async function importTournaments(db: TcwDb, year: string, now: string): P
     ])
     .where(sql`trim(tm.result)`, "<>", "")
     .where("t.active", "=", 1)
-    .orderBy(["tm.tournament_id", "tm.event_id", "tm.match_key"])
+    .orderBy("tm.tournament_id").orderBy("tm.event_id").orderBy("tm.match_key")
     .execute();
   const records: MatchRecord[] = rows.map((r) => {
     const { code, label } = tournamentCode(String(r.tournament_name ?? ""));

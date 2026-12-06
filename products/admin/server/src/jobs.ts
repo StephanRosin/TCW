@@ -57,7 +57,8 @@ function isInterclubSeason(date = new Date()): boolean {
 
 function scheduleRecurring(task: () => Promise<void>, intervalMs: number, jitterMs: number): void {
   const run = (): void => {
-    task().finally(() => {
+    // The tasks catch and log their own errors; finally only reschedules.
+    void task().finally(() => {
       setTimeout(run, intervalMs + jitter(jitterMs)).unref();
     });
   };

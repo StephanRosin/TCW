@@ -79,7 +79,7 @@ async function backfillTournamentRegistrations(db: TcwDb): Promise<void> {
   const rows = await db
     .selectFrom("tournament_players")
     .select(["player_name", "player_name_2", "player_url", "player_url_2", "license_number", "license_number_2"])
-    .orderBy(["tournament_id", "event_id", "player_key"])
+    .orderBy("tournament_id").orderBy("event_id").orderBy("player_key")
     .execute();
   for (const r of rows) {
     if (r.player_name) await upsertPlayer(db, { name: r.player_name, url: r.player_url, license: r.license_number });
