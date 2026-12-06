@@ -28,10 +28,36 @@ The prompt's premises mostly hold, but six of them do not match today's system a
 | 2 | Cloudflare proxies the traffic | All TCW hostnames resolve to the home IP directly and answer with `server: openresty` and no `cf-ray` header. Cloudflare is **DNS only** [verified outside repo] | `CF-Connecting-IP` does not exist today. Switching to proxied mode is a separate, reversible step. Decision D6. |
 | 3 | NPM overwrites `X-Forwarded-For` | NPM **appends** to it (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`) and sets `X-Real-IP $remote_addr` [verified outside repo, NPM `conf.d/include/proxy.conf`] | Apps must not take the left-most XFF entry. Use `X-Real-IP` from a trusted NPM address only (section 8). |
 | 4 | The Helferpunkte page is fed from a Fairgate import | It lives in this repo (`apps/helfer-server`, `apps/helfer-web`) with its **own** `helfer.sqlite`, filled from a board member's evaluation workbook (sheet "Helfer") plus an hourly sync of teams from the public `/api/teams` [repo `apps/helfer-server/src/import-excel.ts:2`, `apps/helfer-server/src/abgleich.ts:12`]. Fairgate appears only as the source of the club agenda [repo `packages/core/src/integrations/tcw-agenda/agenda-source.ts:4`] | There is no Fairgate import to migrate. `core.person` starts from `player_registry` + `players` + the Helferpunkte persons; the Fairgate importer is new work in C. |
-| 5 | The Helfer admin is not reachable from outside | A test proxy host for the Helferpunkte admin (`tcwhelfer-admin`) is reachable from outside, protected only by NPM basic auth [verified outside repo] | Conflicts with the rule "admin not publicly routable before admin auth". Decide whether to keep it until B ships. Q5. |
+| 5 | The Helfer admin is not reachable from outside | A test proxy host for the Helferpunkte admin (`tcwhelfer-admin`) was reachable from outside, protected only by NPM basic auth [verified outside repo] | Conflicted with the rule "admin not publicly routable before admin auth". **Disabled on 6 Dec 2026** (D9). |
 | 6 | The DB layer "gets rewritten anyway" | True, and it is the biggest single cost: better-sqlite3 is **synchronous**; about 30 service files and the admin routes call it directly, and every one becomes `async` with PostgreSQL [repo, see 1.4] | This is the real effort of milestone B. It is TypeScript work regardless of the language chosen for new code (section 3). |
 
-Recommendations in one line each (decisions in section 10):
+### Decisions taken (6 Dec 2026)
+
+These override the recommendations further down where they differ.
+
+| # | Decision |
+|---|---|
+| D1 | Spielbetrieb and Waidcup **stay on the Mac Mini** and connect to PostgreSQL on TrueNAS over the LAN. CM file, gallery and webcam stay as they are. |
+| D2 | All new backend code in **TypeScript/Fastify**. |
+| D3 | **PostgreSQL 18.x**. |
+| D4 | pgBackRest repository on the **backup box (t640)**, encrypted dumps also copied to the Raspberry Pi. |
+| D5 | **Full restructure, grouped by product** (section 6). |
+| D6 | Cloudflare **proxied for the TCW hosts only** (tcw, tcw-interclub, waidcup, tcw-cm, tcwhelfer, helfer, tcwadmin) + NPM allow list (Cloudflare ranges, LAN, Tailscale). Everything else stays DNS-only. No Cloudflare Access for now. |
+| D7 | Helferpunkte page stays a **separate app**, but moves to the **Platztafel** look. |
+| D8 | 2026 helper registrations are migrated as **`completed`**. |
+| D9 | The external test host for the Helferpunkte admin was **disabled on 6 Dec 2026**; the admin is LAN/Tailscale-only until `tcwadmin` ships. |
+| D10 | **Kysely** on `pg`, plain-SQL migrations. |
+| Q4 | PostgreSQL host port **3111**, `hostssl` + `scram-sha-256`, allow list = Mac Mini and the TrueNAS containers only. |
+| Q9 | Backup keys in **Vaultwarden**; only the public `age` key and the repo key (mode 600) on the backup box. |
+| Q11 | Sender **helfer@sterostxc.ch**, Brevo account still to be created. |
+| Q12 | Resolved: every roster player is in exactly one team today (121 players, 121 distinct, local copy), so `is_primary` = the player's current team on the club site; the IC admin can change it later. |
+| Q15 | Fairgate export checked (header and counts only): see section 4.3. |
+| Q17 | Collect mode only for **Waidcup**; all other events use direct shift sign-up. |
+
+Still open: Q13 is answered by D8; Q2/Q3 are moot after D1; Q6 (DDNS keeps the proxied flag?) and
+Q10 (free disk on t640/Pi) are checked during B2/B4.
+
+Recommendations in one line each (as written before the decisions; see the table above):
 
 - **Language:** stay on TypeScript/Fastify for all new backend code; Rust is defensible but buys
   little here and doubles auth and domain code (section 3).
@@ -261,9 +287,14 @@ Roles (all `NOLOGIN` group roles plus one login role per app, password from env)
 - `core.team` from `teams`; `core.team_assignment(person, team, season, is_primary)` from
   `players.team_id` for the current season; `is_primary` initially set when the person is in exactly
   one team, the rest for the IC admin to decide [assumption – Q12].
-- De-duplication against Fairgate (C): match on `fairgate_contact_id`, then email + normalised name;
-  a person created from the roster without a Fairgate id gets the id on the first import that finds
-  exactly one match; ambiguous cases go to the preview as "needs decision", never auto-merged.
+- De-duplication against Fairgate (C): the current Fairgate contact export (xlsx, Dec 2026) has
+  **no contact id** and **one combined name column** [verified outside repo, header and counts only]:
+  `Kontakte` (mostly "Last, First"; a few dozen entries carry a household part in parentheses),
+  `Primäre E-Mail` (missing for ~9 %, no address used twice in this export), street, postcode, town,
+  mobile. Consequences: match on email first, then on the normalised name; `fairgate_contact_id`
+  stays NULL until the Fairgate API (FSA) is used; only name and email are imported (address and
+  mobile are ignored, data minimisation); entries with parentheses and entries without email go to
+  the preview as "needs decision". Ambiguous cases are never auto-merged.
 - The Helferpunkte history (2026 registrations) is migrated into `helfer` as events with status
   `registered`, so the page keeps showing 2026 [assumption – Q13: or mark 2026 as `completed`,
   since the season is over?].
@@ -316,6 +347,35 @@ Roles (all `NOLOGIN` group roles plus one login role per app, password from env)
 ---
 
 ## 6. Monorepo structure
+
+**Decided (D5): restructure by product.** Target:
+
+```
+products/
+  spielbetrieb/{server,web}        today apps/public-server + apps/web-public
+  waidcup/{server,web}             today apps/waidcup-server + apps/waidcup-public
+  helferpunkte/{server,web}        today apps/helfer-server + apps/helfer-web (public page only)
+  helfer/{server,web}              NEW member app (helfer.sterostxc.ch)
+  admin/{server,web}               today apps/admin-server + apps/web-admin → central admin (tcwadmin)
+packages/
+  shared        isomorphic types, i18n, pure rules (incl. helfer points)
+  db            pg pool, Kysely types, plain-SQL migrations, runner, test-DB helper
+  auth          sessions, passkeys, magic links, permissions, CSRF, client-IP helper
+  ui            Platztafel tokens (light/dark), motion tokens, fonts, shared React parts
+  core          integrations + services of Spielbetrieb/Waidcup (ported to async PG)
+  tournament-ui unchanged
+ops/            compose files, deploy scripts, backup + restore drill, break-glass CLI
+docs/platform, docs/design
+```
+
+Migration path, each step its own PR and each step behaviour-neutral (screenshots unchanged):
+(1) move folders with `git mv`, update workspaces, tsconfig references, Dockerfile, deploy scripts
+and the Mac Mini start wrappers' paths [assumption – the wrappers are outside the repo and must be
+changed in the same deploy]; (2) add `db`, `auth`, `ui`; (3) the PG port. The move is done first,
+while the code is still on SQLite, so a broken path shows up on its own and not mixed with the DB
+change.
+
+The paragraph below is the original recommendation, kept for the record.
 
 Today's layout is already sensible. A big move (`apps/*` → nested folders) would churn every import,
 Docker file and deploy script for little gain. Proposal: **keep the layout, add packages**:
@@ -404,6 +464,7 @@ Every phase is one PR from `main`, stop after opening it.
 | Phase | Content | Done when |
 |---|---|---|
 | B0 | Playwright screenshot baseline (public site key pages in 2 themes, Waidcup key pages, admin, Helferpunkte page); CI workflow | baseline committed, CI green |
+| B0.5 | restructure by product (D5): folder move only, paths in Docker/deploy/start wrappers, still on SQLite | identical screenshots, all apps build |
 | B1 | `packages/db`, migrations for all existing data, PG container + compose, migration script with verifier, shadow copy | verifier passes against a production copy |
 | B2 | backups: pgBackRest + dumps + restore drill script | one documented drill |
 | B3 | port `@tcw/core` and the three servers to async PG; golden API tests | identical API output and screenshots |
