@@ -20,8 +20,8 @@ function ensureColumn(database: TcwDatabase, table: string, column: string, defi
 }
 
 /**
- * Written into the SQLite file by the cut-over (scripts/pg-cutover.ts, same name in @tcw/db):
- * the data lives in PostgreSQL now. Opening the file anyway would let an app without
+ * Written into the SQLite files by the B4 cut-over (docs/platform/b4-cutover.md): the data lives in
+ * PostgreSQL now and the file is an archive. Opening the file anyway would let an app without
  * DATABASE_URL write into a frozen copy that nobody reads, so it is an error.
  */
 export const MOVED_TO_POSTGRES = "moved_to_postgres";
@@ -30,7 +30,7 @@ export function assertNotMovedToPostgres(database: Database.Database, filePath: 
   const moved = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(MOVED_TO_POSTGRES);
   if (moved) {
     database.close();
-    throw new Error(`${filePath} ist auf PostgreSQL umgezogen: DATABASE_URL fehlt (Rückweg nur über scripts/pg-cutover.ts rollback).`);
+    throw new Error(`${filePath} ist auf PostgreSQL umgezogen: DATABASE_URL fehlt (die Datei ist nur noch Archiv).`);
   }
 }
 

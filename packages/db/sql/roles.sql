@@ -4,7 +4,8 @@
 --   tcw_migrator  owns all schemas, applies migrations
 --   tcw_reader    group: SELECT on all TCW schemas
 --   tcw_writer    group: SELECT/INSERT/UPDATE/DELETE/TRUNCATE on all TCW schemas
---   tcw_shadow    login of the nightly SQLite -> PostgreSQL shadow copy (member of tcw_writer)
+--   tcw_shadow    retired: login of the SQLite -> PostgreSQL shadow copy until B4; kept because
+--                 migrations 0001/0002 grant to it, but NOLOGIN and no group
 --   tcw_public    login of the public Spielbetrieb server (member of tcw_reader)
 --   tcw_admin     login of the Spielbetrieb admin server and its jobs (member of tcw_writer)
 --   tcw_waidcup   login of the Waidcup server: payments and check-in (member of tcw_writer)
@@ -23,7 +24,7 @@ BEGIN
     CREATE ROLE tcw_writer NOLOGIN;
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_shadow') THEN
-    CREATE ROLE tcw_shadow LOGIN;
+    CREATE ROLE tcw_shadow NOLOGIN;
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_public') THEN
     CREATE ROLE tcw_public LOGIN;
@@ -40,7 +41,9 @@ BEGIN
 END
 $$;
 
-GRANT tcw_writer TO tcw_shadow, tcw_admin, tcw_waidcup;
+ALTER ROLE tcw_shadow NOLOGIN;
+REVOKE tcw_writer FROM tcw_shadow;
+GRANT tcw_writer TO tcw_admin, tcw_waidcup;
 -- Helferpunkte is a separate app: no access to the TCW schemas (it was a member before B4).
 REVOKE tcw_writer FROM tcw_helfer;
 GRANT tcw_reader TO tcw_public;

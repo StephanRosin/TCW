@@ -31,7 +31,7 @@ test("assertSwitchedToPostgres: Schreiber auf PostgreSQL erst nach der Umstellun
   try {
     if (process.env.TCW_TEST_PG_URL) {
       // Fresh database: no source switched, the nightly copy would drop every write.
-      await assert.rejects(assertSwitchedToPostgres(db, "ic"), /noch nicht auf PostgreSQL umgestellt/);
+      await assert.rejects(assertSwitchedToPostgres(db, "ic"), /nicht als umgestellt markiert/);
     } else {
       await assertSwitchedToPostgres(db, "ic");
     }
