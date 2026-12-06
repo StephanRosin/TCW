@@ -6,6 +6,7 @@
  * (Reihenfolge, Akzente und Gross/klein egal), zuletzt unscharf, wenn genau eine Person
  * höchstens zwei Zeichen abweicht — „Laura-Andreaa Sîrbu“ ist dieselbe wie „Laura-Andreea Sirbu“.
  */
+import { sql } from "kysely";
 import { einzelFuerTeam, playerNameKey, type AbgleichBericht } from "@tcw/shared";
 import { setzeEinstellung, type HelferDb } from "./db.js";
 
@@ -106,8 +107,8 @@ export function ordneZu(personen: BekanntePerson[], spieler: ExternerSpieler[]):
 }
 
 /** Schreibt Teams und Zuordnung in einer Transaktion; gibt den gespeicherten Bericht zurück. */
-export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): AbgleichBericht {
-  return db.transaction(() => {
+export async function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<AbgleichBericht> {
+  return db.transaction().execute(async (trx) => {
     const bericht: AbgleichBericht = {
       zeit: new Date().toISOString(),
       fehler: null,
@@ -118,60 +119,67 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): AbgleichBer
     };
 
     const teamIdJeExtern = new Map<number, number>();
-    teams.forEach((team, index) => {
+    for (const [index, team] of teams.entries()) {
       const captain = team.players.find((s) => s.captainStatus === CAPTAIN)?.name.trim() ?? null;
-      const vorhanden = db.prepare("SELECT id FROM teams WHERE extern_id = ?").get(team.id) as { id: number } | undefined;
+      const vorhanden = await trx.selectFrom("teams").select("id").where("extern_id", "=", team.id).executeTakeFirst();
       if (vorhanden) {
-        db.prepare("UPDATE teams SET name = ?, captain = ?, sortierung = ? WHERE id = ?").run(team.title, captain, index, vorhanden.id);
+        await trx.updateTable("teams").set({ name: team.title, captain, sortierung: index }).where("id", "=", vorhanden.id).execute();
         teamIdJeExtern.set(team.id, vorhanden.id);
       } else {
-        const neu = db
-          .prepare("INSERT INTO teams (name, einzel, captain, sortierung, extern_id) VALUES (?, ?, ?, ?, ?)")
-          .run(team.title, einzelFuerTeam(team.gender, team.category), captain, index, team.id);
-        teamIdJeExtern.set(team.id, Number(neu.lastInsertRowid));
+        const neu = await trx
+          .insertInto("teams")
+          .values({ name: team.title, einzel: einzelFuerTeam(team.gender, team.category), captain, sortierung: index, extern_id: team.id })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        teamIdJeExtern.set(team.id, neu.id);
       }
-    });
+    }
 
-    const personen = db
-      .prepare("SELECT id, vorname || ' ' || nachname AS name, spieler_id AS spielerId, team_id AS teamId, nachname, vorname FROM personen")
-      .all() as Array<BekanntePerson & { teamId: number | null; nachname: string; vorname: string }>;
+    const personen = await trx
+      .selectFrom("personen")
+      .select(["id", sql<string>`vorname || ' ' || nachname`.as("name"), "spieler_id as spielerId", "team_id as teamId", "nachname", "vorname"])
+      .orderBy("id")
+      .execute();
     const alleSpieler = teams.flatMap((team) => team.players.map((s) => ({ ...s, teamId: teamIdJeExtern.get(team.id)! })));
     bericht.spieler = alleSpieler.length;
     const treffer = ordneZu(personen, alleSpieler);
 
     // Erst alle lösen, dann neu setzen: spieler_id ist eindeutig und kann die Person wechseln.
-    db.prepare("UPDATE personen SET spieler_id = NULL, team_id = NULL").run();
-    const zuordnen = db.prepare("UPDATE personen SET spieler_id = ?, team_id = ?, team_verloren = 0 WHERE id = ?");
+    await trx.updateTable("personen").set({ spieler_id: null, team_id: null }).execute();
     for (const s of alleSpieler) {
       const t = treffer.get(s.id);
       if (t) {
-        zuordnen.run(s.id, s.teamId, t.personId);
+        await trx.updateTable("personen").set({ spieler_id: s.id, team_id: s.teamId, team_verloren: 0 }).where("id", "=", t.personId).execute();
         if (t.unscharf) bericht.unscharf.push({ spieler: s.name, person: personen.find((p) => p.id === t.personId)!.name });
       } else {
         // shortcut: „Vorname Nachname“ wird am letzten Leerzeichen geteilt; zweiteilige Nachnamen danach im Admin korrigieren.
         const teile = s.name.trim().split(/\s+/);
         const nachname = teile.pop()!;
-        db.prepare("INSERT INTO personen (nachname, vorname, team_id, spieler_id) VALUES (?, ?, ?, ?)").run(nachname, teile.join(" "), s.teamId, s.id);
+        await trx.insertInto("personen").values({ nachname, vorname: teile.join(" "), team_id: s.teamId, spieler_id: s.id }).execute();
         bericht.neuAngelegt.push(s.name);
       }
     }
     const vergeben = new Set([...treffer.values()].map((t) => t.personId));
-    const verloren = db.prepare("UPDATE personen SET team_verloren = 1 WHERE id = ?");
     for (const person of personen) {
-      if (person.teamId !== null && !vergeben.has(person.id)) verloren.run(person.id);
+      if (person.teamId !== null && !vergeben.has(person.id)) {
+        await trx.updateTable("personen").set({ team_verloren: 1 }).where("id", "=", person.id).execute();
+      }
     }
-    db.prepare(`DELETE FROM teams WHERE extern_id IS NULL OR extern_id NOT IN (SELECT value FROM json_each(?))`).run(
-      JSON.stringify(teams.map((t) => t.id)),
-    );
-    setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
+    const externIds = teams.map((t) => t.id);
+    // An empty NOT IN list is invalid SQL in PostgreSQL; without external ids every team goes.
+    await trx
+      .deleteFrom("teams")
+      .$if(externIds.length > 0, (qb) => qb.where((eb) => eb.or([eb("extern_id", "is", null), eb("extern_id", "not in", externIds)])))
+      .execute();
+    await setzeEinstellung(trx, "abgleich", JSON.stringify(bericht));
     return bericht;
-  })();
+  });
 }
 
 /** Abruf plus Übernahme. Scheitert etwas, bleibt die bisherige Zuordnung und der Bericht zeigt den Fehler. */
 export async function gleicheAb(db: HelferDb, url = TEAMS_URL): Promise<AbgleichBericht> {
   try {
-    return uebernimmTeams(db, await ladeTeams(url));
+    return await uebernimmTeams(db, await ladeTeams(url));
   } catch (error) {
     const bericht: AbgleichBericht = {
       zeit: new Date().toISOString(),
@@ -181,7 +189,7 @@ export async function gleicheAb(db: HelferDb, url = TEAMS_URL): Promise<Abgleich
       neuAngelegt: [],
       unscharf: [],
     };
-    setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
+    await setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
     return bericht;
   }
 }

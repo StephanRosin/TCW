@@ -5,7 +5,8 @@
  * lösen darüber auf. Siehe docs/superpowers/specs/2026-07-03-player-registry-design.md.
  */
 import { cleanPlayerName, parseMyTennisId, playerNameKey, safeExternalUrl } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import { isPostgres, sqliteNow, type TcwDb } from "../db/kysely.js";
 
 export interface RegistryUpsert {
   name: string;
@@ -32,12 +33,21 @@ interface Row {
 }
 
 /** Findet eine bestehende Zeile: zuerst per mytennis_id, sonst per name_key. */
-function findExisting(db: TcwDatabase, mytennisId: string | null, nameKey: string): Row | undefined {
+async function findExisting(db: TcwDb, mytennisId: string | null, nameKey: string): Promise<Row | undefined> {
+  const columns = ["id", "mytennis_id", "is_tcw_member", "member_source", "display_name"] as const;
   if (mytennisId) {
-    const byId = db.prepare("SELECT id, mytennis_id, is_tcw_member, member_source, display_name FROM player_registry WHERE mytennis_id = ?").get(mytennisId) as Row | undefined;
+    const byId = await db.selectFrom("player_registry").select(columns).where("mytennis_id", "=", mytennisId).executeTakeFirst();
     if (byId) return byId;
   }
-  return db.prepare("SELECT id, mytennis_id, is_tcw_member, member_source, display_name FROM player_registry WHERE mytennis_id IS NULL AND name_key = ?").get(nameKey) as Row | undefined;
+  // SQLite walked the name_key index, i.e. the lowest id came first.
+  return db
+    .selectFrom("player_registry")
+    .select(columns)
+    .where("mytennis_id", "is", null)
+    .where("name_key", "=", nameKey)
+    .orderBy("id")
+    .limit(1)
+    .executeTakeFirst();
 }
 
 /** Ein Name ist "echt" (kein Namensschlüssel-Fallback), wenn er sich von seinem eigenen normalisierten Schlüssel unterscheidet. */
@@ -69,12 +79,23 @@ function resolveMemberSource(
  * Gibt die `player_registry.id` der ein- bzw. aktualisierten Zeile zurück, damit Aufrufer
  * (z. B. der Team-Picker) die Zeile ohne separaten Lookup referenzieren können.
  */
-export function upsertPlayer(db: TcwDatabase, input: RegistryUpsert): number {
+export async function upsertPlayer(db: TcwDb, input: RegistryUpsert): Promise<number> {
+  // Look-up and write must not interleave with another async registry write, or both would insert.
+  if (db.isTransaction) return upsertPlayerLocked(db, input);
+  return db.transaction().execute((trx) => upsertPlayerLocked(trx, input));
+}
+
+/** Advisory lock key that serialises registry upserts on PostgreSQL. */
+const REGISTRY_LOCK = 72_390_002;
+
+async function upsertPlayerLocked(db: TcwDb, input: RegistryUpsert): Promise<number> {
+  // SQLite: the transaction already holds the only connection. PostgreSQL: READ COMMITTED does not stop a second inserter.
+  if (isPostgres(db)) await sql`SELECT pg_advisory_xact_lock(${REGISTRY_LOCK})`.execute(db);
   const nameKey = playerNameKey(input.name);
   if (nameKey === "") return 0; // leerer Name: keine Zeile angelegt, 0 als "kein Treffer"-Sentinel
   const url = safeExternalUrl(input.url ?? null) || null;
   const mytennisId = parseMyTennisId(url);
-  const existing = findExisting(db, mytennisId, nameKey);
+  const existing = await findExisting(db, mytennisId, nameKey);
 
   // Mitgliedschaft: Imports degradieren nie; admin-Quelle gewinnt.
   const wantMember = input.member ? 1 : 0;
@@ -90,54 +111,68 @@ export function upsertPlayer(db: TcwDatabase, input: RegistryUpsert): number {
     // Bei Mitgliedern gilt der Kadername; Importe ("Nachname Vorname") lassen ihn stehen.
     const keepsMemberName = existing.is_tcw_member === 1 && !input.member;
     const displayName = isRealName(cleanName) && !keepsMemberName ? cleanName : existing.display_name;
-    db.prepare(
-      `UPDATE player_registry SET
-         mytennis_id = COALESCE(?, mytennis_id),
-         name_key = ?,
-         display_name = ?,
-         profile_url = COALESCE(?, profile_url),
-         klassierung = COALESCE(?, klassierung),
-         license_number = COALESCE(?, license_number),
-         is_tcw_member = ?,
-         member_source = ?,
-         updated_at = datetime('now')
-       WHERE id = ?`,
-    ).run(mytennisId, nameKey, displayName, url, input.klassierung ?? null, input.license ?? null, isMember, memberSource, existing.id);
+    await db
+      .updateTable("player_registry")
+      .set({
+        mytennis_id: sql`coalesce(${mytennisId}, mytennis_id)`,
+        name_key: nameKey,
+        display_name: displayName,
+        profile_url: sql`coalesce(${url}, profile_url)`,
+        klassierung: sql`coalesce(${input.klassierung ?? null}, klassierung)`,
+        license_number: sql`coalesce(${input.license ?? null}, license_number)`,
+        is_tcw_member: isMember,
+        member_source: memberSource,
+        updated_at: sqliteNow(),
+      })
+      .where("id", "=", existing.id)
+      .execute();
     return existing.id;
   }
 
-  const info = db
-    .prepare(
-      `INSERT INTO player_registry (mytennis_id, name_key, display_name, profile_url, klassierung, license_number, is_tcw_member, member_source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(mytennisId, nameKey, cleanName, url, input.klassierung ?? null, input.license ?? null, isMember, memberSource);
-  return Number(info.lastInsertRowid);
+  const { id } = await db
+    .insertInto("player_registry")
+    .values({
+      mytennis_id: mytennisId,
+      name_key: nameKey,
+      display_name: cleanName,
+      profile_url: url,
+      klassierung: input.klassierung ?? null,
+      license_number: input.license ?? null,
+      is_tcw_member: isMember,
+      member_source: memberSource,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
 /** Namens-only-Auflösung. null bei fehlend ODER mehrdeutig (mehrere IDs auf einen name_key). */
-export function resolveUrlByNameKey(db: TcwDatabase, nameKey: string): string | null {
+export async function resolveUrlByNameKey(db: TcwDb, nameKey: string): Promise<string | null> {
   if (nameKey === "") return null;
-  const hits = db
-    .prepare("SELECT DISTINCT profile_url FROM player_registry WHERE name_key = ? AND profile_url IS NOT NULL")
-    .all(nameKey) as Array<{ profile_url: string }>;
+  const hits = await db
+    .selectFrom("player_registry")
+    .select("profile_url")
+    .distinct()
+    .where("name_key", "=", nameKey)
+    .where("profile_url", "is not", null)
+    .execute();
   return hits.length === 1 ? hits[0]!.profile_url : null;
 }
 
 /** Register-id für einen Namensschlüssel – nur bei GENAU einem Treffer, sonst null (weicher Link). */
-export function registryIdForKey(db: TcwDatabase, nameKey: string): number | null {
+export async function registryIdForKey(db: TcwDb, nameKey: string): Promise<number | null> {
   if (nameKey === "") return null;
-  const rows = db.prepare("SELECT id FROM player_registry WHERE name_key = ?").all(nameKey) as Array<{ id: number }>;
+  const rows = await db.selectFrom("player_registry").select("id").where("name_key", "=", nameKey).execute();
   return rows.length === 1 ? rows[0]!.id : null;
 }
 
 /** Bulk-Auflösung Anzeigenamen -> URL (nur eindeutige Treffer), als name_key-Map. */
-export function resolveUrlsForNames(db: TcwDatabase, names: string[]): Record<string, string> {
+export async function resolveUrlsForNames(db: TcwDb, names: string[]): Promise<Record<string, string>> {
   const map: Record<string, string> = {};
   for (const name of names) {
     const key = playerNameKey(name);
     if (key === "" || key in map) continue;
-    const url = resolveUrlByNameKey(db, key);
+    const url = await resolveUrlByNameKey(db, key);
     if (url) map[key] = url;
   }
   return map;
@@ -147,31 +182,30 @@ export function resolveUrlsForNames(db: TcwDatabase, names: string[]): Record<st
  * Setzt die TCW-Mitgliedschaft eines Spielers und erzwingt member_source = 'admin'.
  * Admin ist die stärkste Stufe — Imports können sie nicht überschreiben.
  */
-export function setMembership(db: TcwDatabase, id: number, isMember: boolean): void {
-  db.prepare(
-    "UPDATE player_registry SET is_tcw_member = ?, member_source = 'admin', updated_at = datetime('now') WHERE id = ?",
-  ).run(isMember ? 1 : 0, id);
+export async function setMembership(db: TcwDb, id: number, isMember: boolean): Promise<void> {
+  await db
+    .updateTable("player_registry")
+    .set({ is_tcw_member: isMember ? 1 : 0, member_source: "admin", updated_at: sqliteNow() })
+    .where("id", "=", id)
+    .execute();
+}
+
+/** LIKE pattern for both dialects: PostgreSQL treats a backslash as escape character, SQLite does not. */
+export function likePattern(db: TcwDb, pattern: string): string {
+  return isPostgres(db) ? pattern.replaceAll("\\", "\\\\") : pattern;
 }
 
 /**
  * Listet nur TCW-Mitglieder (is_tcw_member = 1), alphabetisch sortiert nach Anzeigenamen.
  * Optional: Filterung nach Namensteil (case-insensitive LIKE).
  */
-export function listMembers(db: TcwDatabase, opts: { query?: string; limit?: number } = {}): RegistryMember[] {
+export async function listMembers(db: TcwDb, opts: { query?: string; limit?: number } = {}): Promise<RegistryMember[]> {
   const like = opts.query && opts.query.trim() !== "" ? `%${opts.query.trim().toLowerCase()}%` : null;
-  const rows = db
-    .prepare(
-      `SELECT id, display_name, klassierung, profile_url
-         FROM player_registry
-        WHERE is_tcw_member = 1 ${like ? "AND lower(display_name) LIKE ?" : ""}
-        ORDER BY display_name
-        LIMIT ?`,
-    )
-    .all(...(like ? [like, opts.limit ?? 50] : [opts.limit ?? 50])) as Array<{
-    id: number;
-    display_name: string;
-    klassierung: string | null;
-    profile_url: string | null;
-  }>;
+  let query = db
+    .selectFrom("player_registry")
+    .select(["id", "display_name", "klassierung", "profile_url"])
+    .where("is_tcw_member", "=", 1);
+  if (like) query = query.where(sql`lower(display_name)`, "like", likePattern(db, like));
+  const rows = await query.orderBy("display_name").orderBy("id").limit(opts.limit ?? 50).execute();
   return rows.map((r) => ({ id: r.id, displayName: r.display_name, klassierung: r.klassierung, profileUrl: r.profile_url }));
 }

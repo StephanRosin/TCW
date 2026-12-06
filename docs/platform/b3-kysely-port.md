@@ -47,3 +47,40 @@ B4 switch). The SQLite path stays for one release as the rollback.
    JS booleans are never bound (better-sqlite3 rejects them): use 0/1.
 10. Keep bulk inserts below 30,000 bound parameters per statement (SQLite's limit is 32,766).
 11. `sql` template tags are fine for functions without a builder method. `sql.raw` only with constants.
+12. **Multi-row inserts:** a column that some rows leave out becomes NULL on SQLite (no `DEFAULT`
+    inside `VALUES`) and the column default on PostgreSQL. Give every row the same columns.
+13. **Constants in `CASE` and aggregates:** bound parameters can be typed as text on PostgreSQL;
+    use `eb.lit(1)`.
+14. **LIKE and backslash:** PostgreSQL treats `\` in a LIKE pattern as an escape, SQLite does not.
+    Use `likePattern(db, pattern)` from `player-registry.ts` for user input.
+15. **`LIMIT -1`** means "no limit" in SQLite and is an error in PostgreSQL. Leave out the limit.
+16. **Concurrency:** the old synchronous code could not interleave inside one process; async code
+    can. A look-up followed by a write must run in one transaction, and on PostgreSQL it also needs
+    a lock, because READ COMMITTED does not stop a second inserter. See `upsertPlayer`: a
+    transaction, plus `pg_advisory_xact_lock` on PostgreSQL.
+17. A function that opens its own transaction must get the root `TcwDb`, not a transaction handle.
+    When it might be called inside one, branch on `db.isTransaction`.
+
+## Order that cannot be reproduced
+
+Where SQLite returned rows in rowid order and nothing in the data reproduces that order, the
+port sorts by the primary key instead. These places are named in the code. In each one, either
+only the order of a set changed (`eventIds` in the Helferpunkte admin), or the order affects
+which row wins when keys collide (`resolveOpponentUrls`, backfill scans).
+
+## Verification
+
+- `npm test` (SQLite) and `npm run test:pg` with `TCW_TEST_PG_URL` (PostgreSQL) run the same tests.
+- `npm run test:parity` with `TCW_TEST_PG_URL` and `PARITY_SQLITE=<copy of ic_teams.sqlite>`
+  copies the file into PostgreSQL and builds the public, admin and Waidcup apps on both backends.
+  On PostgreSQL each app uses its own login role. It compares every `GET /api` route, runs 13 admin
+  and Waidcup writes on both backends, then compares the routes and all tables again. A new route
+  without a test case fails the run. Real data stays local, because the repository is public.
+- The visual baseline (`tests/visual`) runs once with the servers on SQLite and once with
+  `DATABASE_URL` set.
+
+## Switching an app (B4)
+
+Each app picks PostgreSQL when `DATABASE_URL` is set. Without it, the app uses the SQLite file
+exactly as before, which is also the rollback. The per-app login roles are in
+`packages/db/sql/roles.sql`; they get their passwords on the server.

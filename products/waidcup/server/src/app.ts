@@ -20,6 +20,7 @@ import {
   getWebcamFrame,
   loadConfig,
   openDatabase,
+  openTcwDb,
   PUBLIC_SECURITY_HEADERS,
   readWaidcupGallery,
   SERVER_LOGGER_OPTIONS,
@@ -49,8 +50,9 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
   // Einmalig schreibend öffnen, damit das Schema (u. a. waidcup_payments für die
   // Adminseite) sicher existiert; danach nur noch lesend fürs Serving.
-  openDatabase({ filePath: config.dbFilePath }).close();
-  const database = openDatabase({ filePath: config.dbFilePath, readonly: true });
+  // (PostgreSQL: the schema comes from the migrations.)
+  if (!config.databaseUrl) openDatabase({ filePath: config.dbFilePath }).close();
+  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath, readonly: true });
   const tournamentId = config.waidcupTournamentId;
 
   await app.register(rateLimit, {
@@ -80,7 +82,7 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   });
 
   app.addHook("onClose", async () => {
-    database.close();
+    await database.destroy();
   });
 
   app.get("/api/health", async (): Promise<HealthResponse> => ({
@@ -90,20 +92,20 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   }));
 
   app.get("/api/waidcup/brackets", async () => ({
-    events: getWaidcupBrackets(database, tournamentId),
-    playerUrls: getWaidcupPlayerUrls(database, tournamentId),
+    events: await getWaidcupBrackets(database, tournamentId),
+    playerUrls: await getWaidcupPlayerUrls(database, tournamentId),
   }));
   app.get("/api/waidcup/matches", async () => ({
-    matches: getWaidcupMatches(database, tournamentId),
-    playerUrls: getWaidcupPlayerUrls(database, tournamentId),
+    matches: await getWaidcupMatches(database, tournamentId),
+    playerUrls: await getWaidcupPlayerUrls(database, tournamentId),
   }));
   app.get("/api/waidcup/live", async () => getWaidcupLive(database, tournamentId));
   app.get("/api/waidcup/order-of-play", async () => ({
-    today: getWaidcupOrderOfPlay(database, tournamentId, new Date(), 0),
-    tomorrow: getWaidcupOrderOfPlay(database, tournamentId, new Date(), 1),
-    playerUrls: getWaidcupPlayerUrls(database, tournamentId),
+    today: await getWaidcupOrderOfPlay(database, tournamentId, new Date(), 0),
+    tomorrow: await getWaidcupOrderOfPlay(database, tournamentId, new Date(), 1),
+    playerUrls: await getWaidcupPlayerUrls(database, tournamentId),
     // Ist alles gespielt, tritt die Siegerübersicht an die Stelle des Spielplans.
-    results: getWaidcupResults(database, tournamentId),
+    results: await getWaidcupResults(database, tournamentId),
   }));
   // Fotogalerie: Verzeichnis-Scan, kurz gepuffert (ein neuer Jahrgang ist nach
   // spätestens einer Minute sichtbar, ohne Neustart). Eigenes Limit, weil die

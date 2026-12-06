@@ -27,7 +27,7 @@ interface PlayerRow {
   name: string;
   klassierung: string | null;
   profile_url: string | null;
-  team_id: number;
+  team_id: number | null;
   captain_status: number;
 }
 
@@ -60,7 +60,7 @@ export async function getPublicTeams(database: TcwDb): Promise<PublicTeamsRespon
     .orderBy("p.id")
     .execute();
 
-  const playersByTeam = new Map<number, PublicPlayer[]>();
+  const playersByTeam = new Map<number | null, PublicPlayer[]>();
   for (const row of playerRows) {
     const list = playersByTeam.get(row.team_id) ?? [];
     list.push(toPublicPlayer(row));

@@ -19,6 +19,7 @@ import { playerNameKey } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speicherePerson } from "./db.js";
 
 const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
+const DATABASE_URL = process.env.DATABASE_URL?.trim() ?? "";
 const PLAN_PFAD =
   process.env.WAIDCUP_PLAN ?? resolve(import.meta.dirname, "../../../waidcup/web/src/features/helpers/planData.ts");
 const EVENT = "Waidcup";
@@ -83,8 +84,8 @@ async function main(): Promise<void> {
   const zuordnung = JSON.parse(readFileSync(zuordnungsDatei, "utf8")) as Record<string, string | null>;
   const plan = (await import(pathToFileURL(PLAN_PFAD).href)) as Plan;
 
-  const db = openHelferDb(DB_PATH);
-  const daten = ladeDaten(db);
+  const db = openHelferDb({ databaseUrl: DATABASE_URL, filePath: DB_PATH });
+  const daten = await ladeDaten(db);
   const event = daten.events.find((e) => e.name === EVENT);
   if (!event) throw new Error(`Event „${EVENT}“ fehlt in der Datenbank.`);
 
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
     throw new Error(`${offen.length} Namen ohne Zuordnung; in ${zuordnungsDatei} ergänzen.`);
   }
 
-  db.transaction(() => {
+  await db.transaction().execute(async (trx) => {
     for (const { name, treffer } of ergebnisse) {
       if (treffer.art === "ignoriert") {
         console.log(`${name.padEnd(14)} ignoriert`);
@@ -109,7 +110,7 @@ async function main(): Promise<void> {
       }
       if (treffer.art === "neu") {
         console.log(`${name.padEnd(14)} → neu ohne IC-Team: ${treffer.vorname} ${treffer.nachname}`);
-        if (anwenden) speicherePerson(db, null, { vorname: treffer.vorname, nachname: treffer.nachname, eventIds: [event.id] });
+        if (anwenden) await speicherePerson(trx, null, { vorname: treffer.vorname, nachname: treffer.nachname, eventIds: [event.id] });
         continue;
       }
       if (treffer.art !== "person") continue;
@@ -117,16 +118,20 @@ async function main(): Promise<void> {
       const hatHaken = person.eventIds.includes(event.id);
       console.log(`${name.padEnd(14)} → ${person.vorname} ${person.nachname}${hatHaken ? "" : "  + Waidcup"}`);
       if (anwenden && !hatHaken) {
-        db.prepare("INSERT OR IGNORE INTO einsaetze (person_id, event_id) VALUES (?, ?)").run(person.id, event.id);
+        await trx
+          .insertInto("einsaetze")
+          .values({ person_id: person.id, event_id: event.id })
+          .onConflict((oc) => oc.columns(["person_id", "event_id"]).doNothing())
+          .execute();
       }
     }
-  })();
+  });
   const imPlan = new Set(ergebnisse.flatMap((e) => (e.treffer.art === "person" ? [e.treffer.id] : [])));
   const nurExcel = daten.personen.filter((p) => p.eventIds.includes(event.id) && !imPlan.has(p.id));
   const nurExcelNamen = nurExcel.map((p) => p.vorname + " " + p.nachname).join(", ") || "keine";
   console.log(`\nWaidcup-Haken ohne Eintrag im Plan (bleiben): ${nurExcelNamen}`);
   console.log(anwenden ? "Angewendet." : "Probelauf – mit --anwenden übernehmen.");
-  db.close();
+  await db.destroy();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

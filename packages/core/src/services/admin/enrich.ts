@@ -5,7 +5,8 @@
  * - Klassierungsupdate → nur echte Änderungen werden geschrieben und in
  *   `ranking_changes` protokolliert (Treffer-Zuordnung über die gespeicherte URL).
  */
-import type { TcwDatabase } from "../../db/connection.js";
+import { sql } from "kysely";
+import { sqliteNow, type TcwDb } from "../../db/kysely.js";
 import { chooseBestHit, searchPlayers } from "../../integrations/mytennis/search.js";
 import { upsertPlayer } from "../player-registry.js";
 
@@ -24,13 +25,11 @@ function splitName(name: string): { firstName: string; lastName: string } | null
 
 /** Sucht den besten MyTennis-Treffer und schreibt Klassierung + URL zurück. */
 export async function enrichPlayer(
-  database: TcwDatabase,
+  database: TcwDb,
   playerId: number,
   timeoutMs: number,
 ): Promise<EnrichResult | null> {
-  const player = database.prepare("SELECT name FROM players WHERE id = ?").get(playerId) as
-    | { name: string }
-    | undefined;
+  const player = await database.selectFrom("players").select("name").where("id", "=", playerId).executeTakeFirst();
   if (!player) {
     return null;
   }
@@ -44,16 +43,16 @@ export async function enrichPlayer(
     return null;
   }
   const klassierung = best.classification.trim().toUpperCase();
-  const registryId = syncPlayerToRegistry(database, { name: player.name, klassierung, myTennisID: best.url });
-  linkPlayerRegistryId(database, playerId, registryId);
+  const registryId = await syncPlayerToRegistry(database, { name: player.name, klassierung, myTennisID: best.url });
+  await linkPlayerRegistryId(database, playerId, registryId);
   return { klassierung, myTennisID: best.url };
 }
 
 /** Spiegelt einen Kaderspieler ins Register (Mitglied) und liefert dessen Register-id. */
 export function syncPlayerToRegistry(
-  db: TcwDatabase,
+  db: TcwDb,
   player: { name: string; klassierung: string | null; myTennisID: string | null },
-): number {
+): Promise<number> {
   return upsertPlayer(db, {
     name: player.name,
     url: player.myTennisID,
@@ -64,8 +63,8 @@ export function syncPlayerToRegistry(
 }
 
 /** Verknüpft players.registry_id mit dem Register (nur bei gültiger id > 0). */
-export function linkPlayerRegistryId(db: TcwDatabase, playerId: number, registryId: number): void {
-  if (registryId > 0) db.prepare("UPDATE players SET registry_id = ? WHERE id = ?").run(registryId, playerId);
+export async function linkPlayerRegistryId(db: TcwDb, playerId: number, registryId: number): Promise<void> {
+  if (registryId > 0) await db.updateTable("players").set({ registry_id: registryId }).where("id", "=", playerId).execute();
 }
 
 function normalizeUrl(value: string): string {
@@ -98,30 +97,38 @@ interface RegistryRankRow {
  * nichts geschrieben (Rückgabe `false`). Netzfrei und daher ohne
  * MyTennis-Netzwerkzugriff testbar.
  */
-export function applyRegistryKlassierung(db: TcwDatabase, row: RegistryRankRow, newRank: string): boolean {
+export async function applyRegistryKlassierung(db: TcwDb, row: RegistryRankRow, newRank: string): Promise<boolean> {
   const old = (row.klassierung ?? "").toUpperCase();
   if (old === newRank.toUpperCase()) return false;
-  const tx = db.transaction(() => {
-    db.prepare("UPDATE player_registry SET klassierung = ?, updated_at = datetime('now') WHERE id = ?").run(
-      newRank,
-      row.id,
-    );
-    db.prepare(
-      `INSERT INTO ranking_changes (player_id, player_name, myTennisID, old_klassierung, new_klassierung)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(row.id, row.display_name, row.profile_url, old, newRank);
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("player_registry")
+      .set({ klassierung: newRank, updated_at: sqliteNow() })
+      .where("id", "=", row.id)
+      .execute();
+    await trx
+      .insertInto("ranking_changes")
+      .values({
+        player_id: row.id,
+        player_name: row.display_name,
+        myTennisID: row.profile_url,
+        old_klassierung: old,
+        new_klassierung: newRank,
+      })
+      .execute();
   });
-  tx();
   return true;
 }
 
 /** Kandidaten fürs Klassierungs-Update: alle Register-Einträge mit Profil-URL. */
-export function selectKlassierungCandidates(db: TcwDatabase): RegistryRankRow[] {
+export function selectKlassierungCandidates(db: TcwDb): Promise<RegistryRankRow[]> {
   return db
-    .prepare(
-      "SELECT id, display_name, profile_url, klassierung FROM player_registry WHERE trim(coalesce(profile_url,'')) <> '' ORDER BY id",
-    )
-    .all() as RegistryRankRow[];
+    .selectFrom("player_registry")
+    .select(["id", "display_name", "profile_url", "klassierung"])
+    .where(sql`trim(coalesce(profile_url, ''))`, "<>", "")
+    .orderBy("id")
+    .$narrowType<{ profile_url: string }>()
+    .execute();
 }
 
 function sleep(ms: number): Promise<void> {
@@ -130,7 +137,7 @@ function sleep(ms: number): Promise<void> {
 
 /** Verarbeitet einen Kandidaten: sucht bei MyTennis und trägt eine geänderte Klassierung in `summary` ein. */
 async function processKlassierungCandidate(
-  database: TcwDatabase,
+  database: TcwDb,
   player: RegistryRankRow,
   timeoutMs: number,
   summary: RankingUpdateSummary,
@@ -157,7 +164,7 @@ async function processKlassierungCandidate(
     summary.unchanged += 1;
     return;
   }
-  const changed = applyRegistryKlassierung(database, player, newRank);
+  const changed = await applyRegistryKlassierung(database, player, newRank);
   if (!changed) {
     summary.unchanged += 1;
     return;
@@ -176,11 +183,11 @@ async function processKlassierungCandidate(
  * eines Hintergrundjobs).
  */
 export async function updateKlassierungenFromMyTennis(
-  database: TcwDatabase,
+  database: TcwDb,
   timeoutMs: number,
   opts?: { delayMs?: number; onProgress?: (processed: number, total: number) => void },
 ): Promise<RankingUpdateSummary> {
-  const players = selectKlassierungCandidates(database);
+  const players = await selectKlassierungCandidates(database);
   const total = players.length;
   const summary: RankingUpdateSummary = { updated: 0, unchanged: 0, skipped: 0, changes: [] };
 

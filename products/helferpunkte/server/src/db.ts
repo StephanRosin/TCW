@@ -1,11 +1,14 @@
 /**
- * Eigene SQLite-Datei der Helferauswertung. Sie läuft auf dem TrueNAS und teilt
- * nichts mit ic_teams.sqlite des Spielbetriebs (der liegt auf dem Mac Mini).
+ * Eigene Datenbank der Helferauswertung: die SQLite-Datei oder, mit DATABASE_URL, das
+ * PostgreSQL-Schema helferpunkte. Sie läuft auf dem TrueNAS und teilt nichts mit
+ * ic_teams.sqlite des Spielbetriebs (der liegt auf dem Mac Mini).
  * Teams und Teamzuordnung kommen per Abgleich von tcw.sterostxc.ch (abgleich.ts).
  */
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
+import type { Kysely, Transaction } from "kysely";
+import { openPgKysely, sqliteKysely } from "@tcw/core";
 import {
   STANDARD_REGELN,
   type AbgleichBericht,
@@ -15,8 +18,9 @@ import {
   type HelferRegeln,
   type HelferTeam,
 } from "@tcw/shared";
+import type { HelferSchema } from "./db-types.js";
 
-export type HelferDb = Database.Database;
+export type HelferDb = Kysely<HelferSchema>;
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
@@ -35,7 +39,7 @@ CREATE TABLE IF NOT EXISTS einsaetze (
 `;
 
 /** Ergänzt eine Spalte idempotent, damit die bestehende Datenbank auf dem TrueNAS mitwächst. */
-function ergaenzeSpalte(db: HelferDb, tabelle: string, spalte: string, definition: string): void {
+function ergaenzeSpalte(db: Database.Database, tabelle: string, spalte: string, definition: string): void {
   const spalten = db.prepare(`PRAGMA table_info(${tabelle})`).all() as Array<{ name: string }>;
   if (!spalten.some((s) => s.name === spalte)) db.exec(`ALTER TABLE ${tabelle} ADD COLUMN ${spalte} ${definition}`);
 }
@@ -44,7 +48,7 @@ function ergaenzeSpalte(db: HelferDb, tabelle: string, spalte: string, definitio
  * Teamnamen sind nicht eindeutig: tcw.sterostxc.ch kann zwei Teams gleich benennen, die Identität ist
  * extern_id. Ältere Datenbanken haben noch UNIQUE auf teams.name; SQLite kann das nur per Neuaufbau entfernen.
  */
-function entferneEindeutigeTeamnamen(db: HelferDb): void {
+function entferneEindeutigeTeamnamen(db: Database.Database): void {
   const hatUnique = (db.prepare("PRAGMA index_list(teams)").all() as Array<{ origin: string }>).some((i) => i.origin === "u");
   if (!hatUnique) return;
   db.pragma("foreign_keys = OFF");
@@ -58,7 +62,8 @@ function entferneEindeutigeTeamnamen(db: HelferDb): void {
   db.pragma("foreign_keys = ON");
 }
 
-export function openHelferDb(filePath: string): HelferDb {
+/** Raw SQLite handle with the schema brought up to date (also the source of the PostgreSQL copy). */
+export function openHelferSqlite(filePath: string): Database.Database {
   if (filePath !== ":memory:") mkdirSync(dirname(filePath), { recursive: true });
   const db = new Database(filePath);
   db.pragma("journal_mode = WAL");
@@ -74,38 +79,63 @@ export function openHelferDb(filePath: string): HelferDb {
   return db;
 }
 
-function einstellung(db: HelferDb, schluessel: string): string | undefined {
-  const row = db.prepare("SELECT wert FROM einstellungen WHERE schluessel = ?").get(schluessel) as { wert: string } | undefined;
+export interface HelferDbOptions {
+  /** PostgreSQL connection; when set, the SQLite file is not touched. */
+  databaseUrl?: string;
+  filePath: string;
+}
+
+export function openHelferDb({ databaseUrl, filePath }: HelferDbOptions): HelferDb {
+  // On PostgreSQL the schema comes from the migrations only.
+  if (databaseUrl) return openPgKysely<HelferSchema>({ connectionString: databaseUrl, searchPath: ["helferpunkte"] });
+  return sqliteKysely<HelferSchema>(openHelferSqlite(filePath));
+}
+
+/** Runs fn in a new transaction, or in the caller's (better-sqlite3 nested them as savepoints). */
+function inTransaktion<T>(db: HelferDb, fn: (trx: Transaction<HelferSchema>) => Promise<T>): Promise<T> {
+  return db.isTransaction ? fn(db as Transaction<HelferSchema>) : db.transaction().execute(fn);
+}
+
+async function einstellung(db: HelferDb, schluessel: string): Promise<string | undefined> {
+  const row = await db.selectFrom("einstellungen").select("wert").where("schluessel", "=", schluessel).executeTakeFirst();
   return row?.wert;
 }
 
-export function setzeEinstellung(db: HelferDb, schluessel: string, wert: string): void {
-  db.prepare("INSERT INTO einstellungen (schluessel, wert) VALUES (?, ?) ON CONFLICT(schluessel) DO UPDATE SET wert = excluded.wert").run(schluessel, wert);
+export async function setzeEinstellung(db: HelferDb, schluessel: string, wert: string): Promise<void> {
+  await db
+    .insertInto("einstellungen")
+    .values({ schluessel, wert })
+    .onConflict((oc) => oc.column("schluessel").doUpdateSet((eb) => ({ wert: eb.ref("excluded.wert") })))
+    .execute();
 }
 
-export function ladeDaten(db: HelferDb): HelferDaten {
-  const gespeicherteRegeln = einstellung(db, "regeln");
+export async function ladeDaten(db: HelferDb): Promise<HelferDaten> {
+  const gespeicherteRegeln = await einstellung(db, "regeln");
   const regeln: HelferRegeln = gespeicherteRegeln ? (JSON.parse(gespeicherteRegeln) as HelferRegeln) : STANDARD_REGELN;
-  const abgleich = einstellung(db, "abgleich");
-  const events = db.prepare("SELECT id, name, datum, punkte FROM events ORDER BY sortierung, id").all() as HelferEvent[];
-  const teams = db.prepare("SELECT id, name, einzel, captain FROM teams ORDER BY sortierung, id").all() as HelferTeam[];
-  const einsaetze = db.prepare("SELECT person_id AS personId, event_id AS eventId FROM einsaetze").all() as Array<{
-    personId: number;
-    eventId: number;
-  }>;
-  const zeilen = db
-    .prepare(
-      `SELECT id, nachname, vorname, team_id AS teamId, spieler_id AS spielerId, team_verloren AS teamVerloren
-       FROM personen ORDER BY nachname, vorname`,
-    )
-    .all() as Array<Omit<HelferPerson, "eventIds" | "teamVerloren"> & { teamVerloren: number }>;
+  const abgleich = await einstellung(db, "abgleich");
+  const events: HelferEvent[] = await db.selectFrom("events").select(["id", "name", "datum", "punkte"]).orderBy("sortierung").orderBy("id").execute();
+  const teams: HelferTeam[] = await db.selectFrom("teams").select(["id", "name", "einzel", "captain"]).orderBy("sortierung").orderBy("id").execute();
+  // SQLite returned insertion (rowid) order, which PostgreSQL cannot reproduce; eventIds is only used as a set.
+  const einsaetze = await db
+    .selectFrom("einsaetze")
+    .select(["person_id as personId", "event_id as eventId"])
+    .orderBy("person_id")
+    .orderBy("event_id")
+    .execute();
+  const zeilen = await db
+    .selectFrom("personen")
+    .select(["id", "nachname", "vorname", "team_id as teamId", "spieler_id as spielerId", "team_verloren as teamVerloren"])
+    .orderBy("nachname")
+    .orderBy("vorname")
+    .orderBy("id")
+    .execute();
   const personen = zeilen.map((person) => ({
     ...person,
     teamVerloren: person.teamVerloren === 1,
     eventIds: einsaetze.filter((e) => e.personId === person.id).map((e) => e.eventId),
   }));
   return {
-    saison: einstellung(db, "saison") ?? String(new Date().getFullYear()),
+    saison: (await einstellung(db, "saison")) ?? String(new Date().getFullYear()),
     regeln,
     events,
     teams,
@@ -128,53 +158,68 @@ export interface Konfiguration {
 /** Fachlicher Fehler, den der Admin lesen soll (wird als 400 gemeldet). */
 export class EingabeFehler extends Error {}
 
-export function speichereKonfiguration(db: HelferDb, konfig: Konfiguration): void {
-  db.transaction(() => {
-    setzeEinstellung(db, "saison", konfig.saison);
-    setzeEinstellung(db, "regeln", JSON.stringify(konfig.regeln));
+export async function speichereKonfiguration(db: HelferDb, konfig: Konfiguration): Promise<void> {
+  await inTransaktion(db, async (trx) => {
+    await setzeEinstellung(trx, "saison", konfig.saison);
+    await setzeEinstellung(trx, "regeln", JSON.stringify(konfig.regeln));
 
     const behalteneEvents = konfig.events.filter((e) => e.id !== undefined).map((e) => e.id as number);
-    db.prepare(`DELETE FROM events WHERE id NOT IN (SELECT value FROM json_each(?))`).run(JSON.stringify(behalteneEvents));
-    konfig.events.forEach((event, index) => {
-      if (event.id === undefined) {
-        db.prepare("INSERT INTO events (name, datum, punkte, sortierung) VALUES (?, ?, ?, ?)").run(event.name, event.datum, event.punkte, index);
-      } else {
-        db.prepare("UPDATE events SET name = ?, datum = ?, punkte = ?, sortierung = ? WHERE id = ?").run(event.name, event.datum, event.punkte, index, event.id);
-      }
-    });
+    // An empty NOT IN list is invalid SQL in PostgreSQL; without kept ids every event goes.
+    await trx
+      .deleteFrom("events")
+      .$if(behalteneEvents.length > 0, (qb) => qb.where("id", "not in", behalteneEvents))
+      .execute();
+    for (const [index, event] of konfig.events.entries()) {
+      const werte = { name: event.name, datum: event.datum, punkte: event.punkte, sortierung: index };
+      if (event.id === undefined) await trx.insertInto("events").values(werte).execute();
+      else await trx.updateTable("events").set(werte).where("id", "=", event.id).execute();
+    }
 
-    const einzelSetzen = db.prepare("UPDATE teams SET einzel = ? WHERE id = ?");
     for (const team of konfig.teams) {
-      if (einzelSetzen.run(team.einzel, team.id).changes === 0) {
+      const { numUpdatedRows } = await trx.updateTable("teams").set({ einzel: team.einzel }).where("id", "=", team.id).executeTakeFirst();
+      if (Number(numUpdatedRows) === 0) {
         throw new EingabeFehler(`Team ${team.id} gibt es nicht mehr (neuer Abgleich). Seite neu laden.`);
       }
     }
-  })();
+  });
 }
 
 /** Was der Admin an einer Person ändern darf: Name und Einsätze, nicht das Team. */
 export type PersonEingabe = Pick<HelferPerson, "nachname" | "vorname" | "eventIds">;
 
-function schreibeEinsaetze(db: HelferDb, personId: number, eventIds: number[]): void {
-  db.prepare("DELETE FROM einsaetze WHERE person_id = ?").run(personId);
-  const einfuegen = db.prepare("INSERT OR IGNORE INTO einsaetze (person_id, event_id) VALUES (?, ?)");
-  for (const eventId of eventIds) einfuegen.run(personId, eventId);
+async function schreibeEinsaetze(trx: Transaction<HelferSchema>, personId: number, eventIds: number[]): Promise<void> {
+  await trx.deleteFrom("einsaetze").where("person_id", "=", personId).execute();
+  if (eventIds.length === 0) return;
+  await trx
+    .insertInto("einsaetze")
+    .values(eventIds.map((eventId) => ({ person_id: personId, event_id: eventId })))
+    .onConflict((oc) => oc.columns(["person_id", "event_id"]).doNothing())
+    .execute();
 }
 
-export function speicherePerson(db: HelferDb, id: number | null, person: PersonEingabe): number {
-  return db.transaction(() => {
+export async function speicherePerson(db: HelferDb, id: number | null, person: PersonEingabe): Promise<number> {
+  return inTransaktion(db, async (trx) => {
     let personId = id;
     if (personId === null) {
-      personId = Number(db.prepare("INSERT INTO personen (nachname, vorname) VALUES (?, ?)").run(person.nachname, person.vorname).lastInsertRowid);
+      ({ id: personId } = await trx
+        .insertInto("personen")
+        .values({ nachname: person.nachname, vorname: person.vorname })
+        .returning("id")
+        .executeTakeFirstOrThrow());
     } else {
-      const geaendert = db.prepare("UPDATE personen SET nachname = ?, vorname = ? WHERE id = ?").run(person.nachname, person.vorname, personId).changes;
-      if (geaendert === 0) throw new EingabeFehler(`Person ${personId} gibt es nicht mehr. Seite neu laden.`);
+      const { numUpdatedRows } = await trx
+        .updateTable("personen")
+        .set({ nachname: person.nachname, vorname: person.vorname })
+        .where("id", "=", personId)
+        .executeTakeFirst();
+      if (Number(numUpdatedRows) === 0) throw new EingabeFehler(`Person ${personId} gibt es nicht mehr. Seite neu laden.`);
     }
-    schreibeEinsaetze(db, personId, person.eventIds);
+    await schreibeEinsaetze(trx, personId, person.eventIds);
     return personId;
-  })();
+  });
 }
 
-export function loeschePerson(db: HelferDb, id: number): boolean {
-  return db.prepare("DELETE FROM personen WHERE id = ?").run(id).changes > 0;
+export async function loeschePerson(db: HelferDb, id: number): Promise<boolean> {
+  const { numDeletedRows } = await db.deleteFrom("personen").where("id", "=", id).executeTakeFirst();
+  return Number(numDeletedRows) > 0;
 }

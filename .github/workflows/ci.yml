@@ -43,5 +43,9 @@ jobs:
       - run: npm run test:db
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # The same core and Helferpunkte tests once more against PostgreSQL (B3: both dialects).
+      - run: npm run test:pg
+        env:
+          TCW_TEST_PG_URL: postgres://postgres@localhost:5432/postgres
       - run: npm run build
       - run: npm audit --audit-level=high

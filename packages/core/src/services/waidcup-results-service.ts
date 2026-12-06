@@ -18,17 +18,19 @@ import type {
   WaidcupEventResult,
   WaidcupResults,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 import { getWaidcupBrackets } from "./waidcup-service.js";
 
 /** Sind Partien vorhanden und ausnahmslos gespielt? */
-function allMatchesPlayed(database: TcwDatabase, tournamentId: number): boolean {
-  const row = database
-    .prepare(
-      `SELECT COUNT(*) AS total, SUM(CASE WHEN status <> 'played' THEN 1 ELSE 0 END) AS open
-       FROM tournament_matches WHERE tournament_id = ?`,
-    )
-    .get(tournamentId) as { total: number; open: number | null } | undefined;
+async function allMatchesPlayed(database: TcwDb, tournamentId: number): Promise<boolean> {
+  const row = await database
+    .selectFrom("tournament_matches")
+    .select((eb) => [
+      eb.fn.countAll<number>().as("total"),
+      eb.fn.sum<number | null>(eb.case().when("status", "<>", "played").then(eb.lit(1)).else(eb.lit(0)).end()).as("open"),
+    ])
+    .where("tournament_id", "=", tournamentId)
+    .executeTakeFirst();
   return !!row && row.total > 0 && (row.open ?? 0) === 0;
 }
 
@@ -66,11 +68,11 @@ function resultOf(event: TournamentEventView): WaidcupEventResult | null {
   };
 }
 
-export function getWaidcupResults(database: TcwDatabase, tournamentId: number): WaidcupResults {
-  if (!allMatchesPlayed(database, tournamentId)) {
+export async function getWaidcupResults(database: TcwDb, tournamentId: number): Promise<WaidcupResults> {
+  if (!(await allMatchesPlayed(database, tournamentId))) {
     return { finished: false, events: [] };
   }
-  const events = getWaidcupBrackets(database, tournamentId)
+  const events = (await getWaidcupBrackets(database, tournamentId))
     .map(resultOf)
     .filter((result): result is WaidcupEventResult => result !== null);
   // Ohne einen einzigen ermittelten Sieger wäre die Übersicht leer – dann

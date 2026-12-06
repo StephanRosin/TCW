@@ -15,7 +15,8 @@ import {
   type TournamentsResponse,
   type TournamentView,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../db/kysely.js";
 import type { RegistrationRecord } from "../integrations/swisstennis/tournament-registrations.js";
 import type { MatchRecord } from "../integrations/swisstennis/tournament-matches.js";
 import type { TournamentEventMeta } from "../integrations/swisstennis/tournament-events.js";
@@ -57,34 +58,30 @@ function toConfig(row: ConfigRow): TournamentConfig {
   };
 }
 
-export function readTournamentConfigs(database: TcwDatabase, activeOnly: boolean): TournamentConfig[] {
-  const where = activeOnly ? "WHERE active = 1" : "";
-  const rows = database
-    .prepare(
-      `SELECT id, name, swisstennis_tournament_id, registration_url, active, sort_order
-       FROM tournaments ${where}
-       ORDER BY sort_order ASC, name COLLATE NOCASE ASC, id ASC`,
-    )
-    .all() as ConfigRow[];
+export async function readTournamentConfigs(database: TcwDb, activeOnly: boolean): Promise<TournamentConfig[]> {
+  const rows: ConfigRow[] = await database
+    .selectFrom("tournaments")
+    .select(["id", "name", "swisstennis_tournament_id", "registration_url", "active", "sort_order"])
+    .$if(activeOnly, (qb) => qb.where("active", "=", 1))
+    .orderBy("sort_order", "asc")
+    .orderBy(sql`lower(name)`, "asc")
+    .orderBy("id", "asc")
+    .execute();
   return rows.map(toConfig);
 }
 
-export function readExistingPlayerUrls(
-  database: TcwDatabase,
+export async function readExistingPlayerUrls(
+  database: TcwDb,
   tournamentId: number,
-): Map<string, ExistingPlayerUrl> {
-  const rows = database
-    .prepare(
-      `SELECT player_key, license_number, license_number_2, player_url, player_url_2
-       FROM tournament_players WHERE tournament_id = ?`,
-    )
-    .all(tournamentId) as Array<{
-    player_key: string;
-    license_number: string | null;
-    license_number_2: string | null;
-    player_url: string | null;
-    player_url_2: string | null;
-  }>;
+): Promise<Map<string, ExistingPlayerUrl>> {
+  // player_key repeats across events and the map keeps the last one: SQLite's primary-key order.
+  const rows = await database
+    .selectFrom("tournament_players")
+    .select(["player_key", "license_number", "license_number_2", "player_url", "player_url_2"])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("event_id")
+    .orderBy("player_key")
+    .execute();
   const map = new Map<string, ExistingPlayerUrl>();
   for (const row of rows) {
     map.set(row.player_key, {
@@ -145,13 +142,10 @@ const MATCH_TEXT_FIELDS = [
   "status",
 ] as const;
 
-/** Ein an eine SQLite-Prepared-Statement-Spalte bindbarer Wert. */
-type SqlValue = string | number | null;
-
 /** Ob sich ein inhaltliches Feld gegenüber dem gespeicherten Stand geändert hat. */
 function matchChanged(previous: ExistingMatchRow, next: Record<string, unknown>): boolean {
   for (const field of MATCH_TEXT_FIELDS) {
-    if (String(previous[field] ?? "") !== String((next[field] as SqlValue) ?? "")) return true;
+    if (String(previous[field] ?? "") !== String((next[field] as string | null) ?? "")) return true;
   }
   return (
     Number(previous.winner_side ?? 0) !== Number(next.winner_side ?? 0) ||
@@ -177,35 +171,40 @@ function computeResultSeen(
   return hadResult ? null : importedAt; // vorbestehendes Ergebnis: unbekannt; sonst frischer Übergang
 }
 
-/* --- Geteilte Match-Statements/Params (von replaceTournamentData UND dem
-   gezielten Order-of-Play-Upsert genutzt, damit die SQL nur einmal existiert) --- */
+/* --- Geteilte Match-Statements (von replaceTournamentData UND dem gezielten
+   Order-of-Play-Upsert genutzt, damit die SQL nur einmal existiert) --- */
 
-const SELECT_MATCHES_SQL = `SELECT match_key, event_id, tournament_name, event_name, mode, pool_name, round_name,
-        scheduled_date, scheduled_time, court, player1_name, player1_name_2, player2_name,
-        player2_name_2, result, status, winner_side, sort_order, result_seen_at
- FROM tournament_matches WHERE tournament_id = ?`;
+/** Bestehende Matches eines Turniers nach match_key (bei gleichem Key gewinnt das letzte Event). */
+async function readExistingMatches(database: TcwDb, tournamentId: number): Promise<Map<string, ExistingMatchRow>> {
+  const rows: ExistingMatchRow[] = await database
+    .selectFrom("tournament_matches")
+    .select([
+      "match_key", "event_id", "tournament_name", "event_name", "mode", "pool_name", "round_name",
+      "scheduled_date", "scheduled_time", "court", "player1_name", "player1_name_2", "player2_name",
+      "player2_name_2", "result", "status", "winner_side", "sort_order", "result_seen_at",
+    ])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute();
+  return new Map(rows.map((row) => [row.match_key, row]));
+}
 
-const INSERT_MATCH_SQL = `INSERT INTO tournament_matches (tournament_id, event_id, match_key, tournament_name, event_name, mode, pool_name, round_name, scheduled_date, scheduled_time, court, player1_name, player1_name_2, player2_name, player2_name_2, result, status, winner_side, sort_order, updated_at, result_seen_at)
-     VALUES (@tournament_id, @event_id, @match_key, @tournament_name, @event_name, @mode, @pool_name, @round_name, @scheduled_date, @scheduled_time, @court, @player1_name, @player1_name_2, @player2_name, @player2_name_2, @result, @status, @winner_side, @sort_order, @updated_at, @result_seen_at)`;
+type MatchParams = ReturnType<typeof buildMatchParams>;
 
-const UPDATE_MATCH_SQL = `UPDATE tournament_matches SET tournament_name=@tournament_name, event_name=@event_name, mode=@mode,
-        pool_name=@pool_name, round_name=@round_name, scheduled_date=@scheduled_date,
-        scheduled_time=@scheduled_time, court=@court, player1_name=@player1_name,
-        player1_name_2=@player1_name_2, player2_name=@player2_name, player2_name_2=@player2_name_2,
-        result=@result, status=@status, winner_side=@winner_side, sort_order=@sort_order,
-        updated_at=@updated_at, result_seen_at=@result_seen_at
- WHERE tournament_id=@tournament_id AND event_id=@event_id AND match_key=@match_key`;
+async function insertMatch(database: TcwDb, params: MatchParams): Promise<void> {
+  await database.insertInto("tournament_matches").values(params).execute();
+}
 
-const DELETE_MATCH_SQL =
-  "DELETE FROM tournament_matches WHERE tournament_id = ? AND event_id = ? AND match_key = ?";
-
-function prepareMatchStatements(database: TcwDatabase) {
-  return {
-    selectExisting: database.prepare(SELECT_MATCHES_SQL),
-    insertMatch: database.prepare(INSERT_MATCH_SQL),
-    updateMatch: database.prepare(UPDATE_MATCH_SQL),
-    deleteMatch: database.prepare(DELETE_MATCH_SQL),
-  };
+async function updateMatch(database: TcwDb, params: MatchParams): Promise<void> {
+  const { tournament_id, event_id, match_key, ...fields } = params;
+  await database
+    .updateTable("tournament_matches")
+    .set(fields)
+    .where("tournament_id", "=", tournament_id)
+    .where("event_id", "=", event_id)
+    .where("match_key", "=", match_key)
+    .execute();
 }
 
 /** Baut die (benannten) Parameter für Insert/Update einer Match-Zeile. */
@@ -216,7 +215,7 @@ function buildMatchParams(
   previous: ExistingMatchRow | undefined,
   sortOrder: number,
   importedAt: string,
-): Record<string, SqlValue> {
+) {
   // Gespielte Partien behalten ihren zuletzt bekannten Termin, falls Swisstennis
   // ihn nach dem Spiel entfernt (z. B. bei W/O den Platz/die Zeit): sonst würden
   // sie mangels Termin aus dem Order of Play verschwinden, statt dort mit
@@ -254,7 +253,7 @@ function buildMatchParams(
 /** Ob eine Match-Zeile geschrieben werden muss (neu oder inhaltlich geändert). */
 function matchNeedsWrite(
   previous: ExistingMatchRow | undefined,
-  params: Record<string, SqlValue>,
+  params: MatchParams,
 ): boolean {
   return (
     !previous ||
@@ -270,20 +269,16 @@ function matchNeedsWrite(
  * keine Player/Events/Extras berührt. Für den Order-of-Play-Sofort-Refresh.
  * Gibt die Anzahl tatsächlich geschriebener Zeilen zurück.
  */
-export function upsertScheduledMatches(
-  database: TcwDatabase,
+export async function upsertScheduledMatches(
+  database: TcwDb,
   tournamentId: number,
   tournamentName: string,
   matches: MatchRecord[],
   importedAt: string,
-): number {
-  const { selectExisting, insertMatch, updateMatch } = prepareMatchStatements(database);
+): Promise<number> {
   let written = 0;
-  const run = database.transaction(() => {
-    const existing = new Map<string, ExistingMatchRow>();
-    for (const row of selectExisting.all(tournamentId) as ExistingMatchRow[]) {
-      existing.set(row.match_key, row);
-    }
+  await database.transaction().execute(async (trx) => {
+    const existing = await readExistingMatches(trx, tournamentId);
     for (const match of matches) {
       const previous = existing.get(match.matchKey);
       // Bestehende Reihenfolge beibehalten (kein Reordering bei gezieltem Update).
@@ -296,15 +291,14 @@ export function upsertScheduledMatches(
         importedAt,
       );
       if (!previous) {
-        insertMatch.run(params);
+        await insertMatch(trx, params);
         written += 1;
       } else if (matchNeedsWrite(previous, params)) {
-        updateMatch.run(params);
+        await updateMatch(trx, params);
         written += 1;
       }
     }
   });
-  run();
   return written;
 }
 
@@ -313,87 +307,73 @@ export function upsertScheduledMatches(
  * ohne den übrigen Import anzufassen. Für den Order-of-Play-Refresh, der damit
  * auch das Tableau aktuell hält.
  */
-export function upsertEventExtras(
-  database: TcwDatabase,
+export async function upsertEventExtras(
+  database: TcwDb,
   tournamentId: number,
   eventId: number,
   pools: PoolStanding[],
   bracket: TournamentBracket | null,
-): void {
-  database
-    .prepare(
-      `INSERT INTO tournament_event_extras (tournament_id, event_id, pools_json, bracket_json)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(tournament_id, event_id)
-       DO UPDATE SET pools_json = excluded.pools_json, bracket_json = excluded.bracket_json`,
+): Promise<void> {
+  await database
+    .insertInto("tournament_event_extras")
+    .values({
+      tournament_id: tournamentId,
+      event_id: eventId,
+      pools_json: JSON.stringify(pools),
+      bracket_json: bracket ? JSON.stringify(bracket) : null,
+    })
+    .onConflict((oc) =>
+      oc.columns(["tournament_id", "event_id"]).doUpdateSet((eb) => ({
+        pools_json: eb.ref("excluded.pools_json"),
+        bracket_json: eb.ref("excluded.bracket_json"),
+      })),
     )
-    .run(tournamentId, eventId, JSON.stringify(pools), bracket ? JSON.stringify(bracket) : null);
+    .execute();
 }
 
 /** Ersetzt alle importierten Daten eines Turniers atomar (alte bleiben bei Fehler erhalten). */
-export function replaceTournamentData(
-  database: TcwDatabase,
+export async function replaceTournamentData(
+  database: TcwDb,
   tournamentId: number,
   tournamentName: string,
   events: EventImport[],
   importedAt: string,
-): void {
-  const deletePlayers = database.prepare("DELETE FROM tournament_players WHERE tournament_id = ?");
-  const deleteExtras = database.prepare("DELETE FROM tournament_event_extras WHERE tournament_id = ?");
-  const deleteEvents = database.prepare("DELETE FROM tournament_events WHERE tournament_id = ?");
-  const insertExtras = database.prepare(
-    `INSERT INTO tournament_event_extras (tournament_id, event_id, pools_json, bracket_json)
-     VALUES (@tournament_id, @event_id, @pools_json, @bracket_json)`,
-  );
-  const insertEvent = database.prepare(
-    `INSERT INTO tournament_events (tournament_id, event_id, tournament_name, event_name, discipline, source_descr, sort_order, updated_at)
-     VALUES (@tournament_id, @event_id, @tournament_name, @event_name, @discipline, @source_descr, @sort_order, @updated_at)`,
-  );
-  const insertPlayer = database.prepare(
-    `INSERT OR IGNORE INTO tournament_players (tournament_id, event_id, player_key, player_name, player_name_2, license_number, license_number_2, player_url, player_url_2, confirmed, registered_on, note, sort_order)
-     VALUES (@tournament_id, @event_id, @player_key, @player_name, @player_name_2, @license_number, @license_number_2, @player_url, @player_url_2, @confirmed, @registered_on, @note, @sort_order_player)`,
-  );
-  const {
-    selectExisting: selectExistingMatches,
-    insertMatch,
-    updateMatch,
-    deleteMatch,
-  } = prepareMatchStatements(database);
-
-  const run = database.transaction(() => {
-    deletePlayers.run(tournamentId);
-    deleteExtras.run(tournamentId);
-    deleteEvents.run(tournamentId);
+): Promise<void> {
+  await database.transaction().execute(async (trx) => {
+    await trx.deleteFrom("tournament_players").where("tournament_id", "=", tournamentId).execute();
+    await trx.deleteFrom("tournament_event_extras").where("tournament_id", "=", tournamentId).execute();
+    await trx.deleteFrom("tournament_events").where("tournament_id", "=", tournamentId).execute();
 
     // Matches werden änderungsbewusst abgeglichen (kein blindes Löschen), damit
     // updated_at und result_seen_at nur bei echten Änderungen wandern.
-    const existingMatches = new Map<string, ExistingMatchRow>();
-    for (const row of selectExistingMatches.all(tournamentId) as ExistingMatchRow[]) {
-      existingMatches.set(row.match_key, row);
-    }
+    const existingMatches = await readExistingMatches(trx, tournamentId);
     const incomingKeys = new Set<string>();
 
-    const syncPlayer = (event: EventImport, player: EventImport["registrations"][number]): void => {
-      insertPlayer.run({
-        tournament_id: tournamentId,
-        event_id: event.meta.eventId,
-        player_key: player.playerKey,
-        player_name: player.playerName,
-        player_name_2: player.playerName2,
-        license_number: player.licenseNumber,
-        license_number_2: player.licenseNumber2,
-        player_url: player.playerUrl || null,
-        player_url_2: player.playerUrl2 || null,
-        confirmed: player.confirmed,
-        registered_on: player.registeredOn,
-        sort_order_player: player.sortOrder,
-        note: player.note,
-      });
+    const syncPlayer = async (event: EventImport, player: EventImport["registrations"][number]): Promise<void> => {
+      await trx
+        .insertInto("tournament_players")
+        .values({
+          tournament_id: tournamentId,
+          event_id: event.meta.eventId,
+          player_key: player.playerKey,
+          player_name: player.playerName,
+          player_name_2: player.playerName2,
+          license_number: player.licenseNumber,
+          license_number_2: player.licenseNumber2,
+          player_url: player.playerUrl || null,
+          player_url_2: player.playerUrl2 || null,
+          confirmed: player.confirmed,
+          registered_on: player.registeredOn,
+          note: player.note,
+          sort_order: player.sortOrder,
+        })
+        .onConflict((oc) => oc.columns(["tournament_id", "event_id", "player_key"]).doNothing())
+        .execute();
 
       // Turnier-Import spiegelt beide Doppel-Spieler als Nicht-Mitglieder ins
       // zentrale Register (kein Datenverlust, kein member-Flag) und verknüpft
       // tournament_players weich (kein FK) mit der so entstandenen Register-Zeile.
-      const regId = upsertPlayer(database, {
+      const regId = await upsertPlayer(trx, {
         name: player.playerName,
         url: player.playerUrl,
         license: player.licenseNumber,
@@ -401,7 +381,7 @@ export function replaceTournamentData(
       });
       let regId2 = 0;
       if (player.playerName2) {
-        regId2 = upsertPlayer(database, {
+        regId2 = await upsertPlayer(trx, {
           name: player.playerName2,
           url: player.playerUrl2,
           license: player.licenseNumber2,
@@ -409,73 +389,89 @@ export function replaceTournamentData(
         });
       }
       if (regId > 0 || regId2 > 0) {
-        database
-          .prepare(
-            "UPDATE tournament_players SET registry_id = ?, registry_id_2 = ? WHERE tournament_id = ? AND event_id = ? AND player_key = ?",
-          )
-          .run(regId > 0 ? regId : null, regId2 > 0 ? regId2 : null, tournamentId, event.meta.eventId, player.playerKey);
+        await trx
+          .updateTable("tournament_players")
+          .set({ registry_id: regId > 0 ? regId : null, registry_id_2: regId2 > 0 ? regId2 : null })
+          .where("tournament_id", "=", tournamentId)
+          .where("event_id", "=", event.meta.eventId)
+          .where("player_key", "=", player.playerKey)
+          .execute();
       }
     };
 
-    const syncMatch = (match: EventImport["matches"][number], index: number): void => {
+    const syncMatch = async (match: EventImport["matches"][number], index: number): Promise<void> => {
       incomingKeys.add(match.matchKey);
       const previous = existingMatches.get(match.matchKey);
       const params = buildMatchParams(tournamentId, tournamentName, match, previous, index, importedAt);
       if (!previous) {
-        insertMatch.run(params);
+        await insertMatch(trx, params);
       } else if (matchNeedsWrite(previous, params)) {
-        updateMatch.run(params);
+        await updateMatch(trx, params);
       }
       // unverändert: nichts schreiben (updated_at/result_seen_at bleiben erhalten)
     };
 
     for (const event of events) {
-      insertEvent.run({
-        tournament_id: tournamentId,
-        event_id: event.meta.eventId,
-        tournament_name: tournamentName,
-        event_name: event.meta.eventName,
-        discipline: event.meta.discipline,
-        source_descr: null,
-        sort_order: event.meta.sortOrder,
-        updated_at: importedAt,
-      });
+      await trx
+        .insertInto("tournament_events")
+        .values({
+          tournament_id: tournamentId,
+          event_id: event.meta.eventId,
+          tournament_name: tournamentName,
+          event_name: event.meta.eventName,
+          discipline: event.meta.discipline,
+          source_descr: null,
+          sort_order: event.meta.sortOrder,
+          updated_at: importedAt,
+        })
+        .execute();
       for (const player of event.registrations) {
-        syncPlayer(event, player);
+        await syncPlayer(event, player);
       }
-      event.matches.forEach((match, index) => syncMatch(match, index));
-      insertExtras.run({
-        tournament_id: tournamentId,
-        event_id: event.meta.eventId,
-        pools_json: JSON.stringify(event.pools),
-        bracket_json: event.bracket ? JSON.stringify(event.bracket) : null,
-      });
+      for (const [index, match] of event.matches.entries()) {
+        await syncMatch(match, index);
+      }
+      await trx
+        .insertInto("tournament_event_extras")
+        .values({
+          tournament_id: tournamentId,
+          event_id: event.meta.eventId,
+          pools_json: JSON.stringify(event.pools),
+          bracket_json: event.bracket ? JSON.stringify(event.bracket) : null,
+        })
+        .execute();
     }
 
     // Nicht mehr gelieferte Matches entfernen.
     for (const [key, row] of existingMatches) {
       if (!incomingKeys.has(key)) {
-        deleteMatch.run(tournamentId, row.event_id, key);
+        await trx
+          .deleteFrom("tournament_matches")
+          .where("tournament_id", "=", tournamentId)
+          .where("event_id", "=", row.event_id)
+          .where("match_key", "=", key)
+          .execute();
       }
     }
 
-    database
-      .prepare(
-        "UPDATE tournaments SET last_imported_at = ?, last_error = '', updated_at = ? WHERE swisstennis_tournament_id = ?",
-      )
-      .run(importedAt, importedAt, tournamentId);
+    await trx
+      .updateTable("tournaments")
+      .set({ last_imported_at: importedAt, last_error: "", updated_at: importedAt })
+      .where("swisstennis_tournament_id", "=", tournamentId)
+      .execute();
   });
-  run();
 }
 
-export function recordRefreshError(
-  database: TcwDatabase,
+export async function recordRefreshError(
+  database: TcwDb,
   tournamentId: number,
   message: string,
-): void {
-  database
-    .prepare("UPDATE tournaments SET last_error = ? WHERE swisstennis_tournament_id = ?")
-    .run(message, tournamentId);
+): Promise<void> {
+  await database
+    .updateTable("tournaments")
+    .set({ last_error: message })
+    .where("swisstennis_tournament_id", "=", tournamentId)
+    .execute();
 }
 
 /**
@@ -483,26 +479,28 @@ export function recordRefreshError(
  * ("YYYY-MM-DD") terminiert sind. Für den Order-of-Play-Refresh, damit eine
  * gespielte Partie (die ihren Termin verloren hat) trotzdem aktualisiert wird.
  */
-export function readScheduledMatchKeys(
-  database: TcwDatabase,
+export async function readScheduledMatchKeys(
+  database: TcwDb,
   tournamentId: number,
   dates: string[],
-): Set<string> {
+): Promise<Set<string>> {
   if (dates.length === 0) return new Set();
-  const placeholders = dates.map(() => "?").join(",");
-  const rows = database
-    .prepare(
-      `SELECT match_key FROM tournament_matches WHERE tournament_id = ? AND scheduled_date IN (${placeholders})`,
-    )
-    .all(tournamentId, ...dates) as Array<{ match_key: string }>;
+  const rows = await database
+    .selectFrom("tournament_matches")
+    .select("match_key")
+    .where("tournament_id", "=", tournamentId)
+    .where("scheduled_date", "in", dates)
+    .execute();
   return new Set(rows.map((row) => row.match_key));
 }
 
 /** Anzahl der aktuell gespeicherten Matches eines Turniers. */
-export function countTournamentMatches(database: TcwDatabase, tournamentId: number): number {
-  const row = database
-    .prepare("SELECT COUNT(*) AS n FROM tournament_matches WHERE tournament_id = ?")
-    .get(tournamentId) as { n: number };
+export async function countTournamentMatches(database: TcwDb, tournamentId: number): Promise<number> {
+  const row = await database
+    .selectFrom("tournament_matches")
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where("tournament_id", "=", tournamentId)
+    .executeTakeFirstOrThrow();
   return row.n;
 }
 
@@ -519,57 +517,58 @@ function sideNames(name: string, name2: string | null): string[] {
  * Tableau (aufbereitet für die öffentliche Anzeige) sowie den jüngsten
  * Import-Zeitpunkt.
  */
-export function loadTournamentEvents(
-  database: TcwDatabase,
+export async function loadTournamentEvents(
+  database: TcwDb,
   tournamentId: number,
-): { events: TournamentEventView[]; updatedAt: string } {
-  const eventRows = database
-    .prepare(
-      `SELECT event_id, event_name, discipline, sort_order, updated_at
-       FROM tournament_events WHERE tournament_id = ? ORDER BY sort_order ASC`,
-    )
-    .all(tournamentId) as Array<{
-    event_id: number;
-    event_name: string;
-    discipline: string;
-    sort_order: number;
-    updated_at: string;
-  }>;
+): Promise<{ events: TournamentEventView[]; updatedAt: string }> {
+  // Tiebreakers on the primary key reproduce SQLite's order for equal sort_order.
+  const eventRows = await database
+    .selectFrom("tournament_events")
+    .select(["event_id", "event_name", "discipline", "sort_order", "updated_at"])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("sort_order", "asc")
+    .orderBy("event_id", "asc")
+    .execute();
 
   let latestUpdate = "";
-  const events: TournamentEventView[] = eventRows.map((eventRow) => {
+  const events: TournamentEventView[] = [];
+  for (const eventRow of eventRows) {
     latestUpdate = eventRow.updated_at > latestUpdate ? eventRow.updated_at : latestUpdate;
     // ranking/ranking_2 kommen aus dem zentralen Register (aktuelle Klassierung),
     // nicht mehr aus dem Import-Snapshot in tournament_players. LEFT JOIN, damit
     // eine (noch) fehlende Verknüpfung (registry_id NULL) die Registrierung nicht
     // aus der Liste wirft – die Klassierung ist dann einfach leer.
-    const players = database
-      .prepare(
-        `SELECT tp.player_key, tp.player_name, tp.player_name_2,
-                r.klassierung  AS ranking,
-                r2.klassierung AS ranking_2,
-                tp.player_url, tp.player_url_2, tp.confirmed, tp.registered_on, tp.note
-         FROM tournament_players tp
-         LEFT JOIN player_registry r  ON r.id  = tp.registry_id
-         LEFT JOIN player_registry r2 ON r2.id = tp.registry_id_2
-         WHERE tp.tournament_id = ? AND tp.event_id = ? ORDER BY tp.sort_order ASC`,
-      )
-      .all(tournamentId, eventRow.event_id) as RegistrationPlayerRow[];
-    const matches = database
-      .prepare(
-        `SELECT * FROM tournament_matches WHERE tournament_id = ? AND event_id = ? ORDER BY sort_order ASC`,
-      )
-      .all(tournamentId, eventRow.event_id) as TournamentMatchRow[];
-    const extras = database
-      .prepare(
-        `SELECT pools_json, bracket_json FROM tournament_event_extras
-         WHERE tournament_id = ? AND event_id = ?`,
-      )
-      .get(tournamentId, eventRow.event_id) as
-      | { pools_json?: string; bracket_json?: string | null }
-      | undefined;
+    const players: RegistrationPlayerRow[] = await database
+      .selectFrom("tournament_players as tp")
+      .leftJoin("player_registry as r", "r.id", "tp.registry_id")
+      .leftJoin("player_registry as r2", "r2.id", "tp.registry_id_2")
+      .select([
+        "tp.player_key", "tp.player_name", "tp.player_name_2",
+        "r.klassierung as ranking",
+        "r2.klassierung as ranking_2",
+        "tp.player_url", "tp.player_url_2", "tp.confirmed", "tp.registered_on", "tp.note",
+      ])
+      .where("tp.tournament_id", "=", tournamentId)
+      .where("tp.event_id", "=", eventRow.event_id)
+      .orderBy("tp.sort_order", "asc")
+      .orderBy("tp.player_key", "asc")
+      .execute();
+    const matches: TournamentMatchRow[] = await database
+      .selectFrom("tournament_matches")
+      .selectAll()
+      .where("tournament_id", "=", tournamentId)
+      .where("event_id", "=", eventRow.event_id)
+      .orderBy("sort_order", "asc")
+      .orderBy("match_key", "asc")
+      .execute();
+    const extras = await database
+      .selectFrom("tournament_event_extras")
+      .select(["pools_json", "bracket_json"])
+      .where("tournament_id", "=", tournamentId)
+      .where("event_id", "=", eventRow.event_id)
+      .executeTakeFirst();
 
-    return {
+    events.push({
       eventId: eventRow.event_id,
       eventName: eventRow.event_name,
       discipline: (eventRow.discipline || disciplineOf(eventRow.event_name)) as Discipline | "",
@@ -578,26 +577,27 @@ export function loadTournamentEvents(
       matches: matches.map(toTournamentMatch),
       pools: parsePools(extras?.pools_json),
       bracket: parseBracket(extras?.bracket_json),
-    };
-  });
+    });
+  }
 
   return { events, updatedAt: latestUpdate };
 }
 
-export function getPublicTournaments(database: TcwDatabase): TournamentsResponse {
-  const configs = readTournamentConfigs(database, true);
-  const tournaments: TournamentView[] = configs.map((config) => {
+export async function getPublicTournaments(database: TcwDb): Promise<TournamentsResponse> {
+  const configs = await readTournamentConfigs(database, true);
+  const tournaments: TournamentView[] = [];
+  for (const config of configs) {
     const tournamentId = config.swisstennisTournamentId;
-    const { events, updatedAt } = loadTournamentEvents(database, tournamentId);
-    return {
+    const { events, updatedAt } = await loadTournamentEvents(database, tournamentId);
+    tournaments.push({
       id: tournamentId,
       name: config.name,
       registrationUrl: config.registrationUrl,
       updatedAt,
       showsMatches: events.some((event) => event.matches.length > 0),
       events,
-    };
-  });
+    });
+  }
 
   return { tournaments };
 }

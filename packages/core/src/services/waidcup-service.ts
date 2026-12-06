@@ -18,14 +18,15 @@ import {
   type WaidcupLiveMatch,
   type WaidcupLiveResponse,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../db/kysely.js";
 import { readPresentPersonKeys } from "./waidcup-checkin-service.js";
 import { resolveUrlsForNames } from "./player-registry.js";
 import { loadTournamentEvents } from "./tournament-store.js";
 
 /** Alle Events des Waidcups inkl. Tableau/Pools (für die Turnierbaum-Seite). */
-export function getWaidcupBrackets(database: TcwDatabase, tournamentId: number): TournamentEventView[] {
-  return loadTournamentEvents(database, tournamentId).events;
+export async function getWaidcupBrackets(database: TcwDb, tournamentId: number): Promise<TournamentEventView[]> {
+  return (await loadTournamentEvents(database, tournamentId)).events;
 }
 
 /**
@@ -36,18 +37,14 @@ export function getWaidcupBrackets(database: TcwDatabase, tournamentId: number):
  * (z. B. Kader oder einem anderen Turnier) bekannt ist. Mehrdeutige Namen
  * liefern keinen Treffer (siehe `resolveUrlsForNames`).
  */
-export function getWaidcupPlayerUrls(database: TcwDatabase, tournamentId: number): Record<string, string> {
-  const rows = database
-    .prepare(
-      `SELECT player1_name, player1_name_2, player2_name, player2_name_2
-         FROM tournament_matches WHERE tournament_id = ?`,
-    )
-    .all(tournamentId) as Array<{
-    player1_name: string | null;
-    player1_name_2: string | null;
-    player2_name: string | null;
-    player2_name_2: string | null;
-  }>;
+export async function getWaidcupPlayerUrls(database: TcwDb, tournamentId: number): Promise<Record<string, string>> {
+  const rows = await database
+    .selectFrom("tournament_matches")
+    .select(["player1_name", "player1_name_2", "player2_name", "player2_name_2"])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute();
 
   const names: string[] = [];
   for (const row of rows) {
@@ -55,7 +52,7 @@ export function getWaidcupPlayerUrls(database: TcwDatabase, tournamentId: number
       if (name && name.trim() !== "") names.push(name);
     }
   }
-  return resolveUrlsForNames(database, names);
+  return await resolveUrlsForNames(database, names);
 }
 
 /** Beide Seiten besetzt? Platzhalter (z. B. „Sieger aus …" = leere Namen) bleiben aussen vor. */
@@ -64,8 +61,8 @@ function hasKnownSides(match: TournamentMatch): boolean {
 }
 
 /** Alle Matches des Waidcups mit bekannten Spielern (Filter/Sortierung macht das Frontend). */
-export function getWaidcupMatches(database: TcwDatabase, tournamentId: number): TournamentMatch[] {
-  return loadTournamentEvents(database, tournamentId)
+export async function getWaidcupMatches(database: TcwDb, tournamentId: number): Promise<TournamentMatch[]> {
+  return (await loadTournamentEvents(database, tournamentId))
     .events.flatMap((event) => event.matches)
     .filter(hasKnownSides);
 }
@@ -133,23 +130,26 @@ function courtSortKey(court: string): number {
  * Live-Board: laufende Partien (nach Platz) und die nächsten Partien (nach
  * Zeitpunkt, gedeckelt). `now` ist injizierbar für Tests.
  */
-export function getWaidcupLive(
-  database: TcwDatabase,
+export async function getWaidcupLive(
+  database: TcwDb,
   tournamentId: number,
   now: Date = new Date(),
-): WaidcupLiveResponse {
-  const rows = database
-    .prepare(
-      `SELECT event_name, court, scheduled_date, scheduled_time,
-              player1_name, player1_name_2, player2_name, player2_name_2
-       FROM tournament_matches
-       WHERE tournament_id = ? AND status = 'open'
-         AND TRIM(COALESCE(scheduled_date, '')) <> ''
-         AND TRIM(COALESCE(scheduled_time, '')) <> ''
-         AND TRIM(COALESCE(player1_name, '')) <> ''
-         AND TRIM(COALESCE(player2_name, '')) <> ''`,
-    )
-    .all(tournamentId) as LiveRow[];
+): Promise<WaidcupLiveResponse> {
+  const rows = (await database
+    .selectFrom("tournament_matches")
+    .select([
+      "event_name", "court", "scheduled_date", "scheduled_time",
+      "player1_name", "player1_name_2", "player2_name", "player2_name_2",
+    ])
+    .where("tournament_id", "=", tournamentId)
+    .where("status", "=", "open")
+    .where(sql<string>`trim(coalesce(scheduled_date, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(scheduled_time, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(player1_name, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(player2_name, ''))`, "<>", "")
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute()) as LiveRow[];
 
   const today = localDate(now);
   const nowTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
@@ -249,20 +249,21 @@ function tbdMatchFromNode(
  * Diese fehlen in tournament_matches (der Draw-Import übernimmt nur Partien mit
  * beiden bekannten Spielern), stehen aber mit Termin im bracket_json.
  */
-function tbdMatchesFromBrackets(
-  database: TcwDatabase,
+async function tbdMatchesFromBrackets(
+  database: TcwDb,
   tournamentId: number,
   day: string,
-): WaidcupLiveMatch[] {
-  const extras = database
-    .prepare(
-      `SELECT te.event_name, tee.bracket_json
-       FROM tournament_event_extras tee
-       JOIN tournament_events te
-         ON te.tournament_id = tee.tournament_id AND te.event_id = tee.event_id
-       WHERE tee.tournament_id = ? AND tee.bracket_json IS NOT NULL`,
-    )
-    .all(tournamentId) as Array<{ event_name: string; bracket_json: string }>;
+): Promise<WaidcupLiveMatch[]> {
+  const extras = await database
+    .selectFrom("tournament_event_extras as tee")
+    .innerJoin("tournament_events as te", (join) =>
+      join.onRef("te.tournament_id", "=", "tee.tournament_id").onRef("te.event_id", "=", "tee.event_id"))
+    .select(["te.event_name", "tee.bracket_json"])
+    .where("tee.tournament_id", "=", tournamentId)
+    .where("tee.bracket_json", "is not", null)
+    .orderBy("tee.event_id")
+    .$narrowType<{ bracket_json: string }>()
+    .execute();
   const matches: WaidcupLiveMatch[] = [];
   for (const extra of extras) {
     const bracket = JSON.parse(extra.bracket_json) as TournamentBracket;
@@ -283,32 +284,35 @@ function tbdMatchesFromBrackets(
  * Spielern („tbd") aus dem bracket_json. `dayOffset` verschiebt den Tag (0 =
  * heute, 1 = morgen). Sortiert nach Zeit, dann Platz.
  */
-export function getWaidcupOrderOfPlay(
-  database: TcwDatabase,
+export async function getWaidcupOrderOfPlay(
+  database: TcwDb,
   tournamentId: number,
   now: Date = new Date(),
   dayOffset = 0,
-): WaidcupLiveMatch[] {
+): Promise<WaidcupLiveMatch[]> {
   const base = new Date(now);
   base.setDate(base.getDate() + dayOffset);
   const today = localDate(base);
-  const rows = database
-    .prepare(
-      `SELECT event_name, court, scheduled_date, scheduled_time,
-              player1_name, player1_name_2, player2_name, player2_name_2,
-              result, winner_side, round_name, mode
-       FROM tournament_matches
-       WHERE tournament_id = ? AND scheduled_date = ?
-         AND TRIM(COALESCE(scheduled_time, '')) <> ''
-         AND TRIM(COALESCE(court, '')) <> ''
-         AND TRIM(COALESCE(player1_name, '')) <> ''
-         AND TRIM(COALESCE(player2_name, '')) <> ''
-       ORDER BY scheduled_time`,
-    )
-    .all(tournamentId, today) as LiveRow[];
-  const matches = [...rows.map(toLiveMatch), ...tbdMatchesFromBrackets(database, tournamentId, today)];
+  const rows = (await database
+    .selectFrom("tournament_matches")
+    .select([
+      "event_name", "court", "scheduled_date", "scheduled_time",
+      "player1_name", "player1_name_2", "player2_name", "player2_name_2",
+      "result", "winner_side", "round_name", "mode",
+    ])
+    .where("tournament_id", "=", tournamentId)
+    .where("scheduled_date", "=", today)
+    .where(sql<string>`trim(coalesce(scheduled_time, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(court, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(player1_name, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(player2_name, ''))`, "<>", "")
+    .orderBy("scheduled_time")
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute()) as LiveRow[];
+  const matches = [...rows.map(toLiveMatch), ...(await tbdMatchesFromBrackets(database, tournamentId, today))];
   // Anwesend-Häkchen je Spieler für den angezeigten Tag (Check-In der Adminseite).
-  const present = readPresentPersonKeys(database, tournamentId, today);
+  const present = await readPresentPersonKeys(database, tournamentId, today);
   for (const match of matches) {
     match.side1Present = match.side1Names.map((name) => present.has(waidcupPersonKey(name)));
     match.side2Present = match.side2Names.map((name) => present.has(waidcupPersonKey(name)));

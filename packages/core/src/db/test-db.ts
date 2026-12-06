@@ -11,6 +11,7 @@ import type { Kysely } from "kysely";
 import pg from "pg";
 import { openDatabase } from "./connection.js";
 import { openPgKysely, sqliteKysely, TCW_SEARCH_PATH, type TcwDb } from "./kysely.js";
+import type { TcwSchema } from "./types.js";
 
 export const TEST_TEMPLATE_DB = "tcw_test_template";
 
@@ -50,9 +51,9 @@ export async function openPgTestDb<S>(searchPath: readonly string[]): Promise<Te
 }
 
 /** Fresh, empty Spielbetrieb/Waidcup database in the dialect chosen by the environment. */
-export async function openTestDb(): Promise<TestDb<unknown> & { db: TcwDb }> {
-  const pgDb = await openPgTestDb<never>(TCW_SEARCH_PATH);
-  if (pgDb) return pgDb as unknown as TestDb<unknown> & { db: TcwDb };
+export async function openTestDb(): Promise<TestDb<TcwSchema>> {
+  const pgDb = await openPgTestDb<TcwSchema>(TCW_SEARCH_PATH);
+  if (pgDb) return pgDb;
   const db: TcwDb = sqliteKysely(openDatabase({ filePath: ":memory:" }));
   return { db, close: () => db.destroy() };
 }

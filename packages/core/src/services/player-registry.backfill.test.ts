@@ -1,90 +1,139 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import Database from "better-sqlite3";
-import { SCHEMA_SQL } from "../db/schema.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../db/kysely.js";
+import { sqliteNow } from "../db/kysely.js";
+import { openTestDb } from "../db/test-db.js";
 import { backfillPlayerRegistry } from "./player-registry-backfill.js";
 import { resolveUrlByNameKey, listMembers, upsertPlayer } from "./player-registry.js";
 import { playerNameKey } from "@tcw/shared";
 
-function seeded(): Database.Database {
-  const db = new Database(":memory:");
-  db.exec(SCHEMA_SQL);
-  // Spiegelt die ensureColumn-Migration aus openDatabase (connection.ts), da dieser
-  // Test die Schema-SQL direkt anwendet statt openDatabase zu nutzen.
-  db.exec("ALTER TABLE players ADD COLUMN registry_id INTEGER REFERENCES player_registry(id)");
-  db.prepare("INSERT INTO teams (gender, category, liga) VALUES ('m','Aktive','1. Liga')").run();
-  db.prepare("INSERT INTO players (name, team_id) VALUES (?,1)").run("Markus Rauch");
-  db.prepare("INSERT INTO tournaments (name, swisstennis_tournament_id, registration_url, active, sort_order) VALUES ('T',158138,'',1,1)").run();
-  db.prepare("INSERT INTO tournament_events (tournament_id,event_id,tournament_name,event_name,discipline,sort_order,updated_at) VALUES (158138,1,'T','MS','MS',1,datetime('now'))").run();
-  db.prepare("INSERT INTO tournament_players (tournament_id,event_id,player_key,player_name,player_url,license_number) VALUES (158138,1,'k1','Till Novak','https://www.mytennis.ch/de/spieler/19799660','12345')").run();
-  return db;
+async function insertTeam(db: TcwDb): Promise<number> {
+  const { id } = await db.insertInto("teams").values({ gender: "m", category: "Aktive", liga: "1. Liga" }).returning("id").executeTakeFirstOrThrow();
+  return id;
 }
 
-test("Backfill: Kader wird Mitglied, Turnierspieler non-member, URLs aufloesbar", () => {
-  const db = seeded();
-  const result = backfillPlayerRegistry(db);
-  assert.ok(result.total >= 2);
-  // Kader-URL kommt nicht mehr aus players.myTennisID (Backfill liest dort nur noch
-  // id/name) — sie landet über enrich/CM-Sync separat im Register.
-  assert.equal(resolveUrlByNameKey(db, playerNameKey("Till Novak")), "https://www.mytennis.ch/de/spieler/19799660");
-  const members = listMembers(db).map((m) => m.displayName);
-  assert.deepEqual(members, ["Markus Rauch"]);
-  // Kader-URL kommt beim Backfill nicht mehr aus players.myTennisID — geprüft wird
-  // nur noch, dass der Kaderspieler Mitglied ist und registry_id gesetzt wurde.
-  const linked = db
-    .prepare(
-      "SELECT p.registry_id, r.is_tcw_member FROM players p JOIN player_registry r ON r.id = p.registry_id WHERE p.name = 'Markus Rauch'",
-    )
-    .get() as { registry_id: number; is_tcw_member: number } | undefined;
-  assert.ok(linked && linked.registry_id > 0, "players.registry_id gesetzt");
-  assert.equal(linked.is_tcw_member, 1, "Kaderspieler ist Mitglied");
-  db.close();
+async function seed(db: TcwDb): Promise<void> {
+  const teamId = await insertTeam(db);
+  await db.insertInto("players").values({ name: "Markus Rauch", team_id: teamId }).execute();
+  await db.insertInto("tournaments").values({ name: "T", swisstennis_tournament_id: 158138, registration_url: "", active: 1, sort_order: 1 }).execute();
+  await db
+    .insertInto("tournament_events")
+    .values({ tournament_id: 158138, event_id: 1, tournament_name: "T", event_name: "MS", discipline: "MS", sort_order: 1, updated_at: sqliteNow() })
+    .execute();
+  await db
+    .insertInto("tournament_players")
+    .values({
+      tournament_id: 158138,
+      event_id: 1,
+      player_key: "k1",
+      player_name: "Till Novak",
+      player_url: "https://www.mytennis.ch/de/spieler/19799660",
+      license_number: "12345",
+    })
+    .execute();
+}
+
+async function registryCount(db: TcwDb): Promise<number> {
+  const { n } = await db.selectFrom("player_registry").select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirstOrThrow();
+  return n;
+}
+
+test("Backfill: Kader wird Mitglied, Turnierspieler non-member, URLs aufloesbar", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await seed(db);
+    const result = await backfillPlayerRegistry(db);
+    assert.ok(result.total >= 2);
+    // Kader-URL kommt nicht mehr aus players.myTennisID (Backfill liest dort nur noch
+    // id/name) — sie landet über enrich/CM-Sync separat im Register.
+    assert.equal(await resolveUrlByNameKey(db, playerNameKey("Till Novak")), "https://www.mytennis.ch/de/spieler/19799660");
+    const members = (await listMembers(db)).map((m) => m.displayName);
+    assert.deepEqual(members, ["Markus Rauch"]);
+    // Kader-URL kommt beim Backfill nicht mehr aus players.myTennisID — geprüft wird
+    // nur noch, dass der Kaderspieler Mitglied ist und registry_id gesetzt wurde.
+    const linked = await db
+      .selectFrom("players as p")
+      .innerJoin("player_registry as r", "r.id", "p.registry_id")
+      .select(["p.registry_id", "r.is_tcw_member"])
+      .where("p.name", "=", "Markus Rauch")
+      .executeTakeFirst();
+    assert.ok(linked && linked.registry_id! > 0, "players.registry_id gesetzt");
+    assert.equal(linked.is_tcw_member, 1, "Kaderspieler ist Mitglied");
+  } finally {
+    await close();
+  }
 });
 
-test("Backfill: bereits URL-verknuepfter Kaderspieler erzeugt KEINE Dublette", () => {
-  const db = new Database(":memory:");
-  db.exec(SCHEMA_SQL);
-  db.exec("ALTER TABLE players ADD COLUMN registry_id INTEGER REFERENCES player_registry(id)");
-  db.prepare("INSERT INTO teams (gender, category, liga) VALUES ('m','Aktive','1. Liga')").run();
+test("Backfill: bereits URL-verknuepfter Kaderspieler erzeugt KEINE Dublette", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const teamId = await insertTeam(db);
 
-  // Registerzeile existiert bereits mit URL/mytennis-ID (z. B. aus Turnier-Import/Enrich),
-  // aber noch NICHT als Mitglied.
-  const regId = upsertPlayer(db, { name: "Markus Rauch", url: "https://www.mytennis.ch/de/spieler/177712" });
-  assert.ok(regId > 0);
+    // Registerzeile existiert bereits mit URL/mytennis-ID (z. B. aus Turnier-Import/Enrich),
+    // aber noch NICHT als Mitglied.
+    const regId = await upsertPlayer(db, { name: "Markus Rauch", url: "https://www.mytennis.ch/de/spieler/177712" });
+    assert.ok(regId > 0);
 
-  // players-Zeile für dieselbe Person ist bereits per hartem FK verknüpft.
-  db.prepare("INSERT INTO players (name, team_id, registry_id) VALUES ('Markus Rauch', 1, ?)").run(regId);
+    // players-Zeile für dieselbe Person ist bereits per hartem FK verknüpft.
+    await db.insertInto("players").values({ name: "Markus Rauch", team_id: teamId, registry_id: regId }).execute();
 
-  const nameKey = playerNameKey("Markus Rauch");
+    const nameKey = playerNameKey("Markus Rauch");
 
-  backfillPlayerRegistry(db);
+    await backfillPlayerRegistry(db);
 
-  const rowsAfter1 = db.prepare("SELECT id, is_tcw_member, mytennis_id, profile_url FROM player_registry WHERE name_key = ?").all(nameKey) as Array<{
-    id: number;
-    is_tcw_member: number;
-    mytennis_id: string | null;
-    profile_url: string | null;
-  }>;
-  assert.equal(rowsAfter1.length, 1, "keine Dublette für name_key 'markus rauch'");
-  assert.equal(rowsAfter1[0]!.id, regId, "gleiche Registerzeile wiederverwendet");
-  assert.equal(rowsAfter1[0]!.is_tcw_member, 1, "Registerzeile ist jetzt Mitglied");
-  assert.ok(rowsAfter1[0]!.mytennis_id, "mytennis_id nicht geloescht");
-  assert.ok(rowsAfter1[0]!.profile_url, "profile_url nicht geloescht");
+    const rowsAfter1 = await db
+      .selectFrom("player_registry")
+      .select(["id", "is_tcw_member", "mytennis_id", "profile_url"])
+      .where("name_key", "=", nameKey)
+      .orderBy("id")
+      .execute();
+    assert.equal(rowsAfter1.length, 1, "keine Dublette für name_key 'markus rauch'");
+    assert.equal(rowsAfter1[0]!.id, regId, "gleiche Registerzeile wiederverwendet");
+    assert.equal(rowsAfter1[0]!.is_tcw_member, 1, "Registerzeile ist jetzt Mitglied");
+    assert.ok(rowsAfter1[0]!.mytennis_id, "mytennis_id nicht geloescht");
+    assert.ok(rowsAfter1[0]!.profile_url, "profile_url nicht geloescht");
 
-  // Zweiter Lauf: weiterhin keine Dublette (idempotent).
-  backfillPlayerRegistry(db);
-  const rowsAfter2 = db.prepare("SELECT id FROM player_registry WHERE name_key = ?").all(nameKey) as Array<{ id: number }>;
-  assert.equal(rowsAfter2.length, 1, "weiterhin nur eine Zeile nach zweitem Lauf");
-
-  db.close();
+    // Zweiter Lauf: weiterhin keine Dublette (idempotent).
+    await backfillPlayerRegistry(db);
+    const rowsAfter2 = await db.selectFrom("player_registry").select("id").where("name_key", "=", nameKey).execute();
+    assert.equal(rowsAfter2.length, 1, "weiterhin nur eine Zeile nach zweitem Lauf");
+  } finally {
+    await close();
+  }
 });
 
-test("Backfill: idempotent (zweiter Lauf aendert Anzahl nicht)", () => {
-  const db = seeded();
-  backfillPlayerRegistry(db);
-  const after1 = (db.prepare("SELECT COUNT(*) n FROM player_registry").get() as { n: number }).n;
-  backfillPlayerRegistry(db);
-  const after2 = (db.prepare("SELECT COUNT(*) n FROM player_registry").get() as { n: number }).n;
-  assert.equal(after1, after2);
-  db.close();
+test("Backfill: idempotent (zweiter Lauf aendert Anzahl nicht)", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await seed(db);
+    await backfillPlayerRegistry(db);
+    const after1 = await registryCount(db);
+    await backfillPlayerRegistry(db);
+    const after2 = await registryCount(db);
+    assert.equal(after1, after2);
+  } finally {
+    await close();
+  }
+});
+
+test("Backfill: alter Gegner-URL-Cache (nur in alten SQLite-Dateien) wird mit echtem Namen übernommen", { skip: !!process.env.TCW_TEST_PG_URL }, async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const key = playerNameKey("Gegner Gustav");
+    await sql`CREATE TABLE opponent_url_cache (name_key TEXT PRIMARY KEY, url TEXT, resolved_at TEXT NOT NULL)`.execute(db);
+    await sql`INSERT INTO opponent_url_cache VALUES (${key}, 'https://www.mytennis.ch/de/spieler/31337', '2026-01-01')`.execute(db);
+    await db
+      .insertInto("player_matches")
+      .values({ match_uid: "u1", year: 2026, competition_code: "ic", competition_label: "IC", discipline: "single", s2p1_name: "Gegner Gustav", s2p1_key: key, updated_at: sqliteNow() })
+      .execute();
+
+    await backfillPlayerRegistry(db);
+
+    assert.equal(await resolveUrlByNameKey(db, key), "https://www.mytennis.ch/de/spieler/31337");
+    const row = await db.selectFrom("player_registry").select("display_name").where("name_key", "=", key).executeTakeFirstOrThrow();
+    assert.equal(row.display_name, "Gegner Gustav");
+  } finally {
+    await close();
+  }
 });

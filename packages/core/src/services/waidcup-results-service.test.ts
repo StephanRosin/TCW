@@ -1,32 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openDatabase, type TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
+import { openTestDb } from "../db/test-db.js";
 import { getWaidcupResults } from "./waidcup-results-service.js";
 
 const TID = 444001;
 
-function addEvent(db: TcwDatabase, eventId: number, name: string, discipline: string): void {
-  db.prepare(
-    `INSERT INTO tournament_events (tournament_id, event_id, tournament_name, event_name, discipline, source_descr, sort_order, updated_at)
-     VALUES (?, ?, 'Waidcup', ?, ?, NULL, ?, 'x')`,
-  ).run(TID, eventId, name, discipline, eventId);
+async function addEvent(db: TcwDb, eventId: number, name: string, discipline: string): Promise<void> {
+  await db
+    .insertInto("tournament_events")
+    .values({ tournament_id: TID, event_id: eventId, tournament_name: "Waidcup", event_name: name, discipline, source_descr: null, sort_order: eventId, updated_at: "x" })
+    .execute();
 }
 
-function addMatch(db: TcwDatabase, eventId: number, key: string, status: "open" | "played"): void {
-  db.prepare(
-    `INSERT INTO tournament_matches (
-       tournament_id, event_id, match_key, tournament_name, event_name, mode, pool_name, round_name,
-       scheduled_date, scheduled_time, court, player1_name, player1_name_2, player2_name, player2_name_2,
-       result, status, winner_side, sort_order, updated_at
-     ) VALUES (?, ?, ?, 'Waidcup', 'E', 'Draw', '', 'Final', '2026-07-25', '10:00', 'Platz 1', 'A', '', 'B', '', '6:0 6:0', ?, 1, 0, 'x')`,
-  ).run(TID, eventId, key, status);
+async function addMatch(db: TcwDb, eventId: number, key: string, status: "open" | "played"): Promise<void> {
+  await db
+    .insertInto("tournament_matches")
+    .values({
+      tournament_id: TID, event_id: eventId, match_key: key, tournament_name: "Waidcup", event_name: "E", mode: "Draw",
+      pool_name: "", round_name: "Final", scheduled_date: "2026-07-25", scheduled_time: "10:00", court: "Platz 1",
+      player1_name: "A", player1_name_2: "", player2_name: "B", player2_name_2: "",
+      result: "6:0 6:0", status, winner_side: 1, sort_order: 0, updated_at: "x",
+    })
+    .execute();
 }
 
-function addExtras(db: TcwDatabase, eventId: number, bracket: unknown, pools: unknown): void {
-  db.prepare(
-    `INSERT INTO tournament_event_extras (tournament_id, event_id, bracket_json, pools_json)
-     VALUES (?, ?, ?, ?)`,
-  ).run(TID, eventId, bracket ? JSON.stringify(bracket) : null, JSON.stringify(pools ?? []));
+async function addExtras(db: TcwDb, eventId: number, bracket: unknown, pools: unknown): Promise<void> {
+  await db
+    .insertInto("tournament_event_extras")
+    .values({ tournament_id: TID, event_id: eventId, bracket_json: bracket ? JSON.stringify(bracket) : null, pools_json: JSON.stringify(pools ?? []) })
+    .execute();
 }
 
 const DRAW = {
@@ -51,88 +54,106 @@ const POOL = [
   },
 ];
 
-test("getWaidcupResults: Tableau liefert Sieger und unterlegenen Finalisten", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  addEvent(db, 1, "MS A R1/R5", "MS");
-  addMatch(db, 1, "m1", "played");
-  addExtras(db, 1, DRAW, []);
+test("getWaidcupResults: Tableau liefert Sieger und unterlegenen Finalisten", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await addEvent(db, 1, "MS A R1/R5", "MS");
+    await addMatch(db, 1, "m1", "played");
+    await addExtras(db, 1, DRAW, []);
 
-  const results = getWaidcupResults(db, TID);
-  assert.equal(results.finished, true);
-  assert.equal(results.events.length, 1);
-  const e = results.events[0]!;
-  assert.deepEqual(e.winnerNames, ["Sieger Sam (R2)"]);
-  assert.deepEqual(e.runnerUpNames, ["Zweiter Zoe (R3)"]);
-  assert.equal(e.discipline, "MS");
-  db.close();
+    const results = await getWaidcupResults(db, TID);
+    assert.equal(results.finished, true);
+    assert.equal(results.events.length, 1);
+    const e = results.events[0]!;
+    assert.deepEqual(e.winnerNames, ["Sieger Sam (R2)"]);
+    assert.deepEqual(e.runnerUpNames, ["Zweiter Zoe (R3)"]);
+    assert.equal(e.discipline, "MS");
+  } finally {
+    await close();
+  }
 });
 
-test("getWaidcupResults: Finalist ist die andere Seite, auch wenn Seite 2 gewinnt", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  addEvent(db, 1, "WS A R5/R9", "WS");
-  addMatch(db, 1, "m1", "played");
-  addExtras(
-    db,
-    1,
-    {
-      rounds: [
-        {
-          roundName: "Final",
-          matches: [
-            { side1Names: ["Verlor Vera"], side2Names: ["Gewann Gina"], result: "3:6 2:6", winnerSide: 2 },
-          ],
-        },
-      ],
-      championNames: ["Gewann Gina"],
-    },
-    [],
-  );
+test("getWaidcupResults: Finalist ist die andere Seite, auch wenn Seite 2 gewinnt", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await addEvent(db, 1, "WS A R5/R9", "WS");
+    await addMatch(db, 1, "m1", "played");
+    await addExtras(
+      db,
+      1,
+      {
+        rounds: [
+          {
+            roundName: "Final",
+            matches: [
+              { side1Names: ["Verlor Vera"], side2Names: ["Gewann Gina"], result: "3:6 2:6", winnerSide: 2 },
+            ],
+          },
+        ],
+        championNames: ["Gewann Gina"],
+      },
+      [],
+    );
 
-  const e = getWaidcupResults(db, TID).events[0]!;
-  assert.deepEqual(e.winnerNames, ["Gewann Gina"]);
-  assert.deepEqual(e.runnerUpNames, ["Verlor Vera"]);
-  db.close();
+    const e = (await getWaidcupResults(db, TID)).events[0]!;
+    assert.deepEqual(e.winnerNames, ["Gewann Gina"]);
+    assert.deepEqual(e.runnerUpNames, ["Verlor Vera"]);
+  } finally {
+    await close();
+  }
 });
 
-test("getWaidcupResults: Round-robin liefert Rang 1 und Rang 2 (Reihenfolge egal)", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  addEvent(db, 1, "DM A R1/R5", "DM");
-  addMatch(db, 1, "m1", "played");
-  addExtras(db, 1, null, POOL);
+test("getWaidcupResults: Round-robin liefert Rang 1 und Rang 2 (Reihenfolge egal)", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await addEvent(db, 1, "DM A R1/R5", "DM");
+    await addMatch(db, 1, "m1", "played");
+    await addExtras(db, 1, null, POOL);
 
-  const e = getWaidcupResults(db, TID).events[0]!;
-  assert.deepEqual(e.winnerNames, ["Erste Emma", "Erster Emil"]);
-  assert.deepEqual(e.runnerUpNames, ["Zweite Zoe", "Zweiter Zack"]);
-  db.close();
+    const e = (await getWaidcupResults(db, TID)).events[0]!;
+    assert.deepEqual(e.winnerNames, ["Erste Emma", "Erster Emil"]);
+    assert.deepEqual(e.runnerUpNames, ["Zweite Zoe", "Zweiter Zack"]);
+  } finally {
+    await close();
+  }
 });
 
-test("getWaidcupResults: solange eine Partie offen ist, gilt das Turnier nicht als beendet", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  addEvent(db, 1, "MS A R1/R5", "MS");
-  addMatch(db, 1, "m1", "played");
-  addMatch(db, 1, "m2", "open");
-  addExtras(db, 1, DRAW, []);
+test("getWaidcupResults: solange eine Partie offen ist, gilt das Turnier nicht als beendet", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await addEvent(db, 1, "MS A R1/R5", "MS");
+    await addMatch(db, 1, "m1", "played");
+    await addMatch(db, 1, "m2", "open");
+    await addExtras(db, 1, DRAW, []);
 
-  assert.deepEqual(getWaidcupResults(db, TID), { finished: false, events: [] });
-  db.close();
+    assert.deepEqual(await getWaidcupResults(db, TID), { finished: false, events: [] });
+  } finally {
+    await close();
+  }
 });
 
-test("getWaidcupResults: ohne Partien (noch nicht ausgelost) keine Übersicht", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  assert.deepEqual(getWaidcupResults(db, TID), { finished: false, events: [] });
-  db.close();
+test("getWaidcupResults: ohne Partien (noch nicht ausgelost) keine Übersicht", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    assert.deepEqual(await getWaidcupResults(db, TID), { finished: false, events: [] });
+  } finally {
+    await close();
+  }
 });
 
-test("getWaidcupResults: Konkurrenz ohne ermittelten Sieger fällt weg", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  addEvent(db, 1, "MS A R1/R5", "MS");
-  addMatch(db, 1, "m1", "played");
-  addExtras(db, 1, DRAW, []);
-  // Zweite Konkurrenz: Tableau ohne Sieger (abgebrochen)
-  addEvent(db, 2, "MS B", "MS");
-  addExtras(db, 2, { rounds: [], championNames: [] }, []);
+test("getWaidcupResults: Konkurrenz ohne ermittelten Sieger fällt weg", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await addEvent(db, 1, "MS A R1/R5", "MS");
+    await addMatch(db, 1, "m1", "played");
+    await addExtras(db, 1, DRAW, []);
+    // Zweite Konkurrenz: Tableau ohne Sieger (abgebrochen)
+    await addEvent(db, 2, "MS B", "MS");
+    await addExtras(db, 2, { rounds: [], championNames: [] }, []);
 
-  const results = getWaidcupResults(db, TID);
-  assert.deepEqual(results.events.map((e) => e.eventName), ["MS A R1/R5"]);
-  db.close();
+    const results = await getWaidcupResults(db, TID);
+    assert.deepEqual(results.events.map((e) => e.eventName), ["MS A R1/R5"]);
+  } finally {
+    await close();
+  }
 });

@@ -15,7 +15,7 @@ import Database from "better-sqlite3";
 import pg from "pg";
 import { openDatabase } from "@tcw/core";
 // Test-only import of the Helferpunkte schema, so the synthetic source matches the real one.
-import { openHelferDb } from "../../../products/helferpunkte/server/src/db.js";
+import { openHelferSqlite } from "../../../products/helferpunkte/server/src/db.js";
 import { copySqliteToPg, migrate, TABLES, verifySqliteVsPg, type Sources } from "./index.js";
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL;
@@ -53,7 +53,7 @@ before(async () => {
   await client.connect();
 
   const ic = openDatabase({ filePath: join(tmp, "ic_teams.sqlite") });
-  const helfer = openHelferDb(join(tmp, "helfer.sqlite"));
+  const helfer = openHelferSqlite(join(tmp, "helfer.sqlite"));
   for (const spec of TABLES) fillSynthetic(spec.source === "ic" ? ic : helfer, spec.table, 2);
   // AUTOINCREMENT has handed out ids up to 10 before (rows deleted since): PostgreSQL must not reuse them.
   ic.prepare("UPDATE sqlite_sequence SET seq = 10 WHERE name = 'teams'").run();

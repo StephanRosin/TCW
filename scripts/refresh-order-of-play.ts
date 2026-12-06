@@ -10,7 +10,7 @@
  */
 import {
   loadConfig,
-  openDatabase,
+  openTcwDb,
   readTournamentConfigs,
   refreshOrderOfPlay,
   type TournamentConfig,
@@ -19,8 +19,8 @@ import {
 const config = loadConfig();
 
 async function main(): Promise<void> {
-  const database = openDatabase({ filePath: config.dbFilePath });
-  const configs = readTournamentConfigs(database, false);
+  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const configs = await readTournamentConfigs(database, false);
   const tournamentConfig: TournamentConfig = configs.find(
     (candidate) => candidate.swisstennisTournamentId === config.waidcupTournamentId,
   ) ?? {
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   console.log(
     `Tage ${result.dates.join(" + ")}: ${result.matchesScoped} terminierte Matches abgeglichen, ${result.written} aktualisiert; ${result.extrasUpdated} Tableaux/Pools aktualisiert.`,
   );
-  database.close();
+  await database.destroy();
   console.log("Fertig.");
 }
 

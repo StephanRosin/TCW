@@ -67,7 +67,7 @@ export function openTcwDb(options: TcwDbOptions): TcwDb {
   return sqliteKysely<TcwSchema>(openDatabase({ filePath: options.filePath, readonly: options.readonly }));
 }
 
-export function isPostgres(db: Kysely<unknown>): boolean {
+export function isPostgres<S>(db: Kysely<S>): boolean {
   return db.getExecutor().adapter instanceof PostgresAdapter;
 }
 

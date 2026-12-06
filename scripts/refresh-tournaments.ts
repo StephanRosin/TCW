@@ -13,7 +13,7 @@
 import {
   createTournamentService,
   loadConfig,
-  openDatabase,
+  openTcwDb,
   readTournamentConfigs,
 } from "@tcw/core";
 
@@ -32,14 +32,14 @@ function requestedIds(): number[] {
 }
 
 async function main(): Promise<void> {
-  const database = openDatabase({ filePath: config.dbFilePath });
+  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
   const service = createTournamentService(config, database);
   const ids = requestedIds();
   const links = resolvePlayerUrls ? "an" : "aus";
   let results;
   if (ids.length > 0) {
     // Gezielt und ohne Rücksicht auf den Abschluss des Turniers.
-    const configs = readTournamentConfigs(database, true).filter((entry) =>
+    const configs = (await readTournamentConfigs(database, true)).filter((entry) =>
       ids.includes(entry.swisstennisTournamentId),
     );
     const fehlend = ids.filter((id) => !configs.some((entry) => entry.swisstennisTournamentId === id));
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
       `Turnier ${result.tournamentId}: ${result.events} Events, ${result.players} Anmeldungen, ${result.matches} Matches.`,
     );
   }
-  database.close();
+  await database.destroy();
   console.log("Fertig.");
 }
 

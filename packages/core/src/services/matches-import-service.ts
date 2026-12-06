@@ -7,7 +7,7 @@
  */
 import { toErrorMessage } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import { clubResultUrl, drawMetaByEncountUrl, normalizeYear } from "../integrations/swisstennis/urls.js";
 import { asArray, cleanText, toNumber } from "../integrations/swisstennis/normalize.js";
@@ -148,45 +148,70 @@ function compareMatches(a: ImportedMatch, b: ImportedMatch): number {
   );
 }
 
-function writeMatches(
-  database: TcwDatabase,
+async function writeMatches(
+  database: TcwDb,
   year: string,
   matches: ImportedMatch[],
   updatedAt: string,
-): void {
-  const insert = database.prepare(
-    `INSERT INTO matches (year, round, date, time, liga, home, away, result, encount_id, validated, is_home_own, playoff, playoff_type, playoff_title, playoff_ligue_id, sort_index)
-     VALUES (@year, @round, @date, @time, @liga, @home, @away, @result, @encountId, @validated, @isHomeOwn, @playoff, @playoffType, @playoffTitle, @playoffLigueId, @sortIndex)`,
-  );
-  const run = database.transaction(() => {
-    database.prepare("DELETE FROM matches WHERE year = ?").run(year);
-    matches.forEach((match, index) => insert.run({ ...match, sortIndex: index }));
-    database
-      .prepare(
-        `INSERT INTO import_state (key, updated_at, source, last_run_at, last_error)
-         VALUES ('matches', @updatedAt, 'clubresult-json', @now, '')
-         ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at, source = excluded.source, last_run_at = excluded.last_run_at, last_error = ''`,
+): Promise<void> {
+  await database.transaction().execute(async (trx) => {
+    await trx.deleteFrom("matches").where("year", "=", year).execute();
+    await trx
+      .insertInto("matches")
+      .values(
+        matches.map((match, index) => ({
+          year: match.year,
+          round: match.round,
+          date: match.date,
+          time: match.time,
+          liga: match.liga,
+          home: match.home,
+          away: match.away,
+          result: match.result,
+          encount_id: match.encountId,
+          validated: match.validated,
+          is_home_own: match.isHomeOwn,
+          playoff: match.playoff,
+          playoff_type: match.playoffType,
+          playoff_title: match.playoffTitle,
+          playoff_ligue_id: match.playoffLigueId,
+          sort_index: index,
+        })),
       )
-      .run({ updatedAt, now: new Date().toISOString() });
+      .execute();
+    await trx
+      .insertInto("import_state")
+      .values({ key: "matches", updated_at: updatedAt, source: "clubresult-json", last_run_at: new Date().toISOString(), last_error: "" })
+      .onConflict((oc) =>
+        oc.column("key").doUpdateSet((eb) => ({
+          updated_at: eb.ref("excluded.updated_at"),
+          source: eb.ref("excluded.source"),
+          last_run_at: eb.ref("excluded.last_run_at"),
+          last_error: "",
+        })),
+      )
+      .execute();
   });
-  run();
 }
 
-function recordImportError(database: TcwDatabase, message: string): void {
-  database
-    .prepare(
-      `INSERT INTO import_state (key, updated_at, source, last_run_at, last_error)
-       VALUES ('matches', '', 'clubresult-json', @now, @error)
-       ON CONFLICT(key) DO UPDATE SET last_run_at = excluded.last_run_at, last_error = excluded.last_error`,
+async function recordImportError(database: TcwDb, message: string): Promise<void> {
+  await database
+    .insertInto("import_state")
+    .values({ key: "matches", updated_at: "", source: "clubresult-json", last_run_at: new Date().toISOString(), last_error: message })
+    .onConflict((oc) =>
+      oc.column("key").doUpdateSet((eb) => ({
+        last_run_at: eb.ref("excluded.last_run_at"),
+        last_error: eb.ref("excluded.last_error"),
+      })),
     )
-    .run({ now: new Date().toISOString(), error: message });
+    .execute();
 }
 
 export interface MatchesImporter {
   importMatches(year?: string): Promise<number>;
 }
 
-export function createMatchesImporter(config: AppConfig, database: TcwDatabase): MatchesImporter {
+export function createMatchesImporter(config: AppConfig, database: TcwDb): MatchesImporter {
   // TTL 0: jeder Import holt frische Daten; bei Fehlern greift der Stale-Fallback.
   const client = new SwisstennisClient(0, config.swisstennisTimeoutMs);
 
@@ -216,10 +241,10 @@ export function createMatchesImporter(config: AppConfig, database: TcwDatabase):
           throw new Error("ClubResult lieferte keine Spieltermine.");
         }
         matches.sort(compareMatches);
-        writeMatches(database, year, matches, formatUpdatedAt(root.Today));
+        await writeMatches(database, year, matches, formatUpdatedAt(root.Today));
         return matches.length;
       } catch (error) {
-        recordImportError(database, toErrorMessage(error));
+        await recordImportError(database, toErrorMessage(error));
         throw error;
       }
     },

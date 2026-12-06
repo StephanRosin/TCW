@@ -14,7 +14,8 @@ import {
   type WaidcupCheckinPerson,
   type WaidcupCheckinResponse,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../db/kysely.js";
 
 const BYE = /^(bye|noch offen)$/i;
 
@@ -56,15 +57,17 @@ function considerPlayer(
 }
 
 /** Personen mit einem für `day` angesetzten Match (nur bekannte Spieler). */
-function personsPlayingOn(database: TcwDatabase, tournamentId: number, day: string): Map<string, PersonAcc> {
-  const rows = database
-    .prepare(
-      `SELECT scheduled_time, court, player1_name, player1_name_2, player2_name, player2_name_2
-       FROM tournament_matches
-       WHERE tournament_id = ? AND scheduled_date = ?
-         AND TRIM(COALESCE(player1_name, '')) <> '' AND TRIM(COALESCE(player2_name, '')) <> ''`,
-    )
-    .all(tournamentId, day) as DayMatchRow[];
+async function personsPlayingOn(database: TcwDb, tournamentId: number, day: string): Promise<Map<string, PersonAcc>> {
+  const rows = (await database
+    .selectFrom("tournament_matches")
+    .select(["scheduled_time", "court", "player1_name", "player1_name_2", "player2_name", "player2_name_2"])
+    .where("tournament_id", "=", tournamentId)
+    .where("scheduled_date", "=", day)
+    .where(sql<string>`trim(coalesce(player1_name, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(player2_name, ''))`, "<>", "")
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute()) as DayMatchRow[];
   const persons = new Map<string, PersonAcc>();
   for (const row of rows) {
     const court = row.court ?? "";
@@ -77,20 +80,24 @@ function personsPlayingOn(database: TcwDatabase, tournamentId: number, day: stri
 }
 
 /** person_keys, die an `day` als anwesend eingetragen sind. */
-export function readPresentPersonKeys(database: TcwDatabase, tournamentId: number, day: string): Set<string> {
-  const rows = database
-    .prepare(`SELECT person_key FROM waidcup_checkin WHERE tournament_id = ? AND day = ?`)
-    .all(tournamentId, day) as Array<{ person_key: string }>;
+export async function readPresentPersonKeys(database: TcwDb, tournamentId: number, day: string): Promise<Set<string>> {
+  const rows = await database
+    .selectFrom("waidcup_checkin")
+    .select("person_key")
+    .where("tournament_id", "=", tournamentId)
+    .where("day", "=", day)
+    .orderBy("person_key")
+    .execute();
   return new Set(rows.map((row) => row.person_key));
 }
 
-export function getWaidcupCheckin(
-  database: TcwDatabase,
+export async function getWaidcupCheckin(
+  database: TcwDb,
   tournamentId: number,
   day: string,
-): WaidcupCheckinResponse {
-  const persons = personsPlayingOn(database, tournamentId, day);
-  const present = readPresentPersonKeys(database, tournamentId, day);
+): Promise<WaidcupCheckinResponse> {
+  const persons = await personsPlayingOn(database, tournamentId, day);
+  const present = await readPresentPersonKeys(database, tournamentId, day);
   const list: WaidcupCheckinPerson[] = [];
   let presentCount = 0;
   for (const person of persons.values()) {
@@ -112,25 +119,28 @@ export function getWaidcupCheckin(
  * Setzt/entfernt die Anwesenheit einer Person an einem Tag. `present=false`
  * löscht die Zeile (auch für bereits bezahlte Personen wieder abwählbar).
  */
-export function setWaidcupCheckin(
-  database: TcwDatabase,
+export async function setWaidcupCheckin(
+  database: TcwDb,
   tournamentId: number,
   personKey: string,
   day: string,
   present: boolean,
   at: string,
-): void {
+): Promise<void> {
   if (!present) {
-    database
-      .prepare(`DELETE FROM waidcup_checkin WHERE tournament_id = ? AND person_key = ? AND day = ?`)
-      .run(tournamentId, personKey, day);
+    await database
+      .deleteFrom("waidcup_checkin")
+      .where("tournament_id", "=", tournamentId)
+      .where("person_key", "=", personKey)
+      .where("day", "=", day)
+      .execute();
     return;
   }
-  database
-    .prepare(
-      `INSERT INTO waidcup_checkin (tournament_id, person_key, day, checked_in_at)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(tournament_id, person_key, day) DO UPDATE SET checked_in_at = excluded.checked_in_at`,
+  await database
+    .insertInto("waidcup_checkin")
+    .values({ tournament_id: tournamentId, person_key: personKey, day, checked_in_at: at })
+    .onConflict((oc) =>
+      oc.columns(["tournament_id", "person_key", "day"]).doUpdateSet((eb) => ({ checked_in_at: eb.ref("excluded.checked_in_at") })),
     )
-    .run(tournamentId, personKey, day, at);
+    .execute();
 }

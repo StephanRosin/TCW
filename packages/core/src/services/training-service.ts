@@ -13,7 +13,7 @@ import {
   type TrainingPlanResponse,
   type TrainingRow,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 
 interface SlotRow {
   day: string;
@@ -41,16 +41,19 @@ function isPublicCourt(courtNumber: number): boolean {
   return (PUBLIC_TRAINING_COURTS as readonly number[]).includes(courtNumber);
 }
 
-export function getTrainingPlan(database: TcwDatabase): TrainingPlanResponse {
-  const rows = database
-    .prepare(
-      `SELECT s.day, s.time_from, s.time_to, s.court_number, s.label_override,
-              t.gender AS team_gender, t.category AS team_category, t.liga AS team_liga
-       FROM training_slots s
-       LEFT JOIN teams t ON t.id = s.team_id
-       ORDER BY s.time_from, s.time_to, s.court_number`,
-    )
-    .all() as SlotRow[];
+export async function getTrainingPlan(database: TcwDb): Promise<TrainingPlanResponse> {
+  const rows: SlotRow[] = await database
+    .selectFrom("training_slots as s")
+    .leftJoin("teams as t", "t.id", "s.team_id")
+    .select([
+      "s.day", "s.time_from", "s.time_to", "s.court_number", "s.label_override",
+      "t.gender as team_gender", "t.category as team_category", "t.liga as team_liga",
+    ])
+    .orderBy("s.time_from")
+    .orderBy("s.time_to")
+    .orderBy("s.court_number")
+    .orderBy("s.id")
+    .execute();
 
   const days: Record<string, TrainingRow[]> = {};
   for (const day of TRAINING_DAYS) {

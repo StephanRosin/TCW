@@ -8,17 +8,17 @@
  * Match-Ableitung stets auch im Bezahlt-Tracking.
  */
 import type { WaidcupDeskPerson, WaidcupDeskResponse } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 import { getWaidcupCheckin } from "./waidcup-checkin-service.js";
 import { getWaidcupPayments } from "./waidcup-payments-service.js";
 
-export function getWaidcupDesk(
-  database: TcwDatabase,
+export async function getWaidcupDesk(
+  database: TcwDb,
   tournamentId: number,
   day: string,
-): WaidcupDeskResponse {
-  const payments = getWaidcupPayments(database, tournamentId);
-  const checkin = getWaidcupCheckin(database, tournamentId, day);
+): Promise<WaidcupDeskResponse> {
+  const payments = await getWaidcupPayments(database, tournamentId);
+  const checkin = await getWaidcupCheckin(database, tournamentId, day);
   const todayByKey = new Map(checkin.persons.map((person) => [person.personKey, person]));
 
   const persons: WaidcupDeskPerson[] = payments.persons.map((person) => {

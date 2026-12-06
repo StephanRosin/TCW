@@ -21,7 +21,8 @@ import {
   type WaidcupPaymentStatus,
   type WaidcupPaymentsResponse,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../db/kysely.js";
 
 const BYE = /^(bye|noch offen)$/i;
 
@@ -56,16 +57,16 @@ function personKeyFor(name: string): string {
 }
 
 /** Frühestes terminiertes Match je Spieler-Namens-Schlüssel. */
-function firstMatchByPlayer(database: TcwDatabase, tournamentId: number): Map<string, FirstMatch> {
-  const rows = database
-    .prepare(
-      `SELECT scheduled_date, scheduled_time, player1_name, player1_name_2, player2_name, player2_name_2
-       FROM tournament_matches
-       WHERE tournament_id = ?
-         AND TRIM(COALESCE(scheduled_date, '')) <> ''
-         AND TRIM(COALESCE(scheduled_time, '')) <> ''`,
-    )
-    .all(tournamentId) as MatchNameRow[];
+async function firstMatchByPlayer(database: TcwDb, tournamentId: number): Promise<Map<string, FirstMatch>> {
+  const rows = (await database
+    .selectFrom("tournament_matches")
+    .select(["scheduled_date", "scheduled_time", "player1_name", "player1_name_2", "player2_name", "player2_name_2"])
+    .where("tournament_id", "=", tournamentId)
+    .where(sql<string>`trim(coalesce(scheduled_date, ''))`, "<>", "")
+    .where(sql<string>`trim(coalesce(scheduled_time, ''))`, "<>", "")
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute()) as MatchNameRow[];
   const map = new Map<string, FirstMatch>();
   const consider = (name: string | null, date: string, time: string): void => {
     if (!name || name.trim() === "") return;
@@ -102,11 +103,13 @@ function addPlayer(persons: Map<string, PersonAcc>, rawName: string, discipline:
   if (discipline !== "") person.disciplines.add(discipline);
 }
 
-function disciplinesByEvent(database: TcwDatabase, tournamentId: number): Map<number, string> {
+async function disciplinesByEvent(database: TcwDb, tournamentId: number): Promise<Map<number, string>> {
   const map = new Map<number, string>();
-  const rows = database
-    .prepare(`SELECT event_id, discipline FROM tournament_events WHERE tournament_id = ?`)
-    .all(tournamentId) as Array<{ event_id: number; discipline: string }>;
+  const rows = await database
+    .selectFrom("tournament_events")
+    .select(["event_id", "discipline"])
+    .where("tournament_id", "=", tournamentId)
+    .execute();
   for (const row of rows) map.set(row.event_id, row.discipline);
   return map;
 }
@@ -119,18 +122,19 @@ interface MatchPlayersRow {
   player2_name_2: string | null;
 }
 
-function collectFromMatches(
-  database: TcwDatabase,
+async function collectFromMatches(
+  database: TcwDb,
   tournamentId: number,
   disciplineOfEvent: Map<number, string>,
   persons: Map<string, PersonAcc>,
-): void {
-  const matches = database
-    .prepare(
-      `SELECT event_id, player1_name, player1_name_2, player2_name, player2_name_2
-       FROM tournament_matches WHERE tournament_id = ?`,
-    )
-    .all(tournamentId) as MatchPlayersRow[];
+): Promise<void> {
+  const matches: MatchPlayersRow[] = await database
+    .selectFrom("tournament_matches")
+    .select(["event_id", "player1_name", "player1_name_2", "player2_name", "player2_name_2"])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("event_id")
+    .orderBy("match_key")
+    .execute();
   for (const match of matches) {
     const discipline = disciplineOfEvent.get(match.event_id) ?? "";
     for (const name of [match.player1_name, match.player1_name_2, match.player2_name, match.player2_name_2]) {
@@ -157,15 +161,18 @@ function collectFromPools(poolsJson: string, discipline: string, persons: Map<st
   }
 }
 
-function collectFromExtras(
-  database: TcwDatabase,
+async function collectFromExtras(
+  database: TcwDb,
   tournamentId: number,
   disciplineOfEvent: Map<number, string>,
   persons: Map<string, PersonAcc>,
-): void {
-  const extras = database
-    .prepare(`SELECT event_id, bracket_json, pools_json FROM tournament_event_extras WHERE tournament_id = ?`)
-    .all(tournamentId) as Array<{ event_id: number; bracket_json: string | null; pools_json: string | null }>;
+): Promise<void> {
+  const extras = await database
+    .selectFrom("tournament_event_extras")
+    .select(["event_id", "bracket_json", "pools_json"])
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("event_id")
+    .execute();
   for (const extra of extras) {
     const discipline = disciplineOfEvent.get(extra.event_id) ?? "";
     if (extra.bracket_json) collectFromBracket(extra.bracket_json, discipline, persons);
@@ -173,11 +180,11 @@ function collectFromExtras(
   }
 }
 
-function collectPersons(database: TcwDatabase, tournamentId: number): Map<string, PersonAcc> {
-  const disciplineOfEvent = disciplinesByEvent(database, tournamentId);
+async function collectPersons(database: TcwDb, tournamentId: number): Promise<Map<string, PersonAcc>> {
+  const disciplineOfEvent = await disciplinesByEvent(database, tournamentId);
   const persons = new Map<string, PersonAcc>();
-  collectFromMatches(database, tournamentId, disciplineOfEvent, persons);
-  collectFromExtras(database, tournamentId, disciplineOfEvent, persons);
+  await collectFromMatches(database, tournamentId, disciplineOfEvent, persons);
+  await collectFromExtras(database, tournamentId, disciplineOfEvent, persons);
   return persons;
 }
 
@@ -188,12 +195,14 @@ function costFor(playsSingles: boolean, playsMixed: boolean): number {
   return singles + mixed;
 }
 
-export function getWaidcupPayments(database: TcwDatabase, tournamentId: number): WaidcupPaymentsResponse {
-  const persons = collectPersons(database, tournamentId);
-  const firstMatch = firstMatchByPlayer(database, tournamentId);
-  const statusRows = database
-    .prepare(`SELECT person_key, status FROM waidcup_payments WHERE tournament_id = ?`)
-    .all(tournamentId) as Array<{ person_key: string; status: string }>;
+export async function getWaidcupPayments(database: TcwDb, tournamentId: number): Promise<WaidcupPaymentsResponse> {
+  const persons = await collectPersons(database, tournamentId);
+  const firstMatch = await firstMatchByPlayer(database, tournamentId);
+  const statusRows = await database
+    .selectFrom("waidcup_payments")
+    .select(["person_key", "status"])
+    .where("tournament_id", "=", tournamentId)
+    .execute();
   const statusByKey = new Map<string, WaidcupPaymentStatus>();
   for (const row of statusRows) {
     if (row.status === "paid" || row.status === "cancelled") statusByKey.set(row.person_key, row.status);
@@ -233,25 +242,30 @@ export function getWaidcupPayments(database: TcwDatabase, tournamentId: number):
  * „paid"/„cancelled" legen sie an bzw. aktualisieren sie. Beide gelten als
  * abgeschlossen und fallen aus dem Offen-Betrag.
  */
-export function setWaidcupPayment(
-  database: TcwDatabase,
+export async function setWaidcupPayment(
+  database: TcwDb,
   tournamentId: number,
   personKey: string,
   status: WaidcupPaymentStatus,
   at: string,
-): void {
+): Promise<void> {
   if (status === "open") {
-    database
-      .prepare(`DELETE FROM waidcup_payments WHERE tournament_id = ? AND person_key = ?`)
-      .run(tournamentId, personKey);
+    await database
+      .deleteFrom("waidcup_payments")
+      .where("tournament_id", "=", tournamentId)
+      .where("person_key", "=", personKey)
+      .execute();
     return;
   }
-  database
-    .prepare(
-      `INSERT INTO waidcup_payments (tournament_id, person_key, paid, paid_at, status)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(tournament_id, person_key)
-       DO UPDATE SET paid = excluded.paid, paid_at = excluded.paid_at, status = excluded.status`,
+  await database
+    .insertInto("waidcup_payments")
+    .values({ tournament_id: tournamentId, person_key: personKey, paid: status === "paid" ? 1 : 0, paid_at: at, status })
+    .onConflict((oc) =>
+      oc.columns(["tournament_id", "person_key"]).doUpdateSet((eb) => ({
+        paid: eb.ref("excluded.paid"),
+        paid_at: eb.ref("excluded.paid_at"),
+        status: eb.ref("excluded.status"),
+      })),
     )
-    .run(tournamentId, personKey, status === "paid" ? 1 : 0, at, status);
+    .execute();
 }

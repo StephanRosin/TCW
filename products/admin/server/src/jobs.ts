@@ -17,7 +17,7 @@ import {
   syncPlayerMatches,
   writeWebcamSnapshot,
   type AppConfig,
-  type TcwDatabase,
+  type TcwDb,
 } from "@tcw/core";
 import type { FastifyBaseLogger } from "fastify";
 
@@ -66,7 +66,7 @@ function scheduleRecurring(task: () => Promise<void>, intervalMs: number, jitter
 
 export function startBackgroundJobs(
   config: AppConfig,
-  database: TcwDatabase,
+  database: TcwDb,
   logger: FastifyBaseLogger,
 ): void {
   if (!config.enableBackgroundJobs) {
@@ -107,7 +107,7 @@ export function startBackgroundJobs(
         // Import (der die Termine zurücksetzt) erneut auf die offenen CM-Partien
         // schreiben. Getrennt gefangen, damit ein Fehler die Turniere nicht kippt.
         try {
-          const cm = applyCmReservationDates(database, config.cmPlatzDbPath);
+          const cm = await applyCmReservationDates(database, config.cmPlatzDbPath);
           if (cm.reservations > 0) {
             logger.info(
               `CM-Termine übernommen: ${cm.matchesUpdated} Matches, ${cm.bracketNodesUpdated} Tableau-Knoten ` +

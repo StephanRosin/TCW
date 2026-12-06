@@ -5,8 +5,12 @@
 --   tcw_reader    group: SELECT on all TCW schemas
 --   tcw_writer    group: SELECT/INSERT/UPDATE/DELETE/TRUNCATE on all TCW schemas
 --   tcw_shadow    login of the nightly SQLite -> PostgreSQL shadow copy (member of tcw_writer)
+--   tcw_public    login of the public Spielbetrieb server (member of tcw_reader)
+--   tcw_admin     login of the Spielbetrieb admin server and its jobs (member of tcw_writer)
+--   tcw_waidcup   login of the Waidcup server: payments and check-in (member of tcw_writer)
+--   tcw_helfer    login of the Helferpunkte server (member of tcw_writer)
 --
--- Per-app logins (public, admin, waidcup, helfer) follow with the port to PostgreSQL (B3).
+-- New logins get no password here: they cannot log in until one is set on the box (B4).
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_migrator') THEN
@@ -21,7 +25,20 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_shadow') THEN
     CREATE ROLE tcw_shadow LOGIN;
   END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_public') THEN
+    CREATE ROLE tcw_public LOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_admin') THEN
+    CREATE ROLE tcw_admin LOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_waidcup') THEN
+    CREATE ROLE tcw_waidcup LOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_helfer') THEN
+    CREATE ROLE tcw_helfer LOGIN;
+  END IF;
 END
 $$;
 
-GRANT tcw_writer TO tcw_shadow;
+GRANT tcw_writer TO tcw_shadow, tcw_admin, tcw_waidcup, tcw_helfer;
+GRANT tcw_reader TO tcw_public;

@@ -13,6 +13,7 @@ import { STANDARD_REGELN } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speichereKonfiguration, speicherePerson } from "./db.js";
 
 const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
+const DATABASE_URL = process.env.DATABASE_URL?.trim() ?? "";
 const BLATT = "Helfer";
 
 /** Punkte je Event aus „Berechnung Helfereinsätze.xlsx“, Blatt „Punktemodell“. */
@@ -56,31 +57,31 @@ async function main(): Promise<void> {
 
   const personenZeilen = zeilen.slice(1).filter((z) => z[nachnameSp!] || z[vornameSp!]);
 
-  const db = openHelferDb(DB_PATH);
-  if (ladeDaten(db).personen.length > 0 && !process.argv.includes("--ersetzen")) {
+  const db = openHelferDb({ databaseUrl: DATABASE_URL, filePath: DB_PATH });
+  if ((await ladeDaten(db)).personen.length > 0 && !process.argv.includes("--ersetzen")) {
     throw new Error(`${DB_PATH} enthält schon Personen. Mit --ersetzen werden alle Daten überschrieben.`);
   }
-  db.transaction(() => {
-    db.exec("DELETE FROM einsaetze; DELETE FROM personen; DELETE FROM teams; DELETE FROM events;");
-    speichereKonfiguration(db, {
+  await db.transaction().execute(async (trx) => {
+    for (const tabelle of ["einsaetze", "personen", "teams", "events"] as const) await trx.deleteFrom(tabelle).execute();
+    await speichereKonfiguration(trx, {
       saison,
       regeln: STANDARD_REGELN,
       events: eventSpalten.map((e) => ({ name: e.name, datum: e.datum, punkte: PUNKTE_JE_EVENT[e.name]! })),
       teams: [],
     });
-    const events = ladeDaten(db).events;
+    const events = (await ladeDaten(trx)).events;
     for (const zeile of personenZeilen) {
-      speicherePerson(db, null, {
+      await speicherePerson(trx, null, {
         nachname: String(zeile[nachnameSp!] ?? "").trim(),
         vorname: String(zeile[vornameSp!] ?? "").trim(),
         // Excel-Haken sind echte Wahrheitswerte; alles andere zählt nicht als Einsatz.
         eventIds: eventSpalten.filter((e) => zeile[e.index] === true).map((e) => events[eventSpalten.indexOf(e)]!.id),
       });
     }
-  })();
-  const ergebnis = ladeDaten(db);
+  });
+  const ergebnis = await ladeDaten(db);
   console.log(`${ergebnis.personen.length} Personen, ${ergebnis.teams.length} Teams, ${ergebnis.events.length} Events nach ${DB_PATH} importiert. Teams kommen beim nächsten Serverstart aus dem Abgleich.`);
-  db.close();
+  await db.destroy();
 }
 
 await main();

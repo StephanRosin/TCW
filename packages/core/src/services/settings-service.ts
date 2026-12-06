@@ -6,7 +6,7 @@
  * Spieltermine ausgeblendet).
  */
 import type { SiteSettings } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 
 const SETTING_KEYS = {
   showTraining: "show_training",
@@ -18,30 +18,24 @@ const DEFAULTS: SiteSettings = {
   showMatches: false,
 };
 
-interface SettingRow {
-  value: string;
-}
-
-function readFlag(database: TcwDatabase, key: string, fallback: boolean): boolean {
-  const row = database.prepare("SELECT value FROM settings WHERE key = ?").get(key) as
-    | SettingRow
-    | undefined;
+async function readFlag(database: TcwDb, key: string, fallback: boolean): Promise<boolean> {
+  const row = await database.selectFrom("settings").select("value").where("key", "=", key).executeTakeFirst();
   return row ? row.value === "1" : fallback;
 }
 
-function writeFlag(database: TcwDatabase, key: string, value: boolean): void {
-  database
-    .prepare(
-      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .run(key, value ? "1" : "0");
+async function writeFlag(database: TcwDb, key: string, value: boolean): Promise<void> {
+  await database
+    .insertInto("settings")
+    .values({ key, value: value ? "1" : "0" })
+    .onConflict((oc) => oc.column("key").doUpdateSet((eb) => ({ value: eb.ref("excluded.value") })))
+    .execute();
 }
 
-export function getSiteSettings(database: TcwDatabase): SiteSettings {
+export async function getSiteSettings(database: TcwDb): Promise<SiteSettings> {
   try {
     return {
-      showTraining: readFlag(database, SETTING_KEYS.showTraining, DEFAULTS.showTraining),
-      showMatches: readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
+      showTraining: await readFlag(database, SETTING_KEYS.showTraining, DEFAULTS.showTraining),
+      showMatches: await readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
     };
   } catch {
     // Tabelle evtl. noch nicht angelegt (z. B. readonly-Verbindung vor erster Migration).
@@ -49,15 +43,15 @@ export function getSiteSettings(database: TcwDatabase): SiteSettings {
   }
 }
 
-export function updateSiteSettings(
-  database: TcwDatabase,
+export async function updateSiteSettings(
+  database: TcwDb,
   patch: Partial<SiteSettings>,
-): SiteSettings {
+): Promise<SiteSettings> {
   if (patch.showTraining !== undefined) {
-    writeFlag(database, SETTING_KEYS.showTraining, patch.showTraining === true);
+    await writeFlag(database, SETTING_KEYS.showTraining, patch.showTraining === true);
   }
   if (patch.showMatches !== undefined) {
-    writeFlag(database, SETTING_KEYS.showMatches, patch.showMatches === true);
+    await writeFlag(database, SETTING_KEYS.showMatches, patch.showMatches === true);
   }
   return getSiteSettings(database);
 }

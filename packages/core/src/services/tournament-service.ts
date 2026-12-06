@@ -6,7 +6,7 @@
  */
 import { toErrorMessage } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 import { isTournamentSettled } from "./tournament-settled.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import {
@@ -79,7 +79,7 @@ export interface TournamentService {
   refreshAllActive(options: TournamentRefreshOptions): Promise<TournamentRefreshResult[]>;
 }
 
-export function createTournamentService(config: AppConfig, database: TcwDatabase): TournamentService {
+export function createTournamentService(config: AppConfig, database: TcwDb): TournamentService {
   const client = new SwisstennisClient(
     config.swisstennisCacheTtlSeconds * 1000,
     config.swisstennisTimeoutMs,
@@ -155,7 +155,7 @@ export function createTournamentService(config: AppConfig, database: TcwDatabase
       if (meta.events.length === 0) {
         return { tournamentId, events: 0, players: 0, matches: 0 };
       }
-      const existingUrls = readExistingPlayerUrls(database, tournamentId);
+      const existingUrls = await readExistingPlayerUrls(database, tournamentId);
       // Termine stehen nicht mehr bei der Partie, sondern nur im Spielplan.
       // Einmal je Turnier laden und ueber die Namen zuordnen.
       const schedule = await loadTournamentSchedule(
@@ -174,17 +174,17 @@ export function createTournamentService(config: AppConfig, database: TcwDatabase
       // überschrieben – sonst würde ein einzelner leerer Draw-Abruf (z. B.
       // Rate-Limit/Timeout ohne Exception) die komplette Auslosung löschen.
       const fetchedMatches = events.reduce((sum, event) => sum + event.matches.length, 0);
-      if (fetchedMatches === 0 && countTournamentMatches(database, tournamentId) > 0) {
+      if (fetchedMatches === 0 && (await countTournamentMatches(database, tournamentId)) > 0) {
         return {
           tournamentId,
           events: events.length,
           players: events.reduce((sum, event) => sum + event.registrations.length, 0),
-          matches: countTournamentMatches(database, tournamentId),
+          matches: await countTournamentMatches(database, tournamentId),
         };
       }
 
       const importedAt = new Date().toISOString();
-      replaceTournamentData(database, tournamentId, tournamentConfig.name, events, importedAt);
+      await replaceTournamentData(database, tournamentId, tournamentConfig.name, events, importedAt);
 
       return {
         tournamentId,
@@ -193,7 +193,7 @@ export function createTournamentService(config: AppConfig, database: TcwDatabase
         matches: events.reduce((sum, event) => sum + event.matches.length, 0),
       };
     } catch (error) {
-      recordRefreshError(database, tournamentId, toErrorMessage(error));
+      await recordRefreshError(database, tournamentId, toErrorMessage(error));
       throw error;
     }
   }
@@ -201,13 +201,13 @@ export function createTournamentService(config: AppConfig, database: TcwDatabase
   return {
     refresh,
     async refreshAllActive(options) {
-      const configs = readTournamentConfigs(database, true);
+      const configs = await readTournamentConfigs(database, true);
       const results: TournamentRefreshResult[] = [];
       for (const tournamentConfig of configs) {
         // Durchgespielte Turniere nicht endlos weiter abholen; sie bleiben auf
         // der Website sichtbar, nur der Abruf entfällt. Der manuelle
         // Sofort-Refresh der Adminseite geht hier vorbei.
-        if (isTournamentSettled(database, tournamentConfig.swisstennisTournamentId)) continue;
+        if (await isTournamentSettled(database, tournamentConfig.swisstennisTournamentId)) continue;
         try {
           results.push(await refresh(tournamentConfig, options));
         } catch {

@@ -12,7 +12,7 @@ import {
   type AdminPlayer,
   type CaptainStatus,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../../db/connection.js";
+import type { TcwDb } from "../../db/kysely.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 import { enrichPlayer, syncPlayerToRegistry, linkPlayerRegistryId } from "./enrich.js";
 
@@ -73,17 +73,26 @@ function toAdminPlayer(row: PlayerRow): AdminPlayer {
   };
 }
 
-export function listPlayers(database: TcwDatabase): AdminPlayer[] {
-  const rows = database
-    .prepare(
-      `SELECT p.id, p.name, r.klassierung AS klassierung, r.mytennis_id AS mytennisId,
-              p.team_id, p.captain_status,
-              t.gender AS team_gender, t.category AS team_category, t.liga AS team_liga
-       FROM players p
-       INNER JOIN teams t ON t.id = p.team_id
-       LEFT JOIN player_registry r ON r.id = p.registry_id`,
-    )
-    .all() as PlayerRow[];
+export async function listPlayers(database: TcwDb): Promise<AdminPlayer[]> {
+  // The JS sort below is stable, so ties keep the SQLite scan order (players.id).
+  const rows: PlayerRow[] = await database
+    .selectFrom("players as p")
+    .innerJoin("teams as t", "t.id", "p.team_id")
+    .leftJoin("player_registry as r", "r.id", "p.registry_id")
+    .select([
+      "p.id",
+      "p.name",
+      "r.klassierung as klassierung",
+      "r.mytennis_id as mytennisId",
+      "p.team_id",
+      "p.captain_status",
+      "t.gender as team_gender",
+      "t.category as team_category",
+      "t.liga as team_liga",
+    ])
+    .orderBy("p.id")
+    .$narrowType<{ team_id: number }>()
+    .execute();
 
   return rows.map(toAdminPlayer).sort((a, b) => {
     const teamA = parseTeam(a.teamDisplay);
@@ -107,59 +116,57 @@ function parseTeam(displayName: string): { gender: string; category: string; lig
 /** Sorgt dafür, dass der Kaderspieler als Mitglied im Register steht (auch ohne URL)
  *  und players.registry_id gesetzt ist. Ohne ID wird per Namenssuche angereichert. */
 async function syncRosterIdentity(
-  database: TcwDatabase,
+  database: TcwDb,
   playerId: number,
   input: { name: string; klassierung: string; mytennisId: string },
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const url = myTennisUrlFromId(input.mytennisId);
   // Immer als Mitglied ins Register (auch ohne URL → name-only Mitglied) + harter FK.
-  const regId = syncPlayerToRegistry(database, {
+  const regId = await syncPlayerToRegistry(database, {
     name: input.name,
     klassierung: input.klassierung.trim() === "" ? null : input.klassierung,
     myTennisID: url,
   });
-  linkPlayerRegistryId(database, playerId, regId);
+  await linkPlayerRegistryId(database, playerId, regId);
   // Keine ID gepflegt → per Namenssuche URL + Klassierung ergänzen (schreibt ins Register).
   if (!url) await enrichPlayer(database, playerId, myTennisTimeoutMs);
 }
 
 export async function createPlayer(
-  database: TcwDatabase,
+  database: TcwDb,
   input: Partial<PlayerInput>,
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const player = validatePlayer(input);
   // INSERT ohne klassierung/myTennisID — diese leben ausschliesslich im Register.
-  const playerId = runDatabaseWrite(() =>
-    Number(
-      database
-        .prepare(
-          "INSERT INTO players (name, team_id, captain_status) VALUES (@name, @team_id, @captain_status)",
-        )
-        .run(player).lastInsertRowid,
-    ),
+  const { id: playerId } = await runDatabaseWrite(() =>
+    database
+      .insertInto("players")
+      .values({ name: player.name, team_id: player.team_id, captain_status: player.captain_status })
+      .returning("id")
+      .executeTakeFirstOrThrow(),
   );
   await syncRosterIdentity(database, playerId, player, myTennisTimeoutMs);
 }
 
 export async function updatePlayer(
-  database: TcwDatabase,
+  database: TcwDb,
   id: number,
   input: Partial<PlayerInput>,
   myTennisTimeoutMs: number,
 ): Promise<void> {
   const player = validatePlayer(input);
-  runDatabaseWrite(() =>
+  await runDatabaseWrite(() =>
     database
-      .prepare(
-        "UPDATE players SET name = @name, team_id = @team_id, captain_status = @captain_status WHERE id = @id",
-      )
-      .run({ name: player.name, team_id: player.team_id, captain_status: player.captain_status, id }),
+      .updateTable("players")
+      .set({ name: player.name, team_id: player.team_id, captain_status: player.captain_status })
+      .where("id", "=", id)
+      .execute(),
   );
   await syncRosterIdentity(database, id, player, myTennisTimeoutMs);
 }
 
-export function deletePlayer(database: TcwDatabase, id: number): void {
-  database.prepare("DELETE FROM players WHERE id = ?").run(id);
+export async function deletePlayer(database: TcwDb, id: number): Promise<void> {
+  await database.deleteFrom("players").where("id", "=", id).execute();
 }

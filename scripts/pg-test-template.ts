@@ -5,9 +5,10 @@
  *
  * Needs a superuser connection on a throwaway server — never point it at the live database.
  */
+import { readFileSync } from "node:fs";
 import pg from "pg";
 import { migrate } from "@tcw/db";
-import { TEST_TEMPLATE_DB } from "../packages/core/src/db/test-db.js";
+import { TEST_TEMPLATE_DB } from "@tcw/core/test-db";
 
 const adminUrl = process.env.TCW_TEST_PG_URL;
 if (!adminUrl) throw new Error("TCW_TEST_PG_URL fehlt");
@@ -16,10 +17,7 @@ const admin = new pg.Client({ connectionString: adminUrl });
 await admin.connect();
 try {
   await admin.query(`DROP DATABASE IF EXISTS ${TEST_TEMPLATE_DB} WITH (FORCE)`);
-  for (const role of ["tcw_reader", "tcw_writer", "tcw_migrator", "tcw_shadow"]) {
-    const { rowCount } = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
-    if (!rowCount) await admin.query(`CREATE ROLE ${role} NOLOGIN`);
-  }
+  await admin.query(readFileSync(new URL("../packages/db/sql/roles.sql", import.meta.url), "utf8"));
   await admin.query(`CREATE DATABASE ${TEST_TEMPLATE_DB} TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'`);
 } finally {
   await admin.end();

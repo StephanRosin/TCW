@@ -9,7 +9,7 @@
  *   npm run backfill:player-matches -- --delay 5000 --force
  *   npm run backfill:player-matches -- --no-urls   # ohne Gegner-Linkauflösung
  */
-import { loadConfig, openDatabase, syncPlayerMatches } from "@tcw/core";
+import { loadConfig, openTcwDb, syncPlayerMatches } from "@tcw/core";
 
 const config = loadConfig();
 
@@ -21,7 +21,7 @@ function argValue(name: string, fallback: number): number {
 }
 
 async function main(): Promise<void> {
-  const database = openDatabase({ filePath: config.dbFilePath });
+  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
   const delayMs = argValue("--delay", 4000);
   const force = process.argv.includes("--force");
   const resolveUrls = !process.argv.includes("--no-urls");
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
     maxUrlLookups,
     log: (message) => console.log(message),
   });
-  database.close();
+  await database.destroy();
   console.log("Backfill fertig.");
 }
 

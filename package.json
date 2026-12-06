@@ -53,7 +53,10 @@
     "visual:record": "npm run build && VISUAL_RECORD=1 playwright test -c tests/visual --update-snapshots",
     "test:db": "npm -w @tcw/db run test",
     "pg:migrate": "tsx scripts/pg-migrate.ts",
-    "pg:copy": "tsx scripts/pg-copy.ts"
+    "pg:copy": "tsx scripts/pg-copy.ts",
+    "test:pg": "tsx scripts/pg-test-template.ts && npm -w @tcw/core run test && npm -w @tcw/helfer-server run test",
+    "test:parity": "tsx tests/parity/api-parity.ts",
+    "db:types": "tsx scripts/gen-db-types.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
