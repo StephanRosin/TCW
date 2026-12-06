@@ -13,11 +13,12 @@ import pg from "pg";
 const TARGETS = [
   { file: "packages/core/src/db/types.ts", name: "TcwSchema", schemas: ["core", "spielbetrieb", "tournament", "waidcup"] },
   { file: "products/helferpunkte/server/src/db-types.ts", name: "HelferSchema", schemas: ["helferpunkte"] },
+  { file: "packages/auth/src/db-types.ts", name: "AuthSchema", schemas: ["auth"] },
 ];
 
 const TS_TYPE: Record<string, string> = {
   integer: "number", bigint: "number", smallint: "number", "double precision": "number", real: "number",
-  numeric: "number", text: "string", "character varying": "string", boolean: "boolean",
+  numeric: "number", text: "string", "character varying": "string", boolean: "boolean", bytea: "Buffer",
   // pg's default parser turns timestamptz into a Date.
   "timestamp with time zone": "Date",
 };

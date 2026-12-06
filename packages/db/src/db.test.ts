@@ -104,3 +104,21 @@ test("only tcw_migrator changes the cut-over marker, nobody truncates, the retir
   const { rows: member } = await admin.query("SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE r.rolname = 'tcw_writer' AND u.rolname = 'tcw_shadow'");
   assert.equal(member.length, 0);
 });
+
+test("auth schema: only the admin login reaches it, and the audit is append-only", async () => {
+  const tables = ["admin_user", "admin_permission", "admin_session", "admin_passkey", "admin_token", "webauthn_challenge", "throttle", "audit"];
+  for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
+    await asRole(role, async () => {
+      for (const table of tables) await assert.rejects(client.query(`SELECT 1 FROM auth.${table}`), /permission denied/, `${role} ${table}`);
+    });
+  }
+  await asRole("tcw_admin", async () => {
+    await client.query("INSERT INTO auth.admin_user (email, display_name, webauthn_user_id) VALUES ('a@example.test', 'A', '\\x01')");
+    for (const table of tables) await client.query(`SELECT count(*) FROM auth.${table}`);
+    await client.query("INSERT INTO auth.audit (at, actor, action) VALUES (now(), 'test', 'x')");
+    await assert.rejects(client.query("UPDATE auth.audit SET action = 'y'"), /permission denied/);
+    await assert.rejects(client.query("DELETE FROM auth.audit"), /permission denied/);
+    await assert.rejects(client.query("TRUNCATE auth.audit"), /permission denied/);
+    await assert.rejects(client.query("INSERT INTO auth.admin_user (email, display_name, webauthn_user_id) VALUES ('B@Example.test', 'B', '\\x02')"), /check constraint/);
+  });
+});

@@ -29,7 +29,7 @@ HASH_SQL=$(cat <<'SQL'
 SELECT format('SELECT %L, count(*), md5(coalesce(string_agg(t::text, E''\n'' ORDER BY t::text), '''')) FROM %I.%I t',
               schemaname || '.' || tablename, schemaname, tablename)
 FROM pg_tables
-WHERE schemaname IN ('core', 'spielbetrieb', 'tournament', 'waidcup', 'helferpunkte')
+WHERE schemaname IN ('core', 'spielbetrieb', 'tournament', 'waidcup', 'helferpunkte', 'auth')
 ORDER BY 1 \gexec
 SQL
 )
@@ -45,7 +45,7 @@ DO \$\$
 DECLARE t record;
 BEGIN
   FOR t IN SELECT schemaname, tablename FROM pg_tables
-           WHERE schemaname IN ('core', 'spielbetrieb', 'tournament', 'waidcup', 'helferpunkte') ORDER BY 1, 2 LOOP
+           WHERE schemaname IN ('core', 'spielbetrieb', 'tournament', 'waidcup', 'helferpunkte', 'auth') ORDER BY 1, 2 LOOP
     EXECUTE format('LOCK TABLE %I.%I IN SHARE MODE', t.schemaname, t.tablename);
   END LOOP;
 END
