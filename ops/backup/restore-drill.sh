@@ -34,10 +34,13 @@ ORDER BY 1 \gexec
 SQL
 )
 # READ COMMITTED: with all tables locked no one can commit in between, so every statement sees the
-# same state. A deadlock with an app transaction aborts this one; the caller retries.
+# same state. lock_timeout below deadlock_timeout (1 s): the drill gives up before PostgreSQL could
+# pick an app transaction as the deadlock victim; transaction_timeout caps how long apps wait (their
+# lock_timeout is 15 s). The caller retries.
 REFERENCE_SQL=$(cat <<SQL
 BEGIN;
-SET LOCAL lock_timeout = '10s';
+SET LOCAL lock_timeout = '500ms';
+SET LOCAL transaction_timeout = '10s';
 DO \$\$
 DECLARE t record;
 BEGIN
@@ -61,9 +64,13 @@ mkdir -p "$STATE" "$work/data"
 started=$(date +%s)
 
 echo "== $(date '+%F %T') Restore-Drill"
-point="tcw-drill-$(date +%Y%m%d-%H%M%S)"
+# Restore from the backup that is newest now: one finishing later would start after the point.
+backup=$($DOCKER exec "$REPO_CONTAINER" pgbackrest --stanza=tcw --output=json info | grep -o '"label":"[^"]*"' | tail -1 | cut -d'"' -f4)
+[[ -n "$backup" ]] || { echo "Keine Sicherung im Repository"; exit 1; }
 live=""
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5; do
+  # A new name per attempt: a failed attempt may already have created its point.
+  point="tcw-drill-$(date +%Y%m%d-%H%M%S)-$attempt"
   live=$(eval "$LIVE_PSQL -v point=$point" <<<"$REFERENCE_SQL") && break
   live=""
   echo "Referenz auf live, Versuch $attempt fehlgeschlagen"
@@ -84,7 +91,7 @@ $DOCKER run -d --name "$name" --network none --user 999:999 \
   -v "$work/data:/var/lib/postgresql" -v "$repo_dir:/var/lib/pgbackrest:ro" \
   "$IMAGE" sleep infinity >/dev/null
 $DOCKER exec "$name" sh -c ': > /tmp/pgbackrest.conf' # no config file: everything on the command line
-$DOCKER exec "$name" pgbackrest --config=/tmp/pgbackrest.conf "${pgbr[@]}" --type=name --target="$point" --target-action=promote restore
+$DOCKER exec "$name" pgbackrest --config=/tmp/pgbackrest.conf "${pgbr[@]}" --set="$backup" --type=name --target="$point" --target-action=promote restore
 # restore_command must find the repository the same way inside this container.
 $DOCKER exec "$name" sh -c "echo \"restore_command = 'pgbackrest --config=/tmp/pgbackrest.conf ${pgbr[*]} archive-get %f \\\"%p\\\"'\" >> /var/lib/postgresql/18/docker/postgresql.auto.conf"
 $DOCKER exec -d "$name" postgres -D /var/lib/postgresql/18/docker -c listen_addresses= -c archive_mode=off >/dev/null
@@ -103,8 +110,7 @@ if [[ "$restored" != "$live" ]]; then
 fi
 teams=$($DOCKER exec "$name" psql -XAtq -d tcw -c 'SELECT count(*) FROM spielbetrieb.teams')
 events=$($DOCKER exec "$name" psql -XAtq -d tcw -c 'SELECT count(*) FROM helferpunkte.events')
-backup=$($DOCKER exec "$REPO_CONTAINER" pgbackrest --stanza=tcw --output=json info | grep -o '"label":"[^"]*"' | tail -1)
 if [[ ${REQUIRE_DATA:-1} == 1 ]] && (( teams == 0 || events == 0 )); then
   echo "Wiederhergestellt, aber leer: teams=$teams, helferpunkte.events=$events"; exit 1
 fi
-echo "ok: $tables Tabellen identisch mit live am Wiederherstellungspunkt $point, teams=$teams, helferpunkte.events=$events, Sicherung $(tr -d '"' <<<"${backup#*:}"), $(( $(date +%s) - started )) s"
+echo "ok: $tables Tabellen identisch mit live am Wiederherstellungspunkt $point, teams=$teams, helferpunkte.events=$events, Sicherung $backup, $(( $(date +%s) - started )) s"

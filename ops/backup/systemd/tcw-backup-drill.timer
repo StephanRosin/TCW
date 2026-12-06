@@ -1,5 +1,5 @@
 [Unit]
-Description=TCW PostgreSQL: monthly restore drill (outside the 03:30-03:45 copy window)
+Description=TCW PostgreSQL: monthly restore drill (to a fresh restore point)
 
 [Timer]
 OnCalendar=*-*-01 05:00
