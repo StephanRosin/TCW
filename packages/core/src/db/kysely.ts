@@ -1,0 +1,77 @@
+/**
+ * Kysely connection for all apps (B3): PostgreSQL when a DATABASE_URL is given, otherwise the
+ * SQLite file. Both dialects run the same query-builder code; the few dialect differences are
+ * handled at the call site with `isPostgres(db)`.
+ */
+import Database from "better-sqlite3";
+import { Kysely, PostgresAdapter, PostgresDialect, SqliteDialect } from "kysely";
+import pg from "pg";
+import { openDatabase } from "./connection.js";
+import type { TcwSchema } from "./types.js";
+
+export type TcwDb = Kysely<TcwSchema>;
+
+const INT8_OID = 20;
+const NUMERIC_OID = 1700;
+
+/**
+ * pg hands bigint (count, sum over integer) and numeric back as strings, SQLite as numbers. All
+ * values here stay far below 2^53, so both become numbers. Set per pool, never globally.
+ */
+const PG_TYPES = {
+  getTypeParser: ((oid: number, format?: "text" | "binary") =>
+    oid === INT8_OID || oid === NUMERIC_OID ? Number : pg.types.getTypeParser(oid, format)) as typeof pg.types.getTypeParser,
+};
+
+export interface PgOptions {
+  connectionString: string;
+  /** Schemas the unqualified table names resolve to, in order. */
+  searchPath: readonly string[];
+  /** Pool size; the apps need few connections. */
+  max?: number;
+}
+
+/** Kysely over a pg pool with its own search_path and type parsers. */
+export function openPgKysely<S>(options: PgOptions): Kysely<S> {
+  const searchPath = options.searchPath.join(",");
+  if (!/^[a-z_,]+$/.test(searchPath)) throw new Error(`invalid search_path: ${searchPath}`);
+  const pool = new pg.Pool({
+    connectionString: options.connectionString,
+    max: options.max ?? 5,
+    options: `-c search_path=${searchPath}`,
+    types: PG_TYPES,
+  });
+  return new Kysely<S>({ dialect: new PostgresDialect({ pool }) });
+}
+
+/** Kysely over an already opened better-sqlite3 handle (closing Kysely closes the handle). */
+export function sqliteKysely<S>(database: Database.Database): Kysely<S> {
+  return new Kysely<S>({ dialect: new SqliteDialect({ database }) });
+}
+
+/** Schemas of the shared Spielbetrieb/Waidcup database in PostgreSQL. */
+export const TCW_SEARCH_PATH = ["spielbetrieb", "tournament", "waidcup", "core"] as const;
+
+export interface TcwDbOptions {
+  /** PostgreSQL connection; when set, the SQLite file is not touched. */
+  databaseUrl?: string;
+  /** SQLite file, used when no databaseUrl is given. */
+  filePath: string;
+  readonly?: boolean;
+}
+
+export function openTcwDb(options: TcwDbOptions): TcwDb {
+  if (options.databaseUrl) {
+    return openPgKysely<TcwSchema>({ connectionString: options.databaseUrl, searchPath: TCW_SEARCH_PATH });
+  }
+  return sqliteKysely<TcwSchema>(openDatabase({ filePath: options.filePath, readonly: options.readonly }));
+}
+
+export function isPostgres(db: Kysely<unknown>): boolean {
+  return db.getExecutor().adapter instanceof PostgresAdapter;
+}
+
+/** Current time in the stored text format of SQLite's datetime('now'): UTC 'YYYY-MM-DD HH:MM:SS'. */
+export function sqliteNow(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 19).replace("T", " ");
+}

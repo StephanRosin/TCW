@@ -11,7 +11,7 @@ import {
   type PublicTeam,
   type PublicTeamsResponse,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 
 interface TeamRow {
   id: number;
@@ -45,20 +45,20 @@ function toPublicPlayer(row: PlayerRow): PublicPlayer {
   };
 }
 
-export function getPublicTeams(database: TcwDatabase): PublicTeamsResponse {
-  const teamRows = database
-    .prepare("SELECT id, gender, category, liga, teamziel, trainingstag FROM teams")
-    .all() as TeamRow[];
+export async function getPublicTeams(database: TcwDb): Promise<PublicTeamsResponse> {
+  const teamRows: TeamRow[] = await database
+    .selectFrom("teams")
+    .select(["id", "gender", "category", "liga", "teamziel", "trainingstag"])
+    .orderBy("id")
+    .execute();
   // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
   // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
-  const playerRows = database
-    .prepare(
-      `SELECT p.id, p.name, r.klassierung AS klassierung, r.profile_url AS profile_url,
-              p.team_id, p.captain_status
-         FROM players p
-         LEFT JOIN player_registry r ON r.id = p.registry_id`,
-    )
-    .all() as PlayerRow[];
+  const playerRows: PlayerRow[] = await database
+    .selectFrom("players as p")
+    .leftJoin("player_registry as r", "r.id", "p.registry_id")
+    .select(["p.id", "p.name", "r.klassierung", "r.profile_url", "p.team_id", "p.captain_status"])
+    .orderBy("p.id")
+    .execute();
 
   const playersByTeam = new Map<number, PublicPlayer[]>();
   for (const row of playerRows) {

@@ -15,9 +15,9 @@ export class ConflictError extends Error {
  * geloggt und als generischer `ConflictError` weitergegeben, damit keine
  * internen Constraint-/Spaltennamen an Clients gelangen.
  */
-export function runDatabaseWrite<T>(action: () => T): T {
+export async function runDatabaseWrite<T>(action: () => Promise<T>): Promise<T> {
   try {
-    return action();
+    return await action();
   } catch (error) {
     console.error("Datenbank-Schreibfehler:", error);
     throw new ConflictError("Speichern nicht möglich – Datenkonflikt in der Datenbank.");
