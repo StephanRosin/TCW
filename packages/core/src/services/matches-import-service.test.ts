@@ -72,7 +72,7 @@ test("importMatches: laufende Saison noch nicht archiviert (404) → Pfad ohne J
   const { database, importer: matches } = importer();
 
   assert.equal(await matches.importMatches(CURRENT_YEAR), 2);
-  assert.ok(calls.some((path) => path.startsWith("/ic/servlet/ClubResult")));
+  assert.deepEqual(calls, [`/ic${CURRENT_YEAR}/servlet/ClubResult`, "/ic/servlet/ClubResult", "/ic/servlet/DrawResults"]);
   assert.equal(getMatches(database).matches.find((match) => match.playoff)?.playoffLigueId, 17);
 });
 
@@ -115,4 +115,16 @@ test("importMatches: unlesbare Antwort bleibt ein echter Fehler", async () => {
   mockSwisstennis({ ic: { ClubResult: "<html>Wartung</html>", DrawResults: "" } });
   const { importer: matches } = importer();
   await assert.rejects(matches.importMatches(CURRENT_YEAR), (error: Error) => !(error instanceof MatchesNotPublishedError));
+});
+
+test("importMatches: Störung am Jahrespfad (503) in der Saison scheitert laut statt Altdaten als Erfolg zu schreiben", async () => {
+  const { database, importer: matches } = importer();
+  mockSwisstennis({ ic: { ClubResult: CLUB_RESULT, DrawResults: DRAW_META } });
+  assert.equal(await matches.importMatches(CURRENT_YEAR), 2);
+
+  globalThis.fetch = (async () => new Response("Service Unavailable", { status: 503 })) as typeof fetch;
+  await assert.rejects(matches.importMatches(CURRENT_YEAR));
+  const state = database.prepare("SELECT last_error FROM import_state WHERE key = 'matches'").get() as { last_error: string };
+  assert.notEqual(state.last_error, "");
+  assert.deepEqual(matchYears(database), [{ year: CURRENT_YEAR, n: 2 }]);
 });

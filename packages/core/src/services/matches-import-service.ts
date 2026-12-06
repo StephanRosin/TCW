@@ -208,8 +208,8 @@ export interface MatchesImporter {
 }
 
 export function createMatchesImporter(config: AppConfig, database: TcwDatabase): MatchesImporter {
-  // TTL 0: jeder Import holt frische Daten; bei Fehlern greift der Stale-Fallback.
-  const client = new SwisstennisClient(0, config.swisstennisTimeoutMs);
+  // TTL 0 und ohne Altdaten bei Fehlern: jeder Import holt frisch oder scheitert, die DB behält den letzten Stand.
+  const client = new SwisstennisClient(0, config.swisstennisTimeoutMs, false);
 
   return {
     async importMatches(yearInput) {

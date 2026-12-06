@@ -18,9 +18,14 @@ interface CacheEntry {
 export class SwisstennisClient {
   private readonly cache = new Map<string, CacheEntry>();
 
+  /**
+   * @param staleOnError Bei Fehlern die letzten guten Daten liefern (für Seitenaufrufe). Der Import
+   *   schaltet das ab: Er hat den letzten guten Stand schon in der DB und darf Altdaten nie als Erfolg schreiben.
+   */
   constructor(
     private readonly ttlMs: number,
     private readonly timeoutMs: number,
+    private readonly staleOnError = true,
   ) {}
 
   /**
@@ -39,7 +44,7 @@ export class SwisstennisClient {
       this.cache.set(url, { fetchedAt: now, payload });
       return payload;
     } catch (error) {
-      if (cached) {
+      if (cached && this.staleOnError) {
         return cached.payload;
       }
       throw error;
@@ -73,7 +78,7 @@ export class SwisstennisClient {
           // Outage (5xx, timeout): stale data of any candidate beats an error. In season the cache
           // sits on a later candidate, which fetchData(url) for the first one never consults.
           const stale = urls.find((candidate) => this.cache.has(candidate));
-          if (stale !== undefined) return { url: stale, payload: this.cache.get(stale)?.payload };
+          if (stale !== undefined && this.staleOnError) return { url: stale, payload: this.cache.get(stale)?.payload };
           throw error;
         }
       }
