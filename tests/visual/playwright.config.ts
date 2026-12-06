@@ -33,7 +33,7 @@ const tsx = (entry: string): string => `node_modules/.bin/tsx ${entry}`;
 
 export default defineConfig({
   testDir: ".",
-  snapshotPathTemplate: "{testDir}/__baseline__/{arg}{ext}",
+  snapshotPathTemplate: "{testDir}/__baseline__/{projectName}/{arg}{ext}",
   fullyParallel: false,
   workers: 1,
   // Die Selbstbremse gegen das Rate-Limit der Server wartet bis zu einer Minute.
@@ -41,13 +41,18 @@ export default defineConfig({
   reporter: [["list"]],
   expect: { toHaveScreenshot: { maxDiffPixels: 0, animations: "disabled", caret: "hide" } },
   use: {
-    viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 1,
     locale: "de-CH",
     timezoneId: "Europe/Zurich",
     reducedMotion: "reduce",
     launchOptions: { executablePath: process.env.CHROMIUM_BIN ?? "/usr/bin/chromium" },
   },
+  // Drei Breiten, weil die Seiten auf Handy, Tablet und Desktop unterschiedlich umbrechen.
+  projects: [
+    { name: "desktop", use: { viewport: { width: 1280, height: 900 } } },
+    { name: "tablet", use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
+    { name: "mobile", use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+  ],
   // Reihenfolge zählt: der Helfer-Abgleich liest beim Start /api/teams des Public-Servers.
   webServer: [
     {

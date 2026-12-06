@@ -9,9 +9,9 @@ import { PORTS } from "./playwright.config";
 const RECORD = process.env.VISUAL_RECORD === "1";
 const LIVE_API = /\/api\/(ic|tc|courts|webcam|waidcup\/(live|order-of-play))(\/|\?|$)/;
 // Fester Zeitpunkt mitten in der Datenlage der Fixture-DB, damit „heute“/„nächste“ stabil bleibt.
-const VIEWPORT_WIDTH = 1280;
 // Obergrenze, damit eine ausufernde Seite das Bild nicht sprengt (längste heute rund 3100 px).
 const MAX_SHOT_HEIGHT = 6000;
+const MAX_FIT_ATTEMPTS = 8;
 const FIXED_NOW = new Date("2026-12-06T10:00:00+01:00");
 
 interface Shot {
@@ -20,6 +20,11 @@ interface Shot {
   theme?: string;
   /** Helferpunkte: erst nach dem Teamabgleich dieses Laufs aufnehmen (er läuft nach dem Start). */
   afterHelferSync?: boolean;
+  /**
+   * Nur das Fenster aufnehmen, ohne es auf Seitenhöhe zu ziehen: Das Helfer-Admin-Raster scrollt in
+   * einem eigenen, fensterhohen Rahmen; beim Mitwachsen kippen dort Scrollbalken und Spaltenbreiten.
+   */
+  viewportOnly?: boolean;
 }
 
 const HELFER_SYNC_MAX_AGE_MS = 10 * 60_000;
@@ -51,7 +56,7 @@ const SHOTS: Shot[] = [
   ...["location", "infos", "helpers", "brackets", "matches", "orderofplay", "live", "admin"].map(waidcup),
   { name: "admin-home", url: `http://127.0.0.1:${PORTS.admin}/` },
   { name: "helferpunkte-public", url: `http://127.0.0.1:${PORTS.helfer}/`, afterHelferSync: true },
-  { name: "helferpunkte-admin", url: `http://127.0.0.1:${PORTS.helferAdmin}/admin`, afterHelferSync: true },
+  { name: "helferpunkte-admin", url: `http://127.0.0.1:${PORTS.helferAdmin}/admin`, afterHelferSync: true, viewportOnly: true },
 ];
 
 // Die Server begrenzen auf 200 Anfragen pro Minute und Client; der Test kommt immer von 127.0.0.1.
@@ -77,7 +82,24 @@ async function throttle(page: Page, url: string): Promise<void> {
   });
 }
 
-async function prepare(page: Page, shot: Shot): Promise<void> {
+const nextFrames = (page: Page): Promise<unknown> =>
+  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+/**
+ * Fenster so hoch wie die Seite ziehen. Mehrfach, weil Teile mit der Fensterhöhe wachsen (das
+ * Helfer-Admin-Raster ist `100dvh - 13rem` hoch); nach dem Resize zwei Frames abwarten, sonst sitzen
+ * sticky Kopfzeilen noch alt.
+ */
+async function fitViewportToPage(page: Page): Promise<void> {
+  for (let attempt = 0; attempt < MAX_FIT_ATTEMPTS; attempt++) {
+    const height = Math.min(await page.evaluate(() => document.documentElement.scrollHeight), MAX_SHOT_HEIGHT);
+    if (height === page.viewportSize()?.height) return;
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height });
+    await nextFrames(page);
+  }
+}
+
+async function prepare(page: Page, shot: Shot, projectName: string): Promise<void> {
   await throttle(page, shot.url);
   await page.clock.setFixedTime(FIXED_NOW);
   await page.addInitScript((theme) => {
@@ -85,7 +107,7 @@ async function prepare(page: Page, shot: Shot): Promise<void> {
     localStorage.setItem("tcw-layout", "classic");
     if (theme) localStorage.setItem("tcw-theme", theme);
   }, shot.theme ?? null);
-  await page.routeFromHAR(`${import.meta.dirname}/__baseline__/har/${shot.name}.har`, {
+  await page.routeFromHAR(`${import.meta.dirname}/__baseline__/har/${projectName}/${shot.name}.har`, {
     url: LIVE_API,
     update: RECORD,
     updateContent: "embed",
@@ -96,25 +118,25 @@ async function prepare(page: Page, shot: Shot): Promise<void> {
 }
 
 for (const shot of SHOTS) {
-  test(shot.name, async ({ page }) => {
+  test(shot.name, async ({ page }, testInfo) => {
     if (shot.afterHelferSync) await waitForHelferSync(page);
-    await prepare(page, shot);
+    await prepare(page, shot, testInfo.project.name);
     await page.goto(shot.url);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.getByText(/^(Lädt|Laden)/)).toHaveCount(0);
-    // Zeitpunkt des Helfer-Abgleichs („Stand …“) ändert sich mit jedem Lauf; Ziffern neutralisieren
-    // statt maskieren, weil schon die Breite der Uhrzeit das Bild verschiebt.
+    // Zeitpunkt des Helfer-Abgleichs („Stand …“) ändert sich mit jedem Lauf; Datum und Uhrzeit
+    // nullen statt maskieren, weil schon die Breite der Uhrzeit das Bild verschiebt.
     await page.locator("details.klappe > summary .leise").evaluateAll((elements) => {
-      for (const element of elements) element.textContent = (element.textContent ?? "").replace(/\d/g, "0");
+      const zeitpunkt = /\d{1,2}\.\d{1,2}\.\d{2,4}|\d{1,2}:\d{2}/g;
+      for (const element of elements) {
+        element.textContent = (element.textContent ?? "").replace(zeitpunkt, (match) => match.replace(/\d/g, "0"));
+      }
     });
     // Ganzseitige Bilder setzen fixierte Kopf- und Fusszeilen je nach Scroll-Zeitpunkt an andere Stellen.
     // Deshalb das Fenster auf die volle Seitenhöhe ziehen und dann ohne Scrollen aufnehmen.
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    await page.setViewportSize({ width: VIEWPORT_WIDTH, height: Math.min(height, MAX_SHOT_HEIGHT) });
-    // Nach dem Resize zwei Frames abwarten, sonst sitzen sticky Kopfzeilen (Helfer-Admin) noch alt.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    if (!shot.viewportOnly) await fitViewportToPage(page);
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot(`${shot.name}.png`, {
       mask: [page.locator("iframe"), page.locator("canvas")],
