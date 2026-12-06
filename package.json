@@ -10,6 +10,7 @@
   "workspaces": [
     "packages/shared",
     "packages/core",
+    "packages/db",
     "packages/tournament-ui",
     "products/spielbetrieb/server",
     "products/admin/server",
@@ -37,7 +38,7 @@
     "dev:public-web": "npm -w @tcw/web-public run dev",
     "dev:admin-web": "npm -w @tcw/web-admin run dev",
     "build": "npm -w @tcw/web-public run build && npm -w @tcw/web-admin run build && npm -w @tcw/waidcup-public run build && npm -w @tcw/helfer-web run build",
-    "typecheck": "tsc -b packages/shared packages/core && tsc -p packages/tournament-ui",
+    "typecheck": "tsc -b packages/shared packages/core packages/db && tsc -p packages/tournament-ui",
     "lint": "eslint .",
     "test": "npm -w @tcw/shared run test && npm -w @tcw/core run test && npm -w @tcw/tournament-ui run test && npm -w @tcw/waidcup-public run test && npm -w @tcw/helfer-server run test",
     "dev:waidcup": "concurrently -n waidcup-api,waidcup-web -c cyan,white \"npm:dev:waidcup-api\" \"npm:dev:waidcup-web\"",
@@ -49,7 +50,10 @@
     "visual:fixtures": "mkdir -p tests/visual/.data && cp data/ic_teams.sqlite data/helfer.sqlite tests/visual/.data/",
     "visual": "npm run build && playwright test -c tests/visual",
     "visual:update": "npm run build && playwright test -c tests/visual --update-snapshots",
-    "visual:record": "npm run build && VISUAL_RECORD=1 playwright test -c tests/visual --update-snapshots"
+    "visual:record": "npm run build && VISUAL_RECORD=1 playwright test -c tests/visual --update-snapshots",
+    "test:db": "npm -w @tcw/db run test",
+    "pg:migrate": "tsx scripts/pg-migrate.ts",
+    "pg:copy": "tsx scripts/pg-copy.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,204 @@
+/**
+ * Copies the SQLite databases into PostgreSQL and verifies the result (Phase B1 shadow copy).
+ *
+ * The copy replaces the target tables in one transaction, keeping original ids. The verifier
+ * compares row count and a sha256 per table: rows are sorted by primary key in JS (not by either
+ * database's collation) and serialised as JSON, so a value that changed type ('5' vs 5) or text
+ * counts as a mismatch, not only a changed value.
+ */
+import { createHash } from "node:crypto";
+import type Database from "better-sqlite3";
+import type pg from "pg";
+
+export type SourceName = "ic" | "helfer";
+export type Sources = Partial<Record<SourceName, Database.Database>>;
+
+interface TableSpec {
+  source: SourceName;
+  table: string;
+  /** Target as schema.table. */
+  target: string;
+  key: string[];
+}
+
+/** Parents before children, so the inserts satisfy the foreign keys. */
+export const TABLES: readonly TableSpec[] = [
+  { source: "ic", table: "player_registry", target: "core.player_registry", key: ["id"] },
+  { source: "ic", table: "teams", target: "spielbetrieb.teams", key: ["id"] },
+  { source: "ic", table: "players", target: "spielbetrieb.players", key: ["id"] },
+  { source: "ic", table: "training_slots", target: "spielbetrieb.training_slots", key: ["id"] },
+  { source: "ic", table: "ranking_changes", target: "spielbetrieb.ranking_changes", key: ["id"] },
+  { source: "ic", table: "matches", target: "spielbetrieb.matches", key: ["id"] },
+  { source: "ic", table: "settings", target: "spielbetrieb.settings", key: ["key"] },
+  { source: "ic", table: "agenda_events", target: "spielbetrieb.agenda_events", key: ["event_id"] },
+  { source: "ic", table: "import_state", target: "tournament.import_state", key: ["key"] },
+  { source: "ic", table: "swisstennis_cache", target: "tournament.swisstennis_cache", key: ["cache_key"] },
+  { source: "ic", table: "tournaments", target: "tournament.tournaments", key: ["id"] },
+  { source: "ic", table: "tournament_events", target: "tournament.tournament_events", key: ["tournament_id", "event_id"] },
+  { source: "ic", table: "tournament_players", target: "tournament.tournament_players", key: ["tournament_id", "event_id", "player_key"] },
+  { source: "ic", table: "tournament_matches", target: "tournament.tournament_matches", key: ["tournament_id", "event_id", "match_key"] },
+  { source: "ic", table: "tournament_event_extras", target: "tournament.tournament_event_extras", key: ["tournament_id", "event_id"] },
+  { source: "ic", table: "player_matches", target: "tournament.player_matches", key: ["match_uid"] },
+  { source: "ic", table: "encounter_detail_state", target: "tournament.encounter_detail_state", key: ["competition_code", "encount_id"] },
+  { source: "ic", table: "waidcup_payments", target: "waidcup.waidcup_payments", key: ["tournament_id", "person_key"] },
+  { source: "ic", table: "waidcup_checkin", target: "waidcup.waidcup_checkin", key: ["tournament_id", "person_key", "day"] },
+  { source: "helfer", table: "einstellungen", target: "helferpunkte.einstellungen", key: ["schluessel"] },
+  { source: "helfer", table: "events", target: "helferpunkte.events", key: ["id"] },
+  { source: "helfer", table: "teams", target: "helferpunkte.teams", key: ["id"] },
+  { source: "helfer", table: "personen", target: "helferpunkte.personen", key: ["id"] },
+  { source: "helfer", table: "einsaetze", target: "helferpunkte.einsaetze", key: ["person_id", "event_id"] },
+];
+
+/** Source tables that are intentionally not copied. */
+const NOT_COPIED: Record<SourceName, readonly string[]> = {
+  ic: ["opponent_url_cache"],
+  helfer: [],
+};
+
+/** PostgreSQL allows 65,535 bind parameters per statement. */
+const MAX_PARAMS = 60_000;
+
+type Row = Record<string, unknown>;
+
+const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;
+const quoteTarget = (target: string): string => target.split(".").map(quote).join(".");
+
+function specsFor(sources: Sources): TableSpec[] {
+  return TABLES.filter((spec) => sources[spec.source] !== undefined);
+}
+
+function sourceColumns(db: Database.Database, table: string): string[] {
+  return (db.prepare(`PRAGMA table_info(${quote(table)})`).all() as Array<{ name: string }>).map((c) => c.name);
+}
+
+async function targetColumns(client: pg.ClientBase, target: string): Promise<string[]> {
+  const [schema, table] = target.split(".");
+  const { rows } = await client.query<{ column_name: string }>(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position",
+    [schema, table],
+  );
+  return rows.map((row) => row.column_name);
+}
+
+/** Fails if a source has a table or column the target does not know: schema drift must be loud. */
+async function checkSchemas(sources: Sources, client: pg.ClientBase): Promise<Map<string, string[]>> {
+  const columns = new Map<string, string[]>();
+  for (const [name, db] of Object.entries(sources) as Array<[SourceName, Database.Database]>) {
+    const listed = new Set([...TABLES.filter((s) => s.source === name).map((s) => s.table), ...NOT_COPIED[name]]);
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>).map((t) => t.name);
+    const unknown = tables.filter((table) => !listed.has(table));
+    if (unknown.length > 0) throw new Error(`${name}: tables not mapped to PostgreSQL: ${unknown.join(", ")}`);
+  }
+  for (const spec of specsFor(sources)) {
+    const db = sources[spec.source] as Database.Database;
+    const source = sourceColumns(db, spec.table);
+    if (source.length === 0) throw new Error(`${spec.source}.${spec.table}: table missing in SQLite`);
+    const target = await targetColumns(client, spec.target);
+    const missing = source.filter((c) => !target.includes(c));
+    const extra = target.filter((c) => !source.includes(c));
+    if (missing.length > 0 || extra.length > 0) {
+      throw new Error(`${spec.target}: columns differ (missing in PostgreSQL: ${missing.join(", ") || "-"}; only in PostgreSQL: ${extra.join(", ") || "-"})`);
+    }
+    columns.set(spec.target, source);
+  }
+  return columns;
+}
+
+/** Replaces the target tables of the given sources with the SQLite contents, in one transaction. */
+export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): Promise<Record<string, number>> {
+  const columns = await checkSchemas(sources, client);
+  const specs = specsFor(sources);
+  const counts: Record<string, number> = {};
+
+  await client.query("BEGIN");
+  try {
+    await client.query(`TRUNCATE ${specs.map((s) => quoteTarget(s.target)).join(", ")}`);
+    for (const spec of specs) {
+      const cols = columns.get(spec.target) as string[];
+      const rows = (sources[spec.source] as Database.Database).prepare(`SELECT * FROM ${quote(spec.table)}`).all() as Row[];
+      const batch = Math.max(1, Math.floor(MAX_PARAMS / cols.length));
+      for (let start = 0; start < rows.length; start += batch) {
+        const chunk = rows.slice(start, start + batch);
+        const values = chunk.map((_, r) => `(${cols.map((_, c) => `$${r * cols.length + c + 1}`).join(", ")})`);
+        await client.query(
+          `INSERT INTO ${quoteTarget(spec.target)} (${cols.map(quote).join(", ")}) VALUES ${values.join(", ")}`,
+          chunk.flatMap((row) => cols.map((col) => row[col])),
+        );
+      }
+      if (cols.includes("id") && spec.key.length === 1 && spec.key[0] === "id") {
+        // Identity sequences continue after the highest copied id.
+        await client.query(
+          `SELECT setval(pg_get_serial_sequence($1, 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM ${quoteTarget(spec.target)}`,
+          [spec.target],
+        );
+      }
+      counts[spec.target] = rows.length;
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+  return counts;
+}
+
+export interface TableCheck {
+  target: string;
+  sourceRows: number;
+  targetRows: number;
+  sourceHash: string;
+  targetHash: string;
+  ok: boolean;
+  /** Primary key of the first differing row, when the contents differ. */
+  firstDifference?: string;
+}
+
+function canonical(value: unknown, where: string): unknown {
+  if (value === null || typeof value === "string" || typeof value === "number") return value;
+  throw new Error(`${where}: unsupported value type ${typeof value}`);
+}
+
+/** Rows as canonical JSON lines, sorted by primary key with plain code-unit comparison. */
+function canonicalRows(rows: Row[], columns: string[], key: string[], where: string): Array<[string, string]> {
+  const lines = rows.map((row): [string, string] => [
+    JSON.stringify(key.map((k) => canonical(row[k], where))),
+    JSON.stringify(columns.map((c) => canonical(row[c], `${where}.${c}`))),
+  ]);
+  return lines.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+const hashLines = (lines: Array<[string, string]>): string =>
+  lines.reduce((hash, [, line]) => hash.update(line).update("\n"), createHash("sha256")).digest("hex");
+
+/** Compares every copied table between SQLite and PostgreSQL. */
+export async function verifySqliteVsPg(sources: Sources, client: pg.ClientBase): Promise<TableCheck[]> {
+  const columns = await checkSchemas(sources, client);
+  const checks: TableCheck[] = [];
+  for (const spec of specsFor(sources)) {
+    const cols = [...(columns.get(spec.target) as string[])].sort();
+    const source = canonicalRows(
+      (sources[spec.source] as Database.Database).prepare(`SELECT * FROM ${quote(spec.table)}`).all() as Row[],
+      cols, spec.key, `${spec.source}.${spec.table}`,
+    );
+    const target = canonicalRows(
+      (await client.query<Row>(`SELECT ${cols.map(quote).join(", ")} FROM ${quoteTarget(spec.target)}`)).rows,
+      cols, spec.key, spec.target,
+    );
+    const sourceHash = hashLines(source);
+    const targetHash = hashLines(target);
+    const check: TableCheck = {
+      target: spec.target,
+      sourceRows: source.length,
+      targetRows: target.length,
+      sourceHash,
+      targetHash,
+      ok: source.length === target.length && sourceHash === targetHash,
+    };
+    if (!check.ok) {
+      const index = source.findIndex((line, i) => line[1] !== target[i]?.[1]);
+      check.firstDifference = (source[index] ?? target[source.length])?.[0];
+    }
+    checks.push(check);
+  }
+  return checks;
+}
