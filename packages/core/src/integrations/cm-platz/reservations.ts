@@ -17,6 +17,7 @@
 import Database from "better-sqlite3";
 import type { TournamentBracket } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
+import { lockTournament } from "../../services/tournament-store.js";
 
 const DRAW_MATCH_ID = /^(\d+)_(\d+)$/;
 const REQ_DATETIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/;
@@ -145,6 +146,11 @@ export async function applyReservations(database: TcwDb, reservations: CmReserva
   let bracketNodesUpdated = 0;
 
   await database.transaction().execute(async (trx) => {
+    // Same lock as the tournament import, taken first and in ascending order: otherwise both
+    // deadlock (they touch matches and extras in opposite order), and a refresh between reading
+    // and writing bracket_json would be overwritten with the old bracket.
+    const tournamentIds = [...new Set(reservations.map((r) => r.tournamentId))].sort((a, b) => a - b);
+    for (const tournamentId of tournamentIds) await lockTournament(trx, tournamentId);
     for (const reservation of reservations) {
       const result = await trx
         .updateTable("tournament_matches")

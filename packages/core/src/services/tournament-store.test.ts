@@ -5,8 +5,10 @@ import type { TcwDb } from "../db/kysely.js";
 import { openTestDb } from "../db/test-db.js";
 import {
   loadTournamentEvents,
+  lockTournament,
   readTournamentConfigs,
   replaceTournamentData,
+  upsertEventExtras,
   type EventImport,
 } from "./tournament-store.js";
 
@@ -321,6 +323,36 @@ test("überlappende Aktualisierungen (Knopf + Stundenjob) scheitern nicht am neu
     const rows = await db.selectFrom("tournament_matches").select("match_key").execute();
     assert.deepEqual(rows.map((row) => row.match_key), ["rr:100:1"]);
   } finally {
+    await close();
+  }
+});
+
+test("upsertEventExtras: wartet auf die Turniersperre des Imports (PostgreSQL)", { skip: !process.env.TCW_TEST_PG_URL }, async () => {
+  const { db, close } = await openTestDb();
+  let release = (): void => undefined;
+  try {
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    const importer = db.transaction().execute(async (trx) => {
+      await lockTournament(trx, 42);
+      locked();
+      await held;
+    });
+    await Promise.race([isLocked, importer]);
+    let done = false;
+    const upsert = upsertEventExtras(db, 42, 7, [], null).then(() => {
+      done = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(done, false, "upsertEventExtras darf nicht neben dem Import schreiben");
+    release();
+    await importer;
+    await upsert;
+    const row = await db.selectFrom("tournament_event_extras").select("pools_json").where("tournament_id", "=", 42).executeTakeFirstOrThrow();
+    assert.equal(row.pools_json, "[]");
+  } finally {
+    release();
     await close();
   }
 });
