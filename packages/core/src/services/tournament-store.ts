@@ -452,6 +452,13 @@ export async function replaceTournamentData(
           pools_json: JSON.stringify(event.pools),
           bracket_json: event.bracket ? JSON.stringify(event.bracket) : null,
         })
+        // The order-of-play refresh writes extras outside the tournament lock (upsertEventExtras).
+        .onConflict((oc) =>
+          oc.columns(["tournament_id", "event_id"]).doUpdateSet((eb) => ({
+            pools_json: eb.ref("excluded.pools_json"),
+            bracket_json: eb.ref("excluded.bracket_json"),
+          })),
+        )
         .execute();
     }
 

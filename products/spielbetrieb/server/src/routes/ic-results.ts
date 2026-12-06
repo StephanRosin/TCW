@@ -69,7 +69,10 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
   });
 }
 
-export function registerIcResultRoutes(app: FastifyInstance, config: AppConfig): void {
-  registerResultRoutes(app, "/api/ic", createResultsService(config, INTERCLUB));
+/** Registriert die Routen; gibt den Interclub-Dienst zurück, damit andere Routen seinen Cache teilen. */
+export function registerIcResultRoutes(app: FastifyInstance, config: AppConfig): ResultsService {
+  const interclub = createResultsService(config, INTERCLUB);
+  registerResultRoutes(app, "/api/ic", interclub);
   registerResultRoutes(app, "/api/tc", createResultsService(config, TEAM_CHALLENGE));
+  return interclub;
 }

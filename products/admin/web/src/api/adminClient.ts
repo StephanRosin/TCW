@@ -78,7 +78,7 @@ export const adminApi = {
   startKlassierungUpdate: () =>
     request<{ started: boolean; alreadyRunning?: boolean }>("/api/actions/update-klassierung", { method: "POST" }),
   klassierungStatus: () => request<KlassierungStatus>("/api/actions/update-klassierung/status"),
-  importMatches: () => request<{ ok: true; count: number }>("/api/actions/import-matches", { method: "POST" }),
+  importMatches: () => request<{ ok: true; count: number; message?: string }>("/api/actions/import-matches", { method: "POST" }),
 
   settings: () => request<SiteSettings>("/api/settings"),
   saveSettings: (patch: Partial<SiteSettings>) =>

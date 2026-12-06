@@ -65,7 +65,7 @@ export function ActionsAdmin(): JSX.Element {
     setBusy("matches");
     try {
       const result = await adminApi.importMatches();
-      showOk(`Spieltermine importiert: ${result.count} Einträge.`);
+      showOk(result.message ?? `Spieltermine importiert: ${result.count} Einträge.`);
     } catch (error) {
       showError(toErrorMessage(error));
     } finally {

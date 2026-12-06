@@ -58,8 +58,15 @@ export const TRAINING_GRID_SLOTS: ReadonlyArray<{ from: string; to: string }> = 
   { from: "21:30", to: "22:00" },
 ];
 
-/** In der Ergebnis-Ansicht auswählbare Jahre (aktuell + Vorjahre). */
-export const RESULTS_YEARS = ["2026", "2025", "2024", "2023", "2022", "2021"] as const;
+/** Erstes Jahr, das die Ergebnis-Ansicht anbietet. */
+const FIRST_RESULTS_YEAR = 2021;
+
+/** In der Ergebnis-Ansicht auswählbare Jahre, neuestes zuerst; wächst zum Jahreswechsel von selbst. */
+export function resultsYears(now: Date = new Date()): string[] {
+  const years: string[] = [];
+  for (let year = now.getFullYear(); year >= FIRST_RESULTS_YEAR; year -= 1) years.push(String(year));
+  return years;
+}
 
 /** Turnier-Disziplinen in fachlicher Sortierreihenfolge. */
 export const DISCIPLINE_ORDER = ["WS", "MS", "WD", "MD", "DM"] as const;

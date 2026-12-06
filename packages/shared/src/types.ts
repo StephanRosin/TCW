@@ -106,6 +106,8 @@ export interface MatchesResponse {
   updatedAt: string;
   year: string;
   matches: ScheduledMatch[];
+  /** Öffentliche SwissTennis-Seite dieser Saison (die Adresse wechselt mit dem Saisonwechsel). */
+  swisstennisUrl: string;
 }
 
 // ---------------------------------------------------------------------------

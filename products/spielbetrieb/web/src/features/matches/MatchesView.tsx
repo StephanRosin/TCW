@@ -8,7 +8,6 @@ import type { ResourceState } from "../../api/useResource.js";
 import { ClubName } from "../../components/ClubName.js";
 import { ResourceView } from "../../components/ResourceView.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
-import { clubResultUrl } from "../../lib/swisstennisLinks.js";
 
 type OpenEncount = (encountId: number, year: string, type: ResultType) => void;
 
@@ -107,7 +106,7 @@ function MatchesTable({
             </button>
           ))}
         </div>
-        <a className="link-btn" href={clubResultUrl()} target="_blank" rel="noopener noreferrer">
+        <a className="link-btn" href={data.swisstennisUrl} target="_blank" rel="noopener noreferrer">
           {translate("matches.swisstennisLink")}
         </a>
       </div>

@@ -44,7 +44,8 @@ function toScheduledMatch(row: MatchRow): ScheduledMatch {
   };
 }
 
-export async function getMatches(database: TcwDb): Promise<MatchesResponse> {
+/** Ohne `swisstennisUrl`: die Saison-Adresse kennt nur SwissTennis, die Route ergänzt sie. */
+export async function getMatches(database: TcwDb): Promise<Omit<MatchesResponse, "swisstennisUrl">> {
   const latestYearRow = await database
     .selectFrom("matches")
     .select("year")

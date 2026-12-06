@@ -99,7 +99,7 @@ function urlsFor(route: string, sqlite: Database.Database): string[] | undefined
     // Under 3 characters the service answers without a query; take real fragments in mixed case.
     const names = sqlite.prepare("SELECT name FROM players WHERE length(name) >= 6 ORDER BY id LIMIT 3").all() as Array<{ name: string }>;
     const fragments = names.flatMap(({ name }) => [name.slice(0, 3).toUpperCase(), name.slice(2, 6).toLowerCase()]);
-    return ["", "a", "%%%", "___", "o'x", "a\\b", ...fragments].map((q) => `${route}?q=${encodeURIComponent(q)}`);
+    return ["", "a", "%%%", "___", "o'x", String.raw`a\b`, ...fragments].map((q) => `${route}?q=${encodeURIComponent(q)}`);
   }
   if (route === "/api/players/members") {
     return ["", "a", "Mü", "MEIER", "%"].map((q) => `${route}?q=${encodeURIComponent(q)}`);

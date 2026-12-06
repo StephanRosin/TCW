@@ -18,11 +18,18 @@ import {
   type TcwDb,
 } from "@tcw/core";
 
-export function registerPublicCoreRoutes(app: FastifyInstance, database: TcwDb): void {
+export function registerPublicCoreRoutes(
+  app: FastifyInstance,
+  database: TcwDb,
+  clubResultPage: (year: string) => Promise<string>,
+): void {
   app.get("/api/teams", async () => getPublicTeams(database));
   app.get("/api/training-slots", async () => getTrainingPlan(database));
   app.get("/api/ranking-changes", async () => getRankingChanges(database));
-  app.get("/api/matches", async () => getMatches(database));
+  app.get("/api/matches", async () => {
+    const matches = await getMatches(database);
+    return { ...matches, swisstennisUrl: await clubResultPage(matches.year) };
+  });
   app.get("/api/tournaments", async () => getPublicTournaments(database));
   app.get("/api/agenda", async () => getPublicAgenda(database));
   app.get("/api/ticker", async () => ({ matches: await getTickerMatches(database) }));

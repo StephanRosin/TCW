@@ -5,8 +5,9 @@
  * bei Fehlern erhalten.
  *
  * Zur Schonung der Swisstennis-API laufen die Swisstennis-Jobs nur tagsüber
- * (Nachtruhe 23–09 Uhr); der Interclub-Import läuft zudem nur in der Saison
- * (Mai–Juni). Die Agenda (kein Swisstennis) ist davon ausgenommen.
+ * (Nachtruhe 23–09 Uhr); der Interclub-Import läuft stündlich in der Saison
+ * (Mai–Juni) und täglich im März/April, wenn SwissTennis die Spieltermine
+ * veröffentlicht. Die Agenda (kein Swisstennis) ist davon ausgenommen.
  */
 import {
   applyCmReservationDates,
@@ -18,6 +19,7 @@ import {
   writeWebcamSnapshot,
   type AppConfig,
   type TcwDb,
+  MatchesNotPublishedError,
 } from "@tcw/core";
 import type { FastifyBaseLogger } from "fastify";
 
@@ -38,9 +40,11 @@ const PLAYER_MATCHES_JITTER_MS = 8 * 60 * 1000;
 // Swisstennis-Abrufe – spart Calls und Laufzeit, wenn ohnehin niemand spielt.
 const QUIET_START_HOUR = 23;
 const QUIET_END_HOUR = 9;
-// Interclub-Saison: Mai + Juni. Ausserhalb wird IC nicht mehr abgerufen
-// (Saison vorbei, Daten ändern sich nicht mehr).
-const INTERCLUB_MONTHS = new Set([4, 5]); // 0 = Januar
+// Interclub-Saison: Mai + Juni stündlich. März/April einmal täglich, damit neu veröffentlichte
+// Spieltermine von selbst erscheinen (der Doppelt-Schutz im Import verhindert, dass noch die
+// Vorsaison unter dem neuen Jahr landet). Juli–Februar ändert sich nichts. 0 = Januar.
+const INTERCLUB_MONTHS = new Set([4, 5]);
+const INTERCLUB_PRESEASON_MONTHS = new Set([2, 3]);
 
 function jitter(maxMs: number): number {
   return Math.floor(Math.random() * maxMs);
@@ -53,6 +57,10 @@ function isQuietHour(date = new Date()): boolean {
 
 function isInterclubSeason(date = new Date()): boolean {
   return INTERCLUB_MONTHS.has(date.getMonth());
+}
+
+function isInterclubPreseason(date = new Date()): boolean {
+  return INTERCLUB_PRESEASON_MONTHS.has(date.getMonth());
 }
 
 function scheduleRecurring(task: () => Promise<void>, intervalMs: number, jitterMs: number): void {
@@ -79,15 +87,26 @@ export function startBackgroundJobs(
   const tournamentService = createTournamentService(config, database);
   const agendaImporter = createAgendaImporter(config, database);
 
+  let lastPreseasonDay = "";
   scheduleRecurring(
     async () => {
       if (isQuietHour()) return;
-      if (!isInterclubSeason()) return; // Interclub nur Mai–Juni abrufen
+      if (!isInterclubSeason()) {
+        if (!isInterclubPreseason()) return;
+        const today = new Date().toDateString();
+        if (today === lastPreseasonDay) return; // Vorsaison: einmal am Tag
+        lastPreseasonDay = today;
+      }
       try {
         const count = await matchesImporter.importMatches();
         logger.info(`Spieltermine importiert: ${count} Einträge.`);
       } catch (error) {
-        logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        // In der Saison (Mai/Juni) ist ein leerer ClubResult auffällig: Warnung, aber kein Datenverlust.
+        if (error instanceof MatchesNotPublishedError) {
+          if (isInterclubSeason()) logger.warn(error.message);
+          else logger.info(error.message); // März/April: der Normalfall vor der Veröffentlichung
+        }
+        else logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     HOUR_MS,

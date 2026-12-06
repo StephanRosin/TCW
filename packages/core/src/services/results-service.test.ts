@@ -95,3 +95,34 @@ test("listTeams: Ausfall in der Saison liefert die zuletzt geladenen Daten statt
   const { items } = await stale.listTeams(CURRENT_YEAR);
   assert.deepEqual(items.map((team) => team.teamId), [4711]);
 });
+
+test("clubResultPage: Link folgt der Saison-Adresse – Vorjahr, nach und vor dem Saisonwechsel", async () => {
+  const page = (segment: string): string =>
+    `https://comp.swisstennis.ch/${segment}/servlet/ClubResult?ClubName=1298&Lang=de`;
+
+  // Vorjahr: immer archiviert, kein Abruf nötig.
+  const none = mockSwisstennis({});
+  assert.equal(await service().clubResultPage(PAST_YEAR), page(`ic${PAST_YEAR}`));
+  assert.equal(none.length, 0);
+
+  // Nach dem Saisonwechsel (Dezember): laufendes Jahr liegt schon im Jahrespfad.
+  mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 200, body: ENTRY_PAGE_EMPTY }, ic: { status: 200, body: ENTRY_PAGE_EMPTY } });
+  assert.equal(await service().clubResultPage(CURRENT_YEAR), page(`ic${CURRENT_YEAR}`));
+
+  // In der Saison: Jahrespfad 404 → laufende Saison ohne Jahr; ebenso wenn SwissTennis nicht erreichbar ist.
+  mockSwisstennis({ ic: { status: 200, body: ENTRY_PAGE_EMPTY } });
+  assert.equal(await service().clubResultPage(CURRENT_YEAR), page("ic"));
+  mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 503 } });
+  assert.equal(await service().clubResultPage(CURRENT_YEAR), page("ic"));
+});
+
+test("clubResultPage: bekannter Link kommt sofort, auch wenn SwissTennis danach hängt", async () => {
+  const results = service(0); // TTL 0: jeder Aufruf gilt als abgelaufen und frischt im Hintergrund auf
+  mockSwisstennis({ [`ic${CURRENT_YEAR}`]: { status: 200, body: ENTRY_PAGE_EMPTY } });
+  const first = await results.clubResultPage(CURRENT_YEAR);
+
+  globalThis.fetch = (() => new Promise<Response>(() => undefined)) as typeof fetch; // hängt für immer
+  const started = Date.now();
+  assert.equal(await results.clubResultPage(CURRENT_YEAR), first);
+  assert.ok(Date.now() - started < 100);
+});

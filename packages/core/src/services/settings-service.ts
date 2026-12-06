@@ -38,10 +38,10 @@ export async function getSiteSettings(database: TcwDb): Promise<SiteSettings> {
       showMatches: await readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
     };
   } catch (error) {
-    // Only a missing table (readonly SQLite before the first migration) means "defaults"; a lost
-    // database connection must fail instead of silently hiding tabs on the public site.
-    const missingTable = /no such table/.test(String(error)) || (error as { code?: string }).code === "42P01";
-    if (!missingTable) throw error;
+    // Only a missing table in a readonly SQLite file before the first migration means "defaults". On
+    // PostgreSQL the schema is migrated before any app connects: a missing table there is a wrong
+    // DATABASE_URL, and a lost connection must fail too instead of silently hiding tabs.
+    if (!/no such table/.test(String(error))) throw error;
     return { ...DEFAULTS };
   }
 }
