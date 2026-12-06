@@ -3,7 +3,7 @@
  * und Liga und ist nicht editierbar.
  */
 import { CAPTAIN_STATUS, compareTeamsWithinGender, genderRank, type AdminTeam, type Gender } from "@tcw/shared";
-import type { TcwDatabase } from "../../db/connection.js";
+import type { TcwDb } from "../../db/kysely.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 
 export interface TeamInput {
@@ -63,41 +63,36 @@ function toAdminTeam(row: TeamRow): AdminTeam {
   };
 }
 
-export function listTeams(database: TcwDatabase): AdminTeam[] {
-  const rows = database
-    .prepare(
-      `SELECT t.id, t.gender, t.category, t.liga, t.teamziel, t.trainingstag,
-              (SELECT p.name FROM players p WHERE p.team_id = t.id AND p.captain_status = ${CAPTAIN_STATUS.captain} ORDER BY p.id LIMIT 1) AS captain
-       FROM teams t`,
-    )
-    .all() as TeamRow[];
+export async function listTeams(database: TcwDb): Promise<AdminTeam[]> {
+  const rows: TeamRow[] = await database
+    .selectFrom("teams as t")
+    .select((eb) => [
+      "t.id", "t.gender", "t.category", "t.liga", "t.teamziel", "t.trainingstag",
+      eb.selectFrom("players as p")
+        .select("p.name")
+        .whereRef("p.team_id", "=", "t.id")
+        .where("p.captain_status", "=", CAPTAIN_STATUS.captain)
+        .orderBy("p.id")
+        .limit(1)
+        .as("captain"),
+    ])
+    .orderBy("t.id")
+    .execute();
   return rows
     .map(toAdminTeam)
     .sort((a, b) => genderRank(a.gender) - genderRank(b.gender) || compareTeamsWithinGender(a, b));
 }
 
-export function createTeam(database: TcwDatabase, input: Partial<TeamInput>): void {
+export async function createTeam(database: TcwDb, input: Partial<TeamInput>): Promise<void> {
   const team = validateTeam(input);
-  runDatabaseWrite(() =>
-    database
-      .prepare(
-        "INSERT INTO teams (gender, category, liga, teamziel, trainingstag) VALUES (@gender, @category, @liga, @teamziel, @trainingstag)",
-      )
-      .run(team),
-  );
+  await runDatabaseWrite(() => database.insertInto("teams").values(team).execute());
 }
 
-export function updateTeam(database: TcwDatabase, id: number, input: Partial<TeamInput>): void {
+export async function updateTeam(database: TcwDb, id: number, input: Partial<TeamInput>): Promise<void> {
   const team = validateTeam(input);
-  runDatabaseWrite(() =>
-    database
-      .prepare(
-        "UPDATE teams SET gender = @gender, category = @category, liga = @liga, teamziel = @teamziel, trainingstag = @trainingstag WHERE id = @id",
-      )
-      .run({ ...team, id }),
-  );
+  await runDatabaseWrite(() => database.updateTable("teams").set(team).where("id", "=", id).execute());
 }
 
-export function deleteTeam(database: TcwDatabase, id: number): void {
-  database.prepare("DELETE FROM teams WHERE id = ?").run(id);
+export async function deleteTeam(database: TcwDb, id: number): Promise<void> {
+  await database.deleteFrom("teams").where("id", "=", id).execute();
 }

@@ -30,13 +30,13 @@ import {
   type AgendaImporter,
   type AppConfig,
   type MatchesImporter,
-  type TcwDatabase,
+  type TcwDb,
   type TournamentService,
   MatchesNotPublishedError,
 } from "@tcw/core";
 
 interface AdminDependencies {
-  database: TcwDatabase;
+  database: TcwDb;
   config: AppConfig;
   tournamentService: TournamentService;
   matchesImporter: MatchesImporter;
@@ -44,7 +44,8 @@ interface AdminDependencies {
 }
 
 function parseId(value: string, label: string): number {
-  if (!/^\d+$/.test(value)) {
+  // Upper bound: PostgreSQL integer; larger ids cannot exist and would fail with a 500 there.
+  if (!/^\d+$/.test(value) || Number(value) > 2_147_483_647) {
     throw new ValidationError(`Ungültige ${label}.`);
   }
   return Number(value);
@@ -81,22 +82,22 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   };
 
   // ----- Teams -----
-  app.get("/api/teams", async () => ({ items: listTeams(database) }));
+  app.get("/api/teams", async () => ({ items: await listTeams(database) }));
   app.post("/api/teams", async (request, reply) => {
-    createTeam(database, request.body as Record<string, unknown>);
+    await createTeam(database, request.body as Record<string, unknown>);
     return reply.code(201).send({ ok: true });
   });
   app.put("/api/teams/:id", async (request) => {
-    updateTeam(database, parseId((request.params as { id: string }).id, "Team-ID"), request.body as Record<string, unknown>);
+    await updateTeam(database, parseId((request.params as { id: string }).id, "Team-ID"), request.body as Record<string, unknown>);
     return { ok: true };
   });
   app.delete("/api/teams/:id", async (request) => {
-    deleteTeam(database, parseId((request.params as { id: string }).id, "Team-ID"));
+    await deleteTeam(database, parseId((request.params as { id: string }).id, "Team-ID"));
     return { ok: true };
   });
 
   // ----- Spieler -----
-  app.get("/api/players", async () => ({ items: listPlayers(database) }));
+  app.get("/api/players", async () => ({ items: await listPlayers(database) }));
   app.post("/api/players", async (request, reply) => {
     await createPlayer(database, request.body as Record<string, unknown>, timeout);
     return reply.code(201).send({ ok: true });
@@ -106,45 +107,45 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
     return { ok: true };
   });
   app.delete("/api/players/:id", async (request) => {
-    deletePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"));
+    await deletePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"));
     return { ok: true };
   });
 
   // ----- Mitglieder-Verzeichnis -----
   app.get("/api/players/members", async (request) => {
     const q = (request.query as { q?: string }).q;
-    return { items: listMembers(database, { query: q, limit: 25 }) };
+    return { items: await listMembers(database, { query: q, limit: 25 }) };
   });
 
   // ----- Trainingsslots -----
-  app.get("/api/training-slots", async () => ({ items: listTrainingSlots(database) }));
+  app.get("/api/training-slots", async () => ({ items: await listTrainingSlots(database) }));
   app.post("/api/training-slots/bulk", async (request) => {
     const body = request.body as { items?: unknown };
-    saveTrainingGrid(database, (body.items ?? []) as never);
+    await saveTrainingGrid(database, (body.items ?? []) as never);
     return { ok: true };
   });
 
   // ----- Klassierungsänderungen -----
-  app.get("/api/ranking-changes", async () => ({ items: listRankingChanges(database) }));
+  app.get("/api/ranking-changes", async () => ({ items: await listRankingChanges(database) }));
   app.put("/api/ranking-changes/:id", async (request) => {
-    updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), request.body as Record<string, unknown>);
+    await updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), request.body as Record<string, unknown>);
     return { ok: true };
   });
   app.delete("/api/ranking-changes/:id", async (request) => {
-    deleteRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"));
+    await deleteRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"));
     return { ok: true };
   });
 
   // ----- Turniere -----
-  app.get("/api/tournaments", async () => ({ items: listAdminTournaments(database) }));
+  app.get("/api/tournaments", async () => ({ items: await listAdminTournaments(database) }));
   app.post("/api/tournaments", async (request) => {
     const body = request.body as { items?: unknown };
-    saveTournaments(database, body.items);
+    await saveTournaments(database, body.items);
     return { ok: true };
   });
   app.post("/api/tournaments/:id/refresh", async (request) => {
     const tournamentId = parseId((request.params as { id: string }).id, "Turnier-ID");
-    const tournamentConfig = listAdminTournaments(database).find(
+    const tournamentConfig = (await listAdminTournaments(database)).find(
       (tournament) => tournament.swisstennisTournamentId === tournamentId,
     );
     if (!tournamentConfig) {

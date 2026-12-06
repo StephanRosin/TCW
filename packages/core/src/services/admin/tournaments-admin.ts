@@ -3,7 +3,8 @@
  * nicht manuell gepflegt; sie ergeben sich aus der Turnier-ID bzw. Swisstennis.
  */
 import { registrationUrlForId, type AdminTournament } from "@tcw/shared";
-import type { TcwDatabase } from "../../db/connection.js";
+import { sql } from "kysely";
+import { sqliteNow, type TcwDb } from "../../db/kysely.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 
 export interface TournamentInput {
@@ -24,13 +25,17 @@ interface TournamentRow {
   last_error: string;
 }
 
-export function listAdminTournaments(database: TcwDatabase): AdminTournament[] {
-  const rows = database
-    .prepare(
-      `SELECT id, name, swisstennis_tournament_id, registration_url, active, sort_order, last_imported_at, last_error
-       FROM tournaments ORDER BY sort_order ASC, name COLLATE NOCASE ASC, id ASC`,
-    )
-    .all() as TournamentRow[];
+export async function listAdminTournaments(database: TcwDb): Promise<AdminTournament[]> {
+  const rows: TournamentRow[] = await database
+    .selectFrom("tournaments")
+    .select([
+      "id", "name", "swisstennis_tournament_id", "registration_url", "active", "sort_order",
+      "last_imported_at", "last_error",
+    ])
+    .orderBy("sort_order", "asc")
+    .orderBy(sql`lower(name)`, "asc")
+    .orderBy("id", "asc")
+    .execute();
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -80,33 +85,39 @@ function validateTournaments(items: unknown): NormalizedTournament[] {
 }
 
 /** Ersetzt die Turnierkonfiguration; verwaiste Importdaten werden entfernt. */
-export function saveTournaments(database: TcwDatabase, items: unknown): void {
+export async function saveTournaments(database: TcwDb, items: unknown): Promise<void> {
   const tournaments = validateTournaments(items);
-  const upsert = database.prepare(
-    `INSERT INTO tournaments (name, swisstennis_tournament_id, registration_url, active, sort_order, updated_at)
-     VALUES (@name, @id, @url, @active, @sortOrder, datetime('now'))
-     ON CONFLICT(swisstennis_tournament_id) DO UPDATE SET
-       name = excluded.name, registration_url = excluded.registration_url,
-       active = excluded.active, sort_order = excluded.sort_order, updated_at = datetime('now')`,
-  );
   const keptIds = tournaments.map((tournament) => tournament.swisstennisTournamentId);
-  const placeholders = keptIds.map(() => "?").join(",");
+  const now = sqliteNow();
 
-  runDatabaseWrite(() =>
-    database.transaction(() => {
-    for (const tournament of tournaments) {
-      upsert.run({
-        name: tournament.name,
-        id: tournament.swisstennisTournamentId,
-        url: registrationUrlForId(tournament.swisstennisTournamentId),
-        active: tournament.active,
-        sortOrder: tournament.sortOrder,
-      });
-    }
-    for (const table of ["tournament_players", "tournament_matches", "tournament_events"]) {
-      database.prepare(`DELETE FROM ${table} WHERE tournament_id NOT IN (${placeholders})`).run(...keptIds);
-    }
-      database.prepare(`DELETE FROM tournaments WHERE swisstennis_tournament_id NOT IN (${placeholders})`).run(...keptIds);
-    })(),
+  await runDatabaseWrite(() =>
+    database.transaction().execute(async (trx) => {
+      for (const tournament of tournaments) {
+        await trx
+          .insertInto("tournaments")
+          .values({
+            name: tournament.name,
+            swisstennis_tournament_id: tournament.swisstennisTournamentId,
+            registration_url: registrationUrlForId(tournament.swisstennisTournamentId),
+            active: tournament.active,
+            sort_order: tournament.sortOrder,
+            updated_at: now,
+          })
+          .onConflict((oc) =>
+            oc.column("swisstennis_tournament_id").doUpdateSet((eb) => ({
+              name: eb.ref("excluded.name"),
+              registration_url: eb.ref("excluded.registration_url"),
+              active: eb.ref("excluded.active"),
+              sort_order: eb.ref("excluded.sort_order"),
+              updated_at: now,
+            })),
+          )
+          .execute();
+      }
+      for (const table of ["tournament_players", "tournament_matches", "tournament_events"] as const) {
+        await trx.deleteFrom(table).where("tournament_id", "not in", keptIds).execute();
+      }
+      await trx.deleteFrom("tournaments").where("swisstennis_tournament_id", "not in", keptIds).execute();
+    }),
   );
 }

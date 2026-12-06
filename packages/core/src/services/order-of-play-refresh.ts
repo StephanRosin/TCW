@@ -8,7 +8,7 @@
  */
 import type { AppConfig } from "../config.js";
 import type { PoolStanding, TournamentBracket } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import {
   drawUrl,
@@ -83,7 +83,7 @@ function matchesUrlFor(eventMeta: TournamentEventMeta): string | null {
 
 export async function refreshOrderOfPlay(
   config: AppConfig,
-  database: TcwDatabase,
+  database: TcwDb,
   tournamentConfig: TournamentConfig,
   now: Date = new Date(),
 ): Promise<OrderOfPlayRefreshResult> {
@@ -127,11 +127,11 @@ export async function refreshOrderOfPlay(
   // Auch Matches einbeziehen, die in der DB heute/morgen terminiert sind: eine
   // gerade gespielte Partie (z. B. W/O) verliert bei Swisstennis ihren Termin und
   // faellt sonst aus dem reinen Datum-Filter – ihr Ergebnis kaeme nicht mit.
-  const scheduledKeys = readScheduledMatchKeys(database, tournamentId, dates);
+  const scheduledKeys = await readScheduledMatchKeys(database, tournamentId, dates);
   const scoped = records.filter(
     (match) => dateSet.has(match.scheduledDate) || scheduledKeys.has(match.matchKey),
   );
-  const written = upsertScheduledMatches(
+  const written = await upsertScheduledMatches(
     database,
     tournamentId,
     tournamentConfig.name,
@@ -140,7 +140,7 @@ export async function refreshOrderOfPlay(
   );
   // Tableau/Pools aller Konkurrenzen aktualisieren (kein zusätzlicher Abruf).
   for (const extra of extras) {
-    upsertEventExtras(database, tournamentId, extra.eventId, extra.pools, extra.bracket);
+    await upsertEventExtras(database, tournamentId, extra.eventId, extra.pools, extra.bracket);
   }
   return { tournamentId, dates, matchesScoped: scoped.length, written, extrasUpdated: extras.length };
 }

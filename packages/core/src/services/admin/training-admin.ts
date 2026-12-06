@@ -9,7 +9,8 @@ import {
   type AdminTrainingSlot,
   type TrainingDay,
 } from "@tcw/shared";
-import type { TcwDatabase } from "../../db/connection.js";
+import { sql } from "kysely";
+import type { TcwDb } from "../../db/kysely.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
@@ -36,17 +37,21 @@ interface SlotRow {
   display_label: string;
 }
 
-export function listTrainingSlots(database: TcwDatabase): AdminTrainingSlot[] {
-  const rows = database
-    .prepare(
-      `SELECT s.id, s.day, s.time_from, s.time_to, s.court_number, s.team_id, s.label_override,
-              CASE WHEN s.team_id IS NOT NULL
+export async function listTrainingSlots(database: TcwDb): Promise<AdminTrainingSlot[]> {
+  const rows: SlotRow[] = await database
+    .selectFrom("training_slots as s")
+    .leftJoin("teams as t", "t.id", "s.team_id")
+    .select([
+      "s.id", "s.day", "s.time_from", "s.time_to", "s.court_number", "s.team_id", "s.label_override",
+      sql<string>`CASE WHEN s.team_id IS NOT NULL
                    THEN trim(t.gender || ' ' || t.category || ' ' || t.liga)
-                   ELSE s.label_override END AS display_label
-       FROM training_slots s LEFT JOIN teams t ON t.id = s.team_id
-       ORDER BY s.time_from, s.time_to, s.court_number`,
-    )
-    .all() as SlotRow[];
+                   ELSE s.label_override END`.as("display_label"),
+    ])
+    .orderBy("s.time_from")
+    .orderBy("s.time_to")
+    .orderBy("s.court_number")
+    .orderBy("s.id")
+    .execute();
 
   return rows.map((row) => ({
     id: row.id,
@@ -105,28 +110,34 @@ function validateGridItem(item: GridItem): NormalizedGridItem | null {
   };
 }
 
-export function saveTrainingGrid(database: TcwDatabase, items: GridItem[]): void {
+export async function saveTrainingGrid(database: TcwDb, items: GridItem[]): Promise<void> {
   if (!Array.isArray(items)) {
     throw new ValidationError("items muss eine Liste sein.");
   }
   const normalized = items.map(validateGridItem).filter((item): item is NormalizedGridItem => item !== null);
 
-  const deleteEvening = database.prepare(
-    `DELETE FROM training_slots WHERE day = ? AND time_from >= '${TRAINING_WINDOW_START}' AND time_to <= '${TRAINING_WINDOW_END}'`,
-  );
-  const insert = database.prepare(
-    `INSERT INTO training_slots (day, time_from, time_to, court_number, team_id, label_override)
-     VALUES (@day, @timeFrom, @timeTo, @courtNumber, @teamId, @labelOverride)`,
-  );
-
-  runDatabaseWrite(() =>
-    database.transaction(() => {
-      for (const day of TRAINING_DAYS) {
-        deleteEvening.run(day);
-      }
-      for (const item of normalized) {
-        insert.run(item);
-      }
-    })(),
+  await runDatabaseWrite(() =>
+    database.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom("training_slots")
+        .where("day", "in", [...TRAINING_DAYS])
+        .where("time_from", ">=", TRAINING_WINDOW_START)
+        .where("time_to", "<=", TRAINING_WINDOW_END)
+        .execute();
+      if (normalized.length === 0) return;
+      await trx
+        .insertInto("training_slots")
+        .values(
+          normalized.map((item) => ({
+            day: item.day,
+            time_from: item.timeFrom,
+            time_to: item.timeTo,
+            court_number: item.courtNumber,
+            team_id: item.teamId,
+            label_override: item.labelOverride,
+          })),
+        )
+        .execute();
+    }),
   );
 }

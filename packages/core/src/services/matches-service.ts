@@ -4,7 +4,7 @@
  * Liefert die Begegnungen des jüngsten importierten Jahres samt Importstand.
  */
 import type { MatchesResponse, PlayoffType, ScheduledMatch } from "@tcw/shared";
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 
 interface MatchRow {
   year: string;
@@ -22,11 +22,6 @@ interface MatchRow {
   playoff_type: string;
   playoff_title: string;
   playoff_ligue_id: number;
-}
-
-interface ImportStateRow {
-  updated_at: string;
-  source: string;
 }
 
 function toScheduledMatch(row: MatchRow): ScheduledMatch {
@@ -50,21 +45,30 @@ function toScheduledMatch(row: MatchRow): ScheduledMatch {
 }
 
 /** Ohne `swisstennisUrl`: die Saison-Adresse kennt nur SwissTennis, die Route ergänzt sie. */
-export function getMatches(database: TcwDatabase): Omit<MatchesResponse, "swisstennisUrl"> {
-  const latestYearRow = database
-    .prepare("SELECT year FROM matches ORDER BY year DESC LIMIT 1")
-    .get() as { year: string } | undefined;
-  const importState = database
-    .prepare("SELECT updated_at, source FROM import_state WHERE key = 'matches'")
-    .get() as ImportStateRow | undefined;
+export async function getMatches(database: TcwDb): Promise<Omit<MatchesResponse, "swisstennisUrl">> {
+  const latestYearRow = await database
+    .selectFrom("matches")
+    .select("year")
+    .orderBy("year", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const importState = await database
+    .selectFrom("import_state")
+    .select(["updated_at", "source"])
+    .where("key", "=", "matches")
+    .executeTakeFirst();
 
   if (!latestYearRow) {
     return { source: importState?.source ?? "", updatedAt: importState?.updated_at ?? "", year: "", matches: [] };
   }
 
-  const rows = database
-    .prepare("SELECT * FROM matches WHERE year = ? ORDER BY sort_index, id")
-    .all(latestYearRow.year) as MatchRow[];
+  const rows: MatchRow[] = await database
+    .selectFrom("matches")
+    .selectAll()
+    .where("year", "=", latestYearRow.year)
+    .orderBy("sort_index")
+    .orderBy("id")
+    .execute();
 
   return {
     source: importState?.source ?? "",

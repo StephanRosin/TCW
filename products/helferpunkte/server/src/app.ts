@@ -35,7 +35,7 @@ const VERTRAUTE_PROXYS = ["127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0
 const ID_PARAMS = {
   type: "object",
   required: ["id"],
-  properties: { id: { type: "integer", minimum: 1 } },
+  properties: { id: { type: "integer", minimum: 1, maximum: 2_147_483_647 } },
 } as const;
 
 const PERSON_SCHEMA = {
@@ -99,7 +99,8 @@ async function basisApp(): Promise<FastifyInstance> {
   });
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
     if (error instanceof EingabeFehler) return reply.code(400).send({ error: error.message });
-    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY") {
+    // 23503: foreign_key_violation in PostgreSQL
+    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY" || error.code === "23503") {
       return reply.code(400).send({ error: "Das Event gibt es nicht mehr. Seite neu laden." });
     }
     const status = error.statusCode ?? 500;
@@ -113,7 +114,7 @@ async function basisApp(): Promise<FastifyInstance> {
 
 export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
   const app = await basisApp();
-  app.get("/api/auswertung", () => auswerten(ladeDaten(db)));
+  app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   if (existsSync(WEB_DIST_DIR)) app.register(fastifyStatic, { root: WEB_DIST_DIR });
   // Kein SPA-Fallback: /admin gibt es öffentlich nicht.
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Nicht gefunden" }));
@@ -123,26 +124,26 @@ export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
 /** Neue Personen haben nie ein Team; IC-Spieler kommen aus dem Abgleich. */
 export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
   const app = await basisApp();
-  app.get("/api/auswertung", () => auswerten(ladeDaten(db)));
+  app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   app.get("/api/admin/daten", () => ladeDaten(db));
-  app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, (request) => {
-    speichereKonfiguration(db, request.body);
+  app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, async (request) => {
+    await speichereKonfiguration(db, request.body);
     return ladeDaten(db);
   });
   app.post("/api/admin/abgleich", async () => {
     await gleicheAb(db);
     return ladeDaten(db);
   });
-  app.post<{ Body: PersonEingabe }>("/api/admin/personen", { schema: { body: PERSON_SCHEMA } }, (request) => ({
-    id: speicherePerson(db, null, request.body),
+  app.post<{ Body: PersonEingabe }>("/api/admin/personen", { schema: { body: PERSON_SCHEMA } }, async (request) => ({
+    id: await speicherePerson(db, null, request.body),
   }));
   app.put<{ Params: { id: number }; Body: PersonEingabe }>(
     "/api/admin/personen/:id",
     { schema: { params: ID_PARAMS, body: PERSON_SCHEMA } },
-    (request) => ({ id: speicherePerson(db, request.params.id, request.body) }),
+    async (request) => ({ id: await speicherePerson(db, request.params.id, request.body) }),
   );
-  app.delete<{ Params: { id: number } }>("/api/admin/personen/:id", { schema: { params: ID_PARAMS } }, (request, reply) => {
-    if (!loeschePerson(db, request.params.id)) return reply.code(404).send({ error: "Person nicht gefunden" });
+  app.delete<{ Params: { id: number } }>("/api/admin/personen/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
+    if (!(await loeschePerson(db, request.params.id))) return reply.code(404).send({ error: "Person nicht gefunden" });
     return { ok: true };
   });
 

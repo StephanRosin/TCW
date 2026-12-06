@@ -11,13 +11,13 @@ import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   getWaidcupDesk,
-  openDatabase,
+  openTcwDb,
   readTournamentConfigs,
   refreshOrderOfPlay,
   setWaidcupCheckin,
   setWaidcupPayment,
   type AppConfig,
-  type TcwDatabase,
+  type TcwDb,
   type TournamentConfig,
 } from "@tcw/core";
 
@@ -76,11 +76,24 @@ function isAuthed(request: FastifyRequest, secret: Buffer): boolean {
   return verifyToken(cookieValue(request.headers.cookie, COOKIE), secret);
 }
 
-/** Öffnet kurz eine schreibende Verbindung und aktualisiert den Order of Play. */
-async function runRefresh(config: AppConfig): Promise<Awaited<ReturnType<typeof refreshOrderOfPlay>>> {
-  const database = openDatabase({ filePath: config.dbFilePath });
+/**
+ * Runs a write. SQLite: the serving handle is read-only, so a short-lived writable handle is
+ * opened. PostgreSQL: the pool writes directly.
+ */
+async function withWritable<T>(config: AppConfig, serving: TcwDb, write: (db: TcwDb) => Promise<T>): Promise<T> {
+  if (config.databaseUrl) return write(serving);
+  const writable = openTcwDb({ filePath: config.dbFilePath });
   try {
-    const configs = readTournamentConfigs(database, false);
+    return await write(writable);
+  } finally {
+    await writable.destroy();
+  }
+}
+
+/** Aktualisiert den Order of Play über eine schreibende Verbindung. */
+async function runRefresh(config: AppConfig, serving: TcwDb): Promise<Awaited<ReturnType<typeof refreshOrderOfPlay>>> {
+  return withWritable(config, serving, async (database) => {
+    const configs = await readTournamentConfigs(database, false);
     const tournamentConfig: TournamentConfig = configs.find(
       (candidate) => candidate.swisstennisTournamentId === config.waidcupTournamentId,
     ) ?? {
@@ -91,16 +104,14 @@ async function runRefresh(config: AppConfig): Promise<Awaited<ReturnType<typeof 
       active: true,
       sortOrder: 0,
     };
-    return await refreshOrderOfPlay(config, database, tournamentConfig);
-  } finally {
-    database.close();
-  }
+    return refreshOrderOfPlay(config, database, tournamentConfig);
+  });
 }
 
 export function registerWaidcupAdmin(
   app: FastifyInstance,
   config: AppConfig,
-  database: TcwDatabase,
+  database: TcwDb,
 ): void {
   const password = config.waidcupAdminPassword;
   const enabled = password !== "";
@@ -137,7 +148,7 @@ export function registerWaidcupAdmin(
     async (request, reply) => {
       if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
       if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
-      const result = await runRefresh(config);
+      const result = await runRefresh(config, database);
       return { ...result, at: new Date().toISOString() };
     },
   );
@@ -166,17 +177,15 @@ export function registerWaidcupAdmin(
       ) {
         return reply.code(400).send({ error: "Ungültige Anfrage." });
       }
-      const writable = openDatabase({ filePath: config.dbFilePath });
-      try {
+      const personKey = body.personKey;
+      await withWritable(config, database, async (writable) => {
         const at = new Date().toISOString();
-        setWaidcupPayment(writable, config.waidcupTournamentId, body.personKey, status, at);
+        await setWaidcupPayment(writable, config.waidcupTournamentId, personKey, status, at);
         // „bezahlt" setzt die Person für HEUTE automatisch auf anwesend.
         if (status === "paid") {
-          setWaidcupCheckin(writable, config.waidcupTournamentId, body.personKey, todayIso(), true, at);
+          await setWaidcupCheckin(writable, config.waidcupTournamentId, personKey, todayIso(), true, at);
         }
-      } finally {
-        writable.close();
-      }
+      });
       return { ok: true };
     },
   );
@@ -191,19 +200,10 @@ export function registerWaidcupAdmin(
       if (typeof body.personKey !== "string" || typeof body.present !== "boolean") {
         return reply.code(400).send({ error: "Ungültige Anfrage." });
       }
-      const writable = openDatabase({ filePath: config.dbFilePath });
-      try {
-        setWaidcupCheckin(
-          writable,
-          config.waidcupTournamentId,
-          body.personKey,
-          todayIso(),
-          body.present,
-          new Date().toISOString(),
-        );
-      } finally {
-        writable.close();
-      }
+      const { personKey, present } = body;
+      await withWritable(config, database, (writable) =>
+        setWaidcupCheckin(writable, config.waidcupTournamentId, personKey, todayIso(), present, new Date().toISOString()),
+      );
       return { ok: true };
     },
   );

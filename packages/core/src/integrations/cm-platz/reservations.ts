@@ -16,7 +16,7 @@
  */
 import Database from "better-sqlite3";
 import type { TournamentBracket } from "@tcw/shared";
-import type { TcwDatabase } from "../../db/connection.js";
+import type { TcwDb } from "../../db/kysely.js";
 
 const DRAW_MATCH_ID = /^(\d+)_(\d+)$/;
 const REQ_DATETIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/;
@@ -96,17 +96,18 @@ export function readConfirmedCmReservations(cmDbPath: string): CmReservation[] {
 }
 
 /** Setzt die Termine der Draw-Reservationen eines Events im bracket_json. */
-function applyToBracket(
-  database: TcwDatabase,
+async function applyToBracket(
+  database: TcwDb,
   tournamentId: number,
   eventId: number,
   draws: CmReservation[],
-): number {
-  const row = database
-    .prepare(
-      `SELECT bracket_json FROM tournament_event_extras WHERE tournament_id = ? AND event_id = ?`,
-    )
-    .get(tournamentId, eventId) as { bracket_json: string | null } | undefined;
+): Promise<number> {
+  const row = await database
+    .selectFrom("tournament_event_extras")
+    .select("bracket_json")
+    .where("tournament_id", "=", tournamentId)
+    .where("event_id", "=", eventId)
+    .executeTakeFirst();
   if (!row?.bracket_json) return 0;
   const bracket = JSON.parse(row.bracket_json) as TournamentBracket;
   let changed = 0;
@@ -123,9 +124,12 @@ function applyToBracket(
     changed += 1;
   }
   if (changed > 0) {
-    database
-      .prepare(`UPDATE tournament_event_extras SET bracket_json = ? WHERE tournament_id = ? AND event_id = ?`)
-      .run(JSON.stringify(bracket), tournamentId, eventId);
+    await database
+      .updateTable("tournament_event_extras")
+      .set({ bracket_json: JSON.stringify(bracket) })
+      .where("tournament_id", "=", tournamentId)
+      .where("event_id", "=", eventId)
+      .execute();
   }
   return changed;
 }
@@ -135,27 +139,22 @@ function applyToBracket(
  * in `tournament_matches` und – für Draw-Partien – zusätzlich ins `bracket_json`.
  * Reine DB-Operation (ohne cm.db-Zugriff), damit gut testbar.
  */
-export function applyReservations(database: TcwDatabase, reservations: CmReservation[]): CmReservationApplyResult {
-  const updateMatch = database.prepare(
-    `UPDATE tournament_matches
-     SET scheduled_date = @date, scheduled_time = @time, court = @court, updated_at = @at
-     WHERE tournament_id = @tournamentId AND event_id = @eventId AND match_key = @matchKey AND status = 'open'`,
-  );
+export async function applyReservations(database: TcwDb, reservations: CmReservation[]): Promise<CmReservationApplyResult> {
   const at = new Date().toISOString();
   let matchesUpdated = 0;
   let bracketNodesUpdated = 0;
 
-  const run = database.transaction(() => {
+  await database.transaction().execute(async (trx) => {
     for (const reservation of reservations) {
-      matchesUpdated += updateMatch.run({
-        tournamentId: reservation.tournamentId,
-        eventId: reservation.eventId,
-        matchKey: reservation.matchKey,
-        date: reservation.date,
-        time: reservation.time,
-        court: reservation.court,
-        at,
-      }).changes;
+      const result = await trx
+        .updateTable("tournament_matches")
+        .set({ scheduled_date: reservation.date, scheduled_time: reservation.time, court: reservation.court, updated_at: at })
+        .where("tournament_id", "=", reservation.tournamentId)
+        .where("event_id", "=", reservation.eventId)
+        .where("match_key", "=", reservation.matchKey)
+        .where("status", "=", "open")
+        .executeTakeFirst();
+      matchesUpdated += Number(result.numUpdatedRows);
     }
     // Draw-Reservationen je Event bündeln und ins bracket_json übertragen.
     const drawsByEvent = new Map<string, { tournamentId: number; eventId: number; draws: CmReservation[] }>();
@@ -171,10 +170,9 @@ export function applyReservations(database: TcwDatabase, reservations: CmReserva
       drawsByEvent.set(key, group);
     }
     for (const group of drawsByEvent.values()) {
-      bracketNodesUpdated += applyToBracket(database, group.tournamentId, group.eventId, group.draws);
+      bracketNodesUpdated += await applyToBracket(trx, group.tournamentId, group.eventId, group.draws);
     }
   });
-  run();
   return { reservations: reservations.length, matchesUpdated, bracketNodesUpdated };
 }
 
@@ -183,7 +181,7 @@ export function applyReservations(database: TcwDatabase, reservations: CmReserva
  * offenen CM-Partien (siehe {@link applyReservations}). Ist `cmDbPath` leer,
  * passiert nichts.
  */
-export function applyCmReservationDates(database: TcwDatabase, cmDbPath: string): CmReservationApplyResult {
+export async function applyCmReservationDates(database: TcwDb, cmDbPath: string): Promise<CmReservationApplyResult> {
   if (cmDbPath.trim() === "") return { reservations: 0, matchesUpdated: 0, bracketNodesUpdated: 0 };
-  return applyReservations(database, readConfirmedCmReservations(cmDbPath));
+  return await applyReservations(database, readConfirmedCmReservations(cmDbPath));
 }

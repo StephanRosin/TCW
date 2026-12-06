@@ -7,7 +7,8 @@
  */
 import { toErrorMessage } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
-import type { TcwDatabase } from "../db/connection.js";
+import { sql } from "kysely";
+import { isPostgres, type TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import { clubResultUrl, drawMetaByEncountUrl, normalizeYear } from "../integrations/swisstennis/urls.js";
 import { asArray, cleanText, toNumber } from "../integrations/swisstennis/normalize.js";
@@ -18,6 +19,7 @@ const MONTHS_DE = [
 ];
 
 const NO_RESULT = "–:–";
+const MATCHES_LOCK = 72_390_004;
 
 /**
  * Kein Fehler, sondern der Normalfall vor einer neuen Saison: SwissTennis hat für das Jahr noch keine
@@ -152,28 +154,53 @@ function compareMatches(a: ImportedMatch, b: ImportedMatch): number {
   );
 }
 
-function writeMatches(
-  database: TcwDatabase,
+async function writeMatches(
+  database: TcwDb,
   year: string,
   matches: ImportedMatch[],
   updatedAt: string,
-): void {
-  const insert = database.prepare(
-    `INSERT INTO matches (year, round, date, time, liga, home, away, result, encount_id, validated, is_home_own, playoff, playoff_type, playoff_title, playoff_ligue_id, sort_index)
-     VALUES (@year, @round, @date, @time, @liga, @home, @away, @result, @encountId, @validated, @isHomeOwn, @playoff, @playoffType, @playoffTitle, @playoffLigueId, @sortIndex)`,
-  );
-  const run = database.transaction(() => {
-    database.prepare("DELETE FROM matches WHERE year = ?").run(year);
-    matches.forEach((match, index) => insert.run({ ...match, sortIndex: index }));
-    database
-      .prepare(
-        `INSERT INTO import_state (key, updated_at, source, last_run_at, last_error)
-         VALUES ('matches', @updatedAt, 'clubresult-json', @now, '')
-         ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at, source = excluded.source, last_run_at = excluded.last_run_at, last_error = ''`,
+): Promise<void> {
+  await database.transaction().execute(async (trx) => {
+    // Button and hourly job may overlap. SQLite serialises the two writers by itself; under READ
+    // COMMITTED both deletes would see the old rows and both inserts would stay: the year twice.
+    if (isPostgres(database)) await sql`SELECT pg_advisory_xact_lock(${MATCHES_LOCK})`.execute(trx);
+    await trx.deleteFrom("matches").where("year", "=", year).execute();
+    await trx
+      .insertInto("matches")
+      .values(
+        matches.map((match, index) => ({
+          year: match.year,
+          round: match.round,
+          date: match.date,
+          time: match.time,
+          liga: match.liga,
+          home: match.home,
+          away: match.away,
+          result: match.result,
+          encount_id: match.encountId,
+          validated: match.validated,
+          is_home_own: match.isHomeOwn,
+          playoff: match.playoff,
+          playoff_type: match.playoffType,
+          playoff_title: match.playoffTitle,
+          playoff_ligue_id: match.playoffLigueId,
+          sort_index: index,
+        })),
       )
-      .run({ updatedAt, now: new Date().toISOString() });
+      .execute();
+    await trx
+      .insertInto("import_state")
+      .values({ key: "matches", updated_at: updatedAt, source: "clubresult-json", last_run_at: new Date().toISOString(), last_error: "" })
+      .onConflict((oc) =>
+        oc.column("key").doUpdateSet((eb) => ({
+          updated_at: eb.ref("excluded.updated_at"),
+          source: eb.ref("excluded.source"),
+          last_run_at: eb.ref("excluded.last_run_at"),
+          last_error: "",
+        })),
+      )
+      .execute();
   });
-  run();
 }
 
 /**
@@ -181,34 +208,41 @@ function writeMatches(
  * einem anderen Jahr, liefert `/ic/` noch die alte Saison (Wechsel bei SwissTennis noch nicht erfolgt) –
  * gespeichert unter dem neuen Jahr wären alle Spiele doppelt.
  */
-function yearAlreadyHolding(database: TcwDatabase, year: string, encountIds: number[]): string | undefined {
+async function yearAlreadyHolding(database: TcwDb, year: string, encountIds: number[]): Promise<string | undefined> {
   const ids = encountIds.filter((id) => id > 0);
   if (ids.length === 0) return undefined;
-  const row = database
-    .prepare(
-      `SELECT year, count(*) AS n FROM matches WHERE year <> ? AND encount_id IN (${ids.map(() => "?").join(", ")})
-       GROUP BY year ORDER BY n DESC, year DESC LIMIT 1`,
-    )
-    .get(year, ...ids) as { year: string; n: number } | undefined;
+  const row = await database
+    .selectFrom("matches")
+    .select((eb) => ["year", eb.fn.countAll<number>().as("n")])
+    .where("year", "<>", year)
+    .where("encount_id", "in", ids)
+    .groupBy("year")
+    .orderBy("n", "desc")
+    .orderBy("year", "desc")
+    .limit(1)
+    .executeTakeFirst();
   // A single coincidental id must not block a season: only a substantial overlap means "old season".
-  return row !== undefined && row.n * 2 >= ids.length ? row.year : undefined;
+  return row !== undefined && Number(row.n) * 2 >= ids.length ? row.year : undefined;
 }
 
-function recordImportError(database: TcwDatabase, message: string): void {
-  database
-    .prepare(
-      `INSERT INTO import_state (key, updated_at, source, last_run_at, last_error)
-       VALUES ('matches', '', 'clubresult-json', @now, @error)
-       ON CONFLICT(key) DO UPDATE SET last_run_at = excluded.last_run_at, last_error = excluded.last_error`,
+async function recordImportError(database: TcwDb, message: string): Promise<void> {
+  await database
+    .insertInto("import_state")
+    .values({ key: "matches", updated_at: "", source: "clubresult-json", last_run_at: new Date().toISOString(), last_error: message })
+    .onConflict((oc) =>
+      oc.column("key").doUpdateSet((eb) => ({
+        last_run_at: eb.ref("excluded.last_run_at"),
+        last_error: eb.ref("excluded.last_error"),
+      })),
     )
-    .run({ now: new Date().toISOString(), error: message });
+    .execute();
 }
 
 export interface MatchesImporter {
   importMatches(year?: string): Promise<number>;
 }
 
-export function createMatchesImporter(config: AppConfig, database: TcwDatabase): MatchesImporter {
+export function createMatchesImporter(config: AppConfig, database: TcwDb): MatchesImporter {
   // TTL 0 und ohne Altdaten bei Fehlern: jeder Import holt frisch oder scheitert, die DB behält den letzten Stand.
   const client = new SwisstennisClient(0, config.swisstennisTimeoutMs, false);
 
@@ -235,7 +269,7 @@ export function createMatchesImporter(config: AppConfig, database: TcwDatabase):
             `SwissTennis hat für ${year} noch keine Interclub-Spieltermine veröffentlicht. Die bisherigen Spieltermine bleiben auf der Webseite.`,
           );
         }
-        const heldBy = yearAlreadyHolding(database, year, [...group, ...tableaux].map((raw) => toNumber(raw.id)));
+        const heldBy = await yearAlreadyHolding(database, year, [...group, ...tableaux].map((raw) => toNumber(raw.id)));
         if (heldBy !== undefined) {
           throw new MatchesNotPublishedError(
             `SwissTennis zeigt noch die Spieltermine ${heldBy}, die Saison ${year} ist dort noch nicht eröffnet. Nichts importiert, damit keine Spiele doppelt gespeichert werden.`,
@@ -250,10 +284,10 @@ export function createMatchesImporter(config: AppConfig, database: TcwDatabase):
           matches.push(await toImportedMatch(raw, true, year, client, season.url));
         }
         matches.sort(compareMatches);
-        writeMatches(database, year, matches, formatUpdatedAt(root.Today));
+        await writeMatches(database, year, matches, formatUpdatedAt(root.Today));
         return matches.length;
       } catch (error) {
-        if (!(error instanceof MatchesNotPublishedError)) recordImportError(database, toErrorMessage(error));
+        if (!(error instanceof MatchesNotPublishedError)) await recordImportError(database, toErrorMessage(error));
         throw error;
       }
     },

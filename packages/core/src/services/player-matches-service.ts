@@ -12,7 +12,7 @@
  * das Register noch nichts weiss, wird einmalig über die Namenssuche gesucht
  * und das Ergebnis (auch „nichts gefunden") ins Register geschrieben.
  */
-import type Database from "better-sqlite3";
+import { sql } from "kysely";
 import {
   OWN_CLUB_ID,
   cleanPlayerName,
@@ -26,11 +26,12 @@ import {
   type TickerMatch,
 } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
+import type { TcwDb } from "../db/kysely.js";
 import { createResultsService } from "./results-service.js";
 import { INTERCLUB, TEAM_CHALLENGE } from "../integrations/swisstennis/competition.js";
 import { registrationUrl } from "../integrations/swisstennis/tournament-urls.js";
 import { chooseBestHit, searchPlayers } from "../integrations/mytennis/search.js";
-import { upsertPlayer, resolveUrlByNameKey, registryIdForKey } from "./player-registry.js";
+import { likePattern, upsertPlayer, resolveUrlByNameKey, registryIdForKey } from "./player-registry.js";
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -66,8 +67,11 @@ interface MatchRecord {
 // ---------------------------------------------------------------------------
 
 /** Aktuelles Saison-Jahr = jüngstes Jahr in der Begegnungstabelle. */
-function currentYear(db: Database.Database): string {
-  const row = db.prepare("SELECT MAX(CAST(year AS INTEGER)) y FROM matches").get() as { y: number | null };
+async function currentYear(db: TcwDb): Promise<string> {
+  const row = await db
+    .selectFrom("matches")
+    .select(sql<number | null>`max(cast(year as integer))`.as("y"))
+    .executeTakeFirstOrThrow();
   return String(row.y ?? new Date().getFullYear());
 }
 
@@ -159,48 +163,53 @@ function extractEncounter(
 // Persistenz
 // ---------------------------------------------------------------------------
 
-function upsertRecords(db: Database.Database, year: string, records: MatchRecord[], now: string): void {
-  const stmt = db.prepare(
-    `INSERT OR REPLACE INTO player_matches (
-       match_uid, year, competition_code, competition_label, discipline, match_date, sort_key,
-       s1p1_name, s1p1_key, s1p2_name, s1p2_key,
-       s2p1_name, s2p1_key, s2p2_name, s2p2_key,
-       result, winner_side, match_url, updated_at
-     ) VALUES (
-       @matchUid, @year, @competitionCode, @competitionLabel, @discipline, @date, @sortKey,
-       @s1p1n, @s1p1k, @s1p2n, @s1p2k, @s2p1n, @s2p1k, @s2p2n, @s2p2k,
-       @result, @winnerSide, @matchUrl, @now
-     )`,
-  );
-  const tx = db.transaction((rows: MatchRecord[]) => {
-    for (const r of rows) {
+async function upsertRecords(db: TcwDb, year: string, records: MatchRecord[], now: string): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    // One statement per row: a batch with a repeated match_uid fails on PostgreSQL, SQLite let the last row win.
+    for (const r of records) {
       // Anzeigename mit Klassierung erhalten; der Schlüssel ist klassierungsfrei.
       const s1 = r.side1.map((n) => n.trim());
       const s2 = r.side2.map((n) => n.trim());
-      stmt.run({
-        matchUid: r.matchUid,
+      const row = {
+        match_uid: r.matchUid,
         year: Number(year),
-        competitionCode: r.competitionCode,
-        competitionLabel: r.competitionLabel,
+        competition_code: r.competitionCode,
+        competition_label: r.competitionLabel,
         discipline: r.discipline,
-        date: r.date,
-        sortKey: toSortKey(r.date),
-        s1p1n: s1[0] ?? "",
-        s1p1k: s1[0] ? playerNameKey(s1[0]) : "",
-        s1p2n: s1[1] ?? "",
-        s1p2k: s1[1] ? playerNameKey(s1[1]) : "",
-        s2p1n: s2[0] ?? "",
-        s2p1k: s2[0] ? playerNameKey(s2[0]) : "",
-        s2p2n: s2[1] ?? "",
-        s2p2k: s2[1] ? playerNameKey(s2[1]) : "",
+        match_date: r.date,
+        sort_key: toSortKey(r.date),
+        s1p1_name: s1[0] ?? "",
+        s1p1_key: s1[0] ? playerNameKey(s1[0]) : "",
+        s1p2_name: s1[1] ?? "",
+        s1p2_key: s1[1] ? playerNameKey(s1[1]) : "",
+        s2p1_name: s2[0] ?? "",
+        s2p1_key: s2[0] ? playerNameKey(s2[0]) : "",
+        s2p2_name: s2[1] ?? "",
+        s2p2_key: s2[1] ? playerNameKey(s2[1]) : "",
         result: r.result,
-        winnerSide: r.winnerSide,
-        matchUrl: r.matchUrl,
-        now,
-      });
+        winner_side: r.winnerSide,
+        match_url: r.matchUrl,
+        updated_at: now,
+      };
+      // INSERT OR REPLACE deleted the old row, so the columns not supplied fell back to NULL.
+      const replaced = {
+        ...row,
+        s1p1_url: null,
+        s1p2_url: null,
+        s2p1_url: null,
+        s2p2_url: null,
+        s1p1_registry_id: null,
+        s1p2_registry_id: null,
+        s2p1_registry_id: null,
+        s2p2_registry_id: null,
+      };
+      await trx
+        .insertInto("player_matches")
+        .values(row)
+        .onConflict((oc) => oc.column("match_uid").doUpdateSet(replaced))
+        .execute();
     }
   });
-  tx(records);
 }
 
 // ---------------------------------------------------------------------------
@@ -215,7 +224,7 @@ interface EncounterRef {
 }
 
 async function importEncounters(
-  db: Database.Database,
+  db: TcwDb,
   config: AppConfig,
   competitionCode: "ic" | "tc",
   year: string,
@@ -223,13 +232,6 @@ async function importEncounters(
   opts: Required<Pick<SyncOptions, "delayMs" | "force">> & { maxEncounters: number; log: (m: string) => void },
 ): Promise<number> {
   const service = createResultsService(config, competitionCode === "ic" ? INTERCLUB : TEAM_CHALLENGE);
-  const getState = db.prepare(
-    "SELECT result_hash FROM encounter_detail_state WHERE competition_code=? AND encount_id=?",
-  );
-  const setState = db.prepare(
-    `INSERT OR REPLACE INTO encounter_detail_state (competition_code, encount_id, result_hash, imported_at)
-     VALUES (?, ?, ?, ?)`,
-  );
   const now = new Date().toISOString();
   let imported = 0;
   let fetched = 0;
@@ -239,9 +241,9 @@ async function importEncounters(
       break;
     }
     const hash = hashResult(ref.result);
-    if (!opts.force && isEncounterUnchanged(getState, competitionCode, ref.encountId, hash)) continue;
+    if (!opts.force && (await isEncounterUnchanged(db, competitionCode, ref.encountId, hash))) continue;
     fetched++;
-    if (await importEncounterDetail(service, db, { ref, competitionCode, year, hash, setState, now, log: opts.log })) {
+    if (await importEncounterDetail(service, db, { ref, competitionCode, year, hash, now, log: opts.log })) {
       imported++;
     }
     await sleep(opts.delayMs);
@@ -250,13 +252,18 @@ async function importEncounters(
 }
 
 /** Liegt für diese Begegnung bereits derselbe Ergebnis-Hash vor? */
-function isEncounterUnchanged(
-  getState: Database.Statement,
+async function isEncounterUnchanged(
+  db: TcwDb,
   competitionCode: "ic" | "tc",
   encountId: number,
   hash: string,
-): boolean {
-  const state = getState.get(competitionCode, encountId) as { result_hash: string } | undefined;
+): Promise<boolean> {
+  const state = await db
+    .selectFrom("encounter_detail_state")
+    .select("result_hash")
+    .where("competition_code", "=", competitionCode)
+    .where("encount_id", "=", encountId)
+    .executeTakeFirst();
   return !!state && state.result_hash === hash;
 }
 
@@ -264,18 +271,17 @@ function isEncounterUnchanged(
  *  Gibt zurück, ob tatsächlich Matches importiert wurden. */
 async function importEncounterDetail(
   service: ReturnType<typeof createResultsService>,
-  db: Database.Database,
+  db: TcwDb,
   ctx: {
     ref: EncounterRef;
     competitionCode: "ic" | "tc";
     year: string;
     hash: string;
-    setState: Database.Statement;
     now: string;
     log: (m: string) => void;
   },
 ): Promise<boolean> {
-  const { ref, competitionCode, year, hash, setState, now, log } = ctx;
+  const { ref, competitionCode, year, hash, now, log } = ctx;
   const type: ResultType = ref.playoff ? "tableau" : "encount";
   try {
     const detail = await service.getEncountDetail(ref.encountId, year, type);
@@ -283,10 +289,14 @@ async function importEncounterDetail(
     const involvesOwn = detail.homeClubNb === OWN_CLUB_ID || /waidberg/i.test(detail.awayTeam);
     if (involvesOwn) {
       const records = extractEncounter(detail, ref.encountId, competitionCode, ref.liga);
-      upsertRecords(db, year, records, now);
+      await upsertRecords(db, year, records, now);
       log(`  ${competitionCode} ${ref.encountId}: ${records.length} Matches`);
     }
-    setState.run(competitionCode, ref.encountId, hash, now);
+    await db
+      .insertInto("encounter_detail_state")
+      .values({ competition_code: competitionCode, encount_id: ref.encountId, result_hash: hash, imported_at: now })
+      .onConflict((oc) => oc.columns(["competition_code", "encount_id"]).doUpdateSet({ result_hash: hash, imported_at: now }))
+      .execute();
     return involvesOwn;
   } catch (err) {
     log(`  ! ${competitionCode} ${ref.encountId}: ${(err as Error).message}`);
@@ -295,18 +305,21 @@ async function importEncounterDetail(
 }
 
 /** IC-Begegnungs-Referenzen aus der `matches`-Tabelle (nur mit Resultat). */
-function icRefs(db: Database.Database, year: string): EncounterRef[] {
-  const rows = db
-    .prepare(
-      `SELECT encount_id, result, liga, playoff FROM matches
-       WHERE year=? AND encount_id>0 AND TRIM(result)<>'' ORDER BY date`,
-    )
-    .all(year) as Array<{ encount_id: number; result: string; liga: string; playoff: number }>;
+async function icRefs(db: TcwDb, year: string): Promise<EncounterRef[]> {
+  const rows = await db
+    .selectFrom("matches")
+    .select(["encount_id", "result", "liga", "playoff"])
+    .where("year", "=", year)
+    .where("encount_id", ">", 0)
+    .where(sql`trim(result)`, "<>", "")
+    .orderBy("date")
+    .orderBy("id")
+    .execute();
   return rows.map((r) => ({ encountId: r.encount_id, result: r.result, liga: r.liga, playoff: r.playoff === 1 }));
 }
 
 /** TC-Begegnungs-Referenzen über den Team-Challenge-Results-Walk. */
-async function tcRefs(db: Database.Database, config: AppConfig, year: string, delayMs: number): Promise<EncounterRef[]> {
+async function tcRefs(config: AppConfig, year: string, delayMs: number): Promise<EncounterRef[]> {
   const service = createResultsService(config, TEAM_CHALLENGE);
   const teams = await service.listTeams(year);
   const seen = new Map<number, EncounterRef>();
@@ -336,7 +349,7 @@ function tournamentCode(name: string): { code: string; label: string } {
   return { code: "tournament", label: name };
 }
 
-export function importTournaments(db: Database.Database, year: string, now: string): number {
+export async function importTournaments(db: TcwDb, year: string, now: string): Promise<number> {
   // Alles entfernen, was dieser Import nicht mehr erzeugen wuerde: inaktive
   // Turniere (z. B. Testdaten), geloeschte Partien und - der praktisch
   // wichtigste Fall - Partien, deren `match_key` sich geaendert hat.
@@ -345,29 +358,48 @@ export function importTournaments(db: Database.Database, year: string, now: stri
   // Swisstennis-API liefert keine `rRMatchId` mehr, weshalb der Import auf
   // einen Namens-Hash umstellte. Die Zeilen unter dem alten Schluessel blieben
   // liegen und erschienen im Ticker ein zweites Mal.
-  db.prepare(
-    `DELETE FROM player_matches
-     WHERE match_uid LIKE 'tour:%'
-       AND NOT EXISTS (
-         SELECT 1 FROM tournament_matches tm
-         JOIN tournaments t ON t.swisstennis_tournament_id = tm.tournament_id
-         WHERE 'tour:' || tm.tournament_id || ':' || tm.event_id || ':' || tm.match_key
-               = player_matches.match_uid
-           AND TRIM(tm.result) <> ''
-           AND t.active = 1
-       )`,
-  ).run();
-  const rows = db
-    .prepare(
-      `SELECT tm.tournament_id, tm.event_id, tm.match_key, tm.player1_name, tm.player1_name_2,
-              tm.player2_name, tm.player2_name_2, tm.result, tm.winner_side, tm.scheduled_date,
-              tm.result_seen_at,
-              t.name AS tournament_name, t.swisstennis_tournament_id AS st_id
-       FROM tournament_matches tm
-       JOIN tournaments t ON t.swisstennis_tournament_id = tm.tournament_id
-       WHERE TRIM(tm.result)<>'' AND t.active = 1`,
+  await db
+    .deleteFrom("player_matches")
+    .where(sql`lower(match_uid)`, "like", "tour:%")
+    .where(({ exists, not, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("tournament_matches as tm")
+            .innerJoin("tournaments as t", "t.swisstennis_tournament_id", "tm.tournament_id")
+            .select(sql.lit(1).as("one"))
+            .where(
+              sql`'tour:' || cast(tm.tournament_id as text) || ':' || cast(tm.event_id as text) || ':' || tm.match_key`,
+              "=",
+              sql.ref("player_matches.match_uid"),
+            )
+            .where(sql`trim(tm.result)`, "<>", "")
+            .where("t.active", "=", 1),
+        ),
+      ),
     )
-    .all() as Array<Record<string, string | number | null>>;
+    .execute();
+  const rows = await db
+    .selectFrom("tournament_matches as tm")
+    .innerJoin("tournaments as t", "t.swisstennis_tournament_id", "tm.tournament_id")
+    .select([
+      "tm.tournament_id",
+      "tm.event_id",
+      "tm.match_key",
+      "tm.player1_name",
+      "tm.player1_name_2",
+      "tm.player2_name",
+      "tm.player2_name_2",
+      "tm.result",
+      "tm.winner_side",
+      "tm.scheduled_date",
+      "tm.result_seen_at",
+      "t.name as tournament_name",
+      "t.swisstennis_tournament_id as st_id",
+    ])
+    .where(sql`trim(tm.result)`, "<>", "")
+    .where("t.active", "=", 1)
+    .orderBy("tm.tournament_id").orderBy("tm.event_id").orderBy("tm.match_key")
+    .execute();
   const records: MatchRecord[] = rows.map((r) => {
     const { code, label } = tournamentCode(String(r.tournament_name ?? ""));
     const side1 = [r.player1_name, r.player1_name_2].filter(Boolean).map(String);
@@ -388,7 +420,7 @@ export function importTournaments(db: Database.Database, year: string, now: stri
       matchUrl: registrationUrl(Number(r.st_id)),
     };
   });
-  upsertRecords(db, year, records, now);
+  await upsertRecords(db, year, records, now);
   return records.length;
 }
 
@@ -404,16 +436,26 @@ const SLOTS = [
 ] as const;
 
 /** Füllt leere Spieler-/Gegner-URL-Slots aus dem zentralen Register (ohne Netz). */
-export function syncOpponentUrlsFromRegistry(db: Database.Database): number {
+export async function syncOpponentUrlsFromRegistry(db: TcwDb): Promise<number> {
   let filled = 0;
   for (const [, keyCol, urlCol] of SLOTS) {
-    const rows = db
-      .prepare(`SELECT DISTINCT ${keyCol} k FROM player_matches WHERE ${keyCol}<>'' AND (${urlCol} IS NULL OR ${urlCol}='')`)
-      .all() as Array<{ k: string }>;
+    const rows = await db
+      .selectFrom("player_matches")
+      .select(`${keyCol} as k`)
+      .distinct()
+      .where(keyCol, "<>", "")
+      .where((eb) => eb.or([eb(urlCol, "is", null), eb(urlCol, "=", "")]))
+      .orderBy("k")
+      .execute();
     for (const { k } of rows) {
-      const url = resolveUrlByNameKey(db, k);
+      const url = await resolveUrlByNameKey(db, k);
       if (!url) continue;
-      db.prepare(`UPDATE player_matches SET ${urlCol}=? WHERE ${keyCol}=? AND (${urlCol} IS NULL OR ${urlCol}='')`).run(url, k);
+      await db
+        .updateTable("player_matches")
+        .set(urlCol, url)
+        .where(keyCol, "=", k)
+        .where((eb) => eb.or([eb(urlCol, "is", null), eb(urlCol, "=", "")]))
+        .execute();
       filled++;
     }
   }
@@ -428,16 +470,21 @@ const REGISTRY_ID_SLOTS = [
 ] as const;
 
 /** Setzt die weichen Slot-registry_id in player_matches aus dem Register (eindeutige Treffer). */
-export function syncPlayerMatchRegistryIds(db: Database.Database): number {
+export async function syncPlayerMatchRegistryIds(db: TcwDb): Promise<number> {
   let filled = 0;
   for (const [keyCol, idCol] of REGISTRY_ID_SLOTS) {
-    const rows = db
-      .prepare(`SELECT DISTINCT ${keyCol} k FROM player_matches WHERE ${keyCol}<>'' AND ${idCol} IS NULL`)
-      .all() as Array<{ k: string }>;
+    const rows = await db
+      .selectFrom("player_matches")
+      .select(`${keyCol} as k`)
+      .distinct()
+      .where(keyCol, "<>", "")
+      .where(idCol, "is", null)
+      .orderBy("k")
+      .execute();
     for (const { k } of rows) {
-      const id = registryIdForKey(db, k);
+      const id = await registryIdForKey(db, k);
       if (!id) continue;
-      db.prepare(`UPDATE player_matches SET ${idCol}=? WHERE ${keyCol}=? AND ${idCol} IS NULL`).run(id, k);
+      await db.updateTable("player_matches").set(idCol, id).where(keyCol, "=", k).where(idCol, "is", null).execute();
       filled++;
     }
   }
@@ -446,27 +493,34 @@ export function syncPlayerMatchRegistryIds(db: Database.Database): number {
 
 /** Löst fehlende Gegner-URLs übers Spieler-Register auf; Netzsuche nur für unbekannte Namen. */
 async function resolveOpponentUrls(
-  db: Database.Database,
+  db: TcwDb,
   config: AppConfig,
   delayMs: number,
   maxLookups: number,
   log: (m: string) => void,
 ): Promise<number> {
   // 1) Was das Register schon kennt, ohne Netz auffüllen.
-  let resolved = syncOpponentUrlsFromRegistry(db);
+  let resolved = await syncOpponentUrlsFromRegistry(db);
   // 2) Verbleibende Lücken sammeln.
   const needed = new Map<string, string>(); // key → Anzeigename
   for (const [nameCol, keyCol, urlCol] of SLOTS) {
-    const rows = db
-      .prepare(`SELECT DISTINCT ${keyCol} k, ${nameCol} n FROM player_matches WHERE ${keyCol}<>'' AND (${urlCol} IS NULL OR ${urlCol}='')`)
-      .all() as Array<{ k: string; n: string }>;
+    // SQLite's order here was the hidden rowid; key then name is the closest stable order on both dialects.
+    const rows = await db
+      .selectFrom("player_matches")
+      .select([`${keyCol} as k`, `${nameCol} as n`])
+      .distinct()
+      .where(keyCol, "<>", "")
+      .where((eb) => eb.or([eb(urlCol, "is", null), eb(urlCol, "=", "")]))
+      .orderBy("k")
+      .orderBy("n")
+      .execute();
     for (const r of rows) if (!needed.has(r.k)) needed.set(r.k, r.n);
   }
-  const known = db.prepare("SELECT 1 FROM player_registry WHERE name_key=? LIMIT 1");
   let lookups = 0;
   for (const [key, displayName] of needed) {
     // Schon im Register (in Schritt 1 aufgelöst, mehrdeutig, oder zuvor erfolglos gesucht) → nicht erneut suchen.
-    if (known.get(key)) continue;
+    const known = await db.selectFrom("player_registry").select("id").where("name_key", "=", key).limit(1).executeTakeFirst();
+    if (known) continue;
     if (lookups >= maxLookups) {
       log(`  URL-Lookup-Limit ${maxLookups} erreicht, Rest folgt`);
       break;
@@ -474,10 +528,10 @@ async function resolveOpponentUrls(
     lookups++;
     const url = await lookupUrl(displayName, config.swisstennisTimeoutMs);
     // Register-Zeile IMMER anlegen (auch ohne URL = name-only) → Negativ-Cache, kein erneutes Suchen.
-    upsertPlayer(db, { name: displayName, url });
+    await upsertPlayer(db, { name: displayName, url });
     log(`  url ${displayName} → ${url ?? "—"}`);
     if (url) {
-      applyOpponentUrl(db, key, url);
+      await applyOpponentUrl(db, key, url);
       resolved++;
     }
     await sleep(delayMs);
@@ -486,9 +540,14 @@ async function resolveOpponentUrls(
 }
 
 /** Schreibt die gefundene Profil-URL in alle noch leeren Gegner-Slots des Keys. */
-function applyOpponentUrl(db: Database.Database, key: string, url: string): void {
+async function applyOpponentUrl(db: TcwDb, key: string, url: string): Promise<void> {
   for (const [, keyCol, urlCol] of SLOTS) {
-    db.prepare(`UPDATE player_matches SET ${urlCol}=? WHERE ${keyCol}=? AND (${urlCol} IS NULL OR ${urlCol}='')`).run(url, key);
+    await db
+      .updateTable("player_matches")
+      .set(urlCol, url)
+      .where(keyCol, "=", key)
+      .where((eb) => eb.or([eb(urlCol, "is", null), eb(urlCol, "=", "")]))
+      .execute();
   }
 }
 
@@ -505,35 +564,35 @@ async function lookupUrl(name: string, timeoutMs: number): Promise<string | null
 // Öffentliche Sync-Funktion
 // ---------------------------------------------------------------------------
 
-export async function syncPlayerMatches(db: Database.Database, config: AppConfig, opts: SyncOptions = {}): Promise<void> {
+export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: SyncOptions = {}): Promise<void> {
   const delayMs = opts.delayMs ?? 4000;
   const force = opts.force ?? false;
   const resolveUrls = opts.resolveUrls ?? true;
   const maxEncounters = opts.maxEncounters ?? Number.POSITIVE_INFINITY;
   const maxUrlLookups = opts.maxUrlLookups ?? Number.POSITIVE_INFINITY;
   const log = opts.log ?? (() => {});
-  const year = currentYear(db);
+  const year = await currentYear(db);
   const now = new Date().toISOString();
 
   log(`Sync Spielermatches ${year} (delay ${delayMs}ms, force=${force})`);
 
-  const ic = await importEncounters(db, config, "ic", year, icRefs(db, year), { delayMs, force, maxEncounters, log });
+  const ic = await importEncounters(db, config, "ic", year, await icRefs(db, year), { delayMs, force, maxEncounters, log });
   log(`IC: ${ic} Begegnungen importiert`);
 
-  const tcReferences = await tcRefs(db, config, year, delayMs);
+  const tcReferences = await tcRefs(config, year, delayMs);
   const tc = await importEncounters(db, config, "tc", year, tcReferences, { delayMs, force, maxEncounters, log });
   log(`TC: ${tc} Begegnungen importiert (${tcReferences.length} bekannt)`);
 
-  const tour = importTournaments(db, year, now);
+  const tour = await importTournaments(db, year, now);
   log(`Turniere: ${tour} Matches`);
 
-  const ownUrls = syncOpponentUrlsFromRegistry(db);
+  const ownUrls = await syncOpponentUrlsFromRegistry(db);
   log(`Eigene/bekannte URLs aus dem Register befüllt: ${ownUrls}`);
   if (resolveUrls) {
     const urls = await resolveOpponentUrls(db, config, delayMs, maxUrlLookups, log);
     log(`Gegner-URLs aufgelöst: ${urls}`);
   }
-  const registryIds = syncPlayerMatchRegistryIds(db);
+  const registryIds = await syncPlayerMatchRegistryIds(db);
   log(`Register-IDs aufgelöst: ${registryIds}`);
   log("Sync fertig.");
 }
@@ -543,19 +602,20 @@ export async function syncPlayerMatches(db: Database.Database, config: AppConfig
 // ---------------------------------------------------------------------------
 
 /** Autocomplete: erfasste Vereinsspieler, deren Name `q` enthält (ab 3 Zeichen). */
-export function suggestPlayers(db: Database.Database, q: string, limit = 10): PlayerSuggestion[] {
+export async function suggestPlayers(db: TcwDb, q: string, limit = 10): Promise<PlayerSuggestion[]> {
   const query = q.trim();
   if (query.length < 3) return [];
   // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
   // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
-  const rows = db
-    .prepare(
-      `SELECT p.name AS name, r.klassierung AS klassierung, r.profile_url AS profile_url
-         FROM players p
-         LEFT JOIN player_registry r ON r.id = p.registry_id
-        WHERE p.name LIKE ? ORDER BY p.name`,
-    )
-    .all(`%${query}%`) as Array<{ name: string; klassierung: string | null; profile_url: string | null }>;
+  const pattern = likePattern(db, `%${query}%`);
+  const rows = await db
+    .selectFrom("players as p")
+    .leftJoin("player_registry as r", "r.id", "p.registry_id")
+    .select(["p.name as name", "r.klassierung as klassierung", "r.profile_url as profile_url"])
+    .where(sql`lower(p.name)`, "like", sql`lower(${pattern})`)
+    .orderBy("p.name")
+    .orderBy("p.id")
+    .execute();
   const byKey = new Map<string, PlayerSuggestion>();
   for (const r of rows) {
     const key = playerNameKey(r.name);
@@ -586,15 +646,17 @@ interface PlayerMatchRow {
 }
 
 /** Alle Matches des aktuellen Jahres für den Spieler mit dem Namens-Schlüssel `key`. */
-export function getPlayerMatches(db: Database.Database, key: string): PlayerMatchView[] {
-  const year = currentYear(db);
-  const rows = db
-    .prepare(
-      `SELECT * FROM player_matches
-       WHERE year=? AND (s1p1_key=? OR s1p2_key=? OR s2p1_key=? OR s2p2_key=?)
-       ORDER BY sort_key DESC, match_uid DESC`,
-    )
-    .all(Number(year), key, key, key, key) as PlayerMatchRow[];
+export async function getPlayerMatches(db: TcwDb, key: string): Promise<PlayerMatchView[]> {
+  const year = await currentYear(db);
+  const rows = await db
+    .selectFrom("player_matches")
+    .selectAll()
+    .where("year", "=", Number(year))
+    .where((eb) => eb.or([eb("s1p1_key", "=", key), eb("s1p2_key", "=", key), eb("s2p1_key", "=", key), eb("s2p2_key", "=", key)]))
+    .orderBy("sort_key", "desc")
+    .orderBy("match_uid", "desc")
+    .$castTo<PlayerMatchRow>()
+    .execute();
 
   return rows.map((row) => {
     const playerSide = row.s1p1_key === key || row.s1p2_key === key ? 1 : 2;
@@ -631,15 +693,22 @@ export function getPlayerMatches(db: Database.Database, key: string): PlayerMatc
  * Ohne `limit` werden ALLE Matches des Jahres geliefert (SQLite `LIMIT -1` =
  * unbegrenzt); die Web-Ansicht blättert client-seitig in 30er-Schritten.
  */
-export function getTickerMatches(db: Database.Database, limit?: number): TickerMatch[] {
-  const year = currentYear(db);
+export async function getTickerMatches(db: TcwDb, limit?: number): Promise<TickerMatch[]> {
+  const year = await currentYear(db);
   // Ohne Namen (z. B. namenlose Walkover) ist ein Eintrag im Ticker wertlos.
-  const rows = db
-    .prepare(
-      `SELECT * FROM player_matches WHERE year=? AND s1p1_name<>'' AND s2p1_name<>''
-       ORDER BY sort_key DESC, updated_at DESC, match_uid DESC LIMIT ?`,
-    )
-    .all(Number(year), limit ?? -1) as Array<PlayerMatchRow & { match_uid: string }>;
+  let query = db
+    .selectFrom("player_matches")
+    .selectAll()
+    .where("year", "=", Number(year))
+    .where("s1p1_name", "<>", "")
+    .where("s2p1_name", "<>", "")
+    .orderBy("sort_key", "desc")
+    .orderBy("updated_at", "desc")
+    .orderBy("match_uid", "desc")
+    .$castTo<PlayerMatchRow & { match_uid: string }>();
+  // SQLite's LIMIT -1 meant "no limit"; PostgreSQL rejects a negative limit.
+  if (limit !== undefined && limit >= 0) query = query.limit(limit);
+  const rows = await query.execute();
 
   const side = (
     first: string,

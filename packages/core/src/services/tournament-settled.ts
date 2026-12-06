@@ -12,7 +12,7 @@
  * Der manuelle Sofort-Refresh der Adminseite geht an dieser Prüfung vorbei und
  * holt jederzeit frische Daten.
  */
-import type { TcwDatabase } from "../db/connection.js";
+import type { TcwDb } from "../db/kysely.js";
 
 /**
  * Zusätzliche Tage nach der letzten Partie, in denen weiter importiert wird.
@@ -23,7 +23,7 @@ export const SETTLED_GRACE_DAYS = 0;
 
 interface StateRow {
   total: number;
-  open: number;
+  open: number | null;
   lastDate: string | null;
 }
 
@@ -41,20 +41,21 @@ function daysSince(date: string, now: Date): number {
  * Ist das Turnier durchgespielt und liegt die letzte Partie vor dem heutigen
  * Tag (plus etwaiger Karenz)? Nur dann darf der Import es überspringen.
  */
-export function isTournamentSettled(
-  database: TcwDatabase,
+export async function isTournamentSettled(
+  database: TcwDb,
   tournamentId: number,
   now = new Date(),
   graceDays = SETTLED_GRACE_DAYS,
-): boolean {
-  const row = database
-    .prepare(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN status <> 'played' THEN 1 ELSE 0 END) AS open,
-              MAX(scheduled_date) AS lastDate
-       FROM tournament_matches WHERE tournament_id = ?`,
-    )
-    .get(tournamentId) as StateRow | undefined;
+): Promise<boolean> {
+  const row: StateRow | undefined = await database
+    .selectFrom("tournament_matches")
+    .select((eb) => [
+      eb.fn.countAll<number>().as("total"),
+      eb.fn.sum<number | null>(eb.case().when("status", "<>", "played").then(eb.lit(1)).else(eb.lit(0)).end()).as("open"),
+      eb.fn.max("scheduled_date").as("lastDate"),
+    ])
+    .where("tournament_id", "=", tournamentId)
+    .executeTakeFirst();
 
   if (!row || row.total === 0) return false; // noch nicht ausgelost → importieren
   if ((row.open ?? 0) > 0) return false; // läuft noch

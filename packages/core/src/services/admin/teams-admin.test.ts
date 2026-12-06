@@ -1,18 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openDatabase } from "../../db/connection.js";
+import { openTestDb } from "../../db/test-db.js";
 import { listTeams } from "./teams-admin.js";
 
-test("listTeams: liefert den Captain je Team, Stellvertreter zählt nicht", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  const insertTeam = db.prepare("INSERT INTO teams (gender, category, liga) VALUES ('Herren', 'Aktiv', '1. Liga')");
-  const withCaptain = Number(insertTeam.run().lastInsertRowid);
-  const withoutCaptain = Number(insertTeam.run().lastInsertRowid);
-  const insertPlayer = db.prepare("INSERT INTO players (name, team_id, captain_status) VALUES (?, ?, ?)");
-  insertPlayer.run("Anna Captain", withCaptain, 1);
-  insertPlayer.run("Vize Spieler", withoutCaptain, 2);
+test("listTeams: liefert den Captain je Team, Stellvertreter zählt nicht", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const team = { gender: "Herren", category: "Aktiv", liga: "1. Liga" };
+    const { id: withCaptain } = await db.insertInto("teams").values(team).returning("id").executeTakeFirstOrThrow();
+    const { id: withoutCaptain } = await db.insertInto("teams").values(team).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("players").values([
+      { name: "Anna Captain", team_id: withCaptain, captain_status: 1 },
+      { name: "Vize Spieler", team_id: withoutCaptain, captain_status: 2 },
+    ]).execute();
 
-  const byId = new Map(listTeams(db).map((team) => [team.id, team.captain]));
-  assert.equal(byId.get(withCaptain), "Anna Captain");
-  assert.equal(byId.get(withoutCaptain), null);
+    const byId = new Map((await listTeams(db)).map((t) => [t.id, t.captain]));
+    assert.equal(byId.get(withCaptain), "Anna Captain");
+    assert.equal(byId.get(withoutCaptain), null);
+  } finally {
+    await close();
+  }
 });

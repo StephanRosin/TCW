@@ -1,85 +1,174 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openDatabase } from "../db/connection.js";
-import { upsertPlayer } from "./player-registry.js";
-import { getRankingChanges } from "./ranking-service.js";
+import type { TcwDb } from "../db/kysely.js";
+import { openTestDb } from "../db/test-db.js";
+import { listRankingChanges } from "./admin/ranking-admin.js";
+import { getRankingChanges, sqliteDatetime } from "./ranking-service.js";
 
 const URL_MEMBER = "https://www.mytennis.ch/de/spieler/111";
 const URL_GUEST = "https://www.mytennis.ch/de/spieler/222";
 
-function seed(db: ReturnType<typeof openDatabase>): void {
-  upsertPlayer(db, { name: "Anna Mitglied", url: URL_MEMBER, klassierung: "R4", member: true, memberSource: "roster" });
-  upsertPlayer(db, { name: "Extern Gast", url: URL_GUEST, klassierung: "R4" }); // Nicht-Mitglied
-  const ins = db.prepare(
-    `INSERT INTO ranking_changes (player_id, player_name, myTennisID, old_klassierung, new_klassierung, changed_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  );
-  // A: TCW-Mitglied, echte Änderung → soll erscheinen
-  ins.run(1, "Anna Mitglied", URL_MEMBER, "R5", "R4", "2026-07-04T10:00:00.000Z");
-  // B: TCW-Mitglied, aber Ersterfassung (leere alte Klassierung) → gefiltert
-  ins.run(1, "Anna Mitglied", URL_MEMBER, "", "R4", "2026-07-04T10:01:00.000Z");
-  // C: Nicht-Mitglied, echte Änderung → gefiltert
-  ins.run(2, "Extern Gast", URL_GUEST, "R5", "R4", "2026-07-04T10:02:00.000Z");
+async function addRegistry(db: TcwDb, name: string, url: string, member: boolean): Promise<number> {
+  const { id } = await db
+    .insertInto("player_registry")
+    .values({
+      name_key: name.toLowerCase(),
+      display_name: name,
+      profile_url: url,
+      is_tcw_member: member ? 1 : 0,
+      member_source: member ? "roster" : null,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
-test("getRankingChanges: nur TCW-Mitglieder mit echter Änderung (alte Klassierung nicht leer)", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  seed(db);
-  const { items } = getRankingChanges(db);
-  assert.equal(items.length, 1, "nur die eine echte Mitglieder-Änderung");
-  assert.equal(items[0]!.playerName, "Anna Mitglied");
-  assert.equal(items[0]!.oldKlassierung, "R5");
-  assert.equal(items[0]!.newKlassierung, "R4");
-  db.close();
+interface ChangeFixture {
+  player_id: number;
+  player_name: string;
+  myTennisID: string;
+  old_klassierung: string;
+  new_klassierung: string;
+  changed_at: string;
+}
+
+async function addChanges(db: TcwDb, rows: ChangeFixture[]): Promise<void> {
+  await db.insertInto("ranking_changes").values(rows).execute();
+}
+
+async function seed(db: TcwDb): Promise<void> {
+  const member = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
+  const guest = await addRegistry(db, "Extern Gast", URL_GUEST, false); // Nicht-Mitglied
+  await addChanges(db, [
+    // A: TCW-Mitglied, echte Änderung → soll erscheinen
+    { player_id: member, player_name: "Anna Mitglied", myTennisID: URL_MEMBER, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-07-04T10:00:00.000Z" },
+    // B: TCW-Mitglied, aber Ersterfassung (leere alte Klassierung) → gefiltert
+    { player_id: member, player_name: "Anna Mitglied", myTennisID: URL_MEMBER, old_klassierung: "", new_klassierung: "R4", changed_at: "2026-07-04T10:01:00.000Z" },
+    // C: Nicht-Mitglied, echte Änderung → gefiltert
+    { player_id: guest, player_name: "Extern Gast", myTennisID: URL_GUEST, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-07-04T10:02:00.000Z" },
+  ]);
+}
+
+test("getRankingChanges: nur TCW-Mitglieder mit echter Änderung (alte Klassierung nicht leer)", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await seed(db);
+    const { items } = await getRankingChanges(db);
+    assert.equal(items.length, 1, "nur die eine echte Mitglieder-Änderung");
+    assert.equal(items[0]!.playerName, "Anna Mitglied");
+    assert.equal(items[0]!.oldKlassierung, "R5");
+    assert.equal(items[0]!.newKlassierung, "R4");
+  } finally {
+    await close();
+  }
 });
 
-test("getRankingChanges: Nicht-Mitglieder und Ersterfassungen werden ausgeblendet", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  seed(db);
-  const { items } = getRankingChanges(db);
-  assert.ok(!items.some((i) => i.playerName === "Extern Gast"), "kein Nicht-Mitglied");
-  assert.ok(!items.some((i) => i.oldKlassierung === ""), "keine Ersterfassung (leere alte Klassierung)");
-  db.close();
+test("getRankingChanges: Nicht-Mitglieder und Ersterfassungen werden ausgeblendet", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await seed(db);
+    const { items } = await getRankingChanges(db);
+    assert.ok(!items.some((i) => i.playerName === "Extern Gast"), "kein Nicht-Mitglied");
+    assert.ok(!items.some((i) => i.oldKlassierung === ""), "keine Ersterfassung (leere alte Klassierung)");
+  } finally {
+    await close();
+  }
 });
 
-test("getRankingChanges: zeigt nur den letzten Lauf, ältere Runden fallen weg", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  upsertPlayer(db, { name: "Anna Mitglied", url: URL_MEMBER, klassierung: "R4", member: true, memberSource: "roster" });
-  const ins = db.prepare(
-    `INSERT INTO ranking_changes (player_id, player_name, myTennisID, old_klassierung, new_klassierung, changed_at)
-     VALUES (1, 'Anna Mitglied', ?, ?, ?, ?)`,
-  );
-  ins.run(URL_MEMBER, "R5", "R4", "2026-04-01 10:00:00");
-  ins.run(URL_MEMBER, "R4", "R3", "2026-10-07 06:30:00");
-  const { items } = getRankingChanges(db);
-  assert.equal(items.length, 1);
-  assert.equal(items[0]!.oldKlassierung, "R4");
-  assert.equal(items[0]!.newKlassierung, "R3");
-  db.close();
+test("getRankingChanges: zeigt nur den letzten Lauf, ältere Runden fallen weg", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const member = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
+    const change = { player_id: member, player_name: "Anna Mitglied", myTennisID: URL_MEMBER };
+    await addChanges(db, [
+      { ...change, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-04-01 10:00:00" },
+      { ...change, old_klassierung: "R4", new_klassierung: "R3", changed_at: "2026-10-07 06:30:00" },
+    ]);
+    const { items } = await getRankingChanges(db);
+    assert.equal(items.length, 1);
+    assert.equal(items[0]!.oldKlassierung, "R4");
+    assert.equal(items[0]!.newKlassierung, "R3");
+  } finally {
+    await close();
+  }
 });
 
-test("getRankingChanges: Name kommt aus dem Kader, nicht aus dem Importnamen", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  const regId = upsertPlayer(db, { name: "Anna Mitglied", url: URL_MEMBER, member: true, memberSource: "roster" });
-  db.prepare("INSERT INTO teams (gender, category, liga) VALUES ('Damen', 'Aktive', 'NLA')").run();
-  db.prepare("INSERT INTO players (team_id, name, registry_id) VALUES (1, 'Anna Mitglied', ?)").run(regId);
-  db.prepare(
-    `INSERT INTO ranking_changes (player_id, player_name, myTennisID, old_klassierung, new_klassierung, changed_at)
-     VALUES (?, 'Mitglied Anna (R5)', ?, 'R5', 'R4', '2026-10-07 06:30:00')`,
-  ).run(regId, URL_MEMBER);
-  const { items } = getRankingChanges(db);
-  assert.equal(items[0]!.playerName, "Anna Mitglied");
-  db.close();
+test("getRankingChanges: Name kommt aus dem Kader, nicht aus dem Importnamen", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const regId = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
+    const { id: teamId } = await db
+      .insertInto("teams")
+      .values({ gender: "Damen", category: "Aktive", liga: "NLA" })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db.insertInto("players").values({ team_id: teamId, name: "Anna Mitglied", registry_id: regId }).execute();
+    await addChanges(db, [
+      { player_id: regId, player_name: "Mitglied Anna (R5)", myTennisID: URL_MEMBER, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-10-07 06:30:00" },
+    ]);
+    const { items } = await getRankingChanges(db);
+    assert.equal(items[0]!.playerName, "Anna Mitglied");
+  } finally {
+    await close();
+  }
 });
 
-test("getRankingChanges: ohne Kadereintrag wird der Klassierungszusatz entfernt", () => {
-  const db = openDatabase({ filePath: ":memory:" });
-  upsertPlayer(db, { name: "Anna Mitglied", url: URL_MEMBER, member: true, memberSource: "admin" });
-  db.prepare(
-    `INSERT INTO ranking_changes (player_id, player_name, myTennisID, old_klassierung, new_klassierung, changed_at)
-     VALUES (1, 'Mitglied Anna (R5)', ?, 'R5', 'R4', '2026-10-07 06:30:00')`,
-  ).run(URL_MEMBER);
-  const { items } = getRankingChanges(db);
-  assert.equal(items[0]!.playerName, "Mitglied Anna");
-  db.close();
+test("getRankingChanges: ohne Kadereintrag wird der Klassierungszusatz entfernt", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const regId = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
+    await addChanges(db, [
+      { player_id: regId, player_name: "Mitglied Anna (R5)", myTennisID: URL_MEMBER, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-10-07 06:30:00" },
+    ]);
+    const { items } = await getRankingChanges(db);
+    assert.equal(items[0]!.playerName, "Mitglied Anna");
+  } finally {
+    await close();
+  }
+});
+
+test("sqliteDatetime: entspricht SQLite datetime() für die gespeicherten Formate", () => {
+  const sqlite = openDatabase({ filePath: ":memory:" });
+  try {
+    const samples = [
+      "2026-10-07 06:30:00", "2026-07-04T10:00:00.000Z", "2026-07-04", "2026-07-04 10:00",
+      "2026-07-04T10:00:00+02:00", "2026-07-04 10:00:00 -05:30", "2026-07-04 10:00:59.9996", "2026-02-30 10:00:00",
+      "2026-12-31 23:30:00-05:30", "0099-01-01 00:00:00", "", "kaputt", " 2026-07-04", "2026-7-04", "2026-07-04 10:00:60",
+      "2026-07-04 \t", "2026-07-04T", "2026-07-0410:00", "2026-07-04  10:00  Z", "2026-07-04 10:00 \n", "2026-07-04 T 10:00",
+      `2026-07-04${"\t".repeat(5000)}x`,
+    ];
+    for (const value of samples) {
+      const expected = sqlite.prepare("SELECT datetime(?) AS d, datetime(?, '-30 days') AS m").get(value, value);
+      assert.deepEqual({ d: sqliteDatetime(value), m: sqliteDatetime(value, -30) }, expected, value.slice(0, 40));
+    }
+    // Linear time even on hostile input (CodeQL js/polynomial-redos).
+    const started = performance.now();
+    sqliteDatetime(`2026-07-04${"\t".repeat(50_000)}x`);
+    assert.ok(performance.now() - started < 50, "datetime parse must not backtrack");
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("getRankingChanges/listRankingChanges: Zeitpunkt zählt, nicht der Text (Zeitzone, Format, ungültig)", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const member = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
+    const change = { player_id: member, player_name: "Anna Mitglied", myTennisID: URL_MEMBER };
+    await addChanges(db, [
+      // Largest as text ('T' > ' ') but only 06:00 UTC as a time
+      { ...change, old_klassierung: "R6", new_klassierung: "R5", changed_at: "2026-10-07T08:00:00+02:00" },
+      { ...change, old_klassierung: "R5", new_klassierung: "R4", changed_at: "2026-10-07 07:00:00" },
+      // Unparseable gives NULL, never the newest
+      { ...change, old_klassierung: "R4", new_klassierung: "R3", changed_at: "kaputt" },
+    ]);
+    const { items } = await getRankingChanges(db);
+    assert.deepEqual(items.map((i) => i.newKlassierung), ["R4"]);
+
+    const admin = await listRankingChanges(db);
+    assert.deepEqual(admin.map((i) => i.changedAt), ["2026-10-07 07:00:00", "2026-10-07T08:00:00+02:00", "kaputt"]);
+  } finally {
+    await close();
+  }
 });
