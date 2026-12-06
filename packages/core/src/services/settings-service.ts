@@ -37,8 +37,11 @@ export async function getSiteSettings(database: TcwDb): Promise<SiteSettings> {
       showTraining: await readFlag(database, SETTING_KEYS.showTraining, DEFAULTS.showTraining),
       showMatches: await readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
     };
-  } catch {
-    // Tabelle evtl. noch nicht angelegt (z. B. readonly-Verbindung vor erster Migration).
+  } catch (error) {
+    // Only a missing table (readonly SQLite before the first migration) means "defaults"; a lost
+    // database connection must fail instead of silently hiding tabs on the public site.
+    const missingTable = /no such table/.test(String(error)) || (error as { code?: string }).code === "42P01";
+    if (!missingTable) throw error;
     return { ...DEFAULTS };
   }
 }

@@ -310,3 +310,17 @@ test("readTournamentConfigs sortiert Namen ohne Gross-/Kleinschreibung (wie COLL
     await close();
   }
 });
+
+test("überlappende Aktualisierungen (Knopf + Stundenjob) scheitern nicht am neuen Spiel", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    await Promise.all([
+      replaceTournamentData(db, CM, "Clubmeisterschaft", [eventWith("6:4 6:2")], "2026-07-01T18:00:00.000Z"),
+      replaceTournamentData(db, CM, "Clubmeisterschaft", [eventWith("6:4 6:2")], "2026-07-01T18:00:01.000Z"),
+    ]);
+    const rows = await db.selectFrom("tournament_matches").select("match_key").execute();
+    assert.deepEqual(rows.map((row) => row.match_key), ["rr:100:1"]);
+  } finally {
+    await close();
+  }
+});

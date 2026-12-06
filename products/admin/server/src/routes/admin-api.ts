@@ -43,7 +43,8 @@ interface AdminDependencies {
 }
 
 function parseId(value: string, label: string): number {
-  if (!/^\d+$/.test(value)) {
+  // Upper bound: PostgreSQL integer; larger ids cannot exist and would fail with a 500 there.
+  if (!/^\d+$/.test(value) || Number(value) > 2_147_483_647) {
     throw new ValidationError(`Ungültige ${label}.`);
   }
   return Number(value);

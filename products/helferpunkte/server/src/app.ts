@@ -35,7 +35,7 @@ const VERTRAUTE_PROXYS = ["127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0
 const ID_PARAMS = {
   type: "object",
   required: ["id"],
-  properties: { id: { type: "integer", minimum: 1 } },
+  properties: { id: { type: "integer", minimum: 1, maximum: 2_147_483_647 } },
 } as const;
 
 const PERSON_SCHEMA = {

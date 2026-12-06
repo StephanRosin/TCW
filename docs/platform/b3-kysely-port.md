@@ -39,8 +39,10 @@ B4 switch). The SQLite path stays for one release as the rollback.
    `lastInsertRowid` becomes `.returning("id")`, `.changes` becomes `Number(result.numUpdatedRows)`
    or `numDeletedRows`.
 8. **Transactions:** `await db.transaction().execute(async (trx) => …)`. Inside it every statement
-   uses `trx`, including helpers that are called from there. Anything run on `db` would run outside
-   the transaction.
+   uses `trx`, including helpers that are called from there. On PostgreSQL a query on `db` runs
+   outside the transaction; on SQLite (one connection) it deadlocks. Never wait on network or
+   timers inside a transaction: on SQLite every other handle that writes meanwhile blocks for the
+   busy timeout and then fails with `SQLITE_BUSY`.
 9. **PostgreSQL is strict:** no non-aggregated columns outside `GROUP BY`; conditions are boolean
    (`flag = 1`, not `flag`); `a IS b` becomes `is not distinct from`; strings in single quotes; no
    integer/text comparisons; with `SELECT DISTINCT`, every `ORDER BY` term must be in the select list.
@@ -57,7 +59,8 @@ B4 switch). The SQLite path stays for one release as the rollback.
 16. **Concurrency:** the old synchronous code could not interleave inside one process; async code
     can. A look-up followed by a write must run in one transaction, and on PostgreSQL it also needs
     a lock, because READ COMMITTED does not stop a second inserter. See `upsertPlayer`: a
-    transaction, plus `pg_advisory_xact_lock` on PostgreSQL.
+    transaction, plus `pg_advisory_xact_lock` on PostgreSQL. Tournament refreshes take a lock per
+   tournament (`lockTournament`) for the same reason; order: tournament lock, then registry lock.
 17. A function that opens its own transaction must get the root `TcwDb`, not a transaction handle.
     When it might be called inside one, branch on `db.isTransaction`.
 

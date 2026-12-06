@@ -6,7 +6,7 @@
  *
  * Copies the SQLite file into a fresh PostgreSQL database (B1 copier), builds the public, admin and
  * Waidcup apps once per backend (on PostgreSQL each with its own login role from roles.sql, so a
- * missing privilege fails here) and compares every GET /api route byte for byte, then runs the
+ * missing privilege fails here) and compares every GET /api route as JSON (status >= 400 fails), then runs the
  * same admin writes on both and compares the routes and all tables again. Network is blocked:
  * routes that need Swisstennis, GotCourts or the webcam are listed in NO_DB and skipped.
  * Real data stays local (the repo is public); exits 1 on any difference.
@@ -96,7 +96,10 @@ function urlsFor(route: string, sqlite: Database.Database): string[] | undefined
     return ["/api/player-matches", ...keys.map((row) => `/api/player-matches?key=${encodeURIComponent(row.k)}`)];
   }
   if (route === "/api/player-matches/suggest") {
-    return ["", "a", "Mü", "MEIER", "%", "_", "o'"].map((q) => `${route}?q=${encodeURIComponent(q)}`);
+    // Under 3 characters the service answers without a query; take real fragments in mixed case.
+    const names = sqlite.prepare("SELECT name FROM players WHERE length(name) >= 6 ORDER BY id LIMIT 3").all() as Array<{ name: string }>;
+    const fragments = names.flatMap(({ name }) => [name.slice(0, 3).toUpperCase(), name.slice(2, 6).toLowerCase()]);
+    return ["", "a", "%%%", "___", "o'x", "a\\b", ...fragments].map((q) => `${route}?q=${encodeURIComponent(q)}`);
   }
   if (route === "/api/players/members") {
     return ["", "a", "Mü", "MEIER", "%"].map((q) => `${route}?q=${encodeURIComponent(q)}`);
@@ -106,6 +109,11 @@ function urlsFor(route: string, sqlite: Database.Database): string[] | undefined
 
 let failures = 0;
 function report(what: string, a: { status: number; body: string }, b: { status: number; body: string }): void {
+  if (a.status >= 400 || b.status >= 400) {
+    failures += 1;
+    console.error(`FEHLERSTATUS ${what}: ${a.status} / ${b.status}`);
+    return;
+  }
   const same = a.status === b.status && (a.body === b.body || isDeepStrictEqual(safeJson(a.body), safeJson(b.body)));
   if (same && a.body !== b.body) console.log(`  (gleich nach JSON, Bytes verschieden: ${what})`);
   if (same) return;
@@ -220,6 +228,10 @@ async function writeSequence(backends: [Backend, Backend]): Promise<void> {
 const tmp = mkdtempSync(join(tmpdir(), "tcw-parity-"));
 const dbName = `tcw_parity_${Date.now()}`;
 const pgUrl = new URL(adminUrl);
+// The run sets passwords on the app logins: only ever against a local throwaway server.
+if (!["localhost", "127.0.0.1", "[::1]"].includes(pgUrl.hostname)) {
+  throw new Error(`Paritätstest nur gegen einen lokalen Wegwerf-Server, nicht ${pgUrl.hostname}.`);
+}
 pgUrl.pathname = `/${dbName}`;
 const admin = new pg.Client({ connectionString: adminUrl });
 let backends: [Backend, Backend] | undefined;

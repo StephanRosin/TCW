@@ -38,7 +38,9 @@ export function openPgKysely<S>(options: PgOptions): Kysely<S> {
   const pool = new pg.Pool({
     connectionString: options.connectionString,
     max: options.max ?? 5,
-    options: `-c search_path=${searchPath}`,
+    // No hanging requests: a dead network path or a stuck lock holder fails instead of waiting forever.
+    connectionTimeoutMillis: 5_000,
+    options: `-c search_path=${searchPath} -c statement_timeout=60000 -c lock_timeout=15000`,
     types: PG_TYPES,
   });
   // An idle connection that breaks (database restart) emits 'error'; unhandled it would end the process.
