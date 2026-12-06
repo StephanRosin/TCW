@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import type { Kysely, Transaction } from "kysely";
-import { openPgKysely, sqliteKysely } from "@tcw/core";
+import { assertNotMovedToPostgres, openPgKysely, sqliteKysely } from "@tcw/core";
 import {
   STANDARD_REGELN,
   type AbgleichBericht,
@@ -66,6 +66,7 @@ function entferneEindeutigeTeamnamen(db: Database.Database): void {
 export function openHelferSqlite(filePath: string): Database.Database {
   if (filePath !== ":memory:") mkdirSync(dirname(filePath), { recursive: true });
   const db = new Database(filePath);
+  assertNotMovedToPostgres(db, filePath);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA_SQL);

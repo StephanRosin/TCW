@@ -21,7 +21,7 @@ export interface TestDb<S> {
 }
 
 /** Fresh PostgreSQL database from the template, or undefined when no TCW_TEST_PG_URL is set. */
-export async function openPgTestDb<S>(searchPath: readonly string[]): Promise<TestDb<S> | undefined> {
+export async function openPgTestDb<S>(searchPath: readonly string[], role: string): Promise<TestDb<S> | undefined> {
   const adminUrl = process.env.TCW_TEST_PG_URL;
   if (!adminUrl) return undefined;
   const name = `tcw_t_${randomBytes(6).toString("hex")}`;
@@ -34,7 +34,8 @@ export async function openPgTestDb<S>(searchPath: readonly string[]): Promise<Te
   }
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
-  const db = openPgKysely<S>({ connectionString: url.toString(), searchPath, max: 2 });
+  // As the app's own login role: a grant the app lacks fails the test, not the cut-over.
+  const db = openPgKysely<S>({ connectionString: url.toString(), searchPath, max: 2, role });
   return {
     db,
     async close() {
@@ -52,7 +53,7 @@ export async function openPgTestDb<S>(searchPath: readonly string[]): Promise<Te
 
 /** Fresh, empty Spielbetrieb/Waidcup database in the dialect chosen by the environment. */
 export async function openTestDb(): Promise<TestDb<TcwSchema>> {
-  const pgDb = await openPgTestDb<TcwSchema>(TCW_SEARCH_PATH);
+  const pgDb = await openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin");
   if (pgDb) return pgDb;
   const db: TcwDb = sqliteKysely(openDatabase({ filePath: ":memory:" }));
   return { db, close: () => db.destroy() };

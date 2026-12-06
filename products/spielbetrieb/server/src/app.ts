@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
-import { loadConfig, openTcwDb, PUBLIC_SECURITY_HEADERS, SERVER_LOGGER_OPTIONS, type AppConfig } from "@tcw/core";
+import { databaseHealth, loadConfig, openTcwDb, PUBLIC_SECURITY_HEADERS, SERVER_LOGGER_OPTIONS, type AppConfig } from "@tcw/core";
 import type { HealthResponse } from "@tcw/shared";
 import { registerPublicCoreRoutes } from "./routes/public-api.js";
 import { registerIcResultRoutes } from "./routes/ic-results.js";
@@ -49,11 +49,14 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
     await database.destroy();
   });
 
-  app.get("/api/health", async (): Promise<HealthResponse> => ({
-    ok: true,
-    service: "public",
-    time: new Date().toISOString(),
-  }));
+  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
+    const { database: backend, error } = await databaseHealth(database);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, service: "public", time: new Date().toISOString(), database: backend };
+  });
 
   const interclub = registerIcResultRoutes(app, config);
   registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));

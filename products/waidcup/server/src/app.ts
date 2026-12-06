@@ -11,6 +11,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
+  databaseHealth,
   getWaidcupBrackets,
   getWaidcupLive,
   getWaidcupMatches,
@@ -85,11 +86,14 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
     await database.destroy();
   });
 
-  app.get("/api/health", async (): Promise<HealthResponse> => ({
-    ok: true,
-    service: "waidcup",
-    time: new Date().toISOString(),
-  }));
+  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
+    const { database: backend, error } = await databaseHealth(database);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, service: "waidcup", time: new Date().toISOString(), database: backend };
+  });
 
   app.get("/api/waidcup/brackets", async () => ({
     events: await getWaidcupBrackets(database, tournamentId),

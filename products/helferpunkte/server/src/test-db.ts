@@ -5,7 +5,7 @@ import { openHelferDb } from "./db.js";
 
 /** sqliteFile: on SQLite open this file (e.g. an old schema to upgrade) instead of :memory:. */
 export async function openHelferTestDb(sqliteFile = ":memory:"): Promise<TestDb<HelferSchema>> {
-  const pgDb = await openPgTestDb<HelferSchema>(["helferpunkte"]);
+  const pgDb = await openPgTestDb<HelferSchema>(["helferpunkte"], "tcw_helfer");
   if (pgDb) return pgDb;
   const db = openHelferDb({ filePath: sqliteFile });
   return { db, close: () => db.destroy() };

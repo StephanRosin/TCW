@@ -16,9 +16,11 @@ import type {
 } from "./constants.js";
 
 export interface HealthResponse {
-  ok: true;
+  /** false (HTTP 503) when the database does not answer: a dead link to PostgreSQL must be visible. */
+  ok: boolean;
   service: string;
   time: string;
+  database: "postgres" | "sqlite";
 }
 
 // ---------------------------------------------------------------------------
