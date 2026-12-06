@@ -1,0 +1,33 @@
+# Lint, Typen, Tests, Build und Abhängigkeits-Audit bei jedem Push und Pull Request.
+# CodeQL läuft separat als Default-Setup von GitHub, SonarCloud per Automatic Analysis.
+# Die visuelle Baseline (tests/visual) läuft bewusst nur lokal: echte Daten und rechnerabhängige Bilder.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Wie in Produktion (Mac Mini node22, Docker node:22).
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run typecheck:apps
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high

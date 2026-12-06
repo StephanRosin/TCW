@@ -1,0 +1,119 @@
+/**
+ * Schlüsselseiten aller bestehenden Apps als Bild. Live-Quellen (SwissTennis-Resultate, Platzbelegung,
+ * Webcam, Waidcup live/Order of Play) werden beim Aufnehmen (`VISUAL_RECORD=1`) als HAR gespeichert
+ * und beim Vergleich daraus abgespielt; so hängt das Bild nur am Code, nicht am Tag.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { PORTS } from "./playwright.config";
+
+const RECORD = process.env.VISUAL_RECORD === "1";
+const LIVE_API = /\/api\/(ic|tc|courts|webcam|waidcup\/(live|order-of-play))(\/|\?|$)/;
+// Fester Zeitpunkt mitten in der Datenlage der Fixture-DB, damit „heute“/„nächste“ stabil bleibt.
+const VIEWPORT_WIDTH = 1280;
+// Obergrenze, damit eine ausufernde Seite das Bild nicht sprengt (längste heute rund 3100 px).
+const MAX_SHOT_HEIGHT = 6000;
+const FIXED_NOW = new Date("2026-12-06T10:00:00+01:00");
+
+interface Shot {
+  name: string;
+  url: string;
+  theme?: string;
+  /** Helferpunkte: erst nach dem Teamabgleich dieses Laufs aufnehmen (er läuft nach dem Start). */
+  afterHelferSync?: boolean;
+}
+
+const HELFER_SYNC_MAX_AGE_MS = 10 * 60_000;
+
+async function waitForHelferSync(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`http://127.0.0.1:${PORTS.helferAdmin}/api/admin/daten`);
+      const daten = (await response.json()) as { abgleich?: { zeit?: string; fehler?: string } | null };
+      const zeit = Date.parse(daten.abgleich?.zeit ?? "");
+      if (daten.abgleich?.fehler) throw new Error(`Helfer-Abgleich gescheitert: ${daten.abgleich.fehler}`);
+      return Date.now() - zeit < HELFER_SYNC_MAX_AGE_MS;
+    }, { timeout: 30_000 })
+    .toBe(true);
+}
+
+const pub = (view: string, theme?: string): Shot => ({
+  name: `public-${view}${theme ? `-${theme}` : ""}`,
+  url: `http://127.0.0.1:${PORTS.public}/#${view}`,
+  theme,
+});
+const waidcup = (view: string): Shot => ({ name: `waidcup-${view}`, url: `http://127.0.0.1:${PORTS.waidcup}/#${view}` });
+
+const SHOTS: Shot[] = [
+  // training/matches fehlen: in den Einstellungen ausgeblendet, die App zeigt dann Teams.
+  ...["teams", "results", "team-challenge", "player-matches", "ratings", "tournaments", "agenda", "plaetze", "ticker", "impressum"].map((v) => pub(v)),
+  pub("teams", "nacht"),
+  pub("ratings", "nacht"),
+  ...["location", "infos", "helpers", "brackets", "matches", "orderofplay", "live", "admin"].map(waidcup),
+  { name: "admin-home", url: `http://127.0.0.1:${PORTS.admin}/` },
+  { name: "helferpunkte-public", url: `http://127.0.0.1:${PORTS.helfer}/`, afterHelferSync: true },
+  { name: "helferpunkte-admin", url: `http://127.0.0.1:${PORTS.helferAdmin}/admin`, afterHelferSync: true },
+];
+
+// Die Server begrenzen auf 200 Anfragen pro Minute und Client; der Test kommt immer von 127.0.0.1.
+// Er bremst sich deshalb selbst, statt das Limit der Apps für Tests aufzuweichen.
+const RATE_WINDOW_MS = 60_000;
+const SAFE_REQUESTS_PER_WINDOW = 120;
+const requestTimes = new Map<string, number[]>();
+
+async function throttle(page: Page, url: string): Promise<void> {
+  const host = new URL(url).host;
+  const recent = (requestTimes.get(host) ?? []).filter((t) => Date.now() - t < RATE_WINDOW_MS);
+  requestTimes.set(host, recent);
+  if (recent.length > SAFE_REQUESTS_PER_WINDOW) {
+    await page.waitForTimeout(RATE_WINDOW_MS - (Date.now() - (recent[0] ?? Date.now())) + 500);
+  }
+  page.on("request", (request) => {
+    const requestHost = new URL(request.url()).host;
+    requestTimes.set(requestHost, [...(requestTimes.get(requestHost) ?? []), Date.now()]);
+  });
+}
+
+async function prepare(page: Page, shot: Shot): Promise<void> {
+  await throttle(page, shot.url);
+  await page.clock.setFixedTime(FIXED_NOW);
+  await page.addInitScript((theme) => {
+    localStorage.setItem("tcw_language", "de");
+    localStorage.setItem("tcw-layout", "classic");
+    if (theme) localStorage.setItem("tcw-theme", theme);
+  }, shot.theme ?? null);
+  await page.routeFromHAR(`${import.meta.dirname}/__baseline__/har/${shot.name}.har`, {
+    url: LIVE_API,
+    update: RECORD,
+    updateContent: "embed",
+    notFound: "abort",
+  });
+  // Eingebettete Fremdseiten (Google-Karte) nie laden; sie wären nie gleich.
+  await page.route(/^https:\/\/(www\.)?google\./, (route) => route.abort());
+}
+
+for (const shot of SHOTS) {
+  test(shot.name, async ({ page }) => {
+    if (shot.afterHelferSync) await waitForHelferSync(page);
+    await prepare(page, shot);
+    await page.goto(shot.url);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByText(/^(Lädt|Laden)/)).toHaveCount(0);
+    // Zeitpunkt des Helfer-Abgleichs („Stand …“) ändert sich mit jedem Lauf; Ziffern neutralisieren
+    // statt maskieren, weil schon die Breite der Uhrzeit das Bild verschiebt.
+    await page.locator("details.klappe > summary .leise").evaluateAll((elements) => {
+      for (const element of elements) element.textContent = (element.textContent ?? "").replace(/\d/g, "0");
+    });
+    // Ganzseitige Bilder setzen fixierte Kopf- und Fusszeilen je nach Scroll-Zeitpunkt an andere Stellen.
+    // Deshalb das Fenster auf die volle Seitenhöhe ziehen und dann ohne Scrollen aufnehmen.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: VIEWPORT_WIDTH, height: Math.min(height, MAX_SHOT_HEIGHT) });
+    // Nach dem Resize zwei Frames abwarten, sonst sitzen sticky Kopfzeilen (Helfer-Admin) noch alt.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(`${shot.name}.png`, {
+      mask: [page.locator("iframe"), page.locator("canvas")],
+    });
+  });
+}

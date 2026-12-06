@@ -44,10 +44,16 @@
     "dev:waidcup-api": "npm -w @tcw/waidcup-server run dev",
     "dev:waidcup-web": "npm -w @tcw/waidcup-public run dev",
     "seed:waidcup-test": "tsx scripts/seed-waidcup-test-data.ts",
-    "dev:helfer": "concurrently -n helfer-api,helfer-web -c cyan,white \"npm -w @tcw/helfer-server run dev\" \"npm -w @tcw/helfer-web run dev\""
+    "dev:helfer": "concurrently -n helfer-api,helfer-web -c cyan,white \"npm -w @tcw/helfer-server run dev\" \"npm -w @tcw/helfer-web run dev\"",
+    "typecheck:apps": "npm run typecheck --workspaces --if-present",
+    "visual:fixtures": "mkdir -p tests/visual/.data && cp data/ic_teams.sqlite data/helfer.sqlite tests/visual/.data/",
+    "visual": "npm run build && playwright test -c tests/visual",
+    "visual:update": "npm run build && playwright test -c tests/visual --update-snapshots",
+    "visual:record": "npm run build && VISUAL_RECORD=1 playwright test -c tests/visual --update-snapshots"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.2.4",
     "eslint": "^10.6.0",
     "eslint-plugin-react-hooks": "^7.1.1",

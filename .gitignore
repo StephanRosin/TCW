@@ -15,3 +15,10 @@ data/seeds/ic_teams.legacy.sqlite
 *.tsbuildinfo
 data/webcam-latest.jpg
 data/webcam-latest.jpg.tmp
+
+# Visuelle Baseline: echte Daten und rechnerabhängige Bilder, nie ins öffentliche Repo
+tests/visual/.data/
+tests/visual/.run/
+tests/visual/__baseline__/
+test-results/
+playwright-report/
