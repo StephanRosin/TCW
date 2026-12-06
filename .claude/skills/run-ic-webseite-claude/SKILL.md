@@ -33,18 +33,17 @@ clean clone you would run:
 npm install
 ```
 
-Build the SQLite DB (idempotent, makes a timestamped backup under
-`data/backups/` first):
+Every server needs `DATABASE_URL` (PostgreSQL only, there is no SQLite fallback). Local setup with
+a throwaway PostgreSQL is in the README ("Installation & lokal starten"). On this machine the
+podman container `tcw-pg-b3` (port 55434) holds a restored live dump as database
+`tcw_visual_source` (real names: local only), the source of the visual tests. Its superuser password is in the container env (`podman inspect tcw-pg-b3`),
+never in the repo.
 
-```bash
-npm run migrate
-```
-
-### Env vars (all optional for local runs)
+### Env vars (all but DATABASE_URL optional for local runs)
 
 | Variable | Default | Note |
 | --- | --- | --- |
-| `IC_DB_PATH` | `data/ic_teams.sqlite` | DB location |
+| `DATABASE_URL` | none (required) | PostgreSQL connection of the servers |
 | `IC_PUBLIC_PORT` / `IC_ADMIN_PORT` | `8090` / `8091` | API ports |
 | `IC_ENABLE_JOBS` | `true` | **Admin server polls live Swisstennis on a schedule.** Set `IC_ENABLE_JOBS=false` for an offline/clean local run. |
 | `IC_ADMIN_USER` / `IC_ADMIN_PASSWORD` | unset | When unset the admin API runs **without auth** (fine locally). |
@@ -128,7 +127,7 @@ Useless headless — it just waits and serves. Use the driver instead.
 ## Test / checks
 
 ```bash
-npm run test        # @tcw/core unit tests (domain + mappers)
+TCW_TEST_PG_URL=<superuser URL of tcw-pg-b3> npm test   # all tests, against PostgreSQL
 npm run typecheck   # tsc over packages/shared + packages/core
 npm run lint        # eslint flat config
 ```
@@ -136,7 +135,6 @@ npm run lint        # eslint flat config
 ## Other useful commands
 
 ```bash
-npm run import:live           # pull a read-only snapshot from the live admin API (needs network)
 npm run refresh:tournaments   # refresh Swisstennis tournament data (needs network)
 ```
 
@@ -175,5 +173,5 @@ npm run refresh:tournaments   # refresh Swisstennis tournament data (needs netwo
 - **Blank / "Lädt…" screenshot** — you screenshotted before data loaded.
   Add a `wait-for` on real content (not a nav label) before the shot.
 - **Tournaments tab empty** — DB has no tournament rows. Run
-  `npm run refresh:tournaments` (needs network); the seeded DB here
-  already had Waidcup + Clubmeisterschaft.
+  `npm run refresh:tournaments` (needs network), or use the restored
+  live dump.

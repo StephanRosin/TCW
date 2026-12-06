@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     console.error("CM_PLATZ_DB_PATH ist nicht gesetzt – keine CM-Termine zu übernehmen.");
     process.exit(1);
   }
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   console.log(`CM-Termine aus ${config.cmPlatzDbPath} übernehmen …`);
   const result = await applyCmReservationDates(database, config.cmPlatzDbPath);
   console.log(

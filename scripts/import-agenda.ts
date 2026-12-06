@@ -6,7 +6,7 @@ import { createAgendaImporter, getPublicAgenda, loadConfig, openTcwDb } from "@t
 const config = loadConfig();
 
 async function main(): Promise<void> {
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   const importer = createAgendaImporter(config, database);
   const count = await importer.importAgenda();
   console.log(`Agenda importiert: ${count} Events.`);

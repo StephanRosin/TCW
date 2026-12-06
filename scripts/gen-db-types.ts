@@ -4,7 +4,7 @@
  *   DATABASE_URL=… tsx scripts/gen-db-types.ts
  *
  * Tables are addressed without schema: each app's connection sets a search_path (see
- * packages/core/src/db/kysely.ts), and SQLite has no schemas at all. Rerun after every migration
+ * packages/core/src/db/kysely.ts). Rerun after every migration
  * and commit the result.
  */
 import { writeFileSync } from "node:fs";

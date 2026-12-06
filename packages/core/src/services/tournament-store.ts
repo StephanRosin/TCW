@@ -16,7 +16,7 @@ import {
   type TournamentView,
 } from "@tcw/shared";
 import { sql } from "kysely";
-import { isPostgres, type TcwDb } from "../db/kysely.js";
+import type { TcwDb } from "../db/kysely.js";
 import type { RegistrationRecord } from "../integrations/swisstennis/tournament-registrations.js";
 import type { MatchRecord } from "../integrations/swisstennis/tournament-matches.js";
 import type { TournamentEventMeta } from "../integrations/swisstennis/tournament-events.js";
@@ -199,14 +199,14 @@ async function insertMatch(database: TcwDb, params: MatchParams): Promise<void> 
 const TOURNAMENT_LOCK = 72_390_003;
 
 /**
- * Serialises writers of one tournament (refresh button, hourly job, cron script). SQLite already
- * does that with its single writer; under READ COMMITTED both would see a new row as missing and
+ * Serialises writers of one tournament (refresh button, hourly job, cron script). Under READ
+ * COMMITTED both would see a new row as missing and
  * the second insert fails on the primary key. Also taken by the CM dates (applyReservations) and the
  * order-of-play extras (upsertEventExtras), which read-modify-write bracket_json. Lock order:
  * tournament, then registry (upsertPlayer).
  */
 export async function lockTournament(trx: TcwDb, tournamentId: number): Promise<void> {
-  if (isPostgres(trx)) await sql`SELECT pg_advisory_xact_lock(${TOURNAMENT_LOCK}, ${tournamentId})`.execute(trx);
+  await sql`SELECT pg_advisory_xact_lock(${TOURNAMENT_LOCK}, ${tournamentId})`.execute(trx);
 }
 
 async function updateMatch(database: TcwDb, params: MatchParams): Promise<void> {

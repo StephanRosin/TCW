@@ -21,7 +21,7 @@ function argValue(name: string, fallback: number): number {
 }
 
 async function main(): Promise<void> {
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   const delayMs = argValue("--delay", 4000);
   const force = process.argv.includes("--force");
   const resolveUrls = !process.argv.includes("--no-urls");

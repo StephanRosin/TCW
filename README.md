@@ -81,7 +81,7 @@ Keine eigenständigen Apps, sondern die gemeinsame Grundlage aller drei Websites
 
 - **`@tcw/shared`** – isomorphe Typen, Konstanten, Übersetzungen und reine
   Domänenlogik (Sortierung, Namensabgleich).
-- **`@tcw/core`** – Datenbank (SQLite), Konfiguration, die Integrationen zu
+- **`@tcw/core`** – Datenbankzugriff (PostgreSQL über Kysely), Konfiguration, die Integrationen zu
   SwissTennis/MyTennis/GotCourts sowie alle Backend-Dienste und Import-Jobs.
 - **`@tcw/tournament-ui`** – geteilte React-Bausteine (Turnierbaum, Matchliste,
   Sprach-/Theme-Umschalter, i18n).
@@ -90,11 +90,12 @@ Keine eigenständigen Apps, sondern die gemeinsame Grundlage aller drei Websites
 
 ## Architektur
 
-- **Backend:** Node.js + Fastify + better-sqlite3 (TypeScript). Getrennte
+- **Backend:** Node.js + Fastify + Kysely/pg (TypeScript). Getrennte
   Prozesse pro App zur strikten Sicherheitstrennung; jeder Server liefert seine
   API **und** das gebaute Frontend aus.
 - **Frontend:** React 19 + Vite 6 + TypeScript, drei getrennte SPAs.
-- **Datenbank:** eine gemeinsame SQLite-Datei (`ic_teams.sqlite`).
+- **Datenbank:** PostgreSQL 18 auf dem TrueNAS, eine Datenbank `tcw` mit einem Schema je Bereich;
+  Migrationen in `packages/db/migrations`.
 - **Monorepo:** npm-Workspaces mit den obigen `@tcw/*`-Paketen.
 
 ```
@@ -107,8 +108,9 @@ products/waidcup/server    Waidcup-API + Auslieferung der Waidcup-Seite (Port 80
 products/spielbetrieb/web        React-SPA der öffentlichen Vereins-Seite (Dev-Port 5173)
 products/admin/web         React-SPA des Adminbereichs (Dev-Port 5174)
 products/waidcup/web    React-SPA der Waidcup-Seite inkl. 3D-Tour (Dev-Port 5176)
-data/                  SQLite-Datenbank, Seeds, i18n-Ressourcen
-scripts/               Migration, Importe, Backfills, 3D-Snapshot-Sync
+data/                  i18n-Ressourcen
+packages/db            PostgreSQL-Migrationen und Rollen
+scripts/               Migrationen anwenden, Importe, Backfills, 3D-Snapshot-Sync
 docs/                  Status, Deployment und Design-/Implementierungsdokumente
 ```
 
@@ -116,12 +118,21 @@ docs/                  Status, Deployment und Design-/Implementierungsdokumente
 
 ## Installation & lokal starten
 
-Voraussetzung: **Node.js 22+**.
+Voraussetzung: **Node.js 22+** und ein lokaler Wegwerf-PostgreSQL 18, z. B. mit podman (nur an
+127.0.0.1, ohne Passwort):
 
 ```bash
-npm install          # Abhängigkeiten installieren
-npm run migrate      # Datenbank aus Bestand/Seeds aufbauen (idempotent, mit Backup)
+npm install
+podman run -d --name tcw-pg -p 127.0.0.1:55434:5432 -e POSTGRES_HOST_AUTH_METHOD=trust docker.io/library/postgres:18
+podman exec -i tcw-pg psql -U postgres < packages/db/sql/roles.sql
+podman exec tcw-pg psql -U postgres -c "CREATE DATABASE tcw OWNER tcw_migrator TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'"
+DATABASE_URL=postgres://tcw_migrator@127.0.0.1:55434/tcw npm run pg:migrate
+podman exec tcw-pg psql -U postgres -d tcw -c "INSERT INTO core.cutover (source) VALUES ('ic'), ('helfer')"
+export DATABASE_URL=postgres://postgres@127.0.0.1:55434/tcw
 ```
+
+Die Datenbank ist danach leer. Für echte Daten einen Dump der Live-Datenbank mit `pg_restore` in
+`tcw` einspielen — nur lokal, er enthält Namen und gehört nie ins Repo.
 
 Alle Apps zusammen im Entwicklungsmodus (Vereins-Seite + Admin + APIs):
 
@@ -135,7 +146,6 @@ npm run dev          # Public-API, Admin-API und beide Vite-Server gemeinsam
 Die Waidcup-Seite separat starten (API + Frontend):
 
 ```bash
-npm run seed:waidcup-test   # optional: Testdaten fürs Turnier anlegen
 npm run dev:waidcup         # Waidcup-API + Vite-Server
 ```
 
@@ -150,7 +160,7 @@ weiter (8090 / 8091 / 8096).
 npm run typecheck    # TypeScript-Prüfung über alle Pakete
 npm run lint         # ESLint (Flat Config, inkl. React-Hooks-Regeln)
 npm run build        # Produktions-Build aller Frontends
-npm run test         # Unit-Tests der Domänen-, Mapper- und Physik-Logik
+TCW_TEST_PG_URL=postgres://postgres@127.0.0.1:55434/postgres npm test   # alle Tests (gegen PostgreSQL)
 npm run sync:tcw3d   # 3D-Rundgang-Snapshot aus dem separaten 3DTCW-Repo holen
 ```
 
@@ -161,7 +171,7 @@ Weitere Skripte: `refresh:tournaments` (Turniere von SwissTennis aktualisieren),
 
 | Variable | Default | Zweck |
 | --- | --- | --- |
-| `IC_DB_PATH` | `data/ic_teams.sqlite` | Pfad zur SQLite-Datenbank |
+| `DATABASE_URL` | – (Pflicht) | PostgreSQL-Verbindung; ohne sie startet kein Server |
 | `IC_PUBLIC_PORT` | `8090` | Port der öffentlichen Vereins-API (live auf **8092** gesetzt) |
 | `IC_ADMIN_PORT` | `8091` | Port der Admin-API (live auf **8093** gesetzt) |
 | `IC_WAIDCUP_PORT` | `8096` | Port der Waidcup-API |

@@ -33,7 +33,7 @@ const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/admin/web/dist");
 
 export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS }, bodyLimit: 2 * 1024 * 1024 });
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   await assertSwitchedToPostgres(database, "ic");
   const tournamentService = createTournamentService(config, database);
   const matchesImporter = createMatchesImporter(config, database);

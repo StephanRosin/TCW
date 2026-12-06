@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openDatabase } from "../db/connection.js";
+import Database from "better-sqlite3";
 import type { TcwDb } from "../db/kysely.js";
 import { openTestDb } from "../db/test-db.js";
 import { listRankingChanges } from "./admin/ranking-admin.js";
@@ -129,7 +129,8 @@ test("getRankingChanges: ohne Kadereintrag wird der Klassierungszusatz entfernt"
 });
 
 test("sqliteDatetime: entspricht SQLite datetime() für die gespeicherten Formate", () => {
-  const sqlite = openDatabase({ filePath: ":memory:" });
+  // Real SQLite as reference: the stored date texts were written by its datetime().
+  const sqlite = new Database(":memory:");
   try {
     const samples = [
       "2026-10-07 06:30:00", "2026-07-04T10:00:00.000Z", "2026-07-04", "2026-07-04 10:00",

@@ -1,16 +1,14 @@
 /**
- * Test databases for both dialects. Without TCW_TEST_PG_URL a fresh in-memory SQLite; with it a
- * fresh PostgreSQL database cloned from the migrated template (scripts/pg-test-template.ts), so
- * the same test file proves both backends:
+ * Test databases: a fresh PostgreSQL database per test, cloned from the migrated template
+ * (scripts/pg-test-template.ts). TCW_TEST_PG_URL must point to a superuser connection on a
+ * throwaway server; without it the tests fail instead of skipping.
  *
- *   npm test                                        # SQLite
- *   TCW_TEST_PG_URL=postgres://… npm test           # PostgreSQL
+ *   TCW_TEST_PG_URL=postgres://… npm test
  */
 import { randomBytes } from "node:crypto";
 import type { Kysely } from "kysely";
 import pg from "pg";
-import { openDatabase } from "./connection.js";
-import { openPgKysely, sqliteKysely, TCW_SEARCH_PATH, type TcwDb } from "./kysely.js";
+import { openPgKysely, TCW_SEARCH_PATH } from "./kysely.js";
 import type { TcwSchema } from "./types.js";
 
 export const TEST_TEMPLATE_DB = "tcw_test_template";
@@ -20,10 +18,10 @@ export interface TestDb<S> {
   close(): Promise<void>;
 }
 
-/** Fresh PostgreSQL database from the template, or undefined when no TCW_TEST_PG_URL is set. */
-export async function openPgTestDb<S>(searchPath: readonly string[], role: string): Promise<TestDb<S> | undefined> {
+/** Fresh PostgreSQL database from the template, used as the given app role. */
+export async function openPgTestDb<S>(searchPath: readonly string[], role: string): Promise<TestDb<S>> {
   const adminUrl = process.env.TCW_TEST_PG_URL;
-  if (!adminUrl) return undefined;
+  if (!adminUrl) throw new Error("TCW_TEST_PG_URL fehlt: die Tests brauchen einen Wegwerf-PostgreSQL (siehe README).");
   const name = `tcw_t_${randomBytes(6).toString("hex")}`;
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -51,10 +49,7 @@ export async function openPgTestDb<S>(searchPath: readonly string[], role: strin
   };
 }
 
-/** Fresh, empty Spielbetrieb/Waidcup database in the dialect chosen by the environment. */
-export async function openTestDb(): Promise<TestDb<TcwSchema>> {
-  const pgDb = await openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin");
-  if (pgDb) return pgDb;
-  const db: TcwDb = sqliteKysely(openDatabase({ filePath: ":memory:" }));
-  return { db, close: () => db.destroy() };
+/** Fresh, empty Spielbetrieb/Waidcup database as the admin app's login. */
+export function openTestDb(): Promise<TestDb<TcwSchema>> {
+  return openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin");
 }

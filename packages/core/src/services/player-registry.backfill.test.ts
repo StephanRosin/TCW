@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sql } from "kysely";
 import type { TcwDb } from "../db/kysely.js";
 import { sqliteNow } from "../db/kysely.js";
 import { openTestDb } from "../db/test-db.js";
@@ -112,27 +111,6 @@ test("Backfill: idempotent (zweiter Lauf aendert Anzahl nicht)", async () => {
     await backfillPlayerRegistry(db);
     const after2 = await registryCount(db);
     assert.equal(after1, after2);
-  } finally {
-    await close();
-  }
-});
-
-test("Backfill: alter Gegner-URL-Cache (nur in alten SQLite-Dateien) wird mit echtem Namen übernommen", { skip: !!process.env.TCW_TEST_PG_URL }, async () => {
-  const { db, close } = await openTestDb();
-  try {
-    const key = playerNameKey("Gegner Gustav");
-    await sql`CREATE TABLE opponent_url_cache (name_key TEXT PRIMARY KEY, url TEXT, resolved_at TEXT NOT NULL)`.execute(db);
-    await sql`INSERT INTO opponent_url_cache VALUES (${key}, 'https://www.mytennis.ch/de/spieler/31337', '2026-01-01')`.execute(db);
-    await db
-      .insertInto("player_matches")
-      .values({ match_uid: "u1", year: 2026, competition_code: "ic", competition_label: "IC", discipline: "single", s2p1_name: "Gegner Gustav", s2p1_key: key, updated_at: sqliteNow() })
-      .execute();
-
-    await backfillPlayerRegistry(db);
-
-    assert.equal(await resolveUrlByNameKey(db, key), "https://www.mytennis.ch/de/spieler/31337");
-    const row = await db.selectFrom("player_registry").select("display_name").where("name_key", "=", key).executeTakeFirstOrThrow();
-    assert.equal(row.display_name, "Gegner Gustav");
   } finally {
     await close();
   }

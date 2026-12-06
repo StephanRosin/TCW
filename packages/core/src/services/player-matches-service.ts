@@ -504,7 +504,7 @@ async function resolveOpponentUrls(
   // 2) Verbleibende Lücken sammeln.
   const needed = new Map<string, string>(); // key → Anzeigename
   for (const [nameCol, keyCol, urlCol] of SLOTS) {
-    // SQLite's order here was the hidden rowid; key then name is the closest stable order on both dialects.
+    // SQLite's order here was the hidden rowid; key then name is the closest stable order.
     const rows = await db
       .selectFrom("player_matches")
       .select([`${keyCol} as k`, `${nameCol} as n`])
@@ -607,7 +607,7 @@ export async function suggestPlayers(db: TcwDb, q: string, limit = 10): Promise<
   if (query.length < 3) return [];
   // Klassierung + Profil-URL kommen aus dem zentralen Register, nicht mehr aus
   // den (noch vorhandenen, aber veralteten) players-Spalten klassierung/myTennisID.
-  const pattern = likePattern(db, `%${query}%`);
+  const pattern = likePattern(`%${query}%`);
   const rows = await db
     .selectFrom("players as p")
     .leftJoin("player_registry as r", "r.id", "p.registry_id")

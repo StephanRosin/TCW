@@ -17,16 +17,16 @@ minute per source; every public `GET /api` route was byte-identical before and a
 
 The copy, the verifier, `scripts/pg-cutover.ts` with its rollback and the parity harness were removed
 once the rollback was given up (before B5, whose schema changes would break them). They are in the
-git history up to the merge of #12.
+git history up to the merge of #12. The SQLite code path of the apps followed in the next PR.
 
 ## What stays
 
 - **`core.cutover`** (migration 0002) lists both sources. Writing apps refuse to start on PostgreSQL
   without their marker (`assertSwitchedToPostgres`); only `tcw_migrator` can change it.
 - **Frozen SQLite files:** `ic_teams.sqlite` (Mac Mini) and `helfer.sqlite` (TrueNAS) carry the table
-  `moved_to_postgres`. `openDatabase`/`openHelferSqlite` refuse them, so a missing `DATABASE_URL`
-  stops an app instead of letting it write into an archive. They are kept as an archive only.
-- **`/api/health`** on all four servers runs `select 1`, reports `database: "postgres"|"sqlite"` and
+  `moved_to_postgres` and are kept as an archive only. The code no longer reads them: without
+  `DATABASE_URL` an app refuses to start (`openTcwDb`, `openHelferDb`).
+- **`/api/health`** on all four servers runs `select 1`, reports `database: "postgres"` and
   answers 503 with `ok: false` when the database does not answer.
 - **`tcw_shadow`** is `NOLOGIN` and no longer in `tcw_writer` (`packages/db/sql/roles.sql`); it only
   exists because migrations 0001/0002 grant to it.

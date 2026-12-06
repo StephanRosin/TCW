@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import Database from "better-sqlite3";
-import { sqliteKysely, type TcwDb } from "../db/kysely.js";
+import { openPgKysely, type TcwDb } from "../db/kysely.js";
+import { openTestDb } from "../db/test-db.js";
 import type { TcwSchema } from "../db/types.js";
 import { getSiteSettings } from "./settings-service.js";
 
-test("getSiteSettings: fehlende Tabelle → Standardwerte, verlorene Verbindung → Fehler statt versteckter Reiter", async () => {
-  const empty: TcwDb = sqliteKysely<TcwSchema>(new Database(":memory:"));
-  assert.deepEqual(await getSiteSettings(empty), { showTraining: false, showMatches: false });
-  await empty.destroy();
-
-  // Connection gone underneath the handle (database restart): must not turn into "all tabs hidden".
-  const raw = new Database(":memory:");
-  const lost: TcwDb = sqliteKysely<TcwSchema>(raw);
-  raw.close();
-  await assert.rejects(getSiteSettings(lost), /not open/);
+test("getSiteSettings: keine Zeilen → Standardwerte, tote Verbindung → Fehler statt versteckter Reiter", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    assert.deepEqual(await getSiteSettings(db), { showTraining: false, showMatches: false });
+  } finally {
+    await close();
+  }
+  // Nobody listens on port 1: the database is gone, which must not turn into "all tabs hidden".
+  const lost: TcwDb = openPgKysely<TcwSchema>({ connectionString: "postgres://x@127.0.0.1:1/x", searchPath: ["spielbetrieb"], max: 1 });
+  try {
+    await assert.rejects(getSiteSettings(lost), /ECONNREFUSED/);
+  } finally {
+    await lost.destroy();
+  }
 });

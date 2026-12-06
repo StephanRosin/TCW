@@ -70,8 +70,7 @@ function readBoolean(name: string, fallback: boolean): boolean {
 export interface AppConfig {
   repoRoot: string;
   dataDir: string;
-  dbFilePath: string;
-  /** PostgreSQL connection (B3); empty = the SQLite file in dbFilePath. Never logged. */
+  /** PostgreSQL connection; required by every app (openTcwDb). Never logged. */
   databaseUrl: string;
   i18nDir: string;
   publicPort: number;
@@ -110,7 +109,6 @@ export function loadConfig(): AppConfig {
   return {
     repoRoot: REPO_ROOT,
     dataDir,
-    dbFilePath: readPath("IC_DB_PATH", "data/ic_teams.sqlite"),
     databaseUrl: process.env.DATABASE_URL?.trim() ?? "",
     i18nDir: readPath("IC_I18N_DIR", "data/i18n"),
     publicPort: readNumber("IC_PUBLIC_PORT", 8090),

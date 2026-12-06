@@ -7,12 +7,10 @@
  *
  * Die Excel-Datei enthält Namen und gehört nicht ins Repository.
  */
-import { resolve } from "node:path";
 import readXlsxFile from "read-excel-file/node";
 import { STANDARD_REGELN } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speichereKonfiguration, speicherePerson } from "./db.js";
 
-const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
 const DATABASE_URL = process.env.DATABASE_URL?.trim() ?? "";
 const BLATT = "Helfer";
 
@@ -57,9 +55,9 @@ async function main(): Promise<void> {
 
   const personenZeilen = zeilen.slice(1).filter((z) => z[nachnameSp!] || z[vornameSp!]);
 
-  const db = openHelferDb({ databaseUrl: DATABASE_URL, filePath: DB_PATH });
+  const db = openHelferDb(DATABASE_URL);
   if ((await ladeDaten(db)).personen.length > 0 && !process.argv.includes("--ersetzen")) {
-    throw new Error(`${DB_PATH} enthält schon Personen. Mit --ersetzen werden alle Daten überschrieben.`);
+    throw new Error(`Die Datenbank enthält schon Personen. Mit --ersetzen werden alle Daten überschrieben.`);
   }
   await db.transaction().execute(async (trx) => {
     for (const tabelle of ["einsaetze", "personen", "teams", "events"] as const) await trx.deleteFrom(tabelle).execute();
@@ -80,7 +78,7 @@ async function main(): Promise<void> {
     }
   });
   const ergebnis = await ladeDaten(db);
-  console.log(`${ergebnis.personen.length} Personen, ${ergebnis.teams.length} Teams, ${ergebnis.events.length} Events nach ${DB_PATH} importiert. Teams kommen beim nächsten Serverstart aus dem Abgleich.`);
+  console.log(`${ergebnis.personen.length} Personen, ${ergebnis.teams.length} Teams, ${ergebnis.events.length} Events importiert. Teams kommen beim nächsten Serverstart aus dem Abgleich.`);
   await db.destroy();
 }
 

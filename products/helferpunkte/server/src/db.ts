@@ -1,14 +1,10 @@
 /**
- * Eigene Datenbank der Helferauswertung: die SQLite-Datei oder, mit DATABASE_URL, das
- * PostgreSQL-Schema helferpunkte. Sie läuft auf dem TrueNAS und teilt nichts mit
- * ic_teams.sqlite des Spielbetriebs (der liegt auf dem Mac Mini).
+ * Eigene Datenbank der Helferauswertung: das PostgreSQL-Schema helferpunkte (Login tcw_helfer).
+ * Sie läuft auf dem TrueNAS und liest keine Tabellen des Spielbetriebs.
  * Teams und Teamzuordnung kommen per Abgleich von tcw.sterostxc.ch (abgleich.ts).
  */
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import Database from "better-sqlite3";
 import type { Kysely, Transaction } from "kysely";
-import { assertNotMovedToPostgres, openPgKysely, sqliteKysely } from "@tcw/core";
+import { openPgKysely } from "@tcw/core";
 import {
   STANDARD_REGELN,
   type AbgleichBericht,
@@ -22,77 +18,13 @@ import type { HelferSchema } from "./db-types.js";
 
 export type HelferDb = Kysely<HelferSchema>;
 
-const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS einstellungen (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS events (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, datum TEXT NOT NULL DEFAULT '',
-  punkte REAL NOT NULL, sortierung INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS teams (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, einzel INTEGER NOT NULL, sortierung INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS personen (
-  id INTEGER PRIMARY KEY, nachname TEXT NOT NULL, vorname TEXT NOT NULL,
-  team_id INTEGER REFERENCES teams(id));
-CREATE TABLE IF NOT EXISTS einsaetze (
-  person_id INTEGER NOT NULL REFERENCES personen(id) ON DELETE CASCADE,
-  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  PRIMARY KEY (person_id, event_id));
-`;
-
-/** Ergänzt eine Spalte idempotent, damit die bestehende Datenbank auf dem TrueNAS mitwächst. */
-function ergaenzeSpalte(db: Database.Database, tabelle: string, spalte: string, definition: string): void {
-  const spalten = db.prepare(`PRAGMA table_info(${tabelle})`).all() as Array<{ name: string }>;
-  if (!spalten.some((s) => s.name === spalte)) db.exec(`ALTER TABLE ${tabelle} ADD COLUMN ${spalte} ${definition}`);
+/** Database of the Helferauswertung: schema helferpunkte, created by the migrations only. */
+export function openHelferDb(databaseUrl: string): HelferDb {
+  if (!databaseUrl) throw new Error("DATABASE_URL fehlt: die Helferauswertung läuft nur auf PostgreSQL.");
+  return openPgKysely<HelferSchema>({ connectionString: databaseUrl, searchPath: ["helferpunkte"] });
 }
 
-/**
- * Teamnamen sind nicht eindeutig: tcw.sterostxc.ch kann zwei Teams gleich benennen, die Identität ist
- * extern_id. Ältere Datenbanken haben noch UNIQUE auf teams.name; SQLite kann das nur per Neuaufbau entfernen.
- */
-function entferneEindeutigeTeamnamen(db: Database.Database): void {
-  const hatUnique = (db.prepare("PRAGMA index_list(teams)").all() as Array<{ origin: string }>).some((i) => i.origin === "u");
-  if (!hatUnique) return;
-  db.pragma("foreign_keys = OFF");
-  db.transaction(() => {
-    db.exec(`
-      CREATE TABLE teams_neu (id INTEGER PRIMARY KEY, name TEXT NOT NULL, einzel INTEGER NOT NULL, sortierung INTEGER NOT NULL, extern_id INTEGER);
-      INSERT INTO teams_neu (id, name, einzel, sortierung, extern_id) SELECT id, name, einzel, sortierung, extern_id FROM teams;
-      DROP TABLE teams;
-      ALTER TABLE teams_neu RENAME TO teams;`);
-  })();
-  db.pragma("foreign_keys = ON");
-}
-
-/** Raw SQLite handle with the schema brought up to date (also the source of the PostgreSQL copy). */
-export function openHelferSqlite(filePath: string): Database.Database {
-  if (filePath !== ":memory:") mkdirSync(dirname(filePath), { recursive: true });
-  const db = new Database(filePath);
-  assertNotMovedToPostgres(db, filePath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA_SQL);
-  // Team- und Spieler-ID auf tcw.sterostxc.ch
-  ergaenzeSpalte(db, "teams", "extern_id", "INTEGER");
-  entferneEindeutigeTeamnamen(db);
-  ergaenzeSpalte(db, "teams", "captain", "TEXT");
-  ergaenzeSpalte(db, "personen", "spieler_id", "INTEGER");
-  ergaenzeSpalte(db, "personen", "team_verloren", "INTEGER NOT NULL DEFAULT 0");
-  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS teams_extern ON teams(extern_id); CREATE UNIQUE INDEX IF NOT EXISTS personen_spieler ON personen(spieler_id);");
-  return db;
-}
-
-export interface HelferDbOptions {
-  /** PostgreSQL connection; when set, the SQLite file is not touched. */
-  databaseUrl?: string;
-  filePath: string;
-}
-
-export function openHelferDb({ databaseUrl, filePath }: HelferDbOptions): HelferDb {
-  // On PostgreSQL the schema comes from the migrations only.
-  if (databaseUrl) return openPgKysely<HelferSchema>({ connectionString: databaseUrl, searchPath: ["helferpunkte"] });
-  return sqliteKysely<HelferSchema>(openHelferSqlite(filePath));
-}
-
-/** Runs fn in a new transaction, or in the caller's (better-sqlite3 nested them as savepoints). */
+/** Runs fn in a new transaction, or in the caller's. */
 function inTransaktion<T>(db: HelferDb, fn: (trx: Transaction<HelferSchema>) => Promise<T>): Promise<T> {
   return db.isTransaction ? fn(db as Transaction<HelferSchema>) : db.transaction().execute(fn);
 }
@@ -116,7 +48,7 @@ export async function ladeDaten(db: HelferDb): Promise<HelferDaten> {
   const abgleich = await einstellung(db, "abgleich");
   const events: HelferEvent[] = await db.selectFrom("events").select(["id", "name", "datum", "punkte"]).orderBy("sortierung").orderBy("id").execute();
   const teams: HelferTeam[] = await db.selectFrom("teams").select(["id", "name", "einzel", "captain"]).orderBy("sortierung").orderBy("id").execute();
-  // SQLite returned insertion (rowid) order, which PostgreSQL cannot reproduce; eventIds is only used as a set.
+  // Stable order (the SQLite era returned insertion order, which PostgreSQL cannot reproduce); eventIds is only used as a set.
   const einsaetze = await db
     .selectFrom("einsaetze")
     .select(["person_id as personId", "event_id as eventId"])

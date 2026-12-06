@@ -18,7 +18,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { playerNameKey } from "@tcw/shared";
 import { ladeDaten, openHelferDb, speicherePerson } from "./db.js";
 
-const DB_PATH = process.env.HELFER_DB_PATH ?? resolve(import.meta.dirname, "../../../../data/helfer.sqlite");
 const DATABASE_URL = process.env.DATABASE_URL?.trim() ?? "";
 const PLAN_PFAD =
   process.env.WAIDCUP_PLAN ?? resolve(import.meta.dirname, "../../../waidcup/web/src/features/helpers/planData.ts");
@@ -84,7 +83,7 @@ async function main(): Promise<void> {
   const zuordnung = JSON.parse(readFileSync(zuordnungsDatei, "utf8")) as Record<string, string | null>;
   const plan = (await import(pathToFileURL(PLAN_PFAD).href)) as Plan;
 
-  const db = openHelferDb({ databaseUrl: DATABASE_URL, filePath: DB_PATH });
+  const db = openHelferDb(DATABASE_URL);
   const daten = await ladeDaten(db);
   const event = daten.events.find((e) => e.name === EVENT);
   if (!event) throw new Error(`Event „${EVENT}“ fehlt in der Datenbank.`);

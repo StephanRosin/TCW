@@ -21,7 +21,7 @@ const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/spielbetrieb/web/d
 
 export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath, readonly: true });
+  const database = openTcwDb(config.databaseUrl);
 
   // Begrenzt u. a. die Verstärkung externer Swisstennis-Abrufe pro Client.
   // Muss vor den Routen geladen sein, damit der globale Hook greift.
