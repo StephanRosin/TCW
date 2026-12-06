@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { PUBLIC_SECURITY_HEADERS, TCW3D_IMPORTMAP_HASH } from "./security-headers.js";
 
+const PUBLIC_CSP = PUBLIC_SECURITY_HEADERS["Content-Security-Policy"] ?? "";
+
 test("Public-CSP erlaubt Self-Framing für den 3D-Rundgang und Google-Maps", () => {
-  const csp = PUBLIC_SECURITY_HEADERS["Content-Security-Policy"];
+  const csp = PUBLIC_CSP;
   const frameSrc = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("frame-src "));
   assert.ok(frameSrc, "frame-src-Direktive vorhanden");
   // 'self' ist nötig, damit der /tcw3d-iframe auf der Waidcup-Seite geladen wird.
@@ -15,7 +17,7 @@ test("Public-CSP erlaubt Self-Framing für den 3D-Rundgang und Google-Maps", () 
 });
 
 test("Public-CSP schützt weiterhin gegen fremdes Framing (frame-ancestors 'self')", () => {
-  const csp = PUBLIC_SECURITY_HEADERS["Content-Security-Policy"];
+  const csp = PUBLIC_CSP;
   assert.match(csp, /frame-ancestors 'self'/);
 });
 
@@ -26,7 +28,7 @@ test("script-src erlaubt den Importmap-Hash des 3D-Rundgangs (Guard gegen Drift)
   const html = readFileSync(indexHtmlPath, "utf8");
   const match = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
   assert.ok(match, "Inline-Importmap in tcw3d/index.html gefunden");
-  const computed = `sha256-${createHash("sha256").update(match![1], "utf8").digest("base64")}`;
+  const computed = `sha256-${createHash("sha256").update(match?.[1] ?? "", "utf8").digest("base64")}`;
   // Wenn dieser Test bricht, hat sich die Importmap der 3D-App geändert:
   // TCW3D_IMPORTMAP_HASH in security-headers.ts auf `computed` aktualisieren.
   assert.equal(
@@ -35,7 +37,7 @@ test("script-src erlaubt den Importmap-Hash des 3D-Rundgangs (Guard gegen Drift)
     "Importmap-Hash weicht ab – TCW3D_IMPORTMAP_HASH aktualisieren",
   );
   assert.ok(
-    PUBLIC_SECURITY_HEADERS["Content-Security-Policy"].includes(TCW3D_IMPORTMAP_HASH),
+    PUBLIC_CSP.includes(TCW3D_IMPORTMAP_HASH),
     "CSP script-src enthält den Importmap-Hash",
   );
 });

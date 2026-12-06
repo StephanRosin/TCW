@@ -45,6 +45,7 @@ test("Auswertung zählt Punkte pro Person und Event einmal, Nicht-IC gar nicht",
     abgleich: null,
   };
   const [damen, herren] = auswerten(daten).teams;
+  assert.ok(damen && herren, "zwei Teams ausgewertet");
   assert.deepEqual(
     { name: damen.name, punkte: damen.punkte, ziel: damen.ziel, spieler: damen.spieler, beteiligte: damen.beteiligte },
     { name: "2L Damen", punkte: 3, ziel: 10, spieler: 2, beteiligte: 1 },
