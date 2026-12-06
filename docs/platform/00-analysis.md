@@ -54,8 +54,10 @@ These override the recommendations further down where they differ.
 | Q15 | Fairgate export checked (header and counts only): see section 4.3. |
 | Q17 | Collect mode only for **Waidcup**; all other events use direct shift sign-up. |
 
-Still open: Q13 is answered by D8; Q2/Q3 are moot after D1; Q6 (DDNS keeps the proxied flag?) and
-Q10 (free disk on t640/Pi) are checked during B2/B4.
+| Q6 | Checked [verified outside repo]: the DDNS updater writes back each record's current `proxied` flag, so proxied records stay proxied. **All TCW hosts resolve through the wildcard `*` record today**; none has its own record. "Proxy TCW only" therefore means creating explicit proxied A records for the seven TCW hosts (an explicit record wins over the wildcard; the updater enumerates all A records and keeps them current). The wildcard itself must stay DNS-only, or Plex and every other host would be proxied too. |
+| Q10 | Checked [verified outside repo]: the backup box has ~60 GB free on its root volume plus ~135 GB unallocated in its volume group; today's TCW data is < 1 MB (SQLite), so space is no concern. The Raspberry Pi only accepts password logins and no key is set up for automation; the dump copy needs < 100 MB. Pi access (key for a pull job) is set up in B2. |
+
+Q13 is answered by D8; Q2/Q3 are moot after D1.
 
 Recommendations in one line each (as written before the decisions; see the table above):
 
