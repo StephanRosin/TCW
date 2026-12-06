@@ -1,0 +1,9 @@
+[Unit]
+Description=TCW PostgreSQL: daily differential backup
+
+[Timer]
+OnCalendar=Mon..Sat 01:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -11,6 +11,8 @@ docs
 ops/postgres/secrets
 ops/postgres/tls
 ops/postgres/data
+ops/postgres/pgbackrest/tls
+ops/backup
 # Muster gelten ab der Wurzel; Tests und Werkzeugordner braucht das Image nicht.
 tests
 test-results

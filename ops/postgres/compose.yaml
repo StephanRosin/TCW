@@ -4,9 +4,13 @@
 name: tcw-postgres
 services:
   tcw-postgres:
-    # postgres:18.7-bookworm, pinned to the multi-arch digest.
-    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    # postgres:18.7-bookworm (pinned by digest) plus pgBackRest and age, see Dockerfile.
+    build: .
+    image: tcw-postgres-local
     container_name: tcw-postgres
+    # An init as PID 1: pgBackRest's async archive-push forks a background process; reparented to
+    # the postmaster as PID 1, its exit counted as a crashed child and restarted the whole server.
+    init: true
     restart: unless-stopped
     # POSTGRES_PASSWORD, TCW_MIGRATOR_PASSWORD, TCW_SHADOW_PASSWORD
     env_file: ./secrets/postgres.env
@@ -20,6 +24,14 @@ services:
       - ssl_key_file=/etc/postgresql/tls/server.key
       - -c
       - hba_file=/etc/postgresql/pg_hba.conf
+      # WAL archiving to the pgBackRest repository on the t640 (B2). A nearly idle database would
+      # leave WAL unarchived for hours: switch at least every 5 minutes.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=tcw archive-push %p
+      - -c
+      - archive_timeout=300
     ports:
       - "3111:5432"
     volumes:
@@ -30,6 +42,10 @@ services:
       - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./roles.sql:/docker-entrypoint-initdb.d/00-roles.sql:ro
       - ./init/10-tcw.sh:/docker-entrypoint-initdb.d/10-tcw.sh:ro
+      - ./pgbackrest:/etc/pgbackrest:ro
+      - socket:/var/run/postgresql
+    extra_hosts:
+      - "tcw-repo:192.168.178.180"
     healthcheck:
       # As OS user postgres: pg_hba allows only peer for postgres, as root every check logs a FATAL.
       test: ["CMD", "gosu", "postgres", "pg_isready"]
@@ -38,3 +54,26 @@ services:
       start_interval: 2s
       timeout: 5s
       retries: 5
+
+  # pgBackRest server for the repository host: reads PGDATA and starts/stops backups over the
+  # shared socket. Same image, so archive-push in tcw-postgres and this server match the repo.
+  tcw-pgbackrest:
+    image: tcw-postgres-local
+    container_name: tcw-pgbackrest
+    restart: unless-stopped
+    user: "999:999"
+    command: ["pgbackrest", "server"]
+    depends_on:
+      tcw-postgres:
+        condition: service_healthy
+    ports:
+      - "3112:8432"
+    volumes:
+      - ./data:/var/lib/postgresql
+      - ./pgbackrest:/etc/pgbackrest:ro
+      - socket:/var/run/postgresql
+    extra_hosts:
+      - "tcw-repo:192.168.178.180"
+
+volumes:
+  socket:
