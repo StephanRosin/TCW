@@ -100,8 +100,8 @@ async function basisApp(db: HelferDb): Promise<FastifyInstance> {
   });
   app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
     if (error instanceof EingabeFehler) return reply.code(400).send({ error: error.message });
-    // 23503: foreign_key_violation in PostgreSQL
-    if (error.code === "SQLITE_CONSTRAINT_FOREIGNKEY" || error.code === "23503") {
+    // 23503: foreign_key_violation
+    if (error.code === "23503") {
       return reply.code(400).send({ error: "Das Event gibt es nicht mehr. Seite neu laden." });
     }
     const status = error.statusCode ?? 500;

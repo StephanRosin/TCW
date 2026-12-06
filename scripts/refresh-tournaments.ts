@@ -32,7 +32,7 @@ function requestedIds(): number[] {
 }
 
 async function main(): Promise<void> {
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   const service = createTournamentService(config, database);
   const ids = requestedIds();
   const links = resolvePlayerUrls ? "an" : "aus";

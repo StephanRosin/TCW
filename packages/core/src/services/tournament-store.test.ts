@@ -327,7 +327,7 @@ test("überlappende Aktualisierungen (Knopf + Stundenjob) scheitern nicht am neu
   }
 });
 
-test("upsertEventExtras: wartet auf die Turniersperre des Imports (PostgreSQL)", { skip: !process.env.TCW_TEST_PG_URL }, async () => {
+test("upsertEventExtras: wartet auf die Turniersperre des Imports", async () => {
   const { db, close } = await openTestDb();
   let release = (): void => undefined;
   try {

@@ -19,7 +19,7 @@ import {
 const config = loadConfig();
 
 async function main(): Promise<void> {
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+  const database = openTcwDb(config.databaseUrl);
   const configs = await readTournamentConfigs(database, false);
   const tournamentConfig: TournamentConfig = configs.find(
     (candidate) => candidate.swisstennisTournamentId === config.waidcupTournamentId,

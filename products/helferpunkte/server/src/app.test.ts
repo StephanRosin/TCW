@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import Database from "better-sqlite3";
 import { test } from "node:test";
 import type { HelferAuswertung, HelferDaten } from "@tcw/shared";
 import { ordneZu, pruefeTeams, uebernimmTeams, type ExternesTeam } from "./abgleich.js";
 import { buildAdminApp, buildPublicApp } from "./app.js";
-import { ladeDaten, openHelferSqlite, speichereKonfiguration, speicherePerson } from "./db.js";
+import { ladeDaten, openHelferDb, speichereKonfiguration, speicherePerson } from "./db.js";
 import { openHelferTestDb } from "./test-db.js";
 
 const KONFIG = {
@@ -76,15 +72,8 @@ test("Abgleich übernimmt Teams, legt Fehlende an und meldet verlorene Zuordnung
   }
 });
 
-test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID, auch in einer alten Datenbank", async () => {
-  // Alte Datei mit UNIQUE auf teams.name, wie sie auf dem TrueNAS liegt
-  const datei = join(mkdtempSync(join(tmpdir(), "helfer-")), "alt.sqlite");
-  const alt = new Database(datei);
-  alt.exec(`CREATE TABLE teams (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, einzel INTEGER NOT NULL, sortierung INTEGER NOT NULL);
-            CREATE TABLE personen (id INTEGER PRIMARY KEY, nachname TEXT NOT NULL, vorname TEXT NOT NULL, team_id INTEGER REFERENCES teams(id));`);
-  alt.close();
-
-  const { db, close } = await openHelferTestDb(datei);
+test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID", async () => {
+  const { db, close } = await openHelferTestDb();
   try {
     await uebernimmTeams(db, [team(7, "Herren Aktiv NLC", [[1, "Anna Muster"]]), team(8, "Herren Aktiv 1. Liga", [[2, "Beat Weg"]])]);
     const vorher = await ladeDaten(db);
@@ -177,10 +166,6 @@ test("Importe schreiben Konfiguration und Personen in einer gemeinsamen Transakt
   }
 });
 
-test("openHelferSqlite verweigert eine auf PostgreSQL umgezogene Datei", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "helfer-moved-")), "helfer.sqlite");
-  const frozen = new Database(file);
-  frozen.exec("CREATE TABLE moved_to_postgres (x INTEGER)");
-  frozen.close();
-  assert.throws(() => openHelferSqlite(file), /umgezogen/);
+test("openHelferDb: ohne DATABASE_URL kein Start (die SQLite-Datei ist nur noch Archiv)", () => {
+  assert.throws(() => openHelferDb(""), /DATABASE_URL fehlt/);
 });

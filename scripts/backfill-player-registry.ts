@@ -5,7 +5,7 @@
 import { backfillPlayerRegistry, loadConfig, openTcwDb } from "@tcw/core";
 
 const config = loadConfig();
-const db = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath });
+const db = openTcwDb(config.databaseUrl);
 const { total } = await backfillPlayerRegistry(db);
 await db.destroy();
 console.log(`Spieler-Register befüllt: ${total} Einträge.`);

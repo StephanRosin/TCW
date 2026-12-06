@@ -8,7 +8,7 @@
 import { toErrorMessage } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
 import { sql } from "kysely";
-import { isPostgres, type TcwDb } from "../db/kysely.js";
+import type { TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import { clubResultUrl, drawMetaByEncountUrl, normalizeYear } from "../integrations/swisstennis/urls.js";
 import { asArray, cleanText, toNumber } from "../integrations/swisstennis/normalize.js";
@@ -161,9 +161,9 @@ async function writeMatches(
   updatedAt: string,
 ): Promise<void> {
   await database.transaction().execute(async (trx) => {
-    // Button and hourly job may overlap. SQLite serialises the two writers by itself; under READ
-    // COMMITTED both deletes would see the old rows and both inserts would stay: the year twice.
-    if (isPostgres(database)) await sql`SELECT pg_advisory_xact_lock(${MATCHES_LOCK})`.execute(trx);
+    // Button and hourly job may overlap. Under READ COMMITTED both deletes would see the old rows
+    // and both inserts would stay: the year twice.
+    await sql`SELECT pg_advisory_xact_lock(${MATCHES_LOCK})`.execute(trx);
     await trx.deleteFrom("matches").where("year", "=", year).execute();
     await trx
       .insertInto("matches")

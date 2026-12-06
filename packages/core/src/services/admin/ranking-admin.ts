@@ -31,7 +31,7 @@ export async function listRankingChanges(database: TcwDb): Promise<AdminRankingC
     .select(["id", "player_id", "player_name", "myTennisID", "old_klassierung", "new_klassierung", "changed_at"])
     .orderBy("id", "desc")
     .execute();
-  // ORDER BY datetime(changed_at) DESC, id DESC, evaluated in JS for both dialects.
+  // ORDER BY datetime(changed_at) DESC, id DESC, evaluated in JS (lenient parse of the stored texts).
   const sorted = rows
     .map((row) => ({ row, id: row.id, at: sqliteDatetime(row.changed_at) }))
     .sort(compareNewestFirst)

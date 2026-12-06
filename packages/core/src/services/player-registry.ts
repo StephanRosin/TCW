@@ -6,7 +6,7 @@
  */
 import { cleanPlayerName, parseMyTennisId, playerNameKey, safeExternalUrl } from "@tcw/shared";
 import { sql } from "kysely";
-import { isPostgres, sqliteNow, type TcwDb } from "../db/kysely.js";
+import { sqliteNow, type TcwDb } from "../db/kysely.js";
 
 export interface RegistryUpsert {
   name: string;
@@ -89,8 +89,8 @@ export async function upsertPlayer(db: TcwDb, input: RegistryUpsert): Promise<nu
 const REGISTRY_LOCK = 72_390_002;
 
 async function upsertPlayerLocked(db: TcwDb, input: RegistryUpsert): Promise<number> {
-  // SQLite: the transaction already holds the only connection. PostgreSQL: READ COMMITTED does not stop a second inserter.
-  if (isPostgres(db)) await sql`SELECT pg_advisory_xact_lock(${REGISTRY_LOCK})`.execute(db);
+  // READ COMMITTED does not stop a second inserter.
+  await sql`SELECT pg_advisory_xact_lock(${REGISTRY_LOCK})`.execute(db);
   const nameKey = playerNameKey(input.name);
   if (nameKey === "") return 0; // leerer Name: keine Zeile angelegt, 0 als "kein Treffer"-Sentinel
   const url = safeExternalUrl(input.url ?? null) || null;
@@ -190,9 +190,9 @@ export async function setMembership(db: TcwDb, id: number, isMember: boolean): P
     .execute();
 }
 
-/** LIKE pattern for both dialects: PostgreSQL treats a backslash as escape character, SQLite does not. */
-export function likePattern(db: TcwDb, pattern: string): string {
-  return isPostgres(db) ? pattern.replaceAll("\\", "\\\\") : pattern;
+/** LIKE pattern: PostgreSQL treats a backslash as escape character, so a literal one is doubled. */
+export function likePattern(pattern: string): string {
+  return pattern.replaceAll("\\", "\\\\");
 }
 
 /**
@@ -205,7 +205,7 @@ export async function listMembers(db: TcwDb, opts: { query?: string; limit?: num
     .selectFrom("player_registry")
     .select(["id", "display_name", "klassierung", "profile_url"])
     .where("is_tcw_member", "=", 1);
-  if (like) query = query.where(sql`lower(display_name)`, "like", likePattern(db, like));
+  if (like) query = query.where(sql`lower(display_name)`, "like", likePattern(like));
   const rows = await query.orderBy("display_name").orderBy("id").limit(opts.limit ?? 50).execute();
   return rows.map((r) => ({ id: r.id, displayName: r.display_name, klassierung: r.klassierung, profileUrl: r.profile_url }));
 }

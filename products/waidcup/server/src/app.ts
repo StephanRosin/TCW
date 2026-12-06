@@ -1,8 +1,8 @@
 /**
  * Waidcup-Server: eigenständige, rein lesende Website für das Waidcup-Turnier.
  *
- * Liest dieselbe SQLite-Datenbank wie der Spielbetriebs-Server (read-only, der
- * Turnier-Import läuft weiterhin im Admin-Prozess) und liefert die API sowie
+ * Liest dieselbe PostgreSQL-Datenbank wie der Spielbetriebs-Server (schreibt nur Zahlungen,
+ * Check-ins und den Order of Play; der Turnier-Import läuft im Admin-Prozess) und liefert die API sowie
  * – im Produktionsbetrieb – das gebaute Waidcup-Frontend aus.
  */
 import { existsSync } from "node:fs";
@@ -21,7 +21,6 @@ import {
   getWaidcupPlayerUrls,
   getWebcamFrame,
   loadConfig,
-  openDatabase,
   openTcwDb,
   PUBLIC_SECURITY_HEADERS,
   readWaidcupGallery,
@@ -50,11 +49,7 @@ function cached<T>(read: () => T, ttlMs: number): () => T {
 
 export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
-  // Einmalig schreibend öffnen, damit das Schema (u. a. waidcup_payments für die
-  // Adminseite) sicher existiert; danach nur noch lesend fürs Serving.
-  // (PostgreSQL: the schema comes from the migrations.)
-  if (!config.databaseUrl) openDatabase({ filePath: config.dbFilePath }).close();
-  const database = openTcwDb({ databaseUrl: config.databaseUrl, filePath: config.dbFilePath, readonly: true });
+  const database = openTcwDb(config.databaseUrl);
   // Waidcup writes payments, check-ins and the order of play.
   await assertSwitchedToPostgres(database, "ic");
   const tournamentId = config.waidcupTournamentId;

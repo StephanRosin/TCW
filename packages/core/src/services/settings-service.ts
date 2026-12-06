@@ -31,19 +31,12 @@ async function writeFlag(database: TcwDb, key: string, value: boolean): Promise<
     .execute();
 }
 
+/** Missing rows mean defaults; a database error is passed on instead of silently hiding tabs. */
 export async function getSiteSettings(database: TcwDb): Promise<SiteSettings> {
-  try {
-    return {
-      showTraining: await readFlag(database, SETTING_KEYS.showTraining, DEFAULTS.showTraining),
-      showMatches: await readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
-    };
-  } catch (error) {
-    // Only a missing table in a readonly SQLite file before the first migration means "defaults". On
-    // PostgreSQL the schema is migrated before any app connects: a missing table there is a wrong
-    // DATABASE_URL, and a lost connection must fail too instead of silently hiding tabs.
-    if (!/no such table/.test(String(error))) throw error;
-    return { ...DEFAULTS };
-  }
+  return {
+    showTraining: await readFlag(database, SETTING_KEYS.showTraining, DEFAULTS.showTraining),
+    showMatches: await readFlag(database, SETTING_KEYS.showMatches, DEFAULTS.showMatches),
+  };
 }
 
 export async function updateSiteSettings(

@@ -153,7 +153,7 @@ test("applyReservations: Tableau-Knoten (rounds[len-1-level].matches[position]) 
   }
 });
 
-test("applyReservations: wartet auf die Turniersperre des Imports (PostgreSQL)", { skip: !process.env.TCW_TEST_PG_URL }, async () => {
+test("applyReservations: wartet auf die Turniersperre des Imports", async () => {
   const { db: database, close } = await openTestDb();
   let release = (): void => undefined;
   try {

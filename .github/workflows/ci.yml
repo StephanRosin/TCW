@@ -33,19 +33,17 @@ jobs:
           # Wie in Produktion (Mac Mini node22, Docker node:22).
           node-version: 22
           cache: npm
-      # Install-Skripte nur für die zwei Pakete, die sie brauchen (native SQLite, esbuild-Binary).
+      # Install-Skripte nur für die zwei Pakete, die sie brauchen (native SQLite für die cm.db, esbuild-Binary).
       - run: npm ci --ignore-scripts
       - run: npm rebuild better-sqlite3 esbuild
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck:apps
       - run: npm test
+        env:
+          TCW_TEST_PG_URL: postgres://postgres@localhost:5432/postgres
       - run: npm run test:db
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-      # The same core and Helferpunkte tests once more against PostgreSQL (B3: both dialects).
-      - run: npm run test:pg
-        env:
-          TCW_TEST_PG_URL: postgres://postgres@localhost:5432/postgres
       - run: npm run build
       - run: npm audit --audit-level=high

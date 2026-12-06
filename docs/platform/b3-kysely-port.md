@@ -1,21 +1,22 @@
 # B3: Port of the data access to Kysely
 
-Decision (2026-12-06, confirms D10): every query of the apps is written with Kysely. One code path
-runs on both dialects: SQLite (`better-sqlite3`, today's production) and PostgreSQL (`pg`, from the
-B4 switch). The SQLite path stays for one release as the rollback.
+Decision (2026-12-06, confirms D10): every query of the apps is written with Kysely. During B3 one
+code path ran on SQLite and PostgreSQL. After the B4 cut-over the SQLite path was removed: the apps
+and tests run on PostgreSQL only. The rules below stay, because they explain why stored formats and
+orders still look like SQLite's (byte-identical results were the port's acceptance criterion).
 
 ## Building blocks
 
-- `packages/core/src/db/kysely.ts`: `TcwDb` (`Kysely<TcwSchema>`), `openTcwDb({ databaseUrl, filePath,
-  readonly })`, `openPgKysely`, `sqliteKysely`, `isPostgres(db)`, `sqliteNow()`.
+- `packages/core/src/db/kysely.ts`: `TcwDb` (`Kysely<TcwSchema>`), `openTcwDb(databaseUrl)` (an empty
+  URL is an error), `openPgKysely`, `sqliteNow()` (the stored text format of timestamps).
 - `packages/core/src/db/types.ts` and `products/helferpunkte/server/src/db-types.ts`: generated
   from the migrated PostgreSQL schema by `scripts/gen-db-types.ts`. Never edit by hand.
 - Unqualified table names: each pool sets a `search_path` (`spielbetrieb, tournament, waidcup,
-  core` for the TCW apps, `helferpunkte` for Helferpunkte); SQLite has no schemas.
-- pg returns `bigint`/`numeric` as numbers (pool type parsers), like SQLite.
-- `packages/core/src/db/test-db.ts`: `openTestDb()` gives a fresh in-memory SQLite, or with
-  `TCW_TEST_PG_URL` a fresh PostgreSQL database cloned from `tcw_test_template`
-  (`scripts/pg-test-template.ts`). Every DB test runs in both modes.
+  core` for the TCW apps, `helferpunkte` for Helferpunkte).
+- pg returns `bigint`/`numeric` as numbers (pool type parsers).
+- `packages/core/src/db/test-db.ts`: `openTestDb()` gives a fresh PostgreSQL database cloned from
+  `tcw_test_template` (`scripts/pg-test-template.ts`, run by `npm test`). Without `TCW_TEST_PG_URL`
+  the tests fail instead of skipping.
 
 ## Rules for ported code
 
@@ -73,15 +74,11 @@ which row wins when keys collide (`resolveOpponentUrls`, backfill scans).
 
 ## Verification
 
-- `npm test` (SQLite) and `npm run test:pg` with `TCW_TEST_PG_URL` (PostgreSQL) run the same tests.
+- `TCW_TEST_PG_URL=… npm test` runs all tests against PostgreSQL (CI has a PostgreSQL service).
 - Until the cut-over, a parity harness (`tests/parity`, removed after B4 together with the SQLite ->
   PostgreSQL copy it relied on) compared every `GET /api` route and 13 admin and Waidcup writes on
   both backends against a local copy of the live file.
-- The visual baseline (`tests/visual`) runs once with the servers on SQLite and once with
-  `DATABASE_URL` set. Since B4 the writing servers need `INSERT INTO core.cutover VALUES ('ic'),
-  ('helfer')` in that throwaway database first (`assertSwitchedToPostgres`).
+- The visual baseline (`tests/visual`) runs against a fresh copy of a locally restored live dump
+  (see `tests/visual/playwright.config.ts`).
 
-## Switching an app (B4)
-
-Each app picks PostgreSQL when `DATABASE_URL` is set. Without it, the app uses the SQLite file. The
-switch itself is recorded in `docs/platform/b4-cutover.md`.
+The switch to PostgreSQL is recorded in `docs/platform/b4-cutover.md`.

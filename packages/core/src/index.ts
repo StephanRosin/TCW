@@ -1,8 +1,6 @@
 export * from "./config.js";
-export * from "./db/connection.js";
 export * from "./db/kysely.js";
 export type { TcwSchema } from "./db/types.js";
-export * from "./db/schema.js";
 export * from "./http/security-headers.js";
 export * from "./http/logger.js";
 export * from "./integrations/webcam/webcam-cache.js";

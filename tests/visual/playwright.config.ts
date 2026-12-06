@@ -1,22 +1,27 @@
 /**
  * Visuelle Baseline der bestehenden Apps (Phase B0 des Plattform-Umbaus).
  *
- * Läuft nur lokal: Die Server starten mit Kopien der echten Datenbanken (enthalten Namen, das
+ * Läuft nur lokal: Die Server starten mit einer Kopie der echten Datenbank (enthält Namen, das
  * Repo ist öffentlich) und die Bilder hängen an Schriften und Rendering dieses Rechners.
- * Datenbank-Kopien liegen in tests/visual/.data, Bilder in tests/visual/__baseline__ (beide gitignored).
- * Ablauf: `npm run visual:fixtures` (einmal), `npm run visual:update` (Baseline), `npm run visual`.
+ * Bilder liegen in tests/visual/__baseline__ (gitignored).
+ *
+ * Quelle: ein Dump der Live-Datenbank, einmal in einen lokalen Wegwerf-PostgreSQL eingespielt als
+ * Datenbank `tcw_visual_source` (Rollen aus packages/db/sql/roles.sql zuerst). Jeder Lauf kopiert sie
+ * nach `tcw_visual` (fresh-db.ts). VISUAL_PG_URL = Superuser-Verbindung zu diesem Server.
+ * Ablauf: `npm run visual:update` (Baseline), `npm run visual`.
  */
 import { defineConfig } from "@playwright/test";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
-const DATA = `${ROOT}tests/visual/.data`;
 const RUN = `${ROOT}tests/visual/.run`;
+const PG_URL = process.env.VISUAL_PG_URL ?? "";
+const DATABASE_URL = PG_URL && Object.assign(new URL(PG_URL), { pathname: "/tcw_visual" }).toString();
 
 // Eigene Ports, damit `npm run dev` und die Live-Ports nicht stören.
 export const PORTS = { public: 18092, admin: 18093, waidcup: 18096, helfer: 13108, helferAdmin: 13109 };
 
 const COMMON_ENV = {
-  IC_DB_PATH: `${RUN}/ic_teams.sqlite`,
+  DATABASE_URL,
   IC_ENABLE_JOBS: "false",
   IC_PUBLIC_PORT: String(PORTS.public),
   IC_ADMIN_PORT: String(PORTS.admin),
@@ -56,8 +61,8 @@ export default defineConfig({
   // Reihenfolge zählt: der Helfer-Abgleich liest beim Start /api/teams des Public-Servers.
   webServer: [
     {
-      // Frische Kopien je Lauf: Admin, Waidcup und Helfer öffnen schreibend und legen Schema an.
-      command: `mkdir -p ${RUN} && cp ${DATA}/ic_teams.sqlite ${DATA}/helfer.sqlite ${RUN}/ && rm -f ${RUN}/*.sqlite-wal ${RUN}/*.sqlite-shm && ${tsx("products/spielbetrieb/server/src/index.ts")}`,
+      // Frische Datenbank je Lauf: Admin, Waidcup und Helfer schreiben.
+      command: `${tsx("tests/visual/fresh-db.ts")} && ${tsx("products/spielbetrieb/server/src/index.ts")}`,
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.public}/api/health`,
       env: COMMON_ENV,
@@ -82,7 +87,7 @@ export default defineConfig({
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.helfer}/api/auswertung`,
       env: {
-        HELFER_DB_PATH: `${RUN}/helfer.sqlite`,
+        DATABASE_URL,
         HELFER_HOST: "127.0.0.1",
         HELFER_PUBLIC_PORT: String(PORTS.helfer),
         HELFER_ADMIN_PORT: String(PORTS.helferAdmin),
