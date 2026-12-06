@@ -11,6 +11,9 @@ if (!/^[a-z_]+$/.test(source)) throw new Error(`ungültiger Quellname: ${source}
 const admin = new pg.Client({ connectionString: url });
 await admin.connect();
 try {
+  // Check first: dropping tcw_visual and then failing on a missing source leaves nothing to start on.
+  const { rowCount } = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [source]);
+  if (!rowCount) throw new Error(`Quelldatenbank ${source} fehlt: erst einen Live-Dump dorthin einspielen (siehe playwright.config.ts)`);
   await admin.query("DROP DATABASE IF EXISTS tcw_visual WITH (FORCE)");
   await admin.query(`CREATE DATABASE tcw_visual TEMPLATE ${source}`);
 } finally {

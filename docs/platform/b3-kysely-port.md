@@ -33,7 +33,7 @@ orders still look like SQLite's (byte-identical results were the port's acceptan
    `sql\`lower(${col})\` like lower(pattern)` — `lower()` folds only ASCII in both (database
    locale `C`). Replace `COLLATE NOCASE` the same way.
 6. **Time:** no `datetime('now')`; pass `sqliteNow()` from JS. Expressions like
-   `datetime(col, '-7 days')` move to JS or get one branch per dialect with `isPostgres(db)`.
+   `datetime(col, '-7 days')` moved to JS (during B3 some had one branch per dialect).
 7. **Upserts:** `INSERT OR IGNORE` becomes `.onConflict((oc) => oc.columns([...]).doNothing())`.
    `INSERT OR REPLACE` becomes `doUpdateSet`, but REPLACE deletes the row first, so columns that are
    not supplied fall back to their default. Reproduce that explicitly where it matters.

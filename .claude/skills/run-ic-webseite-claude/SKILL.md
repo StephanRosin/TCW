@@ -35,8 +35,8 @@ npm install
 
 Every server needs `DATABASE_URL` (PostgreSQL only, there is no SQLite fallback). Local setup with
 a throwaway PostgreSQL is in the README ("Installation & lokal starten"). On this machine the
-podman container `tcw-pg-b3` (port 55434) holds a restored live dump as database `tcw_live` (real
-names: local only). Its superuser password is in the container env (`podman inspect tcw-pg-b3`),
+podman container `tcw-pg-b3` (port 55434) holds a restored live dump as database
+`tcw_visual_source` (real names: local only), the source of the visual tests. Its superuser password is in the container env (`podman inspect tcw-pg-b3`),
 never in the repo.
 
 ### Env vars (all but DATABASE_URL optional for local runs)
