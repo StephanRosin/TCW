@@ -17,7 +17,7 @@ Resultate, Turniere), **MyTennis** (Spielerprofile) und **GotCourts**
 
 ### 1. Öffentliche Vereins-Website
 
-> Frontend `apps/web-public` · Server `apps/public-server` · Port **8092** (live),
+> Frontend `products/spielbetrieb/web` · Server `products/spielbetrieb/server` · Port **8092** (live),
 > **8090** (Default im Code)
 
 Die öffentliche Seite des Vereins mit dem gesamten Interclub- und
@@ -42,7 +42,7 @@ Mehrsprachig (DE/EN/FR/IT) und mit mehreren Farb-Themes.
 
 ### 2. Adminbereich (intern)
 
-> Frontend `apps/web-admin` · Server `apps/admin-server` · Port **8093** (live),
+> Frontend `products/admin/web` · Server `products/admin/server` · Port **8093** (live),
 > **8091** (Default im Code)
 
 Das interne Verwaltungswerkzeug (nur im LAN erreichbar). Damit pflegt der
@@ -59,7 +59,7 @@ Zwischenspeicher und Jitter.
 
 ### 3. Waidcup-Turnier-Website
 
-> Frontend `apps/waidcup-public` · Server `apps/waidcup-server` · Port **8096**
+> Frontend `products/waidcup/web` · Server `products/waidcup/server` · Port **8096**
 
 Eine komplett eigenständige Website für das Vereinsturnier **Waidcup**, mit
 eigenem Prozess und eigener URL (liest dieselbe Datenbank read-only):
@@ -101,12 +101,12 @@ Keine eigenständigen Apps, sondern die gemeinsame Grundlage aller drei Websites
 packages/shared        Typen, Konstanten, i18n, reine Domänenlogik
 packages/core          DB, Konfiguration, SwissTennis-/MyTennis-/GotCourts-Integration, Dienste
 packages/tournament-ui Geteilte React-Komponenten (Turnierbaum, Matchliste, …)
-apps/public-server     Öffentliche API + Auslieferung des Vereins-Frontends (live 8092)
-apps/admin-server      Interne Admin-API + Admin-Frontend + Hintergrund-Jobs (live 8093)
-apps/waidcup-server    Waidcup-API + Auslieferung der Waidcup-Seite (Port 8096)
-apps/web-public        React-SPA der öffentlichen Vereins-Seite (Dev-Port 5173)
-apps/web-admin         React-SPA des Adminbereichs (Dev-Port 5174)
-apps/waidcup-public    React-SPA der Waidcup-Seite inkl. 3D-Tour (Dev-Port 5176)
+products/spielbetrieb/server     Öffentliche API + Auslieferung des Vereins-Frontends (live 8092)
+products/admin/server      Interne Admin-API + Admin-Frontend + Hintergrund-Jobs (live 8093)
+products/waidcup/server    Waidcup-API + Auslieferung der Waidcup-Seite (Port 8096)
+products/spielbetrieb/web        React-SPA der öffentlichen Vereins-Seite (Dev-Port 5173)
+products/admin/web         React-SPA des Adminbereichs (Dev-Port 5174)
+products/waidcup/web    React-SPA der Waidcup-Seite inkl. 3D-Tour (Dev-Port 5176)
 data/                  SQLite-Datenbank, Seeds, i18n-Ressourcen
 scripts/               Migration, Importe, Backfills, 3D-Snapshot-Sync
 docs/                  Status, Deployment und Design-/Implementierungsdokumente

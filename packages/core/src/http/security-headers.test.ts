@@ -23,7 +23,7 @@ test("Public-CSP schützt weiterhin gegen fremdes Framing (frame-ancestors 'self
 
 test("script-src erlaubt den Importmap-Hash des 3D-Rundgangs (Guard gegen Drift)", () => {
   const indexHtmlPath = fileURLToPath(
-    new URL("../../../../apps/waidcup-public/public/tcw3d/index.html", import.meta.url),
+    new URL("../../../../products/waidcup/web/public/tcw3d/index.html", import.meta.url),
   );
   const html = readFileSync(indexHtmlPath, "utf8");
   const match = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);

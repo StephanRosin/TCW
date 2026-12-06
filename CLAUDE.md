@@ -11,4 +11,4 @@ gemeinsamen Obsidian-Vault:
 
 Dieses Monorepo beherbergt **drei** dokumentierte Anwendungen: den Spielbetrieb (Ports 8092/8093)
 und den Waidcup (8096), die sich Datenbank und Kernlogik teilen, sowie die Helferpunkte
-(`apps/helfer-*`, TrueNAS 3108/3109, eigene Datenbank).
+(`products/helferpunkte/*`, TrueNAS 3108/3109, eigene Datenbank).

@@ -3,7 +3,7 @@
  *
  * - Basis: ESLint- und typescript-eslint-Empfehlungen (ohne typgestützte Regeln,
  *   damit der Lauf schnell bleibt; Typprüfung übernimmt `tsc -b`).
- * - Browser-Pakete (web-public/web-admin) zusätzlich mit den React-Hooks-Regeln.
+ * - Browser-Pakete (die web-Ordner unter products) zusätzlich mit den React-Hooks-Regeln.
  * - Node-Pakete (Server, Core, Shared, Skripte) mit Node-Globals.
  */
 import js from "@eslint/js";
@@ -20,7 +20,7 @@ export default tseslint.config(
       // Vendorter Snapshot der 3D-App aus dem separaten 3DTCW-Repo. Fremder
       // Code, der hier nur mitdeployt wird - Lint-Regeln dieses Projekts
       // gelten dafuer nicht.
-      "apps/waidcup-public/public/tcw3d/**",
+      "products/waidcup/web/public/tcw3d/**",
       // Werkzeug-Skripte der Claude-Skills, kein Anwendungscode.
       ".claude/skills/**",
     ],
@@ -37,9 +37,9 @@ export default tseslint.config(
   },
   {
     files: [
-      "apps/web-public/**/*.{ts,tsx}",
-      "apps/web-admin/**/*.{ts,tsx}",
-      "apps/waidcup-public/**/*.{ts,tsx}",
+      "products/spielbetrieb/web/**/*.{ts,tsx}",
+      "products/admin/web/**/*.{ts,tsx}",
+      "products/waidcup/web/**/*.{ts,tsx}",
       "packages/tournament-ui/**/*.{ts,tsx}",
     ],
     languageOptions: { globals: { ...globals.browser } },
@@ -54,7 +54,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["apps/*-server/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
+    files: ["products/*/server/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts"],
     languageOptions: { globals: { ...globals.node } },
   },
 );
