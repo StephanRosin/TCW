@@ -203,7 +203,7 @@ const TOURNAMENT_LOCK = 72_390_003;
  * does that with its single writer; under READ COMMITTED both would see a new row as missing and
  * the second insert fails on the primary key. Lock order: tournament, then registry (upsertPlayer).
  */
-async function lockTournament(trx: TcwDb, tournamentId: number): Promise<void> {
+export async function lockTournament(trx: TcwDb, tournamentId: number): Promise<void> {
   if (isPostgres(trx)) await sql`SELECT pg_advisory_xact_lock(${TOURNAMENT_LOCK}, ${tournamentId})`.execute(trx);
 }
 

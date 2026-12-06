@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { TournamentBracket } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
 import { openTestDb } from "../../db/test-db.js";
+import { lockTournament } from "../../services/tournament-store.js";
 import { applyReservations, mapCourtRequestToReservation, type CourtRequestRow } from "./reservations.js";
 
 const CM = 158133;
@@ -148,6 +149,37 @@ test("applyReservations: Tableau-Knoten (rounds[len-1-level].matches[position]) 
     // gespielter Knoten unverändert (kein Termin gesetzt)
     assert.equal(stored.rounds[1]!.matches[1]!.scheduledDate, undefined);
   } finally {
+    await close();
+  }
+});
+
+test("applyReservations: wartet auf die Turniersperre des Imports (PostgreSQL)", { skip: !process.env.TCW_TEST_PG_URL }, async () => {
+  const { db: database, close } = await openTestDb();
+  let release = (): void => undefined;
+  try {
+    await insertMatch(database, "rr:829486:4491546", "open");
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => (locked = resolve));
+    // Stands in for a running import of the same tournament.
+    const importer = database.transaction().execute(async (trx) => {
+      await lockTournament(trx, CM);
+      locked();
+      await held;
+    });
+    await isLocked;
+    let done = false;
+    const apply = applyReservations(database, [mapCourtRequestToReservation(row({}))!]).then((result) => {
+      done = true;
+      return result;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(done, false, "applyReservations darf nicht neben dem Import schreiben");
+    release();
+    await importer;
+    assert.equal((await apply).matchesUpdated, 1);
+  } finally {
+    release(); // a failed assertion must not leave the importer holding its connection
     await close();
   }
 });
