@@ -20,7 +20,8 @@ jobs:
       postgres:
         image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
         env:
-          POSTGRES_PASSWORD: ci-only
+          # Kein Passwort: der Dienst ist nur im CI-Runner erreichbar und lebt so lange wie der Job.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -41,6 +42,6 @@ jobs:
       - run: npm test
       - run: npm run test:db
         env:
-          TEST_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
       - run: npm run build
       - run: npm audit --audit-level=high

@@ -63,6 +63,22 @@ type Row = Record<string, unknown>;
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;
 const quoteTarget = (target: string): string => target.split(".").map(quote).join(".");
 
+/**
+ * Plain UTF-16 code-unit order. Deliberately not localeCompare: the order must not depend on the
+ * machine's locale, only be the same for both sides.
+ */
+function byCodeUnit(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+/** "($1, $2, …)" for row r of a multi-row INSERT with the given number of columns. */
+function placeholders(row: number, width: number): string {
+  const numbers = Array.from({ length: width }, (_, c) => `$${row * width + c + 1}`);
+  return `(${numbers.join(", ")})`;
+}
+
 function specsFor(sources: Sources): TableSpec[] {
   return TABLES.filter((spec) => sources[spec.source] !== undefined);
 }
@@ -119,7 +135,7 @@ export async function copySqliteToPg(sources: Sources, client: pg.ClientBase): P
       const batch = Math.max(1, Math.floor(MAX_PARAMS / cols.length));
       for (let start = 0; start < rows.length; start += batch) {
         const chunk = rows.slice(start, start + batch);
-        const values = chunk.map((_, r) => `(${cols.map((_, c) => `$${r * cols.length + c + 1}`).join(", ")})`);
+        const values = chunk.map((_, r) => placeholders(r, cols.length));
         await client.query(
           `INSERT INTO ${quoteTarget(spec.target)} (${cols.map(quote).join(", ")}) VALUES ${values.join(", ")}`,
           chunk.flatMap((row) => cols.map((col) => row[col])),
@@ -164,7 +180,7 @@ function canonicalRows(rows: Row[], columns: string[], key: string[], where: str
     JSON.stringify(key.map((k) => canonical(row[k], where))),
     JSON.stringify(columns.map((c) => canonical(row[c], `${where}.${c}`))),
   ]);
-  return lines.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return lines.sort(([a], [b]) => byCodeUnit(a, b));
 }
 
 const hashLines = (lines: Array<[string, string]>): string =>
@@ -175,7 +191,7 @@ export async function verifySqliteVsPg(sources: Sources, client: pg.ClientBase):
   const columns = await checkSchemas(sources, client);
   const checks: TableCheck[] = [];
   for (const spec of specsFor(sources)) {
-    const cols = [...(columns.get(spec.target) as string[])].sort();
+    const cols = [...(columns.get(spec.target) as string[])].sort(byCodeUnit);
     const source = canonicalRows(
       (sources[spec.source] as Database.Database).prepare(`SELECT * FROM ${quote(spec.table)}`).all() as Row[],
       cols, spec.key, `${spec.source}.${spec.table}`,

@@ -20,7 +20,7 @@ ssh "${DEPLOY_HOST}" "sudo -n docker exec tcw-postgres gosu postgres psql -tAc '
 
 for _ in $(seq 1 30); do
   state=$(ssh "${DEPLOY_HOST}" "sudo -n docker inspect --format '{{.State.Health.Status}}' tcw-postgres" 2>/dev/null || true)
-  if [ "${state}" = "healthy" ]; then echo "tcw-postgres ist healthy."; exit 0; fi
+  if [[ "${state}" == "healthy" ]]; then echo "tcw-postgres ist healthy."; exit 0; fi
   sleep 2
 done
 echo "tcw-postgres wurde nicht healthy (letzter Zustand: ${state:-unbekannt})." >&2
