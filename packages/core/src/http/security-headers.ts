@@ -5,7 +5,7 @@
  * (Fastify) sie über einen onSend-Hook setzen können.
  */
 // SHA-256 der inline <script type="importmap"> des 3D-Rundgangs
-// (apps/waidcup-public/public/tcw3d/index.html). Erlaubt genau dieses eine
+// (products/waidcup/web/public/tcw3d/index.html). Erlaubt genau dieses eine
 // Inline-Skript unter strenger CSP (kein 'unsafe-inline'); ohne die Importmap
 // kann die 3D-App den Bare-Specifier "three" nicht auflösen. Ein Guard-Test
 // berechnet den Hash aus der index.html neu (bricht bei künftigem Drift).

@@ -57,28 +57,28 @@ export default defineConfig({
   webServer: [
     {
       // Frische Kopien je Lauf: Admin, Waidcup und Helfer öffnen schreibend und legen Schema an.
-      command: `mkdir -p ${RUN} && cp ${DATA}/ic_teams.sqlite ${DATA}/helfer.sqlite ${RUN}/ && rm -f ${RUN}/*.sqlite-wal ${RUN}/*.sqlite-shm && ${tsx("apps/public-server/src/index.ts")}`,
+      command: `mkdir -p ${RUN} && cp ${DATA}/ic_teams.sqlite ${DATA}/helfer.sqlite ${RUN}/ && rm -f ${RUN}/*.sqlite-wal ${RUN}/*.sqlite-shm && ${tsx("products/spielbetrieb/server/src/index.ts")}`,
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.public}/api/health`,
       env: COMMON_ENV,
       reuseExistingServer: false,
     },
     {
-      command: tsx("apps/admin-server/src/index.ts"),
+      command: tsx("products/admin/server/src/index.ts"),
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.admin}/api/health`,
       env: COMMON_ENV,
       reuseExistingServer: false,
     },
     {
-      command: tsx("apps/waidcup-server/src/index.ts"),
+      command: tsx("products/waidcup/server/src/index.ts"),
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.waidcup}/`,
       env: COMMON_ENV,
       reuseExistingServer: false,
     },
     {
-      command: tsx("apps/helfer-server/src/index.ts"),
+      command: tsx("products/helferpunkte/server/src/index.ts"),
       cwd: ROOT,
       url: `http://127.0.0.1:${PORTS.helfer}/api/auswertung`,
       env: {

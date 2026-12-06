@@ -11,14 +11,14 @@
     "packages/shared",
     "packages/core",
     "packages/tournament-ui",
-    "apps/public-server",
-    "apps/admin-server",
-    "apps/web-public",
-    "apps/web-admin",
-    "apps/waidcup-server",
-    "apps/waidcup-public",
-    "apps/helfer-server",
-    "apps/helfer-web"
+    "products/spielbetrieb/server",
+    "products/admin/server",
+    "products/spielbetrieb/web",
+    "products/admin/web",
+    "products/waidcup/server",
+    "products/waidcup/web",
+    "products/helferpunkte/server",
+    "products/helferpunkte/web"
   ],
   "scripts": {
     "migrate": "tsx scripts/migrate.ts",

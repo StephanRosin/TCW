@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const SRC = process.env.TCW3D_SRC ?? join(homedir(), "Dokumente/TCW3D/3DTCW");
-const DEST = resolve(process.cwd(), "apps/waidcup-public/public/tcw3d");
+const DEST = resolve(process.cwd(), "products/waidcup/web/public/tcw3d");
 
 // Allowlist statt Ausschluss: so landen künftige Nicht-Laufzeit-Ordner des
 // Quell-Repos (docs, .superpowers, …) nicht versehentlich im öffentlichen Snapshot.
