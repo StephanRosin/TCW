@@ -109,7 +109,7 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
               {w.label} <span className="num">{w.starts}–{w.ends}</span>
             </label>
           ))}
-          {c.need !== null && c.taken >= c.need && <p className="hint">Für diesen Tag hat es genug. Du kommst auf die Reserve.</p>}
+          {((c.need !== null && c.taken >= c.need) || c.waitlist > 0) && <p className="hint">Für diesen Tag hat es genug. Du kommst auf die Reserve.</p>}
         </fieldset>
       )}
       <p className="hint">Die Einsatzleitung teilt die Schichten später ein. Deine Einteilung kommt per Mail.</p>

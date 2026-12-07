@@ -328,6 +328,16 @@ test("urgent: a shift below its minimum within six weeks, not later and not once
   });
 });
 
+test("urgent, collect mode: a day below its need counts without any shifts; a met need does not", async () => {
+  await withDb(async (db) => {
+    const cup = await event(db, { mode: "collect" });
+    const d = await day(db, cup, "2027-05-20", 1);
+    assert.deepEqual(await urgentEventIds(db, EARLY), [cup]);
+    await signUpCollect(db, { personId: await person(db, "Helfer Test"), dayId: d, wholeDay: true, windowIds: [], verified: true, now: EARLY });
+    assert.deepEqual(await urgentEventIds(db, EARLY), []);
+  });
+});
+
 test("reserve entries close after their day (Europe/Zurich midnight), others stay", async () => {
   await withDb(async (db) => {
     const s = await directShift(db, 1, "2027-06-12");
