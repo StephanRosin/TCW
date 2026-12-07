@@ -1,33 +1,20 @@
 // Mail outbox and worker (C4a) against PostgreSQL. All persons and addresses are synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openTestDb } from "../../db/test-db.js";
 import type { TcwDb } from "../../db/kysely.js";
 import { captureTransport } from "../../mail/transport.js";
 import { mergePersons } from "../admin/persons-admin.js";
 import { startGuest } from "./guests.js";
 import { cancelAsMember, inspectToken, requestDeviceVerification, signUpMember } from "./identity.js";
 import { deliverDue, purgeOutbox } from "./mail-worker.js";
-import { deliver, TEST_ORIGIN, tokenIn } from "./test-mail.js";
+import { deliver, TEST_ORIGIN, tokenIn, personWithEmail, withDb } from "./test-mail.js";
 
 const NOW = new Date("2027-05-01T08:00:00Z");
 const IP = "198.51.100.7";
 const MIN = 60_000;
 
-async function withDb(run: (db: TcwDb) => Promise<void>): Promise<void> {
-  const { db, close } = await openTestDb(2);
-  try {
-    await run(db);
-  } finally {
-    await close();
-  }
-}
 
-async function person(db: TcwDb, name: string, email: string): Promise<number> {
-  const { id } = await db.insertInto("person").values({ name }).returning("id").executeTakeFirstOrThrow();
-  await db.insertInto("person_email").values({ person_id: id, email }).execute();
-  return id;
-}
+const person = personWithEmail;
 
 async function shift(db: TcwDb, max = 5, eventName = "Clubturnier"): Promise<number> {
   const { id: event } = await db.insertInto("event").values({ season: 2027, name: eventName, points: 1, visible: true }).returning("id").executeTakeFirstOrThrow();

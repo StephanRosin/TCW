@@ -1,26 +1,12 @@
 // Reminder two days before (C4b) against PostgreSQL, including both DST switches. Synthetic data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openTestDb } from "../../db/test-db.js";
 import type { TcwDb } from "../../db/kysely.js";
 import { inspectToken } from "./identity.js";
 import { queueReminders } from "./reminders.js";
-import { deliver, tokenIn } from "./test-mail.js";
+import { deliver, tokenIn, personWithEmail, withDb } from "./test-mail.js";
 
-async function withDb(run: (db: TcwDb) => Promise<void>): Promise<void> {
-  const { db, close } = await openTestDb(2);
-  try {
-    await run(db);
-  } finally {
-    await close();
-  }
-}
-
-async function person(db: TcwDb, name: string, email: string): Promise<number> {
-  const { id } = await db.insertInto("person").values({ name }).returning("id").executeTakeFirstOrThrow();
-  await db.insertInto("person_email").values({ person_id: id, email }).execute();
-  return id;
-}
+const person = personWithEmail;
 
 /** An event with one day and the given shifts; returns the shift ids. */
 async function day(db: TcwDb, date: string, shifts: [string, string, string][], extra: { name?: string; visible?: boolean } = {}): Promise<number[]> {
@@ -69,8 +55,12 @@ test("DST: the target day follows the Zurich calendar across both switches in 20
     const lea = await person(db, "Lea Muster", "lea@example.test");
     const [spring] = await day(db, "2027-03-29", [["Bar", "09:00", "13:00"]]); // switch to summer time on 28.03.
     const [autumn] = await day(db, "2027-11-01", [["Bar", "09:00", "13:00"]]); // back to winter time on 31.10.
+    const [switchDay] = await day(db, "2027-03-28", [["Bar", "09:00", "13:00"]]);
     await register(db, lea, spring!);
     await register(db, lea, autumn!);
+    await register(db, lea, switchDay!);
+    // 26.03. 23:30 CET: the calendar says the 28th; "now + 48 h" would land on the 29th (00:30 CEST).
+    assert.equal(await queueReminders(db, new Date("2027-03-26T22:30:00Z")), 1);
     // 27.03. 00:30 CET is still 26.03. in UTC: midnight, too early. 08:30 CET on 27.03. queues the 29th.
     assert.equal(await queueReminders(db, new Date("2027-03-26T23:30:00Z")), 0);
     assert.equal(await queueReminders(db, new Date("2027-03-27T06:59:00Z")), 0, "07:59 CET");
@@ -79,7 +69,7 @@ test("DST: the target day follows the Zurich calendar across both switches in 20
     assert.equal(await queueReminders(db, new Date("2027-10-30T05:59:00Z")), 0);
     assert.equal(await queueReminders(db, new Date("2027-10-30T06:00:00Z")), 1);
     const days = (await db.selectFrom("mail_outbox").select("day").orderBy("day").execute()).map((r) => r.day);
-    assert.deepEqual(days, ["2027-03-29", "2027-11-01"]);
+    assert.deepEqual(days, ["2027-03-28", "2027-03-29", "2027-11-01"]);
   });
 });
 
@@ -88,6 +78,8 @@ test("worker: one mail lists the day's shifts in time order with a manage link e
     const lea = await person(db, "Lea Muster", "lea@example.test");
     const rita = await person(db, "Rita Muster", "rita@example.test");
     const [morning, evening] = await day(db, "2027-06-12", [["Bar", "09:00", "13:00"], ["Grill", "17:00", "20:00"]]);
+    const [nextDay] = await day(db, "2027-06-13", [["Kasse", "08:00", "10:00"]]);
+    await register(db, lea, nextDay!); // another day: not in this reminder
     const leaEvening = await register(db, lea, evening!);
     const leaMorning = await register(db, lea, morning!);
     const ritaReg = await register(db, rita, morning!);
@@ -101,6 +93,8 @@ test("worker: one mail lists the day's shifts in time order with a manage link e
     assert.equal(mail.subject, "Erinnerung: Clubturnier, Samstag, 12. Juni 2027");
     assert.ok(mail.text.indexOf("Bar, 09:00–13:00") < mail.text.indexOf("Grill, 17:00–20:00"));
     assert.equal((mail.text.match(/\/link\/manage#/g) ?? []).length, 2);
+    assert.ok(!mail.text.includes("Kasse"), "only the reminder's day");
+    assert.ok(mail.text.includes("Am Samstag, 12. Juni 2027 hilfst du an mehreren Einsätzen mit:"));
     assert.equal((await inspectToken(db, tokenIn([mail], "manage"), "manage", now))?.registrationId, leaMorning, "first link: the morning shift");
     assert.ok(leaEvening);
     const dropped = await db.selectFrom("mail_outbox").select("last_status").where("person_id", "=", rita).executeTakeFirstOrThrow();
