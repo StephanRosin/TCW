@@ -13,6 +13,7 @@ import { cleanPlayerName, playerNameKey } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
 import { currentSeason } from "../roster.js";
 import { ValidationError } from "./errors.js";
+import { moveHelferData } from "../helfer/merge.js";
 
 /** Serialises imports and merges, so two admins cannot create the same person twice. */
 const PERSONS_LOCK = 72_390_030;
@@ -263,7 +264,7 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
  * the import, without teams and registry link, may go, because roster ids are referenced outside this
  * database (public /api/teams, Helferpunkte); the surviving id is always the other one.
  */
-export async function mergePersons(db: TcwDb, fromId: number, intoId: number): Promise<void> {
+export async function mergePersons(db: TcwDb, fromId: number, intoId: number, by: { adminId?: number; now?: Date } = {}): Promise<void> {
   if (fromId === intoId) throw new ValidationError("Eine Person kann nicht mit sich selbst zusammengeführt werden.");
   await db.transaction().execute(async (trx) => {
     await lockPersons(trx);
@@ -275,9 +276,8 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number): P
     if (from.imported_at === null || from.registry_id !== null || assigned) {
       throw new ValidationError("Nur importierte Personen ohne Team und ohne Spielerregister können in eine andere übergehen.");
     }
-    // Moving helper registrations (better status wins on duplicates) comes with the helper admin (C7).
-    const registered = await trx.selectFrom("registration").select("id").where("person_id", "=", fromId).executeTakeFirst();
-    if (registered) throw new ValidationError("Diese Person hat Helfereinsätze und kann noch nicht zusammengeführt werden.");
+    // Registrations, tokens and queued mails go along; on the same place the better status wins (helfer/merge.ts).
+    await moveHelferData(trx, fromId, intoId, { adminId: by.adminId, now: by.now ?? new Date() });
     // An address both already have (guest and member on one family address) is kept once, with the
     // earlier confirmation of either.
     await sql`UPDATE person_email i SET verified_at = least(i.verified_at, f.verified_at)

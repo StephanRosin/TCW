@@ -92,3 +92,17 @@ mails, exports and data protection requests.
   plan mail wins, as in C6), and the old shift's reserve moves up.
 - `changeStatusIn` now reads shift and day after the person lock (closes the C2 open point): every path that
   moves a registration holds the person lock, so the capacity scope cannot change before it is locked.
+## C7d – merging persons with registrations
+
+`mergePersons` (persons tab, `persons-admin.ts`) calls `moveHelferData` (`helfer/merge.ts`) under both person
+row locks and the persons lock:
+
+- Registrations move to the surviving person. Where both hold the same place (the same shift in direct
+  mode, the same day in collect mode, neither cancelled), the better status wins: erledigt, nicht gebraucht,
+  eingetragen, Reserve, nicht erschienen; on a tie the surviving person's own registration stays. The other
+  becomes `cancelled` with a history note ("Personen zusammengeführt, gilt Anmeldung n") and no mail; a place
+  it held goes to the reserve as usual (with the promotion mail).
+- Links tied to a registration (manage, "nicht ich") and queued mails move too; identity links (device,
+  address, recovery) of the merged-away person expire with it; of two reminders for the same day
+  only the surviving person's stays.
+- Which persons may be merged away is unchanged (C1): imported, no team, no player-registry link.

@@ -354,12 +354,15 @@ test("reserve entries close after their day (Europe/Zurich midnight), others sta
   });
 });
 
-test("persons with registrations can neither be deleted nor merged away yet", async () => {
+test("persons with registrations cannot be deleted; merging moves the registrations along", async () => {
   await withDb(async (db) => {
     const p = await person(db, "Bleib Test");
     await db.updateTable("person").set({ imported_at: new Date("2026-12-01T00:00:00Z") }).where("id", "=", p).execute();
-    await signUp(db, p, await directShift(db, 2));
+    const reg = await signUp(db, p, await directShift(db, 2));
     await assert.rejects(db.deleteFrom("person").where("id", "=", p).execute(), /foreign key/);
-    await assert.rejects(mergePersons(db, p, await person(db, "Ziel Test")), /Helfereinsätze/);
+    const into = await person(db, "Ziel Test");
+    await mergePersons(db, p, into);
+    const row = await db.selectFrom("registration").select("person_id").where("id", "=", reg.id).executeTakeFirstOrThrow();
+    assert.equal(row.person_id, into);
   });
 });
