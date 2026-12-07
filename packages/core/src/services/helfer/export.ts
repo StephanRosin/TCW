@@ -1,7 +1,8 @@
 /**
  * CSV export of an event's registrations (C7f) for planners who work in Excel. Semicolons and a UTF-8
- * BOM, as Excel in de-CH expects. Cells that start with = + - @ (or a tab/CR) get a leading apostrophe,
- * so a name or note typed by a member never runs as a formula.
+ * BOM, as Excel in de-CH expects. Every cell is quoted, so a comma or tab inside stays in the cell whatever
+ * separator the program picks. Cells that start (after optional whitespace) with = + - @, their full-width
+ * forms, or a tab/CR/LF get a leading apostrophe, so text typed by a member never runs as a formula (OWASP).
  */
 import type { TcwDb } from "../../db/kysely.js";
 import { eventRegistrations } from "./manage.js";
@@ -10,10 +11,12 @@ const STATUS_TEXT: Record<string, string> = {
   registered: "eingetragen", waitlisted: "Reserve", cancelled: "abgemeldet", completed: "erledigt", not_needed: "nicht gebraucht", no_show: "nicht erschienen",
 };
 
+const FORMULA_START = /^(?:[\t\r\n]|\s*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/;
+
 export function csvCell(value: string | number | null): string {
   let s = value === null ? "" : String(value);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[";\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  if (FORMULA_START.test(s)) s = `'${s}`;
+  return `"${s.replaceAll('"', '""')}"`;
 }
 
 export async function registrationsCsv(db: TcwDb, eventId: number): Promise<string> {
@@ -29,5 +32,5 @@ export async function registrationsCsv(db: TcwDb, eventId: number): Promise<stri
   const head = ["Name", "E-Mail", "Team", "Tag", "Schicht", "Aufgabe", "Verfügbarkeit", "Status", "Reserveplatz", "Notiz"];
   const lines = rows.map((r) => [r.name, emails.get(r.personId) ?? null, r.team, r.day, r.shift, r.task, r.availability,
     STATUS_TEXT[r.status] ?? r.status, r.waitlistPosition, r.note].map(csvCell).join(";"));
-  return `\uFEFF${[head.join(";"), ...lines].join("\r\n")}\r\n`;
+  return `\uFEFF${[head.map(csvCell).join(";"), ...lines].join("\r\n")}\r\n`;
 }
