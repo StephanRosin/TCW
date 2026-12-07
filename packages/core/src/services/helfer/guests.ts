@@ -97,6 +97,8 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
   if (!target) throw new ValidationError("Diesen Einsatz gibt es nicht.");
   if (input.signup.mode === "collect") {
     const ids = input.signup.windowIds;
+    // Same rule as the sign-up itself, here already, not only after the guest confirmed the link.
+    if (input.signup.wholeDay === ids.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
     const known = ids.length === 0 || !ids.every((id) => Number.isSafeInteger(id)) ? [] : await db.selectFrom("availability_window")
       .select("id").where("day_id", "=", input.signup.dayId).where("id", "in", ids).execute();
     if (ids.length > 0 && known.length !== new Set(ids).size) throw new ValidationError("Diese Zeitfenster gibt es nicht.");

@@ -157,3 +157,39 @@ test("review: next season's sign-up in Meine Einsätze; inactive members leave t
     assert.equal(guest.statusCode, 400);
   });
 });
+
+test("collect mode: several days at once, need and reserve, counts without names, availability in Meine Einsätze, guest for one day", async () => {
+  await withApp(async ({ app, admin, leaId }) => {
+    const { id: cup } = await admin.insertInto("event").values({ season: 2027, name: "Waidcup", points: 2, visible: true, mode: "collect" }).returning("id").executeTakeFirstOrThrow();
+    const [d1, d2] = await Promise.all(["2027-07-03", "2027-07-04"].map(async (day, i) =>
+      (await admin.insertInto("event_day").values({ event_id: cup, day, need: 1 + i }).returning("id").executeTakeFirstOrThrow()).id));
+    const { id: morning } = await admin.insertInto("availability_window").values({ day_id: d2!, label: "Vormittag", starts: "09:00", ends: "13:00", sort: 1 }).returning("id").executeTakeFirstOrThrow();
+    await admin.insertInto("availability_window").values({ day_id: d2!, label: "Abend", starts: "17:00", ends: "21:00", sort: 3 }).execute();
+    const { id: ben } = await admin.insertInto("person").values({ name: "Ben Beispiel" }).returning("id").executeTakeFirstOrThrow();
+    await admin.insertInto("person_email").values({ person_id: ben, email: "ben@example.test" }).execute();
+
+    const lea = await post(app, "/api/signup", { personId: leaId, email: "lea@example.test", remember: true,
+      days: [{ dayId: d1, wholeDay: true, windowIds: [] }, { dayId: d2, wholeDay: false, windowIds: [morning] }, { dayId: d2, wholeDay: true, windowIds: [] }] });
+    assert.equal(lea.statusCode, 200, lea.body);
+    const days = lea.json().days;
+    assert.deepEqual(days.slice(0, 2), [{ dayId: d1, status: "registered" }, { dayId: d2, status: "registered" }]);
+    assert.ok(days[2].error, "the same day twice: refused, the others stand");
+    const benUp = (await post(app, "/api/signup", { personId: ben, email: "ben@example.test", days: [{ dayId: d1, wholeDay: true, windowIds: [] }] })).json();
+    assert.deepEqual(benUp.days, [{ dayId: d1, status: "waitlisted" }], "over the need: reserve");
+
+    const mails = await deliver(admin, NOW);
+    assert.equal(mails.filter((m) => m.to === "lea@example.test" && m.subject.startsWith("Angemeldet")).length, 2, "one confirmation per day");
+    const cookie = cookieOf(await post(app, "/api/link/redeem", { purpose: "verify_device", token: tokenIn(mails, "verify_device") }));
+    const event = (await get(app, "/api/events", cookie)).json().events.find((e: { name: string }) => e.name === "Waidcup");
+    assert.deepEqual(event.days.map((d: { collect: { need: number; taken: number; waitlist: number } }) => [d.collect.need, d.collect.taken, d.collect.waitlist]), [[1, 1, 1], [2, 1, 0]]);
+    assert.deepEqual(event.days[1].collect.mine, [{ personId: leaId, status: "registered", wholeDay: false, windowIds: [morning] }]);
+    assert.deepEqual(event.days[1].collect.windows.map((w: { label: string }) => w.label), ["Vormittag", "Abend"]);
+    assert.ok(!JSON.stringify(event).includes("Ben"), "no names");
+    const my = (await get(app, "/api/my", cookie)).json().registrations;
+    assert.deepEqual(my.map((r: { availability: string; shift: unknown }) => [r.availability, r.shift]), [["Ganzer Tag", null], ["Vormittag", null]]);
+
+    const guest = await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina@example.test", day: { dayId: d2, wholeDay: true, windowIds: [] } });
+    assert.equal(guest.statusCode, 200, guest.body);
+    assert.equal((await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina2@example.test", day: { dayId: d2, wholeDay: true, windowIds: [morning] } })).statusCode, 400, "both: refused");
+  });
+});

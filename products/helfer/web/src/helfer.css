@@ -277,3 +277,18 @@ a { color: var(--color-link); }
 /* Bottom navigation: the active bar sits on the edge towards the content. */
 .bottom-nav .tcw-tab::after { top: 0; bottom: auto; }
 .panel > .section-title:first-child { margin-top: 0; }
+
+/* Collect mode (Waidcup): one row per day, then the day sheet with day tabs. */
+.cdays { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.cday {
+  width: 100%; min-height: 48px; display: grid; gap: 0.3rem; text-align: left; padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer;
+}
+.cday:hover { border-color: var(--color-accent); }
+.cday__date { font-weight: 600; }
+.cday__state { font-size: 0.9rem; color: var(--color-text-muted); }
+.day-tabs { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; margin: 0 -0.25rem 0.5rem; padding: 0 0.25rem; }
+.day-tabs .tcw-tab { min-height: 44px; white-space: nowrap; position: relative; }
+.day-tabs .dot { display: inline-block; width: 6px; height: 6px; margin-left: 0.3rem; border-radius: 50%; background: var(--color-accent); vertical-align: middle; }
+.need { margin: 0.3rem 0 0.6rem; color: var(--color-text-muted); }
+.picked { margin: 0.3rem 0 0; padding-left: 1.1rem; }

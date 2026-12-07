@@ -27,13 +27,25 @@ export interface MemberShift {
   mine: { personId: number; status: string }[];
 }
 
+/** Collect mode: a day's need and counts; members report availability, the event lead assigns later. */
+export interface MemberCollectDay {
+  /** Helpers wanted; null = not planned yet, takes everyone. */
+  need: number | null;
+  taken: number;
+  waitlist: number;
+  open: boolean;
+  windows: { id: number; label: string; starts: string; ends: string }[];
+  mine: { personId: number; status: string; wholeDay: boolean; windowIds: number[] }[];
+}
+
 export interface MemberEvent {
   id: number;
   name: string;
   points: number;
   mode: string;
   urgent: boolean;
-  days: { id: number; day: string; shifts: MemberShift[] }[];
+  /** Direct mode: `shifts`; collect mode: `collect` (shifts stay the admin's until the plan is out). */
+  days: { id: number; day: string; shifts: MemberShift[]; collect?: MemberCollectDay }[];
 }
 
 const hhmm = (t: string): string => t.slice(0, 5);
@@ -52,7 +64,7 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
       sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} > ${input.now}
         AND (event.signups_close_at IS NULL OR event.signups_close_at > ${input.now})`.as("open"),
     ])
-    .where("event.visible", "=", true)
+    .where("event.visible", "=", true).where("event.mode", "=", "direct")
     .where(sql<boolean>`event_day.day >= (${input.now}::timestamptz AT TIME ZONE ${ZONE})::date`)
     .orderBy("event_day.day").orderBy("shift.starts").orderBy("shift.id")
     .execute();
@@ -79,7 +91,51 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
       mine: mine.filter((m) => m.shift_id === r.id).map((m) => ({ personId: m.person_id, status: m.status })),
     });
   }
-  return [...events.values()];
+  for (const c of await collectDays(db, input)) {
+    let event = events.get(c.eventId);
+    if (!event) {
+      event = { id: c.eventId, name: c.name, points: c.points, mode: "collect", urgent: urgent.has(c.eventId), days: [] };
+      events.set(c.eventId, event);
+    }
+    event.days.push({ id: c.id, day: c.day, shifts: [], collect: c.collect });
+  }
+  // In order of their first day.
+  return [...events.values()].sort((a, b) => a.days[0]!.day.localeCompare(b.days[0]!.day) || a.id - b.id);
+}
+
+async function collectDays(db: TcwDb, input: { personIds: number[]; now: Date }) {
+  const rows = await db.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
+    .select([
+      "event.id as eventId", "event.name", "event.points", "event_day.id", "event_day.day",
+      sql<number | null>`coalesce(event_day.need, (SELECT sum(s.min) FROM helfer.shift s WHERE s.day_id = event_day.id))::int`.as("need"),
+      sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
+      sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'waitlisted')::int`.as("waitlist"),
+      sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} > ${input.now}
+        AND (event.signups_close_at IS NULL OR event.signups_close_at > ${input.now})`.as("open"),
+    ])
+    .where("event.visible", "=", true).where("event.mode", "=", "collect")
+    .where(sql<boolean>`event_day.day >= (${input.now}::timestamptz AT TIME ZONE ${ZONE})::date`)
+    .orderBy("event_day.day").execute();
+  if (rows.length === 0) return [];
+  const dayIds = rows.map((r) => r.id);
+  const windows = await db.selectFrom("availability_window").select(["id", "day_id", "label", "starts", "ends"])
+    .where("day_id", "in", dayIds).orderBy("sort").orderBy("starts").execute();
+  const mine = input.personIds.length === 0 ? [] : await db.selectFrom("registration")
+    .select(["id", "day_id", "person_id", "status", "whole_day"])
+    .where("person_id", "in", input.personIds).where("day_id", "in", dayIds).where("status", "in", ["registered", "waitlisted"]).execute();
+  const chosen = mine.length === 0 ? [] : await db.selectFrom("registration_window").select(["registration_id", "window_id"])
+    .where("registration_id", "in", mine.map((m) => m.id)).execute();
+  return rows.map((r) => ({
+    eventId: r.eventId, name: r.name, points: Number(r.points), id: r.id, day: r.day,
+    collect: {
+      need: r.need, taken: r.taken, waitlist: r.waitlist, open: r.open,
+      windows: windows.filter((w) => w.day_id === r.id).map((w) => ({ id: w.id, label: w.label, starts: hhmm(w.starts), ends: hhmm(w.ends) })),
+      mine: mine.filter((m) => m.day_id === r.id).map((m) => ({
+        personId: m.person_id, status: m.status, wholeDay: m.whole_day,
+        windowIds: chosen.filter((c) => c.registration_id === m.id).map((c) => c.window_id),
+      })),
+    } satisfies MemberCollectDay,
+  }));
 }
 
 export interface MemberRegistration {
@@ -90,6 +146,8 @@ export interface MemberRegistration {
   day: string;
   /** Null in collect mode until the shift is assigned ("Einteilung folgt"). */
   shift: { label: string; starts: string; ends: string } | null;
+  /** Collect mode: what the person reported ("Ganzer Tag", "Vormittag, Abend"). */
+  availability: string | null;
   status: string;
   /** 1 = next to move up; only on the reserve. */
   waitlistPosition: number | null;
@@ -107,7 +165,9 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
     .leftJoin("shift", "shift.id", "registration.shift_id")
     .select([
       "registration.id", "registration.person_id", "registration.status", "event.name", "event.points", "event_day.day",
-      "shift.label", "shift.starts", "shift.ends",
+      "shift.label", "shift.starts", "shift.ends", "event.mode", "registration.whole_day",
+      sql<string | null>`(SELECT string_agg(w.label, ', ' ORDER BY w.sort, w.starts) FROM helfer.registration_window rw
+        JOIN helfer.availability_window w ON w.id = rw.window_id WHERE rw.registration_id = registration.id)`.as("windows"),
       sql<boolean>`${start} > ${input.now}`.as("ahead"),
       sql<boolean>`CASE registration.status
         WHEN 'registered' THEN ${start} - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}
@@ -126,6 +186,7 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
   const toItem = (r: (typeof rows)[number]): MemberRegistration => ({
     id: r.id, personId: r.person_id, event: r.name, points: Number(r.points), day: r.day,
     shift: r.label && r.starts && r.ends ? { label: r.label, starts: hhmm(r.starts), ends: hhmm(r.ends) } : null,
+    availability: r.mode === "collect" ? (r.whole_day ? "Ganzer Tag" : r.windows) : null,
     status: r.status, waitlistPosition: r.position, cancellable: r.cancellable,
   });
   const upcoming = rows.filter((r) => r.ahead).map(toItem);

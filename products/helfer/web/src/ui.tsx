@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ApiError, type MemberShift } from "./api.js";
 
 /** Schilder-Reihe: one tag per place. Taken = filled (never a name), own = "Du", free below the minimum = dashed accent. */
-export function TagRow({ shift, ownIds }: Readonly<{ shift: MemberShift; ownIds: Set<number> }>): JSX.Element {
+export function TagRow({ shift, ownIds }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number> }>): JSX.Element {
   const own = shift.mine.filter((m) => m.status === "registered" && ownIds.has(m.personId)).length;
   const others = Math.max(0, shift.taken - own);
   const tags: { kind: "own" | "taken" | "need" | "free" }[] = [

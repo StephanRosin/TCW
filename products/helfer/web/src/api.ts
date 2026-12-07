@@ -5,10 +5,20 @@ export interface MemberShift {
   id: number; label: string; starts: string; ends: string; min: number; max: number;
   taken: number; waitlist: number; open: boolean; mine: { personId: number; status: string }[];
 }
-export interface MemberEvent { id: number; name: string; points: number; mode: string; urgent: boolean; days: { id: number; day: string; shifts: MemberShift[] }[] }
+export interface DayReport { dayId: number; wholeDay: boolean; windowIds: number[] }
+export interface MemberCollectDay {
+  need: number | null; taken: number; waitlist: number; open: boolean;
+  windows: { id: number; label: string; starts: string; ends: string }[];
+  mine: { personId: number; status: string; wholeDay: boolean; windowIds: number[] }[];
+}
+export interface MemberEvent {
+  id: number; name: string; points: number; mode: string; urgent: boolean;
+  days: { id: number; day: string; shifts: MemberShift[]; collect?: MemberCollectDay }[];
+}
 export interface MemberRegistration {
   id: number; personId: number; event: string; points: number; day: string;
   shift: { label: string; starts: string; ends: string } | null;
+  availability: string | null;
   status: string; waitlistPosition: number | null; cancellable: boolean;
 }
 export interface MemberTeam { name: string; points: number; target: number; players: number; involved: number; involvedTarget: number }
@@ -35,7 +45,9 @@ export const api = {
   lookup: (email: string, turnstile?: string) => call<{ persons: PersonChoice[] }>("POST", "/api/lookup", { email, turnstile }),
   signup: (b: { personId: number; shiftId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }) =>
     call<{ status: string; verifyMail: boolean }>("POST", "/api/signup", b),
-  guest: (b: { firstName: string; lastName: string; email: string; shiftId: number; note?: string; turnstile?: string }) =>
+  signupDays: (b: { personId: number; days: DayReport[]; email?: string; note?: string; remember?: boolean; turnstile?: string }) =>
+    call<{ days: ({ dayId: number; status: string } | { dayId: number; error: string })[]; verifyMail: boolean }>("POST", "/api/signup", b),
+  guest: (b: { firstName: string; lastName: string; email: string; shiftId?: number; day?: DayReport; note?: string; turnstile?: string }) =>
     call<{ handle: string; choices: string[] }>("POST", "/api/guest", b),
   guestSend: (handle: string) => call<{ ok: true }>("POST", "/api/guest/send", { handle }),
   guestRecover: (handle: string, choice: number) => call<{ ok: true }>("POST", "/api/guest/recover", { handle, choice }),

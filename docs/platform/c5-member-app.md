@@ -27,10 +27,10 @@ fails there.
 
 | Route | Who | Does |
 |---|---|---|
-| `GET /api/events` | anyone | visible events from today on with counts per shift; the device's own entries marked, never other names |
+| `GET /api/events` | anyone | visible events from today on with counts per shift (direct) or per day (collect: need, taken, reserve, windows); the device's own entries marked, never other names |
 | `POST /api/lookup` | Turnstile | address → persons as "Vorname N." |
-| `POST /api/signup` | Turnstile unless the device knows the person | sign-up; `remember` queues a device link to the typed address |
-| `POST /api/guest`, `/guest/send`, `/guest/recover` | Turnstile (start) | guest form, its link, or the name-match link to the stored address |
+| `POST /api/signup` | Turnstile unless the device knows the person | `shiftId` (direct) or `days: [{dayId, wholeDay, windowIds}]` (collect, one result per day: a day that fails does not stop the others); `remember` queues a device link to the typed address |
+| `POST /api/guest`, `/guest/send`, `/guest/recover` | Turnstile (start) | guest form (`shiftId`, or `day` for collect: one day per guest link), its link, or the name-match link to the stored address |
 | `POST /api/link/inspect`, `/link/redeem`, `/link/cancel` | the link's token | link pages: what the link is for, the action (POST only), "Austragen" by management link |
 | `GET /api/my`, `POST /api/my/cancel` | verified device | "Meine Einsätze" with points; cancel |
 | `GET /api/team/:personId` | verified device for that person | "Mein Team": Hauptteam progress, null for guests and persons without a team |
@@ -89,6 +89,16 @@ short fades remain (20). Not built: drag to dismiss and the "+1" arc (14, 16).
 Local run: `DATABASE_URL=… HELFER_ORIGIN=http://127.0.0.1:3110 npm -w @tcw/helfer-member-server run dev`
 after `npm -w @tcw/helfer-member-web run build` (the server serves `web/dist`), or `vite` on 5175 with the
 API proxied.
+
+## Collect mode (C6a)
+
+Waidcup and other events in `collect` mode: the card lists one row per day with a tag strip
+(registered against the day's need) and "x fehlen" / "genug, Reserve offen". A row opens the day sheet:
+day tabs with a dot where the device's persons reported or something is picked, the need line,
+"Wann kannst du?" with "Ganzer Tag" or windows, and a sticky "Für n Tage anmelden" for the selection
+across days. Over the need a day goes to the reserve (FIFO); shifts stay the admin's until the plan is
+published, so "Meine Einsätze" shows the reported availability and "Einteilung folgt". A device with
+several persons sees each person's state per day and keeps the choice open for the others.
 
 ## Not yet
 
