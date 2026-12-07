@@ -142,7 +142,8 @@ test("plan: a shared family address is known for its same-name owner and left to
     owner: new Map([["familie@example.test", [1]]]),
   };
   const plan = planImport([contact(2, "Hans Muster", "familie@example.test"), contact(3, "Lea Muster", "familie@example.test"), contact(4, "Mia Muster", "familie@example.test")], current);
-  assert.deepEqual(plan.map((r) => r.action), ["known", "decide", "decide"]);
+  // Mia has no person: like after a merge into Hans, the address stays known (no duplicate invited).
+  assert.deepEqual(plan.map((r) => r.action), ["known", "decide", "known"]);
   assert.deepEqual(plan[0]!.persons.map((p) => p.id), [1]);
   assert.match(plan[1]!.reason!, /Adresse gehört schon: Hans Muster/);
 });
@@ -155,10 +156,12 @@ test("shared address: link it to a second person, merge keeps it once", async ()
     assert.deepEqual(owners.map((o) => o.person_id), [hans, rita].sort((a, b) => a - b));
     // A guest on the same family address merged into the member: one address, no key violation.
     const { id: guest } = await db.insertInto("person").values({ name: "Gast Muster", kind: "guest", imported_at: new Date() }).returning("id").executeTakeFirstOrThrow();
-    await db.insertInto("person_email").values({ email: "familie@example.test", person_id: guest, source: "guest" }).execute();
+    await db.insertInto("person_email").values({ email: "familie@example.test", person_id: guest, source: "guest", verified_at: new Date("2027-01-02T00:00:00Z") }).execute();
     await db.insertInto("person_email").values({ email: "gast@example.test", person_id: guest, source: "guest" }).execute();
     await mergePersons(db, guest, rita);
     assert.deepEqual((await listPersons(db)).find((p) => p.id === rita)!.emails, ["familie@example.test", "gast@example.test"]);
+    const kept = await db.selectFrom("person_email").select("verified_at").where("person_id", "=", rita).where("email", "=", "familie@example.test").executeTakeFirstOrThrow();
+    assert.deepEqual(kept.verified_at, new Date("2027-01-02T00:00:00Z"));
   });
 });
 

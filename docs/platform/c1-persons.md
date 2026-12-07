@@ -24,10 +24,10 @@ ignored, the file is not stored or logged). Per contact:
 
 | Result | When | Applied |
 |---|---|---|
-| schon bekannt | address already held by a person with that name, or no address and exactly one person with that name | nothing (listed in the preview) |
+| schon bekannt | address held by a person with that name; address known and nobody has that name (merged or renamed); or no address and exactly one person with that name | nothing (listed in the preview) |
 | E-Mail zu bestehender Person | exactly one person with that name, without an address | address added |
 | neue Person | no person with that name, valid address | person + address created |
-| unklar | address already held by someone with another name (family member or the same person renamed), bracketed part in the name, missing or invalid address, name twice in the file or in the database, person already has another address, name without latin letters | only what the admin picks per row: new person, or the address added to the one same-name person |
+| unklar | address already held by someone else while a person with the contact's name exists (family member or namesake), bracketed part in the name, missing or invalid address, name twice in the file or in the database, person already has another address, name without latin letters | only what the admin picks per row: new person, or the address added to the one same-name person |
 
 Names are compared with `playerNameKey` (order, case and accents ignored); a name without latin letters
 or digits is never matched. The server recomputes the plan when

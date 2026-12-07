@@ -184,8 +184,11 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
     const owners = c.email ? current.owner.get(c.email) ?? [] : [];
     const sameName = owners.filter((id) => key !== "" && playerNameKey(current.persons.get(id)!.name) === key);
     if (sameName.length > 0) return row("known", null, sameName.map((id) => ({ id, name: current.persons.get(id)!.name })));
-    // The address belongs to someone else: a family member (link or create) or the same person under
-    // another name. Never decided automatically.
+    // Nobody carries this name, but the address is known: the contact was merged into (or renamed as)
+    // its owner, as before shared addresses. Listing it as "unklar" would invite a duplicate.
+    if (owners.length > 0 && ids.length === 0) return row("known", null, owners.map((id) => ({ id, name: current.persons.get(id)!.name })));
+    // Someone with this name exists and the address belongs to someone else: a family member (link) or a
+    // namesake. Never decided automatically.
     if (owners.length > 0) {
       const names = owners.map((id) => current.persons.get(id)!.name).join(", ");
       return row("decide", [`Adresse gehört schon: ${names}`, ...reasonsFor(c, key, ids, context)].join(", "));
@@ -275,7 +278,10 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number): P
     // Moving helper registrations (better status wins on duplicates) comes with the helper admin (C7).
     const registered = await trx.selectFrom("registration").select("id").where("person_id", "=", fromId).executeTakeFirst();
     if (registered) throw new ValidationError("Diese Person hat Helfereinsätze und kann noch nicht zusammengeführt werden.");
-    // An address both already have (guest and member on one family address) is kept once.
+    // An address both already have (guest and member on one family address) is kept once, with the
+    // earlier confirmation of either.
+    await sql`UPDATE person_email i SET verified_at = least(i.verified_at, f.verified_at)
+      FROM person_email f WHERE i.person_id = ${intoId} AND f.person_id = ${fromId} AND f.email = i.email`.execute(trx);
     await trx.deleteFrom("person_email").where("person_id", "=", fromId)
       .where("email", "in", trx.selectFrom("person_email").select("email").where("person_id", "=", intoId)).execute();
     await trx.updateTable("person_email").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
