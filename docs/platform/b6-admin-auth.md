@@ -54,10 +54,16 @@ are logged.
 
 | What | Value |
 |---|---|
-| Session | 365 days from login, also without any request in between (decided 07.12.2026: log in as rarely as possible). Ends earlier by logout, disabling the account or `sessions:revoke` |
+| Session | 365 days from login, used or not (decided 07.12.2026: log in as rarely as possible). Ends earlier by logout, disabling the account or `sessions:revoke` |
 | Challenge | 5 min |
 | Requests per IP on login/invite/magic-link routes | 30 per 15 min |
 | Magic-link mails per address | 5 per 15 min |
+
+**Suspected stolen cookie or lost unlocked device:** `sessions:revoke` and disabling are not enough.
+With a session, a thief can register a passkey of their own, and that passkey keeps working. Use
+`user:invite` (or "invite again" in the admin): it removes every passkey of the account and ends all
+its sessions. Then check the audit since the suspected theft for `passkey.add`, `user.create` and
+`user.permissions`.
 
 `purgeExpired` (also `cli purge`) deletes what can no longer be used. It runs only by hand until B7
 adds a timer.
