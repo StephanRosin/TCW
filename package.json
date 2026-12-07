@@ -22,6 +22,7 @@
     "products/waidcup/web",
     "products/helferpunkte/server",
     "products/helfer/server",
+    "products/helfer/web",
     "products/helferpunkte/web"
   ],
   "scripts": {
@@ -36,7 +37,7 @@
     "dev:admin-api": "npm -w @tcw/admin-server run dev",
     "dev:public-web": "npm -w @tcw/web-public run dev",
     "dev:admin-web": "npm -w @tcw/web-admin run dev",
-    "build": "npm -w @tcw/web-public run build && npm -w @tcw/web-admin run build && npm -w @tcw/waidcup-public run build && npm -w @tcw/helfer-web run build",
+    "build": "npm -w @tcw/web-public run build && npm -w @tcw/web-admin run build && npm -w @tcw/waidcup-public run build && npm -w @tcw/helfer-web run build && npm -w @tcw/helfer-member-web run build",
     "typecheck": "tsc -b packages/shared packages/core packages/db && tsc -p packages/tournament-ui && tsc -p packages/auth",
     "lint": "eslint .",
     "test": "tsx scripts/pg-test-template.ts && npm -w @tcw/shared run test && npm -w @tcw/core run test && npm -w @tcw/auth run test && npm -w @tcw/tournament-ui run test && npm -w @tcw/ui-tokens run test && npm -w @tcw/waidcup-public run test && npm -w @tcw/helfer-server run test && npm -w @tcw/helfer-member-server run test",

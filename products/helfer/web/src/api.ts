@@ -1,0 +1,52 @@
+// Client of products/helfer/server. Types mirror packages/core/src/services/helfer/member-views.ts.
+
+export interface PersonChoice { id: number; label: string }
+export interface MemberShift {
+  id: number; label: string; starts: string; ends: string; min: number; max: number;
+  taken: number; waitlist: number; open: boolean; mine: { personId: number; status: string }[];
+}
+export interface MemberEvent { id: number; name: string; points: number; mode: string; urgent: boolean; days: { id: number; day: string; shifts: MemberShift[] }[] }
+export interface MemberRegistration {
+  id: number; personId: number; event: string; points: number; day: string;
+  shift: { label: string; starts: string; ends: string } | null;
+  status: string; waitlistPosition: number | null; cancellable: boolean;
+}
+export interface MemberTeam { name: string; points: number; target: number; players: number; involved: number; involvedTarget: number }
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+async function call<T>(method: "GET" | "POST", url: string, body?: object): Promise<T> {
+  const response = await fetch(url, {
+    method,
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "same-origin",
+  });
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new ApiError(data.error ?? "Das hat nicht geklappt. Bitte nochmals versuchen.", response.status);
+  return data;
+}
+
+export const api = {
+  config: () => call<{ turnstileSiteKey: string | null }>("GET", "/api/config"),
+  events: () => call<{ persons: PersonChoice[]; events: MemberEvent[] }>("GET", "/api/events"),
+  lookup: (email: string, turnstile?: string) => call<{ persons: PersonChoice[] }>("POST", "/api/lookup", { email, turnstile }),
+  signup: (b: { personId: number; shiftId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }) =>
+    call<{ status: string; verifyMail: boolean }>("POST", "/api/signup", b),
+  guest: (b: { firstName: string; lastName: string; email: string; shiftId: number; note?: string; turnstile?: string }) =>
+    call<{ handle: string; choices: string[] }>("POST", "/api/guest", b),
+  guestSend: (handle: string) => call<{ ok: true }>("POST", "/api/guest/send", { handle }),
+  guestRecover: (handle: string, choice: number) => call<{ ok: true }>("POST", "/api/guest/recover", { handle, choice }),
+  inspect: (purpose: string, token: string) =>
+    call<{ valid: boolean; label?: string | null; registration?: MemberRegistration | null }>("POST", "/api/link/inspect", { purpose, token }),
+  redeem: (purpose: string, token: string) =>
+    call<{ ok: boolean; personId?: number; signup?: { status?: string; error?: string }; offerEmail?: string | null }>("POST", "/api/link/redeem", { purpose, token }),
+  linkCancel: (token: string, registrationId: number) => call<{ ok: true }>("POST", "/api/link/cancel", { token, registrationId }),
+  my: () => call<{ persons: PersonChoice[]; registrations: MemberRegistration[]; points: { personId: number; points: number }[] }>("GET", "/api/my"),
+  cancel: (registrationId: number) => call<{ ok: true }>("POST", "/api/my/cancel", { registrationId }),
+  team: (personId: number) => call<{ team: MemberTeam | null }>("GET", `/api/team/${personId}`),
+  addEmail: (personId: number, email: string) => call<{ ok: true }>("POST", "/api/add-email", { personId, email }),
+  forget: () => call<{ ok: true }>("POST", "/api/forget", {}),
+};

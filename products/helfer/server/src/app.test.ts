@@ -92,8 +92,9 @@ test("guest: form, verification link, the device knows the guest; 'Das war ich n
   await withApp(async ({ app, admin, shiftId, leaId }) => {
     const start = (await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina@example.test", shiftId })).json();
     assert.deepEqual(start.choices, []);
-    assert.equal((await post(app, "/api/guest/send", { handle: start.handle })).statusCode, 200);
+    // Nobody of that name: the start mails the link itself; the client must not send it again.
     const mails = await deliver(admin, NOW);
+    assert.equal(mails.filter((m) => m.to === "gina@example.test").length, 1);
     const token = tokenIn(mails, "guest_verify");
     assert.deepEqual((await post(app, "/api/link/inspect", { purpose: "guest_verify", token })).json(), { valid: true, label: null });
     const done = await post(app, "/api/link/redeem", { purpose: "guest_verify", token });
@@ -119,6 +120,9 @@ test("headers: strict CSP with Turnstile, no referrer, no caching of API answers
     assert.equal(res.headers["referrer-policy"], "no-referrer");
     assert.equal(res.headers["cache-control"], "no-store");
     assert.match(String(res.headers["content-security-policy"]), /frame-src https:\/\/challenges\.cloudflare\.com/);
+    // The page's files do not count against the API limit (a cold load is about a dozen requests).
+    for (let i = 0; i < 125; i++) assert.notEqual((await get(app, "/assets/x.js")).statusCode, 429);
+    assert.notEqual((await get(app, "/api/config")).statusCode, 429);
   });
 });
 
