@@ -23,6 +23,11 @@
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
+/* The group clips overflow, so the focus ring is drawn inside the button. */
+.tcw-theme-switch button:focus-visible { outline-offset: -3px; }
+@media (max-width: 760px) {
+  .tcw-theme-switch button { min-height: 44px; }
+}
 .tcw-theme-switch button[aria-pressed="true"] {
   background: var(--color-surface-2);
   color: var(--color-text);
