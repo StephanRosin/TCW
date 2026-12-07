@@ -7,15 +7,19 @@ export type TcwDb = Kysely<TcwSchema>;
 
 const INT8_OID = 20;
 const NUMERIC_OID = 1700;
+const DATE_OID = 1082;
 
 /**
  * pg hands bigint (count, sum over integer) and numeric back as strings; the services expect
  * numbers. All values here stay far below 2^53. Set per pool, never globally.
  */
-const PG_TYPES = {
-  getTypeParser: ((oid: number, format?: "text" | "binary") =>
-    oid === INT8_OID || oid === NUMERIC_OID ? Number : pg.types.getTypeParser(oid, format)) as typeof pg.types.getTypeParser,
-};
+function typeParser(oid: number, format?: "text" | "binary") {
+  if (oid === INT8_OID || oid === NUMERIC_OID) return Number;
+  // Wall-clock dates stay "YYYY-MM-DD" strings: pg's default makes a Date at local midnight.
+  if (oid === DATE_OID) return String;
+  return pg.types.getTypeParser(oid, format);
+}
+const PG_TYPES = { getTypeParser: typeParser as typeof pg.types.getTypeParser };
 
 export interface PgOptions {
   connectionString: string;
@@ -51,7 +55,7 @@ export function openPgKysely<S>(options: PgOptions): Kysely<S> {
 }
 
 /** Schemas of the shared Spielbetrieb/Waidcup database in PostgreSQL. */
-export const TCW_SEARCH_PATH = ["spielbetrieb", "tournament", "waidcup", "core"] as const;
+export const TCW_SEARCH_PATH = ["spielbetrieb", "tournament", "waidcup", "core", "helfer"] as const;
 
 /** Spielbetrieb/Waidcup database. An empty URL is an error: there is no file fallback any more. */
 export function openTcwDb(databaseUrl: string): TcwDb {

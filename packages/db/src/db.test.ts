@@ -123,6 +123,17 @@ test("auth schema: only the admin login reaches it, and the audit is append-only
   });
 });
 
+test("helfer schema: only the admin login reaches it, and the history is append-only", async () => {
+  for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
+    await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM helfer.registration"), /permission denied/, role));
+  }
+  await asRole("tcw_admin", async () => {
+    await client.query("SELECT 1 FROM helfer.registration_history");
+    await assert.rejects(client.query("UPDATE helfer.registration_history SET detail = 'x'"), /permission denied/);
+    await assert.rejects(client.query("DELETE FROM helfer.registration_history"), /permission denied/);
+  });
+});
+
 test("person_email: only the admin login reaches the addresses", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
     await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM core.person_email"), /permission denied/, role));

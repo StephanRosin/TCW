@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import pg from "pg";
 
 const TARGETS = [
-  { file: "packages/core/src/db/types.ts", name: "TcwSchema", schemas: ["core", "spielbetrieb", "tournament", "waidcup"] },
+  { file: "packages/core/src/db/types.ts", name: "TcwSchema", schemas: ["core", "spielbetrieb", "tournament", "waidcup", "helfer"] },
   { file: "products/helferpunkte/server/src/db-types.ts", name: "HelferSchema", schemas: ["helferpunkte"] },
   { file: "packages/auth/src/db-types.ts", name: "AuthSchema", schemas: ["auth"] },
 ];
@@ -21,6 +21,8 @@ const TS_TYPE: Record<string, string> = {
   numeric: "number", text: "string", "character varying": "string", boolean: "boolean", bytea: "Buffer",
   // pg's default parser turns timestamptz into a Date.
   "timestamp with time zone": "Date",
+  // Wall-clock values (Europe/Zurich): "YYYY-MM-DD" (DATE parser in kysely.ts) and "HH:MM:SS".
+  date: "string", "time without time zone": "string",
 };
 
 interface Column { table_name: string; column_name: string; data_type: string; is_nullable: string; column_default: string | null; is_identity: string }

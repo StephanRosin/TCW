@@ -11,6 +11,7 @@
  */
 import {
   applyCmReservationDates,
+  closeEndedWaitlists,
   createAgendaImporter,
   createMatchesImporter,
   createTournamentService,
@@ -195,8 +196,22 @@ export function startBackgroundJobs(
     0,
   );
 
+  // Helfer: reserve entries end with their day (no external load, so no quiet hours).
+  scheduleRecurring(
+    async () => {
+      try {
+        const closed = await closeEndedWaitlists(database, new Date());
+        if (closed > 0) logger.info(`Helfer: ${closed} Reserve-Einträge nach dem Anlass geschlossen.`);
+      } catch (error) {
+        logger.error({ error }, "Helfer: Reserveliste aufräumen fehlgeschlagen.");
+      }
+    },
+    DAY_MS,
+    0,
+  );
+
   logger.info(
     "Hintergrund-Jobs gestartet (Spieltermine + Turniere + Spielermatches stündlich, Agenda täglich, " +
-      "Webcam alle 10 s; Swisstennis-Jobs pausieren 23–09 Uhr, Interclub nur Mai–Juni).",
+      "Webcam alle 10 s, Helfer-Reserve täglich; Swisstennis-Jobs pausieren 23–09 Uhr, Interclub nur Mai–Juni).",
   );
 }
