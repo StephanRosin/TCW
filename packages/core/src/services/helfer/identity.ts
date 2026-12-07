@@ -207,6 +207,7 @@ export async function signUpMemberDays(
     if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
   const results = [];
+  // One day after the other on purpose: each in its own transaction, in the order picked (reserve is FIFO).
   for (const day of req.days) {
     try {
       const result = await db.transaction().execute(async (trx) => {

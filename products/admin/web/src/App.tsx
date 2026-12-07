@@ -12,6 +12,7 @@ import { TournamentsAdmin } from "./features/TournamentsAdmin.js";
 import { ActionsAdmin } from "./features/ActionsAdmin.js";
 import { SettingsAdmin } from "./features/SettingsAdmin.js";
 import { PersonsAdmin } from "./features/PersonsAdmin.js";
+import { HelferPlanner } from "./features/HelferPlanner.js";
 import { UsersAdmin } from "./features/UsersAdmin.js";
 import { AccountAdmin } from "./features/AccountAdmin.js";
 import { Login } from "./features/Login.js";
@@ -35,6 +36,7 @@ const TABS: Tab[] = [
   { key: "anzeige", label: "Anzeige", visible: ic, render: () => <SettingsAdmin /> },
   { key: "actions", label: "Aktionen", visible: ic, render: () => <ActionsAdmin /> },
   { key: "persons", label: "Personen", visible: (me) => canRead(me.permissions, "persons"), render: (me) => <PersonsAdmin editable={canWrite(me.permissions, "persons")} /> },
+  { key: "helfer", label: "Helfer", visible: (me) => canRead(me.permissions, "helfer"), render: (me) => <HelferPlanner editable={canWrite(me.permissions, "helfer")} /> },
   { key: "users", label: "Benutzer", visible: (me) => canRead(me.permissions, "users"), render: (me) => <UsersAdmin permissions={me.permissions} myId={me.userId} /> },
   { key: "account", label: "Mein Konto", visible: () => true, render: (_me, signedOut) => <AccountAdmin onSignedOut={signedOut} /> },
 ];

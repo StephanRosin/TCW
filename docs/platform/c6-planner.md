@@ -47,3 +47,17 @@ shift's needs, sets its `max` to their sum and refuses to drop below the helpers
 | `GET/POST /api/helfer/tasks` | read/write | list; create or change (audited) |
 | `PUT /api/helfer/shifts/:shiftId/needs` | write | replace needs (audited) |
 | `POST /api/helfer/days/:dayId/copy-needs` | write | `{fromDayId}` (audited) |
+
+## Screens (C6c, admin tab "Helfer")
+
+Visible with module `helfer` (read); changing needs `write`.
+
+- Season and day picker; days with unpublished changes show "(n offen)".
+- Left: registered helpers not yet in the plan with team, reported time and note, filterable by
+  window; below them the reserve. Right: shifts with "Bar 1/2 · Grill 0/1" and the planned helpers.
+- Every helper has one select with all places of the day ("Früh · Bar (1/2)"); full places are
+  disabled except for whoever holds them. Keyboard only, no drag and drop.
+- Outside the reported time the server refuses; the screen shows the reason with "Trotzdem einteilen".
+- Rows whose draft differs from what was published are outlined; "Einteilung veröffentlichen (n)" sends.
+- Per shift "Bedarf bearbeiten"; "Bedarf übernehmen von …" copies from another day of the season.
+- Task catalogue: create, deactivate and activate again.

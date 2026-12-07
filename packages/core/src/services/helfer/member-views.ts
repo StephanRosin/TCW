@@ -156,6 +156,11 @@ export interface MemberRegistration {
 }
 
 /** Upcoming registrations (any season), then the past ones of the season, newest first. */
+function availabilityText(r: { mode: string; whole_day: boolean; windows: string | null }): string | null {
+  if (r.mode !== "collect") return null;
+  return r.whole_day ? "Ganzer Tag" : r.windows;
+}
+
 export async function memberRegistrations(db: TcwDb, input: { personIds: number[]; season: number; now: Date }): Promise<MemberRegistration[]> {
   if (input.personIds.length === 0) return [];
   const start = sql`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}`;
@@ -186,7 +191,7 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
   const toItem = (r: (typeof rows)[number]): MemberRegistration => ({
     id: r.id, personId: r.person_id, event: r.name, points: Number(r.points), day: r.day,
     shift: r.label && r.starts && r.ends ? { label: r.label, starts: hhmm(r.starts), ends: hhmm(r.ends) } : null,
-    availability: r.mode === "collect" ? (r.whole_day ? "Ganzer Tag" : r.windows) : null,
+    availability: availabilityText(r),
     status: r.status, waitlistPosition: r.position, cancellable: r.cancellable,
   });
   const upcoming = rows.filter((r) => r.ahead).map(toItem);
