@@ -104,6 +104,7 @@ export interface MailOutboxTable {
   last_status: string | null;
   sent_at: Date | null;
   dropped_at: Date | null;
+  day: string | null;
 }
 
 export interface MatchesTable {

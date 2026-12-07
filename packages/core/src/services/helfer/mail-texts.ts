@@ -47,6 +47,17 @@ export function signupConfirmation(to: string, firstName: string, a: Assignment,
   ]);
 }
 
+/** Two days before: all of the person's shifts that day, each with its manage link. */
+export function reminder(to: string, firstName: string, items: { assignment: Assignment; manage: string }[]): OutgoingMail {
+  const first = items[0]!.assignment;
+  return render(to, `Erinnerung: ${first.event}, ${first.date}`, [
+    hello(firstName),
+    items.length === 1 ? `Am ${first.date} hilfst du hier mit:` : `Am ${first.date} hilfst du an mehreren Einsätzen mit:`,
+    ...items.flatMap((item) => [details(item.assignment), { link: item.manage, label: "Anmeldung ansehen oder abmelden" }]),
+    "Kannst du nicht? Dann melde dich bitte ab, damit jemand anderes einspringen kann.",
+  ]);
+}
+
 export function promoted(to: string, firstName: string, a: Assignment, manage: string): OutgoingMail {
   return render(to, `Nachgerückt: ${a.event}, ${a.date}`, [
     hello(firstName),

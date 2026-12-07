@@ -1,4 +1,4 @@
-# C4a: mail outbox and worker
+# C4: mail outbox, worker and reminder
 
 Code: `packages/core/src/services/helfer/outbox.ts` (queue), `mail-worker.ts` (send), `mail-texts.ts`
 (German texts), `packages/core/src/mail/transport.ts` (Brevo, Mailpit, capture). Migration 0010
@@ -76,7 +76,16 @@ and `MAIL_MODE=mailpit`. Sending uses Mailpit's HTTP API (`POST /api/v1/send`, c
   domain): domain verification, DKIM, SPF include, and a DMARC record (start with `p=none` and a report
   address, tighten later). Use the values from the Brevo account; they are not copied here.
 
-## Not in C4a
+## Reminder (C4b, migration 0011)
 
-Reminder two days before (C4b, with a DST test), "Deine Einteilung" and change notice, "Einsatz
-bestätigt" and admin-triggered promotion and cancellation mails (C7, where their triggers are).
+`reminders.ts`: the admin process queues hourly. From 08:00 Zurich time it adds one reminder per person
+for the day after tomorrow (Zurich calendar, so DST does not shift it; tested across both switches).
+Only registered places of visible events count; reserve and cancelled entries do not. A unique index on
+(person, day) makes reruns harmless. The deadline is midnight before the day. The worker lists all of
+that person's registered shifts that day in time order, each with its management link; a place
+cancelled after queueing is left out, and with none left the reminder is dropped.
+
+## Not in C4
+
+"Deine Einteilung" and change notice, "Einsatz bestätigt", and admin-triggered promotion and
+cancellation mails come in C7, where their triggers are.

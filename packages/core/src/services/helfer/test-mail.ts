@@ -1,5 +1,6 @@
-// Test helper: runs the mail worker into a capture transport and reads links out of the sent mails.
+// Test helpers: a throwaway database, synthetic persons, and the mail worker into a capture transport.
 import type { TcwDb } from "../../db/kysely.js";
+import { openTestDb } from "../../db/test-db.js";
 import { captureTransport, type OutgoingMail } from "../../mail/transport.js";
 import type { TokenPurpose } from "./identity.js";
 import { deliverDue } from "./mail-worker.js";
@@ -21,4 +22,20 @@ export function tokenIn(mails: OutgoingMail[], purpose: TokenPurpose, to?: strin
     if (match) return match[1]!;
   }
   throw new Error(`no ${purpose} link`);
+}
+
+export async function withDb(run: (db: TcwDb) => Promise<void>, max = 2): Promise<void> {
+  const { db, close } = await openTestDb(max);
+  try {
+    await run(db);
+  } finally {
+    await close();
+  }
+}
+
+/** A synthetic person with one address. */
+export async function personWithEmail(db: TcwDb, name: string, email: string): Promise<number> {
+  const { id } = await db.insertInto("person").values({ name }).returning("id").executeTakeFirstOrThrow();
+  await db.insertInto("person_email").values({ person_id: id, email }).execute();
+  return id;
 }

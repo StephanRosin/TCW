@@ -15,6 +15,7 @@ import {
   deliverDue,
   purgeIdentity,
   purgeOutbox,
+  queueReminders,
   transportFor,
   createAgendaImporter,
   createMatchesImporter,
@@ -216,6 +217,20 @@ export function startBackgroundJobs(
       }
     },
     DAY_MS,
+    0,
+  );
+
+  // Helfer reminders: hourly, queued from 08:00 Zurich for the day after tomorrow (idempotent per person and day).
+  scheduleRecurring(
+    async () => {
+      try {
+        const queued = await queueReminders(database, new Date());
+        if (queued > 0) logger.info(`Helfer: ${queued} Erinnerungen in den Postausgang gelegt.`);
+      } catch (error) {
+        logger.error({ error }, "Helfer: Erinnerungen nicht erstellt.");
+      }
+    },
+    HOUR_MS,
     0,
   );
 
