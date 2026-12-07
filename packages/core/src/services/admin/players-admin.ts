@@ -18,6 +18,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import { currentSeason, repairPrimaries, rosterOf } from "../roster.js";
 import { ConflictError, runDatabaseWrite, ValidationError } from "./errors.js";
 import { enrichPlayer, syncPlayerToRegistry, linkPersonRegistryId } from "./enrich.js";
+import { lockPersons } from "./persons-admin.js";
 
 export interface PlayerInput {
   name: string;
@@ -186,9 +187,19 @@ async function makePrimary(trx: TcwDb, assignmentId: number, personId: number, s
   await trx.updateTable("team_assignment").set({ is_primary: true }).where("id", "=", assignmentId).execute();
 }
 
+/** The one person with this name that has no registry link yet (e.g. a member from the Fairgate import). */
+async function unlinkedPersonByName(trx: TcwDb, name: string): Promise<{ id: number; registry_id: number | null } | undefined> {
+  const key = playerNameKey(name);
+  const rows = await trx.selectFrom("person").select(["id", "name", "registry_id"]).where("registry_id", "is", null).execute();
+  const same = rows.filter((r) => playerNameKey(r.name) === key);
+  if (same.length > 1) throw new ConflictError(`Es gibt mehrere Personen namens ${name}: bitte zuerst unter „Personen“ zusammenführen.`);
+  return same[0];
+}
+
 /**
  * New assignment in the current season. A person already known by the same registry entry
- * (same MyTennis profile or name) gets an additional team instead of a second person.
+ * (same MyTennis profile or name), or a member without registry link and with the same name,
+ * gets the team instead of a second person; an unlinked one is linked to the registry first.
  */
 export async function createPlayer(
   database: TcwDb,
@@ -206,10 +217,18 @@ export async function createPlayer(
       myTennisID: url,
     })
     : 0;
-  const { personId, isNew } = await database.transaction().execute(async (trx) => {
+  const { personId, isNew, unlinked } = await database.transaction().execute(async (trx) => {
+    // Same lock as the persons import: a member it creates meanwhile is found here, not doubled.
+    await lockPersons(trx);
     const season = await currentSeason(trx);
-    let known = byName === undefined ? undefined : { id: byName };
-    if (!known && regId > 0) known = await trx.selectFrom("person").select("id").where("registry_id", "=", regId).executeTakeFirst();
+    let known = byName === undefined ? undefined : await trx.selectFrom("person").select(["id", "registry_id"]).where("id", "=", byName).executeTakeFirst();
+    if (!known && regId > 0) known = await trx.selectFrom("person").select(["id", "registry_id"]).where("registry_id", "=", regId).executeTakeFirst();
+    if (!known) known = await unlinkedPersonByName(trx, player.name);
+    if (known?.registry_id === null && regId > 0) {
+      const id = known.id;
+      await runDatabaseWrite(() => trx.updateTable("person").set({ registry_id: regId }).where("id", "=", id).execute());
+      known = { id, registry_id: regId };
+    }
     const person = known ?? await runDatabaseWrite(() =>
       trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),
     );
@@ -226,10 +245,12 @@ export async function createPlayer(
         .executeTakeFirstOrThrow(),
     );
     if (player.is_primary) await makePrimary(trx, id, person.id, season);
-    return { personId: person.id, isNew: !known };
+    return { personId: person.id, isNew: !known, unlinked: known?.registry_id === null };
   });
-  // A known person keeps the profile it has; only a new one is looked up by name.
-  if (!url && isNew) await enrichPlayer(database, personId, myTennisTimeoutMs);
+  // A known member without registry link gets it like an edited player (registry, Klassierung, profile).
+  if (unlinked) await syncRosterIdentity(database, personId, player, myTennisTimeoutMs);
+  // A known player keeps the profile it has; only a new one is looked up by name.
+  else if (!url && isNew) await enrichPlayer(database, personId, myTennisTimeoutMs);
 }
 
 /** Changes one assignment (team, captain, Hauptteam) and the name of its person. */

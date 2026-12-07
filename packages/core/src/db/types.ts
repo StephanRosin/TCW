@@ -60,6 +60,13 @@ export interface PersonTable {
   name: string;
   registry_id: number | null;
   created_at: Generated<string>;
+  imported_at: Date | null;
+}
+
+export interface PersonEmailTable {
+  email: string;
+  person_id: number;
+  created_at: Generated<Date>;
 }
 
 export interface PlayerMatchesTable {
@@ -256,6 +263,7 @@ export interface TcwSchema {
   import_state: ImportStateTable;
   matches: MatchesTable;
   person: PersonTable;
+  person_email: PersonEmailTable;
   player_matches: PlayerMatchesTable;
   player_registry: PlayerRegistryTable;
   ranking_changes: RankingChangesTable;

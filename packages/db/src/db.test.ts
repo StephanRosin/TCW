@@ -122,3 +122,15 @@ test("auth schema: only the admin login reaches it, and the audit is append-only
     await assert.rejects(client.query("INSERT INTO auth.admin_user (email, display_name, webauthn_user_id) VALUES ('B@Example.test', 'B', '\\x02')"), /check constraint/);
   });
 });
+
+test("person_email: only the admin login reaches the addresses", async () => {
+  for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
+    await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM core.person_email"), /permission denied/, role));
+  }
+  await asRole("tcw_admin", async () => {
+    const { rows } = await client.query<{ id: number }>("INSERT INTO core.person (name) VALUES ('Test Person') RETURNING id");
+    await client.query("INSERT INTO core.person_email (email, person_id) VALUES ('t@example.test', $1)", [rows[0]!.id]);
+    await assert.rejects(client.query("INSERT INTO core.person_email (email, person_id) VALUES ('T@example.test', $1)", [rows[0]!.id]), /check constraint/);
+    await client.query("DELETE FROM core.person WHERE id = $1", [rows[0]!.id]);
+  });
+});
