@@ -12,6 +12,9 @@ import { OCCUPYING, type Status } from "./transitions.js";
 const RANK: Record<Status, number> = { completed: 6, not_needed: 5, registered: 4, waitlisted: 3, no_show: 2, cancelled: 1 };
 
 export async function moveHelferData(trx: TcwDb | Trx, fromId: number, intoId: number, actor: { adminId?: number; now: Date }): Promise<void> {
+  // Sign-ups, status changes, planner and moves wait on the persons lock the caller holds. A shift edit
+  // promoting a reserve does not: shortcut: merge vs. a simultaneous shift edit may deadlock, PostgreSQL then
+  // aborts one cleanly and the admin repeats it; lock the scopes first if merges ever become frequent.
   const regs = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
     .select(["registration.id", "registration.person_id", "registration.status", "registration.shift_id", "registration.day_id", "registration.task_id", "event.mode"])
     .where("registration.person_id", "in", [fromId, intoId]).where("registration.status", "<>", "cancelled")
