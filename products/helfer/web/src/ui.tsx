@@ -24,7 +24,7 @@ export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<
 
 /** Focus the first field or action in a sheet step (not the × button), else its title. */
 export function focusFirst(root: HTMLElement | null | undefined): void {
-  root?.querySelector<HTMLElement>("input, textarea, button:not(.sheet__close):not(:disabled), .done__title")?.focus();
+  root?.querySelector<HTMLElement>("input, textarea, button:not(.sheet__close):not(:disabled):not([tabindex=\"-1\"]), .done__title")?.focus();
 }
 
 /** Bottom sheet: the page behind is dimmed and inert (rule 5); closes with Escape or the backdrop; focus returns to the opener. */

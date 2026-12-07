@@ -68,6 +68,26 @@ export function promoted(to: string, firstName: string, a: Assignment, manage: s
   ]);
 }
 
+export function assignment(to: string, firstName: string, a: Assignment, manage: string): OutgoingMail {
+  return render(to, `Deine Einteilung: ${a.event}, ${a.date}`, [
+    hello(firstName),
+    "Die Einsatzleitung hat dich eingeteilt:",
+    details(a),
+    "Kannst du doch nicht? Dann melde dich bitte ab, damit die Einsatzleitung umplanen kann.",
+    { link: manage, label: "Anmeldung ansehen oder abmelden" },
+  ]);
+}
+
+/** A published assignment moved (or was taken back: the helper stays registered for the day). */
+export function assignmentChange(to: string, firstName: string, a: Assignment, assigned: boolean, manage: string): OutgoingMail {
+  return render(to, `Geänderte Einteilung: ${a.event}, ${a.date}`, [
+    hello(firstName),
+    assigned ? "Deine Einteilung hat sich geändert. Neu bist du hier eingeteilt:" : "Die Einsatzleitung hat deine Einteilung zurückgenommen. Du bleibst für den Tag gemeldet:",
+    details(a),
+    { link: manage, label: "Anmeldung ansehen oder abmelden" },
+  ]);
+}
+
 export function cancelled(to: string, firstName: string, a: Assignment): OutgoingMail {
   return render(to, `Abgemeldet: ${a.event}, ${a.date}`, [
     hello(firstName),

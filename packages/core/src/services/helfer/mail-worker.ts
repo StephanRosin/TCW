@@ -54,7 +54,7 @@ function windowsOf(trx: Trx, target: { registrationId?: number; windowIds?: numb
 const windowText = (w: Window): string => `${w.label} ${hhmm(w.starts)}–${hhmm(w.ends)}`;
 
 /** What a registration (or a pending sign-up's target) is, as the mail shows it. */
-async function assignment(trx: Trx, target: { shiftId: number | null; dayId: number; registrationId?: number; windowIds?: number[] }): Promise<texts.Assignment> {
+async function assignment(trx: Trx, target: { shiftId: number | null; taskId?: number | null; dayId: number; registrationId?: number; windowIds?: number[] }): Promise<texts.Assignment> {
   const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
     .select(["event.name", "event_day.day"]).where("event_day.id", "=", target.dayId).executeTakeFirstOrThrow();
   let what: string;
@@ -65,6 +65,8 @@ async function assignment(trx: Trx, target: { shiftId: number | null; dayId: num
   } else {
     const shift = await trx.selectFrom("shift").select(["label", "starts", "ends"]).where("id", "=", target.shiftId).executeTakeFirstOrThrow();
     what = `${shift.label}, ${hhmm(shift.starts)}–${hhmm(shift.ends)}`;
+    const task = target.taskId ? await trx.selectFrom("task").select("name").where("id", "=", target.taskId).executeTakeFirst() : undefined;
+    if (task) what += `, Aufgabe: ${task.name}`;
   }
   return { event: day.name, date: dateText(day.day), what };
 }
@@ -119,22 +121,45 @@ async function preparePendingLink(trx: Trx, row: Row, mint: Mint, now: Date): Pr
   return row.kind === "guest_verify" ? texts.guestVerify(row.to_email, a, link) : texts.recovery(row.to_email, a, link);
 }
 
-const WANTED_STATUS: Record<string, string[]> = { signup_confirmation: ["registered", "waitlisted"], promoted: ["registered"], cancelled: ["cancelled"] };
+const WANTED_STATUS: Record<string, string[]> = {
+  signup_confirmation: ["registered", "waitlisted"], promoted: ["registered"], cancelled: ["cancelled"],
+  assignment: ["registered"], assignment_change: ["registered"],
+};
+
+/**
+ * Plan mails of one registration: only the newest one goes out (it renders the plan as it is then), the
+ * older ones are superseded. Whether a plan mail went out before decides "Deine Einteilung" vs. the change text.
+ */
+async function planMail(trx: Trx, id: number, registrationId: number): Promise<{ superseded: boolean; toldBefore: boolean }> {
+  const rows = await trx.selectFrom("mail_outbox").select(["id", "sent_at", "dropped_at"])
+    .where("registration_id", "=", registrationId).where("kind", "in", ["assignment", "assignment_change"]).where("id", "<>", id).execute();
+  return {
+    superseded: rows.some((r) => r.id > id && r.dropped_at === null),
+    toldBefore: rows.some((r) => r.sent_at !== null),
+  };
+}
 
 /** Confirmation, promotion, cancellation: only while the status still fits; address per the recipient rule. */
 async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<Prepared> {
   const reg = row.registration_id === null ? undefined : await trx.selectFrom("registration")
-    .select(["id", "person_id", "status", "shift_id", "day_id", "signup_email"]).where("id", "=", row.registration_id).executeTakeFirst();
+    .select(["id", "person_id", "status", "shift_id", "task_id", "day_id", "signup_email"]).where("id", "=", row.registration_id).executeTakeFirst();
   if (!reg) return { drop: "registration" };
   if (!(WANTED_STATUS[row.kind] ?? []).includes(reg.status)) return { drop: "status" };
   const person = await activePerson(trx, reg.person_id);
   const to = person ? await recipient(trx, person.id, reg.signup_email) : null;
   if (!person || !to) return { drop: "address" };
-  const a = await assignment(trx, { shiftId: reg.shift_id, dayId: reg.day_id, registrationId: reg.id });
+  const a = await assignment(trx, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id });
   const name = firstName(person.name);
   if (row.kind === "cancelled") return texts.cancelled(to, name, a);
   const manage = await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   if (row.kind === "promoted") return texts.promoted(to, name, a, manage);
+  if (row.kind === "assignment" || row.kind === "assignment_change") {
+    const plan = await planMail(trx, row.id, reg.id);
+    if (plan.superseded) return { drop: "superseded" };
+    // The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say.
+    if (reg.shift_id === null) return plan.toldBefore ? texts.assignmentChange(to, name, a, false, manage) : { drop: "status" };
+    return plan.toldBefore ? texts.assignmentChange(to, name, a, true, manage) : texts.assignment(to, name, a, manage);
+  }
   const notMe = await mint("not_me", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   return texts.signupConfirmation(to, name, a, reg.status === "waitlisted", manage, notMe);
 }
@@ -145,7 +170,7 @@ async function prepareReminder(trx: Trx, row: Row, mint: Mint): Promise<Prepared
   if (!person || row.day === null) return { drop: "person" };
   const regs = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
     .innerJoin("event", "event.id", "event_day.event_id").leftJoin("shift", "shift.id", "registration.shift_id")
-    .select(["registration.id", "registration.shift_id", "registration.day_id", "registration.signup_email"])
+    .select(["registration.id", "registration.shift_id", "registration.task_id", "registration.day_id", "registration.signup_email"])
     .where("registration.person_id", "=", person.id).where("registration.status", "=", "registered")
     .where("event.visible", "=", true).where("event_day.day", "=", row.day)
     .orderBy(sql`shift.starts NULLS FIRST`).orderBy("registration.id").execute();
@@ -155,7 +180,7 @@ async function prepareReminder(trx: Trx, row: Row, mint: Mint): Promise<Prepared
   const items = [];
   for (const reg of regs) {
     items.push({
-      assignment: await assignment(trx, { shiftId: reg.shift_id, dayId: reg.day_id, registrationId: reg.id }),
+      assignment: await assignment(trx, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id }),
       manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
     });
   }
