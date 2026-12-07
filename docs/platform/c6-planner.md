@@ -57,7 +57,10 @@ Visible with module `helfer` (read); changing needs `write`.
   window; below them the reserve. Right: shifts with "Bar 1/2 · Grill 0/1" and the planned helpers.
 - Every helper has one select with all places of the day ("Früh · Bar (1/2)"); full places are
   disabled except for whoever holds them. Keyboard only, no drag and drop.
-- Outside the reported time the server refuses; the screen shows the reason with "Trotzdem einteilen".
-- Rows whose draft differs from what was published are outlined; "Einteilung veröffentlichen (n)" sends.
+- A choice is sent once it rests for half a second, so arrow keys on a closed select make one request.
+- Refusals show at the helper's row (outside the reported time: "Trotzdem einteilen"); focus stays on
+  the helper's select after every assignment.
+- Rows whose draft differs from what was published are outlined and marked "geändert"; "Einteilung veröffentlichen (n)" asks
+  once more ("n Personen bekommen eine Mail") before it sends.
 - Per shift "Bedarf bearbeiten"; "Bedarf übernehmen von …" copies from another day of the season.
 - Task catalogue: create, deactivate and activate again.

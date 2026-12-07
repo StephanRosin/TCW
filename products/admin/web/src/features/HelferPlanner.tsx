@@ -3,7 +3,7 @@
  * Eingeteilten, rechts die Schichten mit Aufgabenbedarf. Einteilen per Auswahlfeld (tastaturbedienbar);
  * erst „Einteilung veröffentlichen“ macht den Plan sichtbar und verschickt die Mails.
  */
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import {
   helferApi, OUTSIDE_AVAILABILITY, type PlannerDay, type PlannerEvent, type PlannerRegistration, type PlannerShift, type Task,
 } from "../api/helferClient.js";
@@ -29,14 +29,27 @@ function availability(r: PlannerRegistration, day: PlannerDay): string {
 }
 
 /** All places of the day as options; full places stay selectable only for whoever already holds them. */
-function PlaceSelect({ r, day, disabled, onChange }: Readonly<{ r: PlannerRegistration; day: PlannerDay; disabled: boolean; onChange: (value: string) => void }>): JSX.Element {
-  const current = placeKey(r.plannedShiftId, r.plannedTaskId);
+/** Arrow keys on a closed select change its value step by step: commit only once the choice rests. */
+const SETTLE_MS = 500;
+
+function PlaceSelect({ r, day, disabled, held, onChange }: Readonly<{ r: PlannerRegistration; day: PlannerDay; disabled: boolean; held: boolean; onChange: (value: string) => void }>): JSX.Element {
+  const saved = placeKey(r.plannedShiftId, r.plannedTaskId);
+  const [current, setCurrent] = useState(saved);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Back to the saved place after a reload or when a refusal at the row is closed.
+  useEffect(() => setCurrent(saved), [saved, held]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const choose = (value: string): void => {
+    setCurrent(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { if (value !== saved) onChange(value); }, SETTLE_MS);
+  };
   const option = (s: PlannerShift, taskId: number | null, text: string, full: boolean): JSX.Element => {
     const key = placeKey(s.id, taskId);
     return <option key={key} value={key} disabled={full && key !== current}>{text}</option>;
   };
   return (
-    <select aria-label={`Einteilung ${r.name}`} value={current} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label={`Einteilung ${r.name}`} data-reg={r.id} value={current} disabled={disabled} onChange={(e) => choose(e.target.value)}>
       <option value="">nicht eingeteilt</option>
       {day.shifts.map((s) => (
         <optgroup key={s.id} label={`${s.label} ${s.starts}–${s.ends}`}>
@@ -83,57 +96,89 @@ function NeedsEditor({ shift, tasks, onSaved }: Readonly<{ shift: PlannerShift; 
 function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: number; days: { id: number; label: string }[]; tasks: Task[]; editable: boolean; onChanged: () => void }>): JSX.Element {
   const { data: day, error, reload } = useAsync(() => helferApi.day(dayId));
   const refresh = (): void => { reload(); onChanged(); };
-  const { status, busy, run, fail } = useMutation(refresh);
-  const [outside, setOutside] = useState<{ r: PlannerRegistration; value: string } | null>(null);
+  const { status, busy, run } = useMutation(refresh);
+  // Refusals show at the helper's row, where the admin is looking (a long day is scrolled).
+  const [notes, setNotes] = useState<Record<number, { text: string; override?: string }>>({});
+  const focusReg = useRef<number | null>(null);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  // The row moves between lists and its select is new: give it the focus back once the plan reloaded.
+  useEffect(() => {
+    if (focusReg.current === null || !day) return;
+    document.querySelector<HTMLSelectElement>(`select[data-reg="${focusReg.current}"]`)?.focus();
+    focusReg.current = null;
+  }, [day]);
   const [windowFilter, setWindowFilter] = useState("");
   const [copyFrom, setCopyFrom] = useState("");
   if (error) return <div className="msg msg--err">{error}</div>;
   if (!day) return <p className="hint">Lädt …</p>;
 
+  const note = (id: number, value: { text: string; override?: string } | null): void =>
+    setNotes((all) => { const next = { ...all }; if (value) next[id] = value; else delete next[id]; return next; });
   const place = (r: PlannerRegistration, value: string, override = false): void => {
-    setOutside(null);
+    note(r.id, null);
     void (async () => {
       try {
         await helferApi.assign({ registrationId: r.id, ...parsePlace(value), override });
-        refresh();
       } catch (e) {
-        if (e instanceof ApiError && e.message === OUTSIDE_AVAILABILITY) setOutside({ r, value });
-        else fail(e instanceof Error ? e.message : String(e));
+        const text = e instanceof Error ? e.message : String(e);
+        note(r.id, e instanceof ApiError && text === OUTSIDE_AVAILABILITY ? { text, override: value } : { text });
       }
+      focusReg.current = r.id;
+      refresh();
     })();
   };
   const registered = day.registrations.filter((r) => r.status === "registered");
   const open = registered.filter((r) => r.plannedShiftId === null
     && (windowFilter === "" || r.wholeDay || r.windowIds.includes(Number(windowFilter))));
   const reserve = day.registrations.filter((r) => r.status === "waitlisted");
-  const row = (r: PlannerRegistration): JSX.Element => (
-    <li key={r.id} className={`plan-row${r.changed ? " is-changed" : ""}`}>
-      <span className="plan-row__name">{r.name}{!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}</span>
-      <span className="plan-row__meta">{r.team ?? "kein Team"} · {availability(r, day)}{r.note && ` · „${r.note}“`}</span>
-      {editable && <PlaceSelect r={r} day={day} disabled={busy} onChange={(v) => place(r, v)} />}
-    </li>
-  );
+  const row = (r: PlannerRegistration): JSX.Element => {
+    const n = notes[r.id];
+    return (
+      <li key={r.id} className={`plan-row${r.changed ? " is-changed" : ""}`}>
+        <span className="plan-row__name">
+          {r.name}
+          {!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}
+          {r.changed && <span className="badge">geändert</span>}
+        </span>
+        <span className="plan-row__meta">{r.team ?? "kein Team"} · {availability(r, day)}{r.note && ` · „${r.note}“`}</span>
+        {editable && <PlaceSelect r={r} day={day} disabled={busy} held={n !== undefined} onChange={(v) => place(r, v)} />}
+        {n && (
+          <div className="plan-row__note msg msg--err" role="alert">
+            {n.text}{" "}
+            {n.override !== undefined && <button type="button" className="tcw-btn" onClick={() => place(r, n.override!, true)}>Trotzdem einteilen</button>}{" "}
+            <button type="button" className="tcw-btn" onClick={() => { note(r.id, null); document.querySelector<HTMLSelectElement>(`select[data-reg="${r.id}"]`)?.focus(); }}>{n.override === undefined ? "OK" : "Abbrechen"}</button>
+          </div>
+        )}
+      </li>
+    );
+  };
 
   return (
-    <div className="planner">
+    <div className="planner" ref={top}>
       <div className="toolbar">
-        <strong>{day.event}, {dayLabel(day.day)}</strong>
+        <strong tabIndex={-1} className="planner__title">{day.event}, {dayLabel(day.day)}</strong>
         <span className="hint">{registered.length} eingetragen{day.need === null ? "" : ` von ${day.need} gebraucht`} · {reserve.length} auf Reserve</span>
         {editable && (
-          <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0}
-            onClick={() => void run(() => helferApi.publish(day.id), "Einteilung veröffentlicht. Die Mails sind unterwegs.")}>
-            {day.unpublished === 0 ? "Alles veröffentlicht" : `Einteilung veröffentlichen (${day.unpublished})`}
-          </button>
+          confirmPublish ? (
+            <span className="toolbar">
+              <span>{day.unpublished} {day.unpublished === 1 ? "Person bekommt" : "Personen bekommen"} eine Mail.</span>
+              <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy} autoFocus
+                onClick={() => void run(async () => {
+                  await helferApi.publish(day.id);
+                  setConfirmPublish(false);
+                  top.current?.querySelector<HTMLElement>(".planner__title")?.focus();
+                }, "Einteilung veröffentlicht. Die Mails sind unterwegs.")}>Jetzt veröffentlichen</button>
+              <button type="button" className="tcw-btn" onClick={() => setConfirmPublish(false)}>Abbrechen</button>
+            </span>
+          ) : (
+            <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0} onClick={() => setConfirmPublish(true)}>
+              {day.unpublished === 0 ? "Alles veröffentlicht" : `Einteilung veröffentlichen (${day.unpublished})`}
+            </button>
+          )
         )}
       </div>
       <StatusMessage status={status} />
-      {outside && (
-        <div className="msg msg--err" role="alert">
-          {outside.r.name}: {OUTSIDE_AVAILABILITY}{" "}
-          <button type="button" className="tcw-btn" onClick={() => place(outside.r, outside.value, true)}>Trotzdem einteilen</button>{" "}
-          <button type="button" className="tcw-btn" onClick={() => setOutside(null)}>Abbrechen</button>
-        </div>
-      )}
       <div className="planner__cols">
         <section>
           <h3>Nicht eingeteilt ({open.length})</h3>
@@ -219,12 +264,20 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
 
 export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const [season, setSeason] = useState(new Date().getFullYear());
+  const [seasonText, setSeasonText] = useState(String(season));
   const events = useAsync(() => helferApi.planner(season));
   const tasks = useAsync(() => helferApi.tasks());
   const [dayId, setDayId] = useState<number | null>(null);
   const list: PlannerEvent[] = events.data ?? [];
   const days = list.flatMap((e) => e.days.map((d) => ({ id: d.id, label: `${e.name}, ${dayLabel(d.day)}${d.unpublished ? ` (${d.unpublished} offen)` : ""}` })));
-  const changeSeason = (value: number): void => { setSeason(value); setDayId(null); setTimeout(events.reload); };
+  // On Enter or leaving the field, not per keystroke ("20" is no season).
+  const changeSeason = (): void => {
+    const value = Number(seasonText);
+    if (!Number.isInteger(value) || value < 2000 || value > 2100 || value === season) return;
+    setSeason(value);
+    setDayId(null);
+    setTimeout(events.reload);
+  };
 
   return (
     <div>
@@ -232,7 +285,8 @@ export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JS
         <h2>Schichtplaner</h2>
         <p className="hint">Für Anlässe, bei denen Helfer nur ihre Verfügbarkeit melden. Änderungen bleiben ein Entwurf, bis du die Einteilung veröffentlichst; dann bekommt jede betroffene Person eine Mail.</p>
         <div className="toolbar">
-          <label>Saison <input type="number" min={2000} max={2100} value={season} onChange={(e) => changeSeason(Number(e.target.value))} /></label>
+          <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(e) => setSeasonText(e.target.value)}
+            onBlur={changeSeason} onKeyDown={(e) => { if (e.key === "Enter") changeSeason(); }} /></label>
           <select aria-label="Tag" value={dayId ?? ""} onChange={(e) => setDayId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Tag wählen …</option>
             {days.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
