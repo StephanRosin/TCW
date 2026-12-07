@@ -85,32 +85,18 @@ export function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Pr
       .innerJoin("event_day", "event_day.id", "shift.day_id")
       .innerJoin("event", "event.id", "event_day.event_id")
       .select([
-        "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode",
+        "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode", "event.visible",
         sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} <= ${input.now}`.as("started"),
       ])
       .where("shift.id", "=", input.shiftId)
       .forUpdate("shift")
       .executeTakeFirst();
-    if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
+    if (!shift?.visible) throw new ValidationError("Diese Schicht gibt es nicht.");
     if (shift.mode !== "direct") throw new ValidationError("Für diesen Anlass meldet man sich mit seiner Verfügbarkeit an, nicht für eine Schicht.");
     if (shift.started) throw new ValidationError("Diese Schicht hat schon begonnen.");
 
-    // Same date, overlapping times, still alive (a reserve place counts: it may turn into a place).
-    const clash = await trx
-      .selectFrom("registration")
-      .innerJoin("shift", "shift.id", "registration.shift_id")
-      .innerJoin("event_day", "event_day.id", "shift.day_id")
-      .select("registration.id")
-      .where("registration.person_id", "=", input.personId)
-      .where("registration.status", "in", ["registered", "waitlisted"])
-      .where("event_day.day", "=", shift.day)
-      .where("shift.starts", "<", shift.ends)
-      .where("shift.ends", ">", shift.starts)
-      .executeTakeFirst();
-    if (clash) throw new ConflictError("Du bist zu dieser Zeit schon für eine andere Schicht eingetragen.");
-
-    const occupied = await countIn(trx, "shift_id", shift.id);
-    const status = occupied < shift.max ? "registered" : "waitlisted";
+    await assertNoClash(trx, input.personId, shift);
+    const status = (await placeFree(trx, { kind: "shift", id: shift.id })) ? "registered" : "waitlisted";
     const row = await trx.insertInto("registration").values({
       person_id: input.personId,
       event_id: shift.eventId,
@@ -141,24 +127,20 @@ export function signUpCollect(
     const day = await trx
       .selectFrom("event_day")
       .innerJoin("event", "event.id", "event_day.event_id")
-      .select(["event_day.id", "event_day.need", "event.id as eventId", "event.mode",
+      .select(["event_day.id", "event.id as eventId", "event.mode", "event.visible",
         sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} <= ${input.now}`.as("started")])
       .where("event_day.id", "=", input.dayId)
       .forUpdate("event_day")
       .executeTakeFirst();
-    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    if (!day?.visible) throw new ValidationError("Diesen Tag gibt es nicht.");
     if (day.mode !== "collect") throw new ValidationError("Für diesen Anlass meldet man sich für eine Schicht an.");
     if (day.started) throw new ValidationError("Dieser Tag hat schon begonnen.");
     if (windowIds.length > 0) {
       const own = await trx.selectFrom("availability_window").select("id").where("day_id", "=", day.id).where("id", "in", windowIds).execute();
       if (own.length !== windowIds.length) throw new ValidationError("Ein gewähltes Zeitfenster gehört nicht zu diesem Tag.");
     }
-    const existing = await trx.selectFrom("registration").select("id")
-      .where("person_id", "=", input.personId).where("day_id", "=", day.id).where("status", "!=", "cancelled").executeTakeFirst();
-    if (existing) throw new ConflictError("Du bist für diesen Tag schon eingetragen.");
-
-    const occupied = await countIn(trx, "day_id", day.id);
-    const status = occupied < (await needOf(trx, day.id, day.need)) ? "registered" : "waitlisted";
+    await assertNotOnDay(trx, input.personId, day.id);
+    const status = (await placeFree(trx, { kind: "day", id: day.id })) ? "registered" : "waitlisted";
     const row = await trx.insertInto("registration").values({
       person_id: input.personId,
       event_id: day.eventId,
@@ -180,24 +162,62 @@ export function signUpCollect(
   });
 }
 
-/** Places taken in a shift or on a day. */
-async function countIn(trx: Trx, column: "shift_id" | "day_id", id: number): Promise<number> {
-  const row = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
-    .where(column, "=", id).where("status", "in", OCCUPYING).executeTakeFirstOrThrow();
-  return row.n;
-}
-
-/** The day's need: set explicitly, otherwise the sum of its shifts' minimums. */
-async function needOf(trx: Trx, dayId: number, explicit: number | null): Promise<number> {
-  if (explicit !== null) return explicit;
-  const row = await trx.selectFrom("shift").select((eb) => eb.fn.coalesce(eb.fn.sum<number>("min"), sql<number>`0`).as("n"))
-    .where("day_id", "=", dayId).executeTakeFirstOrThrow();
-  return row.n;
-}
-
 interface Scope {
   kind: "shift" | "day";
   id: number;
+}
+
+const columnOf = (scope: Scope) => (scope.kind === "shift" ? "shift_id" : "day_id");
+
+/** Registrations in a shift or on a day with one of the statuses. */
+async function countIn(trx: Trx, scope: Scope, statuses: readonly Status[]): Promise<number> {
+  const row = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(columnOf(scope), "=", scope.id).where("status", "in", statuses).executeTakeFirstOrThrow();
+  return row.n;
+}
+
+/**
+ * Places in a shift (`max`) or on a day: the need, else the sum of its shifts' minimums; a day
+ * without need and without shifts is not planned yet and takes everyone.
+ */
+async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
+  if (scope.kind === "shift") {
+    return (await trx.selectFrom("shift").select("max").where("id", "=", scope.id).executeTakeFirstOrThrow()).max;
+  }
+  const day = await trx.selectFrom("event_day").select("need").where("id", "=", scope.id).executeTakeFirstOrThrow();
+  if (day.need !== null) return day.need;
+  const row = await trx.selectFrom("shift").select((eb) => eb.fn.sum<number | null>("min").as("n")).where("day_id", "=", scope.id).executeTakeFirstOrThrow();
+  return row.n ?? Number.POSITIVE_INFINITY;
+}
+
+/** A newcomer gets a place only if one is free and nobody is waiting for it (no queue jumping). */
+async function placeFree(trx: Trx, scope: Scope): Promise<boolean> {
+  return (await countIn(trx, scope, OCCUPYING)) < (await capacityOf(trx, scope)) && (await countIn(trx, scope, ["waitlisted"])) === 0;
+}
+
+/** Direct mode: no two live registrations of a person in overlapping shifts on the same date. */
+async function assertNoClash(trx: Trx, personId: number, shift: { day: string; starts: string; ends: string }, exceptId?: number): Promise<void> {
+  // A reserve place counts: it may turn into a place.
+  let q = trx
+    .selectFrom("registration")
+    .innerJoin("shift", "shift.id", "registration.shift_id")
+    .innerJoin("event_day", "event_day.id", "shift.day_id")
+    .select("registration.id")
+    .where("registration.person_id", "=", personId)
+    .where("registration.status", "in", ["registered", "waitlisted"])
+    .where("event_day.day", "=", shift.day)
+    .where("shift.starts", "<", shift.ends)
+    .where("shift.ends", ">", shift.starts);
+  if (exceptId !== undefined) q = q.where("registration.id", "!=", exceptId);
+  if (await q.executeTakeFirst()) throw new ConflictError("Du bist zu dieser Zeit schon für eine andere Schicht eingetragen.");
+}
+
+/** Collect mode: one live registration per person and day. */
+async function assertNotOnDay(trx: Trx, personId: number, dayId: number, exceptId?: number): Promise<void> {
+  let q = trx.selectFrom("registration").select("id")
+    .where("person_id", "=", personId).where("day_id", "=", dayId).where("status", "!=", "cancelled");
+  if (exceptId !== undefined) q = q.where("id", "!=", exceptId);
+  if (await q.executeTakeFirst()) throw new ConflictError("Du bist für diesen Tag schon eingetragen.");
 }
 
 /**
@@ -207,19 +227,19 @@ interface Scope {
 async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number[]> {
   const info = scope.kind === "shift"
     ? await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
-      .select(["shift.max as capacity", sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open")])
+      .select(sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open"))
       .where("shift.id", "=", scope.id).executeTakeFirstOrThrow()
     : await trx.selectFrom("event_day")
-      .select(["need as capacity", sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open")])
+      .select(sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open"))
       .where("id", "=", scope.id).executeTakeFirstOrThrow();
   if (!info.open) return [];
-  const capacity = scope.kind === "shift" ? (info.capacity ?? 0) : await needOf(trx, scope.id, info.capacity);
-  const column = scope.kind === "shift" ? "shift_id" : "day_id";
-  const free = capacity - (await countIn(trx, column, scope.id));
+  const free = (await capacityOf(trx, scope)) - (await countIn(trx, scope, OCCUPYING));
   if (free <= 0) return [];
-  const next = await trx.selectFrom("registration").select(["id", "shift_id"])
-    .where(column, "=", scope.id).where("status", "=", "waitlisted")
-    .orderBy("waitlisted_at").orderBy("id").limit(free).forUpdate().execute();
+  let waiting = trx.selectFrom("registration").select(["id", "shift_id"])
+    .where(columnOf(scope), "=", scope.id).where("status", "=", "waitlisted")
+    .orderBy("waitlisted_at").orderBy("id");
+  if (Number.isFinite(free)) waiting = waiting.limit(free);
+  const next = await waiting.forUpdate().execute();
   const ids = next.map((r) => r.id);
   if (ids.length === 0) return [];
   await trx.updateTable("registration").set({ status: "registered", updated_at: now }).where("id", "in", ids).execute();
@@ -251,7 +271,11 @@ async function lockScope(trx: Trx, scope: Scope): Promise<void> {
  */
 export function changeStatus(
   db: TcwDb,
-  input: { registrationId: number; to: Status; actor: Actor; now: Date; detail?: string },
+  input: {
+    registrationId: number; to: Status; actor: Actor; now: Date; detail?: string;
+    /** Admin only: give a place although the shift or day is full (the admin UI warns first). */
+    overCapacity?: boolean;
+  },
 ): Promise<StatusChangeResult> {
   return db.transaction().execute(async (trx) => {
     if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
@@ -267,7 +291,8 @@ export function changeStatus(
       .innerJoin("event", "event.id", "registration.event_id")
       .leftJoin("shift", "shift.id", "registration.shift_id")
       .select([
-        "registration.id", "registration.status", "registration.shift_id", "registration.task_id",
+        "registration.id", "registration.status", "registration.shift_id", "registration.task_id", "registration.person_id",
+        "registration.day_id", "event_day.day", "shift.starts", "shift.ends",
         // Start of the shift, or of the day while no shift is assigned (collect mode).
         sql<boolean>`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}
           - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}`.as("beforeCutoff"),
@@ -282,6 +307,18 @@ export function changeStatus(
       throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
     }
     if (OUTCOMES.includes(from) && input.actor.kind === "admin") await assertOwnOutcome(trx, reg.id, from, input.actor.adminId);
+    // Promotion by an admin or reinstating a cancellation: the place must exist and the person be free.
+    if (input.to === "registered" && (from === "waitlisted" || from === "cancelled")) {
+      if (from === "cancelled") {
+        if (scope.kind === "shift" && reg.starts !== null && reg.ends !== null) {
+          await assertNoClash(trx, reg.person_id, { day: reg.day, starts: reg.starts, ends: reg.ends }, reg.id);
+        } else {
+          await assertNotOnDay(trx, reg.person_id, reg.day_id, reg.id);
+        }
+      }
+      const full = (await countIn(trx, scope, OCCUPYING)) >= (await capacityOf(trx, scope));
+      if (full && !(input.actor.kind === "admin" && input.overCapacity)) throw new ConflictError("Diese Schicht ist voll.");
+    }
 
     await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
     await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });

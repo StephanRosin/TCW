@@ -27,9 +27,9 @@ async function person(db: TcwDb, name: string): Promise<number> {
   return (await db.insertInto("person").values({ name }).returning("id").executeTakeFirstOrThrow()).id;
 }
 
-async function event(db: TcwDb, opts: { mode?: "direct" | "collect"; points?: number; cutoff?: number } = {}): Promise<number> {
+async function event(db: TcwDb, opts: { mode?: "direct" | "collect"; points?: number; cutoff?: number; visible?: boolean } = {}): Promise<number> {
   return (await db.insertInto("event").values({
-    season: 2027, name: "Testanlass", points: opts.points ?? 1, mode: opts.mode ?? "direct", cancel_cutoff_hours: opts.cutoff ?? 48,
+    season: 2027, name: "Testanlass", points: opts.points ?? 1, mode: opts.mode ?? "direct", cancel_cutoff_hours: opts.cutoff ?? 48, visible: opts.visible ?? true,
   }).returning("id").executeTakeFirstOrThrow()).id;
 }
 
@@ -70,6 +70,42 @@ test("direct: full shift puts the next person on the reserve list", async () => 
     const s = await directShift(db, 1);
     assert.equal((await signUp(db, await person(db, "Anna Test"), s)).status, "registered");
     assert.equal((await signUp(db, await person(db, "Beat Test"), s)).status, "waitlisted");
+  });
+});
+
+test("no queue jumping: inside 24 h a freed place stays with the reserve, a newcomer waits too", async () => {
+  await withDb(async (db) => {
+    const s = await directShift(db, 1);
+    const a = await signUp(db, await person(db, "Platz Test"), s);
+    const b = await signUp(db, await person(db, "Reserve Test"), s);
+    const within = new Date("2027-06-11T08:00:00Z");
+    await changeStatus(db, { registrationId: a.id, to: "cancelled", actor: ADMIN, now: within });
+    assert.equal((await signUp(db, await person(db, "Neu Test"), s, within)).status, "waitlisted");
+    // Manual promotion by the admin fills the place; a second one would overfill and needs the override.
+    await changeStatus(db, { registrationId: b.id, to: "registered", actor: ADMIN, now: within });
+    const c = await signUp(db, await person(db, "Noch Test"), s, within);
+    await assert.rejects(changeStatus(db, { registrationId: c.id, to: "registered", actor: ADMIN, now: within }), /voll/);
+    assert.equal((await changeStatus(db, { registrationId: c.id, to: "registered", actor: ADMIN, now: within, overCapacity: true })).status, "registered");
+  });
+});
+
+test("reinstating a cancellation checks overlap and capacity", async () => {
+  await withDb(async (db) => {
+    const d = await day(db, await event(db), "2027-06-12");
+    const a = await shift(db, d, "09:00", "13:00", 1);
+    const b = await shift(db, d, "10:00", "12:00", 5);
+    const p = await person(db, "Zurueck Test");
+    const first = await signUp(db, p, a);
+    await changeStatus(db, { registrationId: first.id, to: "cancelled", actor: MEMBER, now: EARLY });
+    await signUp(db, p, b);
+    await assert.rejects(changeStatus(db, { registrationId: first.id, to: "registered", actor: ADMIN, now: EARLY }), /andere Schicht/);
+  });
+});
+
+test("hidden events take no sign-ups", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db, await day(db, await event(db, { visible: false }), "2027-06-12"), "09:00", "13:00", 5);
+    await assert.rejects(signUp(db, await person(db, "Frueh Test"), s), /gibt es nicht/);
   });
 });
 
@@ -159,6 +195,30 @@ for (const c of [
     });
   });
 }
+
+test("DST 2027-03-28: the member cutoff (48 h) lies 48 real hours before the 10:00 start", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db, await day(db, await event(db, { cutoff: 48 }), "2027-03-28"), "10:00", "12:00", 5);
+    const january = new Date("2027-01-04T08:00:00Z");
+    const a = await signUp(db, await person(db, "Vorher Test"), s, january);
+    const b = await signUp(db, await person(db, "Nachher Test"), s, january);
+    // Start 2027-03-28T08:00Z; 48 h before = 2027-03-26T08:00Z (09:00 CET).
+    await assert.rejects(changeStatus(db, { registrationId: b.id, to: "cancelled", actor: MEMBER, now: new Date("2027-03-26T08:30:00Z") }), /Organisatoren/);
+    await changeStatus(db, { registrationId: a.id, to: "cancelled", actor: MEMBER, now: new Date("2027-03-26T07:30:00Z") });
+  });
+});
+
+test("collect race: 6 parallel reports for a need of 1 give exactly one registration; an unplanned day takes everyone", async () => {
+  await withDb(async (db) => {
+    const e = await event(db, { mode: "collect" });
+    const d = await day(db, e, "2027-06-19", 1);
+    const people = await Promise.all(Array.from({ length: 6 }, (_, i) => person(db, `Sammler ${i}`)));
+    const results = await Promise.all(people.map((p) => signUpCollect(db, { personId: p, dayId: d, wholeDay: true, windowIds: [], now: EARLY, verified: true })));
+    assert.equal(results.filter((r) => r.status === "registered").length, 1);
+    const open = await day(db, e, "2027-06-20");
+    assert.equal((await signUpCollect(db, { personId: people[0]!, dayId: open, wholeDay: true, windowIds: [], now: EARLY, verified: true })).status, "registered");
+  }, 6);
+});
 
 test("collect: need defaults to the shifts' minimums, beyond it goes to the reserve; whole day and windows exclude each other", async () => {
   await withDb(async (db) => {

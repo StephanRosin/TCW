@@ -42,10 +42,16 @@ Nothing moves back onto the reserve list, and reserve entries never earn points.
 
 ## Capacity, reserve list, overlap
 
-- **Direct mode:** a place is free while `registered` + outcomes in the shift < `max`; otherwise the
-  sign-up becomes `waitlisted` with `waitlisted_at = now`.
+- **Direct mode:** a newcomer gets a place while `registered` + outcomes in the shift < `max` **and**
+  nobody is on its reserve list (no queue jumping, also inside 24 h when promotion is manual);
+  otherwise the sign-up becomes `waitlisted` with `waitlisted_at = now`.
 - **Collect mode:** the same against the day's need; members pick "Ganzer Tag" or one or more
-  windows, never both, and one registration per person and day.
+  windows, never both, and one registration per person and day. A day with neither need nor shifts
+  is not planned yet and takes everyone.
+- **Hidden events** (`visible = false`) take no sign-ups.
+- **Admin promotion and reinstating** (`waitlisted`/`cancelled` → `registered`) check capacity under
+  the same lock; going over needs `overCapacity: true` (the admin UI warns first). Reinstating also
+  checks overlap.
 - **Promotion:** a freed place (cancellation) or a raised `max`/need (`promoteWaitlisted`) goes to
   the oldest reserve entries of the same shift (direct) or day (collect). The functions return the
   promoted ids; C4 sends the "nachgerückt" mail.
@@ -73,7 +79,10 @@ Dates and times are Europe/Zurich wall time (`date`, `time`). Instants are compu
 `AT TIME ZONE 'Europe/Zurich'`, and "24 hours before" is `interval '24 hours'`. `now` is a
 parameter of every service function. `date` columns come back as `YYYY-MM-DD` strings (parser in
 `kysely.ts`), not as a `Date` at local midnight. Tests cover the 2027 switches (28 March, 31 October):
-the cutoff for a 10:00 shift lies exactly 24 real hours before its true start.
+automatic promotion for a 10:00 shift stops exactly 24 real hours before its true start, and the
+member cutoff lies exactly 48 real hours before. With the database session in UTC, `'1 day'` and
+`'24 hours'` behave the same, so no test can tell them apart; the code uses `'24 hours'` so a
+Europe/Zurich session would not change the result.
 
 ## Points
 
@@ -84,6 +93,10 @@ never count. Because nothing is stored, a later merge or correction shows up at 
 
 ## Open questions
 
+- Outcome changes: today only the admin who set an outcome may change it. The brief only says "admins
+  can revert their own confirmations"; whether another admin (or a super admin) may override is open.
+- `changeStatus` picks the lock scope (shift or day) from an unlocked read. Harmless while nothing moves
+  registrations between shifts; C7 (planner) must re-check the scope after locking.
 - `core.person_email.email` is the primary key, so one address belongs to one person. The brief wants
   shared family addresses plus `source` and `verified_at`. Needs a migration in C3 (identity).
 - `core.person` has no `kind` (member/guest) and no active flag yet; C3.
