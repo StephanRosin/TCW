@@ -150,6 +150,18 @@ export function reinvite(db: AuthDb, now: Date, actor: Actor, userId: number, op
   }, options);
 }
 
+/**
+ * A one-time link for the user's own further device: opened there, it adds a passkey like an invite,
+ * but keeps the existing ones (unlike `reinvite`).
+ */
+export function deviceLink(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<string> {
+  return db.transaction().execute(async (trx) => {
+    const token = await issueToken(trx, now, userId, "invite", LIFETIMES.deviceLinkMs);
+    await audit(trx, now, actor, "passkey.link", await emailOf(trx, userId));
+    return token;
+  });
+}
+
 export async function endSessions(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<void> {
   await db.transaction().execute(async (trx) => {
     const email = await emailOf(trx, userId);

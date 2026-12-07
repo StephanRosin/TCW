@@ -436,6 +436,39 @@ test("Bestätigung: Passkeys und Benutzerverwaltung nur mit frischer Anmeldung; 
   }
 });
 
+test("Link für ein weiteres Gerät: frische Anmeldung, einmalig, 15 Minuten, bestehende Passkeys bleiben", async () => {
+  const h = await setup();
+  try {
+    const me = await userWithSession(h, "me@example.test", { ic_teams: "write" });
+    const linkOf = async (cookie: string) => {
+      const response = await call(h, "POST", "/api/auth/passkeys/link", { cookie });
+      assert.equal(response.statusCode, 200);
+      return (response.json() as { link: string }).link.split("#invite=")[1]!;
+    };
+    const redeem = async (token: string, device: SoftAuthenticator) => {
+      const opts = await call(h, "POST", "/api/auth/invite/options", { body: { token } });
+      if (opts.statusCode !== 200) return opts.statusCode;
+      return (await call(h, "POST", "/api/auth/invite/verify", { cookie: cookieValue(opts, CHALLENGE), body: { token, response: device.register(opts.json()) } })).statusCode;
+    };
+
+    const phone = new SoftAuthenticator(ORIGIN, RP_ID);
+    const token = await linkOf(me.cookie);
+    assert.equal(await redeem(token, phone), 200);
+    assert.equal(await redeem(token, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "single use");
+    const keys = await h.db.selectFrom("admin_passkey").select("credential_id").where("user_id", "=", me.id).execute();
+    assert.equal(keys.length, 2, "the existing passkey stays");
+
+    const late = await linkOf(me.cookie);
+    h.advance(16 * 60_000);
+    assert.equal(await redeem(late, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "expired after 15 minutes");
+    const stale = await call(h, "POST", "/api/auth/passkeys/link", { cookie: me.cookie });
+    assert.deepEqual([stale.statusCode, stale.json().reauth], [403, true], "needs a fresh login");
+    assert.equal((await call(h, "POST", "/api/auth/passkeys/link")).statusCode, 401);
+  } finally {
+    await h.close();
+  }
+});
+
 test("Audit: fehlgeschlagene Anmeldung und Sperre wegen zu vieler Versuche, die Sperre einmal je Fenster", async () => {
   const h = await setup();
   try {

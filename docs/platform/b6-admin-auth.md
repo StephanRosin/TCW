@@ -60,6 +60,11 @@ open the printed link on the device that should hold the passkey.
   `…/login#invite=<token>` (72 h, single use). Redeeming it registers the first passkey; the invite is
   used up in the same transaction that stores the passkey. A second device is added while logged
   in ("Mein Konto", `/api/auth/passkeys/*`); there a user also removes a passkey (not the last one), which ends their other sessions.
+- **Further own devices**: synced passkeys (Google Password Manager, iCloud Keychain) work on every
+  device of that account; on any other computer "Mit Passkey anmelden" offers the phone via QR code
+  (hybrid, needs Bluetooth). For a device with neither, "Mein Konto → Link für ein weiteres Gerät"
+  (`POST /api/auth/passkeys/link`, fresh login) gives an invite-style link for the own account:
+  15 min, single use, adds a passkey and keeps the existing ones. Audit `passkey.link`.
 - **New login in the same browser** revokes the session that browser had.
 - **Lost device**: a new invite (API or `user:invite`) removes all passkeys of the account, ends its
   sessions and cancels older invites. Disabling an account also cancels its open invites and magic

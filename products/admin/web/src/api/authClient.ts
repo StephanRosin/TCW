@@ -109,6 +109,7 @@ export const authApi = {
       const options = await post<PublicKeyCredentialCreationOptionsJSON>("/api/auth/passkeys/options");
       await post("/api/auth/passkeys/verify", { response: await createPasskey(options) });
     }),
+  deviceLink: () => withReauth(() => post<{ link: string }>("/api/auth/passkeys/link")).then((d) => d.link),
   removePasskey: (id: string) => withReauth(() => post("/api/auth/passkeys/remove", { id })),
 
   users: () => request<{ items: AdminUser[] }>("/api/auth/users").then((d) => d.items),
