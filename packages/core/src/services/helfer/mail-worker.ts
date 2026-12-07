@@ -8,6 +8,7 @@
  * person's confirmed address, else any address of the person (alphabetical). None: the row is dropped.
  * Logs carry the row id and kind only, never an address or content.
  */
+import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import { MailSendError, type MailTransport, type OutgoingMail } from "../../mail/transport.js";
@@ -27,7 +28,7 @@ export function linkFor(origin: string, purpose: TokenPurpose, token: string): s
   return `${origin}/link/${purpose}#${token}`;
 }
 
-type Row = { id: number; kind: string; to_email: string | null; person_id: number | null; registration_id: number | null; pending_id: number | null; send_by: Date; attempts: number };
+type Row = { id: number; kind: string; to_email: string | null; person_id: number | null; registration_id: number | null; pending_id: number | null; day: string | null; send_by: Date; attempts: number };
 type Prepared = OutgoingMail | { drop: string };
 
 const DATE = new Intl.DateTimeFormat("de-CH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -138,8 +139,32 @@ async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<
   return texts.signupConfirmation(to, name, a, reg.status === "waitlisted", manage, notMe);
 }
 
+/** Reminder: the person's registered places that day (visible events), in time order; none left drops it. */
+async function prepareReminder(trx: Trx, row: Row, mint: Mint): Promise<Prepared> {
+  const person = await activePerson(trx, row.person_id);
+  if (!person || row.day === null) return { drop: "person" };
+  const regs = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
+    .innerJoin("event", "event.id", "event_day.event_id").leftJoin("shift", "shift.id", "registration.shift_id")
+    .select(["registration.id", "registration.shift_id", "registration.day_id", "registration.signup_email"])
+    .where("registration.person_id", "=", person.id).where("registration.status", "=", "registered")
+    .where("event.visible", "=", true).where("event_day.day", "=", row.day)
+    .orderBy(sql`shift.starts NULLS FIRST`).orderBy("registration.id").execute();
+  if (regs.length === 0) return { drop: "status" };
+  const to = await recipient(trx, person.id, regs[0]!.signup_email);
+  if (!to) return { drop: "address" };
+  const items = [];
+  for (const reg of regs) {
+    items.push({
+      assignment: await assignment(trx, { shiftId: reg.shift_id, dayId: reg.day_id, registrationId: reg.id }),
+      manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
+    });
+  }
+  return texts.reminder(to, firstName(person.name), items);
+}
+
 function prepare(trx: Trx, row: Row, origin: string, now: Date): Promise<Prepared> {
   const mint: Mint = async (purpose, t) => linkFor(origin, purpose, await issue(trx, { purpose, now, ...t }));
+  if (row.kind === "reminder") return prepareReminder(trx, row, mint);
   if (row.kind === "verify_device" || row.kind === "add_email") return preparePersonLink(trx, row, mint, now);
   if (row.kind === "guest_verify" || row.kind === "recovery") return preparePendingLink(trx, row, mint, now);
   return prepareRegistrationMail(trx, row, mint);
@@ -168,7 +193,7 @@ function claim(db: TcwDb, id: number, input: DeliverInput, report: DeliveryRepor
   return db.transaction().execute(async (trx) => {
     // Lock order (registrations.ts): persons first, as a merge does; the token insert below touches person rows.
     await lockPersonsShared(trx);
-    const row = await trx.selectFrom("mail_outbox").select(["id", "kind", "to_email", "person_id", "registration_id", "pending_id", "send_by", "attempts"])
+    const row = await trx.selectFrom("mail_outbox").select(["id", "kind", "to_email", "person_id", "registration_id", "pending_id", "day", "send_by", "attempts"])
       .where("id", "=", id).where("sent_at", "is", null).where("dropped_at", "is", null).where("next_attempt_at", "<=", input.now)
       .forUpdate().skipLocked().executeTakeFirst();
     if (!row) return null;

@@ -5,12 +5,13 @@
 import type { TcwDb } from "../../db/kysely.js";
 import type { Trx } from "./registrations.js";
 
-export type MailKind = "signup_confirmation" | "verify_device" | "guest_verify" | "recovery" | "add_email" | "promoted" | "cancelled";
+/** "reminder" is queued by reminders.ts directly (one per person and day), not through enqueueMail. */
+export type MailKind = "signup_confirmation" | "verify_device" | "guest_verify" | "recovery" | "add_email" | "promoted" | "cancelled" | "reminder";
 
 /** Link mails are worth sending only while the link could still be used; the others for a few days. */
 const SEND_BY_MS: Record<MailKind, number> = {
   verify_device: 3_600_000, guest_verify: 3_600_000, recovery: 3_600_000, add_email: 3_600_000,
-  signup_confirmation: 3 * 86_400_000, promoted: 86_400_000, cancelled: 3 * 86_400_000,
+  signup_confirmation: 3 * 86_400_000, promoted: 86_400_000, cancelled: 3 * 86_400_000, reminder: 86_400_000,
 };
 
 export interface MailRequest {
