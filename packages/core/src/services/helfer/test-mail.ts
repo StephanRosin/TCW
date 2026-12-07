@@ -15,7 +15,7 @@ export async function deliver(db: TcwDb, now: Date): Promise<OutgoingMail[]> {
 
 /** The token of the last link with this purpose (optionally in a mail to `to`). */
 export function tokenIn(mails: OutgoingMail[], purpose: TokenPurpose, to?: string): string {
-  const pattern = new RegExp(`${TEST_ORIGIN}/link/${purpose}/([A-Za-z0-9_-]+)`);
+  const pattern = new RegExp(`${TEST_ORIGIN}/link/${purpose}#([A-Za-z0-9_-]+)`);
   for (const mail of [...mails].reverse()) {
     const match = (to === undefined || mail.to === to) ? pattern.exec(mail.text) : null;
     if (match) return match[1]!;

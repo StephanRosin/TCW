@@ -42,7 +42,7 @@ interface Link { to: string; token: string }
 /** Sends what is queued and returns the link of that purpose, or null when no such mail went out. */
 async function sentLink(db: TcwDb, purpose: TokenPurpose, now: Date): Promise<Link | null> {
   const mails = await deliver(db, now);
-  const mail = mails.find((m) => m.text.includes(`/link/${purpose}/`));
+  const mail = mails.find((m) => m.text.includes(`/link/${purpose}#`));
   return mail ? { to: mail.to, token: tokenIn([mail], purpose) } : null;
 }
 

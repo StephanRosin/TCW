@@ -9,6 +9,7 @@
  * Logs carry the row id and kind only, never an address or content.
  */
 import type { TcwDb } from "../../db/kysely.js";
+import { lockPersonsShared } from "../admin/persons-admin.js";
 import { MailSendError, type MailTransport, type OutgoingMail } from "../../mail/transport.js";
 import { issue, LINK_MS, manageExpiry, type TokenPurpose } from "./identity.js";
 import * as texts from "./mail-texts.js";
@@ -18,9 +19,12 @@ const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000];
 const KEEP_MS = 30 * 24 * 3_600_000;
 
-/** Link paths: the contract with the member app (C5), one page per purpose with a POST button. */
+/**
+ * Link format, the contract with the member app (C5): one page per purpose; the token sits in the
+ * fragment, so it never reaches a server or proxy log. The page posts it back with its button.
+ */
 export function linkFor(origin: string, purpose: TokenPurpose, token: string): string {
-  return `${origin}/link/${purpose}/${token}`;
+  return `${origin}/link/${purpose}#${token}`;
 }
 
 type Row = { id: number; kind: string; to_email: string | null; person_id: number | null; registration_id: number | null; pending_id: number | null; send_by: Date; attempts: number };
@@ -90,6 +94,9 @@ async function prepare(trx: Trx, row: Row, origin: string, now: Date): Promise<P
   if (row.kind === "verify_device" || row.kind === "add_email") {
     const person = await activePerson(trx, row.person_id);
     if (!person || !row.to_email) return { drop: "person" };
+    // A device link only to an address the person still holds (the extra address is new by design).
+    const holds = await trx.selectFrom("person_email").select("email").where("person_id", "=", person.id).where("email", "=", row.to_email).executeTakeFirst();
+    if (row.kind === "verify_device" && !holds) return { drop: "address" };
     const link = await mint(row.kind, { personId: person.id, email: row.to_email, expiresAt: linkExpiry });
     return row.kind === "verify_device" ? texts.verifyDevice(row.to_email, link) : texts.addEmail(row.to_email, link);
   }
@@ -123,6 +130,19 @@ async function prepare(trx: Trx, row: Row, origin: string, now: Date): Promise<P
 
 export interface DeliveryReport { sent: number; dropped: number; failed: number }
 
+/** One failed attempt outside a claim: backoff, or drop after the last. Returns true when dropped. */
+async function countFailure(db: TcwDb, id: number, status: string, now: Date): Promise<boolean> {
+  const row = await db.selectFrom("mail_outbox").select("attempts").where("id", "=", id).executeTakeFirst();
+  if (!row) return false;
+  const attempts = row.attempts + 1;
+  const final = attempts >= MAX_ATTEMPTS;
+  const wait = BACKOFF_MS[Math.min(attempts - 1, BACKOFF_MS.length - 1)]!;
+  await db.updateTable("mail_outbox").set({
+    attempts, last_status: status, next_attempt_at: new Date(now.getTime() + wait), ...(final ? { dropped_at: now } : {}),
+  }).where("id", "=", id).execute();
+  return final;
+}
+
 /** Sends due mails (at most `limit`). Returns counts; never throws for a single bad row. */
 export async function deliverDue(db: TcwDb, input: { transport: MailTransport; origin: string; now: Date; limit?: number; log?: (message: string) => void }): Promise<DeliveryReport> {
   const report: DeliveryReport = { sent: 0, dropped: 0, failed: 0 };
@@ -132,6 +152,8 @@ export async function deliverDue(db: TcwDb, input: { transport: MailTransport; o
     let claimed: { mail: OutgoingMail; attempts: number; kind: string } | null;
     try {
       claimed = await db.transaction().execute(async (trx) => {
+        // Lock order (registrations.ts): persons first, as a merge does; the token insert below touches person rows.
+        await lockPersonsShared(trx);
         const row = await trx.selectFrom("mail_outbox").select(["id", "kind", "to_email", "person_id", "registration_id", "pending_id", "send_by", "attempts"])
           .where("id", "=", id).where("sent_at", "is", null).where("dropped_at", "is", null).where("next_attempt_at", "<=", input.now)
           .forUpdate().skipLocked().executeTakeFirst();
@@ -148,9 +170,11 @@ export async function deliverDue(db: TcwDb, input: { transport: MailTransport; o
         return { mail: prepared, attempts, kind: row.kind };
       });
     } catch (error) {
-      // The row stays as it was and is tried again; its deadline ends the retries.
+      // Counts as an attempt with backoff, so a row that cannot be prepared never blocks the head of the queue.
       report.failed++;
-      input.log?.(`Mail ${id}: Vorbereitung fehlgeschlagen (${error instanceof Error ? error.name : "unbekannt"})`);
+      const reason = error instanceof Error ? error.name : "unbekannt";
+      const final = await countFailure(db, id, "prepare", input.now);
+      input.log?.(`Mail ${id}: Vorbereitung ${final ? "endgültig " : ""}fehlgeschlagen (${reason})`);
       continue;
     }
     if (!claimed) continue;

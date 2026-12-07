@@ -39,7 +39,7 @@ verification, guest verification, recovery, extra address, admin login link.
 
 ## Links (contract with C5)
 
-`<HELFER_ORIGIN>/link/<purpose>/<token>` with purpose `manage`, `not_me`, `verify_device`,
+`<HELFER_ORIGIN>/link/<purpose>#<token>` (token in the fragment: never in server or proxy logs) with purpose `manage`, `not_me`, `verify_device`,
 `guest_verify`, `recovery`, `add_email`. The page shows what the link is for (`inspectToken`, read-only)
 and changes state only on POST.
 

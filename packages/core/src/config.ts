@@ -120,16 +120,19 @@ export interface MailConfig {
 function readMailConfig(): MailConfig {
   const raw = process.env.MAIL_MODE?.trim() || "off";
   if (raw !== "off" && raw !== "mailpit" && raw !== "brevo") throw new Error(`MAIL_MODE: unbekannter Wert ${raw} (off, mailpit, brevo)`);
+  const origin = process.env.HELFER_ORIGIN?.trim() ?? "";
   const config: MailConfig = {
     mode: raw,
     from: process.env.MAIL_FROM?.trim() ?? "",
     fromName: process.env.MAIL_FROM_NAME?.trim() || "TC Waidberg",
-    helferOrigin: process.env.HELFER_ORIGIN?.trim() ? new URL(process.env.HELFER_ORIGIN.trim()).origin : "",
+    // Only parsed when mail is on: a broken value must not stop a process that sends nothing.
+    helferOrigin: raw !== "off" && origin ? new URL(origin).origin : "",
     brevoApiKey: process.env.BREVO_API_KEY?.trim() ?? "",
     mailpitUrl: process.env.MAILPIT_URL?.trim() || "http://127.0.0.1:8025",
   };
   if (config.mode !== "off" && (!config.from || !config.helferOrigin)) throw new Error("MAIL_MODE verlangt MAIL_FROM und HELFER_ORIGIN.");
   if (config.mode === "brevo" && !config.brevoApiKey) throw new Error("MAIL_MODE=brevo verlangt BREVO_API_KEY.");
+  if (config.mode === "brevo" && !config.helferOrigin.startsWith("https://")) throw new Error("MAIL_MODE=brevo verlangt HELFER_ORIGIN mit https.");
   return config;
 }
 

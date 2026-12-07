@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { openTestDb } from "../../db/test-db.js";
 import type { TcwDb } from "../../db/kysely.js";
 import { captureTransport } from "../../mail/transport.js";
+import { mergePersons } from "../admin/persons-admin.js";
 import { startGuest } from "./guests.js";
-import { cancelAsMember, inspectToken, signUpMember } from "./identity.js";
+import { cancelAsMember, inspectToken, requestDeviceVerification, signUpMember } from "./identity.js";
 import { deliverDue, purgeOutbox } from "./mail-worker.js";
 import { deliver, TEST_ORIGIN, tokenIn } from "./test-mail.js";
 
@@ -50,7 +51,7 @@ test("outbox: queued with the change, no token and no text stored; the mail rend
     const [mail] = await deliver(db, NOW);
     assert.equal(mail?.subject, "Angemeldet: Clubturnier, Samstag, 12. Juni 2027");
     assert.match(mail!.text, /^Hallo Lea\n\nDu bist für diesen Einsatz eingetragen:\n\nClubturnier\nSamstag, 12\. Juni 2027\nBar, 09:00–13:00/);
-    assert.ok(mail!.html.includes(`href="${TEST_ORIGIN}/link/manage/`));
+    assert.ok(mail!.html.includes(`href="${TEST_ORIGIN}/link/manage#`));
     assert.equal((await inspectToken(db, tokenIn([mail!], "not_me"), "not_me", NOW))?.registrationId, result.id);
     assert.ok((await outbox(db))[0]?.sent_at);
     assert.deepEqual(await deliver(db, NOW), [], "sent once");
@@ -152,5 +153,61 @@ test("collect mode: the mail lists the reported windows and says the assignment 
     const mails = await deliver(db, NOW);
     assert.ok(mails.find((m) => m.to === "lea@example.test")?.text.includes("Samstag, 14. August 2027\nVormittag 08:00–12:00, die Einteilung folgt"));
     assert.ok(mails.find((m) => m.to === "rita@example.test")?.text.includes("Ganzer Tag, die Einteilung folgt"));
+  });
+});
+
+test("worker: rows that cannot be prepared back off and never block the queue; bad window ids are refused up front", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db);
+    const { id: dayId } = await db.selectFrom("shift").select("day_id as id").where("id", "=", s).executeTakeFirstOrThrow();
+    await assert.rejects(startGuest(db, { firstName: "Gina", lastName: "Gast", email: "g@example.test", signup: { mode: "collect", dayId, wholeDay: false, windowIds: [1.5] }, ip: IP, now: NOW }), /Zeitfenster/);
+    // Rows that throw while preparing (a corrupt pending sign-up), queued ahead of a member's confirmation.
+    for (let i = 0; i < 60; i++) {
+      const { id } = await db.insertInto("pending_guest").values({ handle_hash: Buffer.alloc(32, i), name: "X", email: `x${i}@example.test`, signup: '{"mode":"collect","dayId":' + dayId + ',"windowIds":[1.5]}', created_at: NOW, expires_at: new Date(NOW.getTime() + 60 * MIN) }).returning("id").executeTakeFirstOrThrow();
+      await db.insertInto("mail_outbox").values({ kind: "guest_verify", to_email: `x${i}@example.test`, pending_id: id, created_at: NOW, send_by: new Date(NOW.getTime() + 60 * MIN), next_attempt_at: NOW }).execute();
+    }
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    await signUp(db, lea, s, "lea@example.test");
+    const sent = [...await deliver(db, NOW), ...await deliver(db, NOW)];
+    assert.deepEqual(sent.map((m) => m.to), ["lea@example.test"]);
+    const bad = (await outbox(db)).filter((r) => r.kind === "guest_verify");
+    assert.ok(bad.every((r) => r.attempts === 1 && r.last_status === "prepare" && r.next_attempt_at > NOW));
+  });
+});
+
+test("worker: confirmed address preferred; inactive person, closed pending and a removed address drop the mail", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db);
+    const lea = await person(db, "Lea Muster", "a-alt@example.test");
+    await db.insertInto("person_email").values({ person_id: lea, email: "b-neu@example.test", verified_at: NOW }).execute();
+    await signUp(db, lea, s, "a-alt@example.test");
+    // As after a sign-up from a verified device without a typed address.
+    await db.updateTable("registration").set({ signup_email: null }).execute();
+    assert.deepEqual((await deliver(db, NOW)).map((m) => m.to), ["b-neu@example.test"], "no typed address: the confirmed one");
+
+    const rita = await person(db, "Rita Muster", "rita@example.test");
+    await requestDeviceVerification(db, { personId: rita, email: "rita@example.test", ip: IP, now: NOW });
+    await db.deleteFrom("person_email").where("person_id", "=", rita).execute();
+    const beat = await person(db, "Beat Muster", "beat@example.test");
+    await signUp(db, beat, await shift(db), "beat@example.test");
+    await db.updateTable("person").set({ active: false }).where("id", "=", beat).execute();
+    const pending = await startGuest(db, { firstName: "Gina", lastName: "Gast", email: "gina@example.test", signup: { mode: "direct", shiftId: s }, ip: IP, now: NOW });
+    await db.updateTable("pending_guest").set({ completed_at: NOW }).execute();
+    assert.deepEqual(await deliver(db, NOW), []);
+    const reasons = (await outbox(db)).filter((r) => r.dropped_at).map((r) => `${r.kind}:${r.last_status}`).sort();
+    assert.deepEqual(reasons, ["guest_verify:pending", "signup_confirmation:address", "verify_device:address"]);
+    assert.ok(pending.handle);
+  });
+});
+
+test("no deadlock: the worker minting links while the same person is merged away", async () => {
+  await withDb(async (db) => {
+    const keep = await person(db, "Lea Muster", "lea@example.test");
+    for (let i = 0; i < 12; i++) {
+      const gone = await person(db, `Lea Doppelt ${i}`, `d${i}@example.test`);
+      await requestDeviceVerification(db, { personId: gone, email: `d${i}@example.test`, ip: `198.51.100.${i}`, now: NOW });
+      const results = await Promise.allSettled([deliver(db, NOW), mergePersons(db, gone, keep)]);
+      for (const r of results) if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i);
+    }
   });
 });

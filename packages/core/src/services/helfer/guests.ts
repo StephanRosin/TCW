@@ -95,6 +95,12 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
     : await db.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
       .select("event_day.id").where("event_day.id", "=", input.signup.dayId).where("event.visible", "=", true).executeTakeFirst();
   if (!target) throw new ValidationError("Diesen Einsatz gibt es nicht.");
+  if (input.signup.mode === "collect") {
+    const ids = input.signup.windowIds;
+    const known = ids.length === 0 || !ids.every((id) => Number.isSafeInteger(id)) ? [] : await db.selectFrom("availability_window")
+      .select("id").where("day_id", "=", input.signup.dayId).where("id", "in", ids).execute();
+    if (ids.length > 0 && known.length !== new Set(ids).size) throw new ValidationError("Diese Zeitfenster gibt es nicht.");
+  }
   const handle = newToken();
   const pending = await db.insertInto("pending_guest").values({
     handle_hash: hashOf(handle), name, email, signup: JSON.stringify(input.signup),
