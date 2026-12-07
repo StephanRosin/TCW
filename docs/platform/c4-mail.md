@@ -15,6 +15,9 @@ Code: `packages/core/src/services/helfer/outbox.ts` (queue), `mail-worker.ts` (s
 3. Success: `sent_at`. Failure: status code in `last_status`, next try after 1, 5, 30, 120 minutes;
    after 5 attempts the row is dropped. A retry mints new links; the earlier ones stay valid until they
    expire, so a person may hold two working links (accepted).
+   A failure while preparing (before the send) counts as an attempt too, so a broken row never holds
+   the head of the queue. One worker runs (the admin process); a second worker with a clock more than a
+   minute ahead could send a row twice (accepted, not prevented).
 
 A row is **dropped, not sent**, when its deadline (`send_by`) passed, the registration's status no
 longer fits (confirmation: registered or reserve; promotion: registered; cancellation: cancelled), the
