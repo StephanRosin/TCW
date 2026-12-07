@@ -285,6 +285,10 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number): P
     await trx.deleteFrom("person_email").where("person_id", "=", fromId)
       .where("email", "in", trx.selectFrom("person_email").select("email").where("person_id", "=", intoId)).execute();
     await trx.updateTable("person_email").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
+    // Verified devices move along (a device that knows both keeps one link).
+    await trx.deleteFrom("device_person").where("person_id", "=", fromId)
+      .where("device_id", "in", trx.selectFrom("device_person").select("device_id").where("person_id", "=", intoId)).execute();
+    await trx.updateTable("device_person").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
     await trx.deleteFrom("person").where("id", "=", fromId).execute();
   });
 }

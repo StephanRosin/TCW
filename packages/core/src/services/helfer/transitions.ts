@@ -17,11 +17,13 @@ export const COUNTS_AS_DONE: readonly Status[] = ["completed", "not_needed"];
 /**
  * from → to → who may do it. Missing entries are forbidden.
  * - member: cancel own registration (until the cutoff, checked in the service) and leave the reserve list.
- * - system: automatic promotion from the reserve list; ends reserve entries when the event is over.
+ * - system: automatic promotion from the reserve list; ends reserve entries when the event is over;
+ *   cancels on "Das war ich nicht" (a single-use link from the confirmation mail).
  * - admin: everything an organiser needs, incl. manual promotion and outcomes after the event.
  */
 export const TRANSITIONS: Readonly<Record<Status, Partial<Record<Status, readonly ActorKind[]>>>> = {
-  registered: { cancelled: ["member", "admin"], completed: ["admin"], not_needed: ["admin"], no_show: ["admin"] },
+  // system → cancelled: "Das war ich nicht" from the confirmation mail, also after the member cutoff.
+  registered: { cancelled: ["member", "admin", "system"], completed: ["admin"], not_needed: ["admin"], no_show: ["admin"] },
   // Reserve entries never earn points: they are promoted first or end with the event.
   waitlisted: { registered: ["system", "admin"], cancelled: ["member", "admin", "system"] },
   cancelled: { registered: ["admin"] },

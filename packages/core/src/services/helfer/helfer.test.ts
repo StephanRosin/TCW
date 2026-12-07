@@ -52,11 +52,13 @@ async function status(db: TcwDb, id: number): Promise<string> {
   return (await db.selectFrom("registration").select("status").where("id", "=", id).executeTakeFirstOrThrow()).status;
 }
 
-test("transition table: members only cancel, the system only promotes or ends reserve entries, nothing returns to the reserve", () => {
+test("transition table: members only cancel, the system only promotes, ends reserve entries or cancels on 'not me', nothing returns to the reserve", () => {
   for (const from of STATUSES) {
     for (const to of STATUSES) {
       if (canTransition(from, to, "member")) assert.equal(to, "cancelled", `member ${from}→${to}`);
-      if (canTransition(from, to, "system")) assert.ok(from === "waitlisted" && ["registered", "cancelled"].includes(to), `system ${from}→${to}`);
+      if (canTransition(from, to, "system")) {
+        assert.ok((from === "waitlisted" && ["registered", "cancelled"].includes(to)) || (from === "registered" && to === "cancelled"), `system ${from}→${to}`);
+      }
       assert.equal(canTransition(from, "waitlisted", "admin"), false);
     }
   }

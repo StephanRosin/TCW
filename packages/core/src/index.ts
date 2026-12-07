@@ -37,5 +37,6 @@ export * from "./services/admin/tournaments-admin.js";
 export * from "./services/admin/enrich.js";
 export * from "./services/admin/persons-admin.js";
 export { closeEndedWaitlists } from "./services/helfer/registrations.js";
+export { purgeIdentity } from "./services/helfer/identity.js";
 export * from "./services/player-registry.js";
 export * from "./services/player-registry-backfill.js";
