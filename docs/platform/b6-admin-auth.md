@@ -54,7 +54,7 @@ are logged.
 
 | What | Value |
 |---|---|
-| Session | ends after 12 h without a request, after 7 days in any case |
+| Session | 365 days from login, also without any request in between (decided 07.12.2026: log in as rarely as possible). Ends earlier by logout, disabling the account or `sessions:revoke` |
 | Challenge | 5 min |
 | Requests per IP on login/invite/magic-link routes | 30 per 15 min |
 | Magic-link mails per address | 5 per 15 min |
