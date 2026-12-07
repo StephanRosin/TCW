@@ -17,15 +17,19 @@ import { consumeToken, issueToken, peekToken } from "./one-time.js";
 import { authenticationOptions, registrationOptions, storePasskey, verifyAuthentication, verifyRegistration } from "./passkeys.js";
 import { allows, parsePermissions, type Level, type Module } from "./permissions.js";
 import { createSession, resolveSession, revokeSession, type AdminIdentity } from "./sessions.js";
-import { overLimit } from "./throttle.js";
+import { countHit } from "./throttle.js";
 import { hashToken } from "./tokens.js";
-import { AuthInputError, createUser, endSessions, findUserByEmail, listUsers, reinvite, replacePermissions, setDisabled } from "./users.js";
+import {
+  AuthInputError, createUser, endSessions, findUserByEmail, listPasskeys, listUsers, reinvite, removePasskey, replacePermissions, setDisabled,
+} from "./users.js";
 
 export type RouteAuth = "public" | "session" | { module: Module; level: Level };
 
 declare module "fastify" {
   interface FastifyContextConfig {
     auth?: RouteAuth;
+    /** Needs a login of at most LIFETIMES.freshLoginMs: a stolen long-lived cookie alone is not enough. */
+    fresh?: boolean;
   }
   interface FastifyRequest {
     admin: AdminIdentity | null;
@@ -41,6 +45,8 @@ class HttpError extends Error {
     super(message);
   }
 }
+
+const REAUTH = { error: "Bitte zur Bestätigung neu anmelden.", reauth: true } as const;
 
 export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig): void {
   const now = config.now ?? (() => new Date());
@@ -71,6 +77,9 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     if (rule !== "session" && !allows(request.admin.permissions, rule.module, rule.level)) {
       return reply.code(403).send({ error: "Keine Berechtigung für diesen Bereich." });
     }
+    if (request.routeOptions.config?.fresh && now().getTime() - request.admin.loggedInAt.getTime() > LIFETIMES.freshLoginMs) {
+      return reply.code(403).send(REAUTH);
+    }
   });
 
 
@@ -80,12 +89,19 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
 
   async function throttle(request: FastifyRequest, ...keys: Array<[string, number]>): Promise<void> {
     const all: Array<[string, number]> = [[`ip:${ip(request)}`, LIMITS.perIp], ...keys];
-    const over = await Promise.all(all.map(([key, limit]) => overLimit(db, now(), key, limit, WINDOW_MS)));
-    if (over.some(Boolean)) throw new HttpError(429, "Zu viele Versuche. Bitte später nochmals.");
+    const hits = await Promise.all(all.map(([key]) => countHit(db, now(), key, WINDOW_MS)));
+    if (all.every(([, limit], i) => hits[i]! <= limit)) return;
+    // One audit row per key and window (the first refused request), not one per refused request.
+    const justBlocked = all.filter(([, limit], i) => hits[i] === limit + 1).map(([key]) => key);
+    if (justBlocked.length > 0) await audit(db, now(), actorOf(request), "throttle.block", justBlocked.join(" "));
+    throw new HttpError(429, "Zu viele Versuche. Bitte später nochmals.");
   }
 
   async function startSession(request: FastifyRequest, reply: FastifyReply, userId: number, how: string): Promise<void> {
     const at = now();
+    // A new login replaces the session this browser had, so it does not linger for a year.
+    const previous = readCookie(request, sessionCookie);
+    if (previous) await revokeSession(db, at, previous);
     const token = await createSession(db, at, userId, { ip: ip(request), userAgent: request.headers["user-agent"] ?? null });
     await audit(db, at, { userId, label: `user:${userId}`, ip: ip(request) }, `login.${how}`);
     setCookies(reply, [
@@ -107,7 +123,10 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     const response = objectField<AuthenticationResponseJSON>(request.body, "response");
     const binding = readCookie(request, challengeCookie);
     const userId = binding ? await verifyAuthentication(db, config, now(), binding, response) : null;
-    if (userId === null) throw new HttpError(401, "Anmeldung mit Passkey fehlgeschlagen.");
+    if (userId === null) {
+      await audit(db, now(), actorOf(request), "login.failed", undefined, "passkey");
+      throw new HttpError(401, "Anmeldung mit Passkey fehlgeschlagen.");
+    }
     await startSession(request, reply, userId, "passkey");
     return { ok: true };
   }));
@@ -145,15 +164,23 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     return { ok: true };
   }));
 
-  // ----- A logged-in user adds a passkey (e.g. a second device) -----
-  app.post("/api/auth/passkeys/options", { config: { auth: "session" } }, handled(async (request, reply) => {
+  // ----- Own passkeys: list, add (e.g. a second device), remove -----
+  const ownFresh = { auth: "session", fresh: true } as const;
+  app.get("/api/auth/passkeys", { config: { auth: "session" } }, handled(async (request) => ({ items: await listPasskeys(db, request.admin!.userId) })));
+
+  app.delete("/api/auth/passkeys/:id", { config: ownFresh }, handled(async (request) => {
+    await removePasskey(db, now(), actorOf(request), request.admin!.userId, (request.params as { id: string }).id);
+    return { ok: true };
+  }));
+
+  app.post("/api/auth/passkeys/options", { config: ownFresh }, handled(async (request, reply) => {
     await throttle(request);
     const { options, binding } = await registrationOptions(db, config, now(), request.admin!.userId, null);
     setCookies(reply, [cookie(challengeCookie, binding, LIFETIMES.challengeMs / 1000, secure)]);
     return options;
   }));
 
-  app.post("/api/auth/passkeys/verify", { config: { auth: "session" } }, handled(async (request, reply) => {
+  app.post("/api/auth/passkeys/verify", { config: ownFresh }, handled(async (request, reply) => {
     await throttle(request);
     const response = objectField<RegistrationResponseJSON>(request.body, "response");
     const binding = readCookie(request, challengeCookie);
@@ -192,7 +219,10 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
   app.post("/api/auth/magic-link/consume", { config: { auth: "public" } }, handled(async (request, reply) => {
     await throttle(request);
     const userId = await consumeToken(db, now(), stringField(request.body, "token"), "magic_link");
-    if (userId === null) throw new HttpError(400, "Dieser Anmeldelink ist ungültig oder abgelaufen.");
+    if (userId === null) {
+      await audit(db, now(), actorOf(request), "login.failed", undefined, "magic_link");
+      throw new HttpError(400, "Dieser Anmeldelink ist ungültig oder abgelaufen.");
+    }
     await startSession(request, reply, userId, "magic_link");
     return { ok: true };
   }));
@@ -208,9 +238,16 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     return { ok: true };
   }));
 
+  // Ends every session of the caller, on all devices, this one included.
+  app.post("/api/auth/sessions/revoke", { config: { auth: "session" } }, handled(async (request, reply) => {
+    await endSessions(db, now(), actorOf(request), request.admin!.userId);
+    setCookies(reply, [cookie(sessionCookie, "", 0, secure)]);
+    return { ok: true };
+  }));
+
   // ----- User management (module "users") -----
   const read = { auth: { module: "users", level: "read" } } as const;
-  const write = { auth: { module: "users", level: "write" } } as const;
+  const write = { auth: { module: "users", level: "write" }, fresh: true } as const;
   const inviteLink = (token: string): string => `${config.origin}/login#invite=${token}`;
 
   app.get("/api/auth/users", { config: read }, handled(async () => ({ items: await listUsers(db) })));

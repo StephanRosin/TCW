@@ -31,6 +31,8 @@ export const LIFETIMES = {
   magicLinkMs: 15 * 60_000,
   inviteMs: 72 * 3_600_000,
   challengeMs: 5 * 60_000,
+  /** Adding or removing passkeys and managing users needs a login at most this old (step-up). */
+  freshLoginMs: 10 * 60_000,
 } as const;
 
 /** Who did something, for the audit. */

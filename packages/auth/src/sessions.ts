@@ -8,6 +8,8 @@ export interface AdminIdentity {
   email: string;
   displayName: string;
   permissions: Permissions;
+  /** When this session was created, i.e. the last real login (passkey, invite or magic link). */
+  loggedInAt: Date;
 }
 
 export async function createSession(
@@ -41,7 +43,7 @@ export async function resolveSession(db: AuthDb, now: Date, token: string): Prom
   const row = await db
     .selectFrom("admin_session as s")
     .innerJoin("admin_user as u", "u.id", "s.user_id")
-    .select(["u.id", "u.email", "u.display_name", "s.last_seen_at"])
+    .select(["u.id", "u.email", "u.display_name", "s.created_at", "s.last_seen_at"])
     .where("s.token_hash", "=", tokenHash)
     .where("s.revoked_at", "is", null)
     .where("s.expires_at", ">", now)
@@ -52,7 +54,9 @@ export async function resolveSession(db: AuthDb, now: Date, token: string): Prom
   if (now.getTime() - row.last_seen_at.getTime() > 60_000) {
     await db.updateTable("admin_session").set({ last_seen_at: now }).where("token_hash", "=", tokenHash).execute();
   }
-  return { userId: row.id, email: row.email, displayName: row.display_name, permissions: await permissionsOf(db, row.id) };
+  return {
+    userId: row.id, email: row.email, displayName: row.display_name, permissions: await permissionsOf(db, row.id), loggedInAt: row.created_at,
+  };
 }
 
 export async function permissionsOf(db: AuthDb, userId: number): Promise<Permissions> {

@@ -70,7 +70,7 @@ async function userWithSession(h: Harness, email: string, permissions: Permissio
   return { id, cookie: `${SESSION}=${token}` };
 }
 
-function call(h: Harness, method: "GET" | "POST" | "PUT", url: string, options: { cookie?: string; body?: unknown; origin?: string | null } = {}) {
+function call(h: Harness, method: "GET" | "POST" | "PUT" | "DELETE", url: string, options: { cookie?: string; body?: unknown; origin?: string | null } = {}) {
   const headers: Record<string, string> = {};
   if (options.cookie) headers.cookie = options.cookie;
   const origin = options.origin === undefined ? ORIGIN : options.origin;
@@ -369,6 +369,72 @@ test("Benutzerverwaltung: der letzte Verwalter bleibt (ausser per CLI), Audit oh
     ]);
     const text = JSON.stringify(rows);
     for (const token of tokens) assert.ok(!text.includes(token), "no token in the audit");
+  } finally {
+    await h.close();
+  }
+});
+
+test("Bestätigung: Passkeys und Benutzerverwaltung nur mit frischer Anmeldung; neue Anmeldung ersetzt die alte Sitzung", async () => {
+  const h = await setup();
+  try {
+    const manager = await userWithSession(h, "manager@example.test", { users: "write" });
+    const created = await call(h, "POST", "/api/auth/users", { cookie: manager.cookie, body: { email: "b@example.test", displayName: "B", permissions: {} } });
+    const token = (created.json() as { inviteLink: string }).inviteLink.split("#invite=")[1]!;
+    const device = new SoftAuthenticator(ORIGIN, RP_ID);
+    const opts = await call(h, "POST", "/api/auth/invite/options", { body: { token } });
+    const first = cookieValue(await call(h, "POST", "/api/auth/invite/verify", { cookie: cookieValue(opts, CHALLENGE), body: { token, response: device.register(opts.json()) } }), SESSION);
+
+    // Eleven minutes later the year-long session still reads, but no longer adds passkeys or manages users.
+    h.advance(11 * 60_000);
+    assert.equal((await call(h, "GET", "/api/auth/passkeys", { cookie: first })).statusCode, 200);
+    const stale = await call(h, "POST", "/api/auth/passkeys/options", { cookie: first });
+    assert.deepEqual([stale.statusCode, stale.json().reauth], [403, true]);
+    const staleManager = await call(h, "POST", "/api/auth/users", { cookie: manager.cookie, body: { email: "c@example.test", displayName: "C", permissions: {} } });
+    assert.deepEqual([staleManager.statusCode, staleManager.json().reauth], [403, true]);
+
+    // Logging in again in the same browser: fresh, and the old session is gone.
+    const login = await call(h, "POST", "/api/auth/login/options", { cookie: first });
+    const ok = await call(h, "POST", "/api/auth/login/verify", { cookie: `${first}; ${cookieValue(login, CHALLENGE)}`, body: { response: device.login(login.json()) } });
+    const second = cookieValue(ok, SESSION);
+    assert.equal((await call(h, "GET", "/api/whoami", { cookie: first })).statusCode, 401, "previous session revoked");
+
+    // Second device, then the list; the last passkey cannot be removed, a foreign one does not exist.
+    const laptop = new SoftAuthenticator(ORIGIN, RP_ID);
+    const add = await call(h, "POST", "/api/auth/passkeys/options", { cookie: second });
+    assert.equal(add.statusCode, 200);
+    const added = await call(h, "POST", "/api/auth/passkeys/verify", { cookie: `${second}; ${cookieValue(add, CHALLENGE)}`, body: { response: laptop.register(add.json()) } });
+    assert.equal(added.statusCode, 200);
+    const keys = (await call(h, "GET", "/api/auth/passkeys", { cookie: second })).json().items as Array<{ id: string }>;
+    assert.equal(keys.length, 2);
+    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/test-${manager.id}`, { cookie: second })).statusCode, 400, "someone else's passkey");
+    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[0]!.id}`, { cookie: second, origin: "https://evil.example" })).statusCode, 403);
+    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[0]!.id}`, { cookie: second })).statusCode, 200);
+    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[1]!.id}`, { cookie: second })).statusCode, 400, "the last one stays");
+
+    // End all own sessions: this browser and every other one.
+    const other = `${SESSION}=${await createSession(h.db, h.clock.t, created.json().id, { ip: null, userAgent: null })}`;
+    assert.equal((await call(h, "POST", "/api/auth/sessions/revoke", { cookie: second })).statusCode, 200);
+    for (const c of [second, other]) assert.equal((await call(h, "GET", "/api/whoami", { cookie: c })).statusCode, 401);
+
+    const actions = (await h.db.selectFrom("audit").select("action").orderBy("id").execute()).map((r) => r.action);
+    // Refused removals roll back and leave no row.
+    assert.deepEqual(actions.slice(-4), ["login.passkey", "passkey.add", "passkey.remove", "user.sessions.revoke"]);
+  } finally {
+    await h.close();
+  }
+});
+
+test("Audit: fehlgeschlagene Anmeldung und Sperre wegen zu vieler Versuche, die Sperre einmal je Fenster", async () => {
+  const h = await setup();
+  try {
+    const o = await call(h, "POST", "/api/auth/login/options");
+    const unknown = new SoftAuthenticator(ORIGIN, RP_ID).login(o.json());
+    assert.equal((await call(h, "POST", "/api/auth/login/verify", { cookie: cookieValue(o, CHALLENGE), body: { response: unknown } })).statusCode, 401);
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) statuses.push((await call(h, "POST", "/api/auth/login/options")).statusCode);
+    assert.deepEqual(statuses.filter((s) => s === 429).length, 3, "30 per IP and window: options + verify + 28 pass");
+    const rows = await h.db.selectFrom("audit").select(["action", "target", "detail"]).orderBy("id").execute();
+    assert.deepEqual(rows.map((r) => [r.action, r.target ?? r.detail]), [["login.failed", "passkey"], ["throttle.block", "ip:127.0.0.1"]]);
   } finally {
     await h.close();
   }
