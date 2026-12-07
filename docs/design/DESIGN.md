@@ -74,6 +74,9 @@ keep an app's class names and copy their declarations exactly; both must render 
 - **Badges / chips:** `--color-surface-2` fill, `--color-text` label in Barlow Condensed; status badges use
   the status tokens (`--color-success`/`-bg`, `--color-danger`/`-bg`, `--color-warning`/`-bg`).
 - **Messages:** success/error/warning boxes with the `-bg` token and a 3 px left border in the status colour.
+- **Text on photos** (team cards, webcam): `--photo-scrim` under the text, `--color-on-photo` for the text,
+  in both themes. Never put text straight on the light `--photo-overlay`.
+- **Highlights** (search hits, marked cells): `--color-highlight-bg`.
 - **Forms:** inputs `--color-surface`, 1 px `--color-border`, `--radius-sm`, focus ring `--color-focus`.
 
 ## Motion
