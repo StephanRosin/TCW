@@ -45,7 +45,7 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
     <main className="login">
       <div className="login__head">
         <h1 className="admin-header__title">
-          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />
+          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />{" "}
           TCW Admin
         </h1>
         <ThemeSwitch />

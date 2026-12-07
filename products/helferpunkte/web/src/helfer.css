@@ -167,7 +167,6 @@ a { color: var(--color-link); }
   .kopf-text { padding-top: 0; }
   .kopf .tcw-theme-switch { align-self: center; }
   .kopf-logo { width: 44px; height: 44px; }
-  .team-name a { min-height: 44px; display: inline-flex; align-items: center; }
   .kopf-zeile, .kopf-lead { display: none; }
   .kopf h1 { font-size: 1.8rem; }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
@@ -180,7 +179,7 @@ a { color: var(--color-link); }
   .team { grid-template-columns: 1fr auto; grid-template-areas: "name zahlen" "bahn bahn"; padding: .5rem 0 .75rem; min-height: 0; }
   .team-name { grid-area: name; border: 0; padding: 0; }
   .team-zahlen { grid-area: zahlen; border: 0; }
-  .team-name a { font-size: 1.1rem; }
+  .team-name a { font-size: 1.1rem; min-height: 44px; display: inline-flex; align-items: center; }
   .team-punkte b { font-size: 1.5rem; }
   .bahn, .team:first-child .bahn, .team:last-child .bahn { grid-area: bahn; height: 26px; border-width: 2px; margin-top: .35rem; }
   .bahn-netz, .team:last-child .bahn-netz { top: 0; bottom: 0; }

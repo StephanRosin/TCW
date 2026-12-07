@@ -67,7 +67,7 @@ export function App(): JSX.Element {
     <div>
       <header className="admin-header">
         <h1 className="admin-header__title">
-          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />
+          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />{" "}
           TCW Admin
         </h1>
         <div className="admin-header__user">

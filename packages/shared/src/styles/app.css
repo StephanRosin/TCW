@@ -1833,10 +1833,9 @@ a.pm-name {
 .site-header__controls .lang-switch__label {
   display: none;
 }
-/* Handy: Aktionen und Schalter umbrechen statt über den Rand zu laufen */
+/* Handy: 2×2-Raster. Links die beiden Link-Buttons, rechts Sprache über Theme;
+   display: contents macht Sprache und Theme zu eigenen Rasterzellen. */
 @media (max-width: 640px) {
-  /* Handy: 2×2-Raster. Links die beiden Link-Buttons, rechts Sprache über Theme;
-     `display: contents` macht Sprache und Theme zu eigenen Rasterzellen. */
   .site-header__controls {
     display: grid;
     grid-template-columns: 1fr 1fr;
