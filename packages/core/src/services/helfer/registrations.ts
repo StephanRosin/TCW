@@ -79,7 +79,7 @@ export async function lockPerson(trx: Trx, personId: number): Promise<void> {
   if (!person) throw new ValidationError("Diese Person gibt es nicht.");
 }
 
-async function writeHistory(
+export async function writeHistory(
   trx: Trx,
   entry: { registrationId: number; now: Date; actor: Actor; from: Status | null; to: Status; shiftId?: number | null; taskId?: number | null; detail?: string },
 ): Promise<void> {

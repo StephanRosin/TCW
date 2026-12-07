@@ -228,6 +228,8 @@ export interface RegistrationTable {
   day_id: number;
   shift_id: number | null;
   task_id: number | null;
+  planned_shift_id: number | null;
+  planned_task_id: number | null;
   whole_day: Generated<boolean>;
   status: string;
   verified: Generated<boolean>;
