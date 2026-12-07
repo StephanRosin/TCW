@@ -29,7 +29,12 @@ export const GUEST_LIMITS = {
   startPerIp: 20, guestMailsPerEmail: 3, recoveryPerPerson: 3, recoveryPerIp: 10, recoveryGlobal: 50, addEmailPerPerson: 3,
 } as const;
 const GUEST_EMAIL_LOCK = 72_390_031;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** One "@", a dot inside the domain, no spaces; without a regex (no backtracking on long input). */
+function plausibleEmail(email: string): boolean {
+  const at = email.indexOf("@");
+  const dot = email.lastIndexOf(".");
+  return email.length <= 254 && at > 0 && at === email.lastIndexOf("@") && dot > at + 1 && dot < email.length - 1 && !/\s/.test(email);
+}
 
 /** The sign-up a guest wants, without person, verification and address (they follow from the flow). */
 export type GuestSignup =
@@ -79,7 +84,7 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
   const name = `${input.firstName.trim()} ${input.lastName.trim()}`.replace(/\s+/g, " ");
   const email = normalEmail(input.email);
   if (!input.firstName.trim() || !input.lastName.trim() || name.length > 120) throw new ValidationError("Bitte Vor- und Nachname angeben.");
-  if (!EMAIL.test(email) || email.length > 254) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
+  if (!plausibleEmail(email)) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
   const known = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id").select("person.id")
     .where("person_email.email", "=", email).where("person.active", "=", true).executeTakeFirst();
   if (known) throw new ValidationError("Diese Adresse kennen wir schon. Bitte damit anmelden.");
@@ -138,7 +143,7 @@ export async function requestRecovery(db: TcwDb, input: { handle: string; choice
 async function lockOpenPending(trx: Trx, pendingId: number | null, now: Date) {
   if (pendingId === null) return null;
   const row = await trx.selectFrom("pending_guest").selectAll().where("id", "=", pendingId).forUpdate().executeTakeFirst();
-  return row && row.completed_at === null && row.expires_at > now ? row : null;
+  return row?.completed_at === null && row.expires_at > now ? row : null;
 }
 
 /** Second transaction: the pending sign-up as the now verified person; a refusal is returned, not thrown. */
@@ -215,14 +220,14 @@ export async function recover(db: TcwDb, input: { token: string; deviceToken: st
 export async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; now: Date }): Promise<MailIntent> {
   if (!(await deviceKnows(db, input.deviceToken, input.personId, input.now))) throw new ValidationError("Diese Person gibt es nicht.");
   const email = normalEmail(input.email);
-  if (!EMAIL.test(email) || email.length > 254) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
+  if (!plausibleEmail(email)) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
   if ((await countHit(db, `addemail:person:${input.personId}`, input.now, DAY_MS)) > GUEST_LIMITS.addEmailPerPerson) throw new ValidationError(TOO_MANY);
   const token = await issue(db, { purpose: "add_email", personId: input.personId, email, now: input.now, expiresAt: new Date(input.now.getTime() + LINK_MS) });
   return { kind: "add_email", to: email, personId: input.personId, token };
 }
 
 /** Extra address confirmed (POST): stored as `user_added` and confirmed. Null when the link is not valid. */
-export async function confirmAddEmail(db: TcwDb, input: { token: string; ip: string; now: Date }): Promise<{ personId: number } | null> {
+export function confirmAddEmail(db: TcwDb, input: { token: string; ip: string; now: Date }): Promise<{ personId: number } | null> {
   return db.transaction().execute(async (trx) => {
     if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "add_email", input.now);

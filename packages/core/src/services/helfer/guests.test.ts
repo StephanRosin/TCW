@@ -186,3 +186,13 @@ test("recovery: the member merged away meanwhile gives null, no error", async ()
     assert.equal(await recover(db, { token: tokenOf(link), deviceToken: null, ip: IP, now: NOW }), null);
   });
 });
+
+test("guest form: implausible addresses and missing names are refused", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db);
+    for (const email of ["kein-at.example.ch", "a@b@example.ch", "a@example", "a@.ch", "a@example.", "a b@example.ch", `${"a".repeat(250)}@example.ch`]) {
+      await assert.rejects(start(db, { mode: "direct", shiftId: s }, { email }), /gültige/, email);
+    }
+    await assert.rejects(start(db, { mode: "direct", shiftId: s }, { last: "  " }), /Vor- und Nachname/);
+  });
+});
