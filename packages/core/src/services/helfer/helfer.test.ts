@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { addRosterPlayer, openTestDb } from "../../db/test-db.js";
 import type { TcwDb } from "../../db/kysely.js";
 import { mergePersons } from "../admin/persons-admin.js";
-import { changeStatus, promoteWaitlisted, signUpCollect, signUpDirect } from "./registrations.js";
+import { changeStatus, closeEndedWaitlists, promoteWaitlisted, signUpCollect, signUpDirect } from "./registrations.js";
 import { earnedPoints, teamTotals } from "./points.js";
 import { canTransition, STATUSES, TRANSITIONS } from "./transitions.js";
 import { urgentEventIds } from "./urgent.js";
@@ -97,8 +97,12 @@ test("reinstating a cancellation checks overlap and capacity", async () => {
     const p = await person(db, "Zurueck Test");
     const first = await signUp(db, p, a);
     await changeStatus(db, { registrationId: first.id, to: "cancelled", actor: MEMBER, now: EARLY });
-    await signUp(db, p, b);
+    const other = await signUp(db, p, b);
     await assert.rejects(changeStatus(db, { registrationId: first.id, to: "registered", actor: ADMIN, now: EARLY }), /andere Schicht/);
+    // Without the clash, the place is gone meanwhile: full.
+    await changeStatus(db, { registrationId: other.id, to: "cancelled", actor: MEMBER, now: EARLY });
+    await signUp(db, await person(db, "Nachfolger Test"), a);
+    await assert.rejects(changeStatus(db, { registrationId: first.id, to: "registered", actor: ADMIN, now: EARLY }), /voll/);
   });
 });
 
@@ -242,14 +246,15 @@ test("collect: need defaults to the shifts' minimums, beyond it goes to the rese
   });
 });
 
-test("outcomes: only the confirming admin may revert, members cannot touch them", async () => {
+test("outcomes: any helper admin may correct them, members cannot touch them", async () => {
   await withDb(async (db) => {
     const r = await signUp(db, await person(db, "Bestaetigt Test"), await directShift(db, 2));
     const after = new Date("2027-06-13T08:00:00Z");
     await changeStatus(db, { registrationId: r.id, to: "completed", actor: ADMIN, now: after });
     await assert.rejects(changeStatus(db, { registrationId: r.id, to: "cancelled", actor: MEMBER, now: after }), /nicht erlaubt/);
-    await assert.rejects(changeStatus(db, { registrationId: r.id, to: "no_show", actor: { kind: "admin", adminId: 2 }, now: after }), /bestätigt hat/);
-    assert.equal((await changeStatus(db, { registrationId: r.id, to: "not_needed", actor: ADMIN, now: after })).status, "not_needed");
+    assert.equal((await changeStatus(db, { registrationId: r.id, to: "no_show", actor: { kind: "admin", adminId: 2 }, now: after })).status, "no_show");
+    const history = await db.selectFrom("registration_history").select("actor_admin_id").where("registration_id", "=", r.id).orderBy("id").execute();
+    assert.deepEqual(history.map((h) => h.actor_admin_id), [null, 1, 2]);
   });
 });
 
@@ -285,6 +290,19 @@ test("urgent: a shift below its minimum within six weeks, not later and not once
     assert.deepEqual(await urgentEventIds(db, EARLY), [soon]);
     await signUp(db, await person(db, "Retter Test"), s);
     assert.deepEqual(await urgentEventIds(db, EARLY), []);
+  });
+});
+
+test("reserve entries close after their day (Europe/Zurich midnight), others stay", async () => {
+  await withDb(async (db) => {
+    const s = await directShift(db, 1, "2027-06-12");
+    const placed = await signUp(db, await person(db, "Drin Test"), s);
+    const waiting = await signUp(db, await person(db, "Draussen Test"), s);
+    // 2027-06-13 00:00 CEST = 2027-06-12T22:00Z
+    assert.equal(await closeEndedWaitlists(db, new Date("2027-06-12T21:59:00Z")), 0);
+    assert.equal(await closeEndedWaitlists(db, new Date("2027-06-12T22:00:00Z")), 1);
+    assert.equal(await status(db, waiting.id), "cancelled");
+    assert.equal(await status(db, placed.id), "registered");
   });
 });
 

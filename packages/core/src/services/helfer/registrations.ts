@@ -5,8 +5,8 @@
  * Locking, always in this order, so two transactions never wait on each other in a circle:
  *   1. the persons advisory lock, shared (sign-ups run side by side, never during import or merge),
  *   2. the person row (one person cannot grab two overlapping shifts at once),
- *   3. the capacity row: the shift (direct mode) or the event day (collect mode).
- * Status changes take only 3 and then the registration row.
+ *   3. the capacity row: the shift (direct mode) or the event day (collect mode),
+ *   4. registration rows (status changes; promotion locks the reserve entries it moves).
  *
  * Time: dates and times are Europe/Zurich wall time. Instants are computed in SQL with
  * AT TIME ZONE 'Europe/Zurich'; "24 hours before" is interval '24 hours', not '1 day', so a DST
@@ -17,7 +17,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import type { TcwSchema } from "../../db/types.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
-import { canTransition, OCCUPYING, OUTCOMES, type ActorKind, type Status } from "./transitions.js";
+import { canTransition, OCCUPYING, type ActorKind, type Status } from "./transitions.js";
 
 type Trx = Transaction<TcwSchema>;
 
@@ -265,9 +265,9 @@ async function lockScope(trx: Trx, scope: Scope): Promise<void> {
 }
 
 /**
- * Moves a registration to another status, enforcing the transition table, the member's
- * cancellation cutoff and "only the admin who confirmed may revert". A cancelled place is offered
- * to the reserve list at once.
+ * Moves a registration to another status, enforcing the transition table and the member's
+ * cancellation cutoff; any helper admin may correct an outcome (the history shows who). A cancelled
+ * place is offered to the reserve list at once.
  */
 export function changeStatus(
   db: TcwDb,
@@ -279,8 +279,9 @@ export function changeStatus(
 ): Promise<StatusChangeResult> {
   return db.transaction().execute(async (trx) => {
     if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
-    const ref = await trx.selectFrom("registration").select(["shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
+    const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
     if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+    await lockPerson(trx, ref.person_id);
     const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
     // Capacity lives on the shift in direct mode and on the day in collect mode.
     const scope: Scope = event.mode === "direct" && ref.shift_id !== null ? { kind: "shift", id: ref.shift_id } : { kind: "day", id: ref.day_id };
@@ -306,7 +307,6 @@ export function changeStatus(
     if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
       throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
     }
-    if (OUTCOMES.includes(from) && input.actor.kind === "admin") await assertOwnOutcome(trx, reg.id, from, input.actor.adminId);
     // Promotion by an admin or reinstating a cancellation: the place must exist and the person be free.
     if (input.to === "registered" && (from === "waitlisted" || from === "cancelled")) {
       if (from === "cancelled") {
@@ -328,10 +328,24 @@ export function changeStatus(
   });
 }
 
-/** An outcome (completed / not_needed / no_show) may only be changed by the admin who set it. */
-async function assertOwnOutcome(trx: Trx, registrationId: number, outcome: Status, adminId: number | undefined): Promise<void> {
-  const last = await trx.selectFrom("registration_history").select("actor_admin_id")
-    .where("registration_id", "=", registrationId).where("to_status", "=", outcome)
-    .orderBy("at", "desc").orderBy("id", "desc").executeTakeFirst();
-  if (last && last.actor_admin_id !== adminId) throw new ValidationError("Nur wer diesen Einsatz bestätigt hat, kann das ändern.");
+/**
+ * Reserve entries end with their day: after it, they become `cancelled` (actor system, no mail) and
+ * show as "nicht eingesetzt". Run by the admin's background jobs; returns how many were closed.
+ */
+export function closeEndedWaitlists(db: TcwDb, now: Date): Promise<number> {
+  return db.transaction().execute(async (trx) => {
+    // Only rows of days that are over: promotion (which also locks reserve rows) never touches them.
+    const ended = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
+      .select(["registration.id", "registration.shift_id"])
+      .where("registration.status", "=", "waitlisted")
+      .where(sql<boolean>`(event_day.day + 1)::timestamp AT TIME ZONE ${ZONE} <= ${now}`)
+      .orderBy("registration.id").forUpdate("registration").execute();
+    if (ended.length === 0) return 0;
+    await trx.updateTable("registration").set({ status: "cancelled", updated_at: now }).where("id", "in", ended.map((r) => r.id)).execute();
+    await trx.insertInto("registration_history").values(ended.map((r) => ({
+      registration_id: r.id, at: now, actor_kind: "system", from_status: "waitlisted", to_status: "cancelled",
+      shift_id: r.shift_id, detail: "Anlass vorbei, nicht eingesetzt",
+    }))).execute();
+    return ended.length;
+  });
 }

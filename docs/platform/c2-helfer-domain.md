@@ -36,9 +36,11 @@ Single source: `TRANSITIONS` in `transitions.ts`, enforced by `changeStatus`.
 
 1. Only until the event's cutoff before the shift starts (collect mode without a shift: before the day starts).
 2. Automatic promotion, only until 24 hours before the shift (or day) starts.
-3. Only the admin who set the outcome may change it ("Admins can revert their own confirmations").
+3. Any helper admin may correct an outcome; the history records who (decided 07.12.2026).
 
-Nothing moves back onto the reserve list, and reserve entries never earn points.
+Nothing moves back onto the reserve list, and reserve entries never earn points. Reserve entries end
+with their day: the admin's background job (`closeEndedWaitlists`, daily) sets them to `cancelled`
+(actor system, no mail) after Europe/Zurich midnight.
 
 ## Capacity, reserve list, overlap
 
@@ -48,15 +50,17 @@ Nothing moves back onto the reserve list, and reserve entries never earn points.
 - **Collect mode:** the same against the day's need; members pick "Ganzer Tag" or one or more
   windows, never both, and one registration per person and day. A day with neither need nor shifts
   is not planned yet and takes everyone.
-- **Hidden events** (`visible = false`) take no sign-ups.
+- **Hidden events** (`visible = false`) take no sign-ups. Members can sign up until the shift (or
+  the day, in collect mode) starts.
 - **Admin promotion and reinstating** (`waitlisted`/`cancelled` → `registered`) check capacity under
-  the same lock; going over needs `overCapacity: true` (the admin UI warns first). Reinstating also
+  the same lock; going over is allowed after a warning in the admin UI (`overCapacity: true`). Reinstating also
   checks overlap.
 - **Promotion:** a freed place (cancellation) or a raised `max`/need (`promoteWaitlisted`) goes to
   the oldest reserve entries of the same shift (direct) or day (collect). The functions return the
   promoted ids; C4 sends the "nachgerückt" mail.
 - **Overlap (direct):** a person cannot hold two overlapping shifts on the same date; back-to-back
-  (09–13, 13–17) is fine. A reserve entry counts, since it may turn into a place.
+  (09–13, 13–17) is fine. A reserve entry counts, since it may turn into a place. In practice the club
+  plans no overlapping shifts, so this is a safety net.
 - **Urgent:** `urgentEventIds` lists events with a shift (direct) or a day (collect) below its minimum
   that starts within 6 weeks.
 
@@ -88,13 +92,12 @@ Europe/Zurich session would not change the result.
 
 Computed when read (`earnedPoints`, `teamTotals`), not stored: a person earns an event's points
 once if any registration for it is `completed` or `not_needed`. They count for the person's
-Hauptteam (`is_primary`) in the event's season, or for no team. Guests have no team assignment and so
+Hauptteam (`is_primary`) in the event's season, or for no team. A Hauptteam change during the season
+moves all of that season's points to the new team (decided 07.12.2026). Guests have no team assignment and so
 never count. Because nothing is stored, a later merge or correction shows up at once.
 
 ## Open questions
 
-- Outcome changes: today only the admin who set an outcome may change it. The brief only says "admins
-  can revert their own confirmations"; whether another admin (or a super admin) may override is open.
 - `changeStatus` picks the lock scope (shift or day) from an unlocked read. Harmless while nothing moves
   registrations between shifts; C7 (planner) must re-check the scope after locking.
 - `core.person_email.email` is the primary key, so one address belongs to one person. The brief wants

@@ -7,7 +7,7 @@ export const STATUSES = ["registered", "waitlisted", "cancelled", "completed", "
 export type Status = (typeof STATUSES)[number];
 export type ActorKind = "member" | "admin" | "system";
 
-/** Confirmed outcomes: set by admins after the event, revertible only by the admin who set them. */
+/** Confirmed outcomes: set by admins after the event; any helper admin may correct them. */
 export const OUTCOMES: readonly Status[] = ["completed", "not_needed", "no_show"];
 /** Statuses that take a place in a shift or on a day. */
 export const OCCUPYING: readonly Status[] = ["registered", "completed", "not_needed", "no_show"];
@@ -25,7 +25,7 @@ export const TRANSITIONS: Readonly<Record<Status, Partial<Record<Status, readonl
   // Reserve entries never earn points: they are promoted first or end with the event.
   waitlisted: { registered: ["system", "admin"], cancelled: ["member", "admin", "system"] },
   cancelled: { registered: ["admin"] },
-  // Outcomes: corrections between them and back to "registered" (the service allows only the admin who set it).
+  // Outcomes: corrections between them and back to "registered", by any helper admin.
   completed: { registered: ["admin"], not_needed: ["admin"], no_show: ["admin"] },
   not_needed: { registered: ["admin"], completed: ["admin"], no_show: ["admin"] },
   no_show: { registered: ["admin"], completed: ["admin"], not_needed: ["admin"] },
