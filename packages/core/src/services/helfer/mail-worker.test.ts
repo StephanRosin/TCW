@@ -204,10 +204,15 @@ test("no deadlock: the worker minting links while the same person is merged away
   await withDb(async (db) => {
     const keep = await person(db, "Lea Muster", "lea@example.test");
     for (let i = 0; i < 12; i++) {
+      // Imported, so the merge really runs (and races) instead of refusing at once.
       const gone = await person(db, `Lea Doppelt ${i}`, `d${i}@example.test`);
+      await db.updateTable("person").set({ imported_at: NOW }).where("id", "=", gone).execute();
       await requestDeviceVerification(db, { personId: gone, email: `d${i}@example.test`, ip: `198.51.100.${i}`, now: NOW });
-      const results = await Promise.allSettled([deliver(db, NOW), mergePersons(db, gone, keep)]);
-      for (const r of results) if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i);
+      const [report] = await Promise.all([
+        deliverDue(db, { transport: captureTransport(), origin: TEST_ORIGIN, now: NOW }),
+        mergePersons(db, gone, keep),
+      ]);
+      assert.equal(report.failed, 0, "the worker swallows errors, so a deadlock would show up as a failed row");
     }
   });
 });
