@@ -81,7 +81,13 @@ export async function withReauth<T>(action: () => Promise<T>): Promise<T> {
     return await action();
   } catch (error) {
     if (!(error instanceof ApiError && error.reauth)) throw error;
+    const before = (await authApi.me()).userId;
     await passkeyLogin();
+    // A passkey of another account on this device would continue as that account.
+    if ((await authApi.me()).userId !== before) {
+      window.location.reload();
+      throw new Error("Mit einem anderen Konto angemeldet.", { cause: error });
+    }
     return action();
   }
 }
@@ -103,8 +109,7 @@ export const authApi = {
       const options = await post<PublicKeyCredentialCreationOptionsJSON>("/api/auth/passkeys/options");
       await post("/api/auth/passkeys/verify", { response: await createPasskey(options) });
     }),
-  removePasskey: (id: string) =>
-    withReauth(() => request(`/api/auth/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" })),
+  removePasskey: (id: string) => withReauth(() => post("/api/auth/passkeys/remove", { id })),
 
   users: () => request<{ items: AdminUser[] }>("/api/auth/users").then((d) => d.items),
   createUser: (body: { email: string; displayName: string; permissions: Permissions }) =>
@@ -115,7 +120,8 @@ export const authApi = {
     withReauth(() => post(`/api/auth/users/${id}/${disabled ? "disable" : "enable"}`)),
   reinvite: (id: number) => withReauth(() => post<{ inviteLink: string }>(`/api/auth/users/${id}/invite`)),
   endSessions: (id: number) => withReauth(() => post(`/api/auth/users/${id}/sessions/revoke`)),
-  audit: () => request<{ items: AuditRow[] }>("/api/auth/audit").then((d) => d.items),
+  /** items: account changes and logins; failures: failed logins and throttle blocks (internet noise). */
+  audit: () => request<{ items: AuditRow[]; failures: AuditRow[] }>("/api/auth/audit"),
 };
 
 export const canRead = (p: Permissions, m: Module): boolean => p[m] === "read" || p[m] === "write";

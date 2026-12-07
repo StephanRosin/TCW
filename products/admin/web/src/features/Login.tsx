@@ -43,18 +43,19 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
   return (
     <main className="login">
       <h1>TCW Admin</h1>
-      {invite ? (
+      {invite && (
         <>
           <p>Willkommen! Lege für dieses Gerät einen Passkey an. Danach meldest du dich damit an, ohne Passwort.</p>
           <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void attempt(() => authApi.redeemInvite(invite))}>
             Passkey einrichten
           </button>
+          <p className="hint">Schon eingerichtet? Dann einfach anmelden:</p>
         </>
-      ) : (
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void attempt(passkeyLogin)}>
-          Mit Passkey anmelden
-        </button>
       )}
+      {/* Always offered: an invite link opened a second time must not be a dead end. */}
+      <button type="button" className={invite ? "btn" : "btn btn--primary"} disabled={busy} onClick={() => void attempt(passkeyLogin)}>
+        Mit Passkey anmelden
+      </button>
       {error && <div className="msg msg--err">{error}</div>}
       <p className="hint">
         Passkeys synchronisieren sich meist über iCloud-Schlüsselbund oder Google Passwortmanager auf deine anderen Geräte.

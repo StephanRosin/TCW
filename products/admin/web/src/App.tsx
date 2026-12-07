@@ -32,7 +32,7 @@ const TABS: Tab[] = [
   { key: "tournaments", label: "Turniere", visible: ic, render: () => <TournamentsAdmin /> },
   { key: "anzeige", label: "Anzeige", visible: ic, render: () => <SettingsAdmin /> },
   { key: "actions", label: "Aktionen", visible: ic, render: () => <ActionsAdmin /> },
-  { key: "users", label: "Benutzer", visible: (me) => canRead(me.permissions, "users"), render: (me) => <UsersAdmin permissions={me.permissions} /> },
+  { key: "users", label: "Benutzer", visible: (me) => canRead(me.permissions, "users"), render: (me) => <UsersAdmin permissions={me.permissions} myId={me.userId} /> },
   { key: "account", label: "Mein Konto", visible: () => true, render: (_me, signedOut) => <AccountAdmin onSignedOut={signedOut} /> },
 ];
 

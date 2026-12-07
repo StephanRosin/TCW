@@ -33,7 +33,7 @@ app.get("/api/teams", { config: { auth: { module: "ic_teams", level: "read" } } 
   `X-Forwarded-For` is ignored. A wrong value puts every visitor in one throttle bucket: 30
   anonymous requests would then block logins for everyone for 15 minutes.
 - `config.fresh: true` on a route additionally needs a login of at most 10 minutes (step-up); else
-  403 with `reauth: true`, and the web app asks for the passkey once and retries. Adding or removing
+  403 with `reauth: true`, and the web app asks for the passkey once and retries (and reloads if the passkey belonged to another account). Adding or removing
   passkeys and every user-management write use it.
 - GET routes must not change anything: GET skips the Origin check, and sibling `*.sterostxc.ch`
   sites count as same-site for `SameSite=Strict`.
@@ -59,7 +59,7 @@ open the printed link on the device that should hold the passkey.
 - **Invite**: a user with `users=write` (or the CLI) creates an account and gets a link
   `…/login#invite=<token>` (72 h, single use). Redeeming it registers the first passkey; the invite is
   used up in the same transaction that stores the passkey. A second device is added while logged
-  in ("Mein Konto", `/api/auth/passkeys/*`); there a user also removes a passkey (not the last one).
+  in ("Mein Konto", `/api/auth/passkeys/*`); there a user also removes a passkey (not the last one), which ends their other sessions.
 - **New login in the same browser** revokes the session that browser had.
 - **Lost device**: a new invite (API or `user:invite`) removes all passkeys of the account, ends its
   sessions and cancels older invites. Disabling an account also cancels its open invites and magic
@@ -87,7 +87,7 @@ users (step-up), but whoever had the device within 10 minutes of a login could. 
 in the admin (or `user:invite`), which removes every passkey of the account and ends all its
 sessions. Then check the audit since the suspected theft for `passkey.add`, `user.create` and
 `user.permissions`. The audit also records `login.failed` and the first refused request per throttle
-key and window (`throttle.block`).
+key and window (`throttle.block`); failed logins at most three per IP and window. The audit view lists these apart from account changes.
 
 ## Break-glass CLI
 

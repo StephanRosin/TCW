@@ -3,7 +3,7 @@
  * Sitzungen beenden, Protokoll. Einladungslinks werden genau einmal angezeigt und nie gespeichert.
  */
 import { useState, type JSX } from "react";
-import { authApi, canWrite, type AdminUser, type Level, type Module, type Permissions } from "../api/authClient.js";
+import { authApi, canWrite, type AdminUser, type AuditRow, type Level, type Module, type Permissions } from "../api/authClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 import { StatusMessage } from "../components/Status.js";
@@ -21,6 +21,23 @@ function PermissionSelect({ value, onChange }: Readonly<{ value: Level | undefin
   );
 }
 
+function AuditTable({ rows }: Readonly<{ rows: AuditRow[] }>): JSX.Element {
+  return (
+    <div className="table-scroll">
+      <table className="grid">
+        <thead><tr><th>Zeit</th><th>Wer</th><th>Was</th><th>Betrifft</th><th>IP</th></tr></thead>
+        <tbody>
+          {rows.map((a) => (
+            <tr key={a.id}>
+              <td>{new Date(a.at).toLocaleString("de-CH")}</td><td>{a.actor}</td><td>{a.action}{a.detail ? ` (${a.detail})` : ""}</td><td>{a.target ?? ""}</td><td>{a.ip ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function stateOf(u: AdminUser): string {
   if (u.disabled) return "gesperrt";
   return u.passkeys === 0 ? "Einladung offen" : `${u.passkeys} Passkey(s)`;
@@ -33,7 +50,7 @@ function withLevel(p: Permissions, m: Module, l: Level | undefined): Permissions
   return next;
 }
 
-export function UsersAdmin({ permissions }: Readonly<{ permissions: Permissions }>): JSX.Element {
+export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permissions; myId: number }>): JSX.Element {
   const users = useAsync(authApi.users);
   const audit = useAsync(authApi.audit);
   const reloadAll = (): void => { users.reload(); audit.reload(); };
@@ -69,16 +86,22 @@ export function UsersAdmin({ permissions }: Readonly<{ permissions: Permissions 
                 Speichern
               </button>
             )}
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => authApi.setDisabled(u.id, !u.disabled), u.disabled ? "Entsperrt." : "Gesperrt.")}>
-              {u.disabled ? "Entsperren" : "Sperren"}
-            </button>
+            {/* Not on the own row: locking or re-inviting oneself ends one's own access (the server refuses it too). */}
+            {u.id !== myId && (
+              <button type="button" className="btn" disabled={busy}
+                onClick={() => (u.disabled || window.confirm(`${u.displayName} sperren?`)) && void run(() => authApi.setDisabled(u.id, !u.disabled), u.disabled ? "Entsperrt." : "Gesperrt.")}>
+                {u.disabled ? "Entsperren" : "Sperren"}
+              </button>
+            )}
             <button type="button" className="btn" disabled={busy} onClick={() => void run(() => authApi.endSessions(u.id), "Sitzungen beendet.")}>
               Sitzungen beenden
             </button>
-            <button type="button" className="btn btn--danger" disabled={busy}
-              onClick={() => window.confirm(`Alle Passkeys von ${u.displayName} löschen und neu einladen?`) && invite(() => authApi.reinvite(u.id), "Neue Einladung erstellt.")}>
-              Neu einladen
-            </button>
+            {u.id !== myId && (
+              <button type="button" className="btn btn--danger" disabled={busy}
+                onClick={() => window.confirm(`Alle Passkeys von ${u.displayName} löschen und neu einladen?`) && invite(() => authApi.reinvite(u.id), "Neue Einladung erstellt.")}>
+                Neu einladen
+              </button>
+            )}
           </td>
         )}
       </tr>
@@ -120,18 +143,9 @@ export function UsersAdmin({ permissions }: Readonly<{ permissions: Permissions 
       )}
       <StatusMessage status={status} />
       <h2>Protokoll</h2>
-      <div className="table-scroll">
-        <table className="grid">
-          <thead><tr><th>Zeit</th><th>Wer</th><th>Was</th><th>Betrifft</th><th>IP</th></tr></thead>
-          <tbody>
-            {(audit.data ?? []).map((a) => (
-              <tr key={a.id}>
-                <td>{new Date(a.at).toLocaleString("de-CH")}</td><td>{a.actor}</td><td>{a.action}{a.detail ? ` (${a.detail})` : ""}</td><td>{a.target ?? ""}</td><td>{a.ip ?? ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <AuditTable rows={audit.data?.items ?? []} />
+      <h2>Fehlversuche und Sperren</h2>
+      <AuditTable rows={audit.data?.failures ?? []} />
     </section>
   );
 }

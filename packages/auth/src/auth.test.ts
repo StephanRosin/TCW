@@ -406,10 +406,22 @@ test("Bestätigung: Passkeys und Benutzerverwaltung nur mit frischer Anmeldung; 
     assert.equal(added.statusCode, 200);
     const keys = (await call(h, "GET", "/api/auth/passkeys", { cookie: second })).json().items as Array<{ id: string }>;
     assert.equal(keys.length, 2);
-    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/test-${manager.id}`, { cookie: second })).statusCode, 400, "someone else's passkey");
-    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[0]!.id}`, { cookie: second, origin: "https://evil.example" })).statusCode, 403);
-    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[0]!.id}`, { cookie: second })).statusCode, 200);
-    assert.equal((await call(h, "DELETE", `/api/auth/passkeys/${keys[1]!.id}`, { cookie: second })).statusCode, 400, "the last one stays");
+    const remove = (id: string, options: { origin?: string } = {}) => call(h, "POST", "/api/auth/passkeys/remove", { cookie: second, body: { id }, ...options });
+    assert.equal((await remove(`test-${manager.id}`)).statusCode, 400, "someone else's passkey");
+    assert.equal((await remove(keys[0]!.id, { origin: "https://evil.example" })).statusCode, 403);
+    // Removing a passkey ends the account's other sessions (one may be on that device), not this one.
+    const elsewhere = `${SESSION}=${await createSession(h.db, h.clock.t, created.json().id, { ip: null, userAgent: null })}`;
+    assert.equal((await remove(keys[0]!.id)).statusCode, 200);
+    assert.equal((await call(h, "GET", "/api/whoami", { cookie: elsewhere })).statusCode, 401);
+    assert.equal((await call(h, "GET", "/api/whoami", { cookie: second })).statusCode, 200);
+    assert.equal((await remove(keys[1]!.id)).statusCode, 400, "the last one stays");
+    assert.equal((await remove("x".repeat(300))).statusCode, 400, "long ids reach the handler");
+
+    // A manager cannot lock or re-invite themselves through the API (only another manager or the CLI).
+    const fresh = `${SESSION}=${await createSession(h.db, h.clock.t, manager.id, { ip: null, userAgent: null })}`;
+    for (const action of ["disable", "invite"]) {
+      assert.equal((await call(h, "POST", `/api/auth/users/${manager.id}/${action}`, { cookie: fresh })).statusCode, 400, action);
+    }
 
     // End all own sessions: this browser and every other one.
     const other = `${SESSION}=${await createSession(h.db, h.clock.t, created.json().id, { ip: null, userAgent: null })}`;
@@ -430,11 +442,19 @@ test("Audit: fehlgeschlagene Anmeldung und Sperre wegen zu vieler Versuche, die 
     const o = await call(h, "POST", "/api/auth/login/options");
     const unknown = new SoftAuthenticator(ORIGIN, RP_ID).login(o.json());
     assert.equal((await call(h, "POST", "/api/auth/login/verify", { cookie: cookieValue(o, CHALLENGE), body: { response: unknown } })).statusCode, 401);
+    // More failures (a bare verify needs no challenge): only the first three per IP and window are audited.
+    for (let i = 0; i < 4; i++) assert.equal((await call(h, "POST", "/api/auth/login/verify", { body: { response: unknown } })).statusCode, 401);
     const statuses: number[] = [];
-    for (let i = 0; i < 31; i++) statuses.push((await call(h, "POST", "/api/auth/login/options")).statusCode);
-    assert.deepEqual(statuses.filter((s) => s === 429).length, 3, "30 per IP and window: options + verify + 28 pass");
+    for (let i = 0; i < 27; i++) statuses.push((await call(h, "POST", "/api/auth/login/options")).statusCode);
+    assert.deepEqual(statuses.filter((s) => s === 429).length, 3, "30 per IP and window: options + 5 verify + 24 pass");
     const rows = await h.db.selectFrom("audit").select(["action", "target", "detail"]).orderBy("id").execute();
-    assert.deepEqual(rows.map((r) => [r.action, r.target ?? r.detail]), [["login.failed", "passkey"], ["throttle.block", "ip:127.0.0.1"]]);
+    assert.deepEqual(rows.map((r) => [r.action, r.target ?? r.detail]), [
+      ["login.failed", "passkey"], ["login.failed", "passkey"], ["login.failed", "passkey"], ["throttle.block", "ip:127.0.0.1"],
+    ]);
+    // The audit view keeps this noise apart from account changes.
+    const manager = await userWithSession(h, "m@example.test", { users: "read" });
+    const view = (await call(h, "GET", "/api/auth/audit", { cookie: manager.cookie })).json() as { items: Array<{ action: string }>; failures: Array<{ action: string }> };
+    assert.deepEqual([view.items.map((r) => r.action), view.failures.length], [["user.invite", "user.create"], 4]);
   } finally {
     await h.close();
   }

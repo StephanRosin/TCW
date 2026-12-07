@@ -6,6 +6,7 @@ import { LIFETIMES, type Actor, type AuthDb } from "./context.js";
 import { issueToken } from "./one-time.js";
 import { MODULES, type Permissions } from "./permissions.js";
 import { permissionsOf, revokeUserSessions } from "./sessions.js";
+import { hashToken } from "./tokens.js";
 
 export class AuthInputError extends Error {
   override readonly name = "AuthInputError";
@@ -173,13 +174,20 @@ export async function listPasskeys(db: AuthDb, userId: number): Promise<PasskeyR
   return rows.map((r) => ({ id: r.credential_id, createdAt: r.created_at, lastUsedAt: r.last_used_at, deviceType: r.device_type, backedUp: r.backed_up }));
 }
 
-/** Removes one of the user's own passkeys; the last one stays, or the account could no longer log in. */
-export async function removePasskey(db: AuthDb, now: Date, actor: Actor, userId: number, credentialId: string): Promise<void> {
+/**
+ * Removes one of the user's own passkeys; the last one stays, or the account could no longer log in.
+ * Also ends the user's other sessions (one may have come from that device); `keepSession` stays.
+ */
+export async function removePasskey(
+  db: AuthDb, now: Date, actor: Actor, userId: number, credentialId: string, keepSession: string,
+): Promise<void> {
   await inUserTransaction(db, async (trx) => {
     const own = await trx.selectFrom("admin_passkey").select("credential_id").where("user_id", "=", userId).execute();
     if (!own.some((k) => k.credential_id === credentialId)) throw new AuthInputError("Diesen Passkey gibt es nicht.");
     if (own.length === 1) throw new AuthInputError("Der letzte Passkey kann nicht entfernt werden.");
     await trx.deleteFrom("admin_passkey").where("credential_id", "=", credentialId).where("user_id", "=", userId).execute();
+    await trx.updateTable("admin_session").set({ revoked_at: now })
+      .where("user_id", "=", userId).where("revoked_at", "is", null).where("token_hash", "!=", hashToken(keepSession)).execute();
     await audit(trx, now, actor, "passkey.remove", await emailOf(trx, userId));
   }, {});
 }

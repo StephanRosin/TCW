@@ -25,7 +25,7 @@ import {
   type AppConfig,
 } from "@tcw/core";
 import type { HealthResponse } from "@tcw/shared";
-import { installAuth, openAuthDb, purgeExpired } from "@tcw/auth";
+import { clientIp, installAuth, openAuthDb, purgeExpired } from "@tcw/auth";
 import { registerAdminRoutes } from "./routes/admin-api.js";
 import { startBackgroundJobs } from "./jobs.js";
 
@@ -40,7 +40,8 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
   const matchesImporter = createMatchesImporter(config, database);
   const agendaImporter = createAgendaImporter(config, database);
 
-  await app.register(rateLimit, { max: 200, timeWindow: "1 minute" });
+  // Per real client: behind NPM every request comes from the proxy, one shared bucket would let anyone lock out all admins.
+  await app.register(rateLimit, { max: 200, timeWindow: "1 minute", keyGenerator: (request) => clientIp(request, config.trustedProxy) });
   const authDb = openAuthDb(config.databaseUrl);
   installAuth(app, authDb, {
     origin: config.adminOrigin,
@@ -50,15 +51,19 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
     mailer: null, // magic links come with the mailer (C4)
   });
   // Expired sessions, used links and old counters: nothing in them can log in any more.
-  const purge = setInterval(() => {
-    purgeExpired(authDb, new Date()).catch(() => app.log.error("Admin-Anmeldung: Aufräumen fehlgeschlagen."));
-  }, DAY_MS);
+  const purgeNow = (): void => {
+    purgeExpired(authDb, new Date()).catch((error: Error) => app.log.error(`Admin-Anmeldung: Aufräumen fehlgeschlagen: ${error.message}`));
+  };
+  purgeNow(); // also at start: a process restarted daily would otherwise never reach the first interval
+  const purge = setInterval(purgeNow, DAY_MS);
   purge.unref();
 
-  app.addHook("onSend", async (_request, reply, payload) => {
+  app.addHook("onSend", async (request, reply, payload) => {
     for (const [header, value] of Object.entries(ADMIN_SECURITY_HEADERS)) {
       reply.header(header, value);
     }
+    // Admin data and auth answers never belong in a cache (browser or proxy).
+    if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
     return payload;
   });
 

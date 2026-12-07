@@ -123,7 +123,8 @@ export function loadConfig(): AppConfig {
     enableBackgroundJobs: readBoolean("IC_ENABLE_JOBS", true),
     // Link-Auflösung standardmäßig aus (schont MyTennis); in Produktion aktivierbar.
     resolvePlayerUrls: readBoolean("IC_RESOLVE_PLAYER_URLS", false),
-    adminOrigin: process.env.ADMIN_ORIGIN?.trim() || "http://localhost:5174",
+    // Normalised (no trailing slash or path): the Origin check and the passkey origin compare exactly.
+    adminOrigin: new URL(process.env.ADMIN_ORIGIN?.trim() || "http://localhost:5174").origin,
     trustedProxy: process.env.TRUSTED_PROXY?.trim() ?? "",
     gotcourtsEmail: process.env.GC_EMAIL?.trim() ?? "",
     gotcourtsPassword: process.env.GC_PASSWORD ?? "",

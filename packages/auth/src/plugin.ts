@@ -39,6 +39,10 @@ declare module "fastify" {
 const WINDOW_MS = 15 * 60_000;
 /** Per 15 minutes. */
 const LIMITS = { perIp: 30, magicPerEmail: 5 } as const;
+/** Failed logins audited per IP and window; more would let one address push real events out of view. */
+const AUDITED_FAILURES = 3;
+/** Shown separately in the audit view, so noise from the internet cannot hide account changes. */
+const NOISE = ["login.failed", "throttle.block"];
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -97,6 +101,12 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     throw new HttpError(429, "Zu viele Versuche. Bitte später nochmals.");
   }
 
+  async function loginFailed(request: FastifyRequest, how: string): Promise<void> {
+    if ((await countHit(db, now(), `fail:${ip(request)}`, WINDOW_MS)) <= AUDITED_FAILURES) {
+      await audit(db, now(), actorOf(request), "login.failed", undefined, how);
+    }
+  }
+
   async function startSession(request: FastifyRequest, reply: FastifyReply, userId: number, how: string): Promise<void> {
     const at = now();
     // A new login replaces the session this browser had, so it does not linger for a year.
@@ -124,7 +134,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     const binding = readCookie(request, challengeCookie);
     const userId = binding ? await verifyAuthentication(db, config, now(), binding, response) : null;
     if (userId === null) {
-      await audit(db, now(), actorOf(request), "login.failed", undefined, "passkey");
+      await loginFailed(request, "passkey");
       throw new HttpError(401, "Anmeldung mit Passkey fehlgeschlagen.");
     }
     await startSession(request, reply, userId, "passkey");
@@ -168,8 +178,10 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
   const ownFresh = { auth: "session", fresh: true } as const;
   app.get("/api/auth/passkeys", { config: { auth: "session" } }, handled(async (request) => ({ items: await listPasskeys(db, request.admin!.userId) })));
 
-  app.delete("/api/auth/passkeys/:id", { config: ownFresh }, handled(async (request) => {
-    await removePasskey(db, now(), actorOf(request), request.admin!.userId, (request.params as { id: string }).id);
+  // The id goes in the body: credential ids can be longer than a path parameter may be.
+  app.post("/api/auth/passkeys/remove", { config: ownFresh }, handled(async (request) => {
+    const keep = readCookie(request, sessionCookie) ?? "";
+    await removePasskey(db, now(), actorOf(request), request.admin!.userId, stringField(request.body, "id"), keep);
     return { ok: true };
   }));
 
@@ -220,7 +232,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     await throttle(request);
     const userId = await consumeToken(db, now(), stringField(request.body, "token"), "magic_link");
     if (userId === null) {
-      await audit(db, now(), actorOf(request), "login.failed", undefined, "magic_link");
+      await loginFailed(request, "magic_link");
       throw new HttpError(400, "Dieser Anmeldelink ist ungültig oder abgelaufen.");
     }
     await startSession(request, reply, userId, "magic_link");
@@ -271,7 +283,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
   }));
 
   app.post("/api/auth/users/:id/disable", { config: write }, handled(async (request) => {
-    await setDisabled(db, now(), actorOf(request), userIdParam(request), true);
+    await setDisabled(db, now(), actorOf(request), otherUserParam(request), true);
     return { ok: true };
   }));
 
@@ -281,7 +293,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
   }));
 
   app.post("/api/auth/users/:id/invite", { config: write }, handled(async (request) => ({
-    inviteLink: inviteLink(await reinvite(db, now(), actorOf(request), userIdParam(request))),
+    inviteLink: inviteLink(await reinvite(db, now(), actorOf(request), otherUserParam(request))),
   })));
 
   app.post("/api/auth/users/:id/sessions/revoke", { config: write }, handled(async (request) => {
@@ -289,9 +301,14 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     return { ok: true };
   }));
 
-  app.get("/api/auth/audit", { config: read }, handled(async () => ({
-    items: await db.selectFrom("audit").select(["id", "at", "actor", "action", "target", "ip", "detail"]).orderBy("id", "desc").limit(500).execute(),
-  })));
+  const auditRows = () => db.selectFrom("audit").select(["id", "at", "actor", "action", "target", "ip", "detail"]).orderBy("id", "desc");
+  app.get("/api/auth/audit", { config: read }, handled(async () => {
+    const [items, failures] = await Promise.all([
+      auditRows().where("action", "not in", NOISE).limit(500).execute(),
+      auditRows().where("action", "in", NOISE).limit(100).execute(),
+    ]);
+    return { items, failures };
+  }));
 }
 
 type Handler = (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
@@ -326,6 +343,13 @@ function objectField<T>(body: unknown, name: string): T {
 function userIdParam(request: FastifyRequest): number {
   const id = Number((request.params as { id?: string }).id);
   if (!Number.isInteger(id) || id <= 0) throw new AuthInputError("Ungültige Konto-ID.");
+  return id;
+}
+
+/** Locking or re-inviting oneself would end one's own access mid-click; that goes through another manager or the CLI. */
+function otherUserParam(request: FastifyRequest): number {
+  const id = userIdParam(request);
+  if (id === request.admin?.userId) throw new AuthInputError("Das eigene Konto kann hier nicht gesperrt oder neu eingeladen werden.");
   return id;
 }
 
