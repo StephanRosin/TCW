@@ -58,13 +58,13 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
   const purge = setInterval(purgeNow, DAY_MS);
   purge.unref();
 
-  app.addHook("onSend", async (request, reply, payload) => {
+  app.addHook("onSend", (request, reply, payload, done) => {
     for (const [header, value] of Object.entries(ADMIN_SECURITY_HEADERS)) {
       reply.header(header, value);
     }
     // Admin data and auth answers never belong in a cache (browser or proxy).
     if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
-    return payload;
+    done(null, payload);
   });
 
   app.addHook("onClose", async () => {
