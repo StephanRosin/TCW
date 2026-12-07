@@ -237,7 +237,10 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
         </form>
       )}
       <StatusMessage status={status} />
-      {registrations > 0 && <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged} />}
+      {registrations > 0 && (
+        <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged}
+          stamp={days.map((d) => `${d.taken}/${d.waitlist}`).join(",")} />
+      )}
     </div>
   );
 }

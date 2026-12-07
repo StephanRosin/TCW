@@ -258,7 +258,8 @@ export function cancelAsMember(
     const reg = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
     if (!reg || !(await mayManage(trx, reg.person_id, input))) throw new ValidationError("Diese Anmeldung gibt es nicht.");
     const change = await changeStatusIn(trx, { registrationId: input.registrationId, to: "cancelled", actor: { kind: "member" }, now: input.now });
-    await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
+    // Already cancelled (a racing cancel won under the lock): that one told the helper.
+    if (change.from !== "cancelled") await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
     return { promoted: change.promoted };
   });
 }

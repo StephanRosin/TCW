@@ -12,7 +12,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
-import { changeStatusIn } from "./registrations.js";
+import { changeStatusIn, type Trx } from "./registrations.js";
 import { STATUSES, type Status } from "./transitions.js";
 
 const hhmm = (t: string): string => t.slice(0, 5);
@@ -69,6 +69,22 @@ export interface AdminStatusInput {
 }
 export type AdminStatusResult = { id: number; ok: true; status: Status; promoted: number[] } | { id: number; ok: false; error: string; full?: true };
 
+/**
+ * Cancel tells the helper, unless the day is over (then it is a correction after the fact); a move up
+ * from the reserve tells them like an automatic promotion.
+ */
+async function mailFor(trx: Trx, id: number, from: Status, to: Status, now: Date): Promise<void> {
+  if (from === "waitlisted" && to === "registered") {
+    await enqueueMail(trx, { kind: "promoted", registrationId: id, now });
+    return;
+  }
+  if (to !== "cancelled") return;
+  const reg = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
+    .select(["registration.person_id", sql<boolean>`event_day.day < (${now}::timestamptz AT TIME ZONE 'Europe/Zurich')::date`.as("over")])
+    .where("registration.id", "=", id).executeTakeFirstOrThrow();
+  if (!reg.over) await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: id, now });
+}
+
 /** Changes the status of each registration in its own transaction; refusals are reported per row. */
 export async function adminChangeStatus(db: TcwDb, input: AdminStatusInput): Promise<AdminStatusResult[]> {
   if (!(STATUSES as readonly string[]).includes(input.to)) throw new ValidationError("Ungültiger Status.");
@@ -80,18 +96,11 @@ export async function adminChangeStatus(db: TcwDb, input: AdminStatusInput): Pro
   for (const id of ids) {
     try {
       const done = await db.transaction().execute(async (trx) => {
-        const before = await trx.selectFrom("registration").select(["status", "person_id"]).where("id", "=", id).executeTakeFirst();
-        if (!before) throw new ValidationError("Diese Anmeldung gibt es nicht.");
         const change = await changeStatusIn(trx, {
           registrationId: id, to, actor: { kind: "admin", adminId: input.adminId }, now: input.now, overCapacity: input.overCapacity,
         });
-        const from = before.status as Status;
-        if (from !== to && to === "cancelled") {
-          await enqueueMail(trx, { kind: "cancelled", personId: before.person_id, registrationId: id, now: input.now });
-        }
-        if (from === "waitlisted" && to === "registered") {
-          await enqueueMail(trx, { kind: "promoted", registrationId: id, now: input.now });
-        }
+        // `from` is read under the lock: a racing change that already did this queues no second mail.
+        if (change.from !== to) await mailFor(trx, id, change.from, to, input.now);
         return change;
       });
       results.push({ id, ok: true, status: done.status, promoted: done.promoted });

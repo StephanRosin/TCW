@@ -36,6 +36,8 @@ export interface SignUpResult {
 export interface StatusChangeResult {
   id: number;
   status: Status;
+  /** The status found under the lock; equal to `status` when nothing changed (a racing change won). */
+  from: Status;
   /** Registrations moved from the reserve list into the freed place (C4 mails them). */
   promoted: number[];
 }
@@ -351,7 +353,7 @@ export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promis
     .forUpdate("registration")
     .executeTakeFirstOrThrow();
   const from = reg.status as Status;
-  if (from === input.to) return { id: reg.id, status: from, promoted: [] };
+  if (from === input.to) return { id: reg.id, status: from, from, promoted: [] };
   if (!canTransition(from, input.to, input.actor.kind)) throw new ValidationError("Dieser Statuswechsel ist nicht erlaubt.");
   if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
     throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
@@ -364,7 +366,7 @@ export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promis
   await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });
   const freed = OCCUPYING.includes(from) && !OCCUPYING.includes(input.to);
   const promoted = freed ? await promoteInScope(trx, scope, input.now) : [];
-  return { id: reg.id, status: input.to, promoted };
+  return { id: reg.id, status: input.to, from, promoted };
 }
 
 /**
@@ -404,5 +406,5 @@ async function assertPlaceFor(
     }
   }
   const full = (await countIn(trx, scope, OCCUPYING)) >= (await capacityOf(trx, scope));
-  if (full && !overCapacity) throw new ConflictError("Diese Schicht ist voll.");
+  if (full && !overCapacity) throw new ConflictError(scope.kind === "shift" ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
 }

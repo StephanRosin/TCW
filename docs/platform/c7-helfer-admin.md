@@ -63,14 +63,18 @@ Code: `packages/core/src/services/helfer/manage.ts`; screen `products/admin/web/
 - Every row goes through `changeStatusIn` (transition table, capacity, reserve, plan reset) in its own
   transaction, in the order given; the answer lists per row `ok` or the reason. A full shift or day comes
   back with `full: true`, and the screen offers "Trotzdem eintragen" (`overCapacity`).
-- Mails: an admin cancel queues the same `cancelled` mail as a member cancel; a manual move up from the
-  reserve queues `promoted`, like an automatic one; places freed by a cancel promote the reserve as usual.
-  Outcomes (erledigt, nicht gebraucht, nicht erschienen), corrections and restoring a cancellation send
-  nothing.
+- Mails: an admin cancel queues the same `cancelled` mail as a member cancel, except after the day (then it
+  is a correction); a manual move up from the reserve queues `promoted`, like an automatic one; places freed
+  by a cancel promote the reserve as usual. Outcomes (erledigt, nicht gebraucht, nicht erschienen),
+  corrections and restoring a cancellation send nothing.
+- Whether to mail is decided from the status found under the lock (`StatusChangeResult.from`): when two
+  changes race, the one that finds nothing to do queues nothing. The member cancel does the same.
 - The reserve position is counted like promotion picks: per shift in direct mode, per day in collect mode,
   first come first served.
 - Screen: filter by day and status, select rows (or all shown), then one of Erledigt, Nicht gebraucht,
-  Nicht erschienen, Eintragen, Abmelden. Actions that send mail ask first. Rows that failed stay selected.
+  Nicht erschienen, Eintragen, Abmelden. Only selected rows that are shown are acted on, in the order shown.
+  Actions that send mail ask first. Rows that failed stay selected. The list reloads when the event's counts
+  change elsewhere.
 
 Not in C7b: moving a registration to another shift, merging persons with registrations, "Einsatz bestätigt"
 mails, exports and data protection requests.

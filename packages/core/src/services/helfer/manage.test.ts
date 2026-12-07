@@ -54,3 +54,38 @@ test("manage: list with reserve positions; bulk outcomes, cancel and promotion w
     await assert.rejects(eventRegistrations(db, 999_999), /gibt es nicht/);
   });
 });
+
+test("manage: no second mail from races, repeats or restores; no cancel mail after the day; positions per shift", async () => {
+  await withDb(async (db) => {
+    const event = await saveEvent(db, { ...base, name: "Fest", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-20", need: null }, NOW);
+    const bar = await saveShift(db, { dayId: day, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    const grill = await saveShift(db, { dayId: day, label: "Grill", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    const sign = async (name: string, shiftId: number) =>
+      (await signUpDirect(db, { personId: await personWithEmail(db, name, `${name.split(" ")[0]!.toLowerCase()}@example.test`), shiftId, verified: true, now: NOW })).id;
+    const lea = await sign("Lea Muster", bar);
+    const tom = await sign("Tom Muster", bar); // reserve 1 on Bar
+    const ana = await sign("Ana Beispiel", grill);
+    const ben = await sign("Ben Beispiel", grill); // reserve 1 on Grill, not 2
+    const list = await eventRegistrations(db, event);
+    assert.deepEqual(list.filter((r) => r.status === "waitlisted").map((r) => [r.name, r.waitlistPosition]), [["Tom Muster", 1], ["Ben Beispiel", 1]]);
+    const outbox = async () => (await db.selectFrom("mail_outbox").select(["kind", "registration_id"]).where("kind", "<>", "signup_confirmation").orderBy("id").execute())
+      .map((m) => [m.kind, m.registration_id]);
+
+    // Two admins cancel Ana at the same moment, the same id twice in one call too: one cancel mail; Ben moves up once.
+    await Promise.all([
+      adminChangeStatus(db, { registrationIds: [ana, ana], to: "cancelled", adminId: ADMIN, now: NOW }),
+      adminChangeStatus(db, { registrationIds: [ana], to: "cancelled", adminId: 8, now: NOW }),
+    ]);
+    assert.deepEqual(await outbox(), [["promoted", ben], ["cancelled", ana]]);
+    // Cancelling again and restoring a cancellation send nothing.
+    await adminChangeStatus(db, { registrationIds: [ana], to: "cancelled", adminId: ADMIN, now: NOW });
+    await adminChangeStatus(db, { registrationIds: [ana], to: "registered", adminId: ADMIN, now: NOW, overCapacity: true });
+    assert.equal((await outbox()).length, 2);
+    // After the day: a cancel is a correction, no mail.
+    const after = new Date("2027-06-22T08:00:00Z");
+    await adminChangeStatus(db, { registrationIds: [lea], to: "cancelled", adminId: ADMIN, now: after });
+    assert.equal((await outbox()).length, 2);
+    assert.ok(tom > 0);
+  }, 4);
+});

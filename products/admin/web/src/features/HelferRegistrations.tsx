@@ -4,7 +4,7 @@
  * Abmeldung rückgängig, Ergebnis korrigieren). Jede Zeile wird einzeln geprüft; was nicht ging, steht mit
  * Grund in der Meldung. Ist eine Schicht voll, bietet die Meldung „Trotzdem eintragen“ an.
  */
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { helferApi, type EventRegistration, type StatusResult } from "../api/helferClient.js";
 import { useAsync } from "../useAsync.js";
 
@@ -31,8 +31,20 @@ function summarise(results: StatusResult[], rows: EventRegistration[], label: st
   return { text: parts.filter(Boolean).join(" "), isError: failed.length > 0, full: failed.filter((f) => f.full).map((f) => f.id) };
 }
 
-export function HelferRegistrations({ eventId, editable, onChanged }: Readonly<{ eventId: number; editable: boolean; onChanged: () => void }>): JSX.Element {
+export function HelferRegistrations({ eventId, stamp, editable, onChanged }: Readonly<{
+  eventId: number; editable: boolean; onChanged: () => void;
+  /** Changes when the event's counts change elsewhere (e.g. a raised max promoted someone): reload then. */
+  stamp: string;
+}>): JSX.Element {
   const regs = useAsync(() => helferApi.registrations(eventId));
+  const bar = useRef<HTMLDivElement>(null);
+  const { reload } = regs;
+  const seen = useRef(stamp);
+  useEffect(() => {
+    if (seen.current === stamp) return;
+    seen.current = stamp;
+    reload();
+  }, [stamp, reload]);
   const [day, setDay] = useState("");
   const [status, setStatus] = useState("");
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -41,7 +53,9 @@ export function HelferRegistrations({ eventId, editable, onChanged }: Readonly<{
   const rows = regs.data ?? [];
   const days = [...new Map(rows.map((r) => [r.dayId, r.day])).entries()];
   const shown = rows.filter((r) => (day === "" || String(r.dayId) === day) && (status === "" || r.status === status));
-  const allPicked = shown.length > 0 && shown.every((r) => picked.has(r.id));
+  // Only what is on screen is acted on, in the order shown (with one free place the first shown gets it).
+  const chosen = shown.filter((r) => picked.has(r.id)).map((r) => r.id);
+  const allPicked = shown.length > 0 && chosen.length === shown.length;
   const toggle = (id: number): void => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = (): void => setPicked(allPicked ? new Set() : new Set(shown.map((r) => r.id)));
 
@@ -59,7 +73,11 @@ export function HelferRegistrations({ eventId, editable, onChanged }: Readonly<{
         onChanged();
       })
       .catch((e: unknown) => setOutcome({ text: e instanceof Error ? e.message : String(e), isError: true, full: [] }))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        // The clicked button may be gone ("Trotzdem eintragen" lives in the message it replaces).
+        if (document.activeElement === document.body) bar.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      });
   };
 
   return (
@@ -80,11 +98,11 @@ export function HelferRegistrations({ eventId, editable, onChanged }: Readonly<{
         </label>
       </div>
       {editable && (
-        <div className="toolbar" role="group" aria-label={`Aktion für ${picked.size} ausgewählte`}>
-          <span className="hint">{picked.size} ausgewählt</span>
+        <div className="toolbar" role="group" aria-label={`Aktion für ${chosen.length} ausgewählte`} ref={bar}>
+          <span className="hint">{chosen.length} ausgewählt</span>
           {ACTIONS.map((a) => (
-            <button key={a.to} type="button" className="tcw-btn" aria-disabled={picked.size === 0}
-              onClick={() => apply(a.to, a.label, [...picked])}>{a.label}</button>
+            <button key={a.to} type="button" className="tcw-btn" aria-disabled={chosen.length === 0}
+              onClick={() => apply(a.to, a.label, chosen)}>{a.label}</button>
           ))}
         </div>
       )}
