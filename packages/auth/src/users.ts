@@ -134,26 +134,49 @@ export async function setDisabled(
 }
 
 /**
+ * Open invites and device links of a user: cancelled whenever the user's access is reset or cleaned
+ * up, so a link minted from a stolen session dies with that session.
+ */
+async function cancelOpenInvites(trx: AuthDb, now: Date, userId: number): Promise<void> {
+  await trx.updateTable("admin_token").set({ used_at: now })
+    .where("user_id", "=", userId).where("purpose", "=", "invite").where("used_at", "is", null).execute();
+}
+
+/**
  * Starts over for a user who lost a device: removes all passkeys, ends all sessions, cancels open
- * invites and returns a new invite. A second device is added while logged in, not by invite.
+ * invites and device links and returns a new invite. Further devices of a working account use
+ * `deviceLink` or "Mein Konto" instead.
  */
 export function reinvite(db: AuthDb, now: Date, actor: Actor, userId: number, options: ManageOptions = {}): Promise<string> {
   return inUserTransaction(db, async (trx) => {
     const email = await emailOf(trx, userId);
     const removed = await trx.deleteFrom("admin_passkey").where("user_id", "=", userId).executeTakeFirst();
     await revokeUserSessions(trx, now, userId);
-    await trx.updateTable("admin_token").set({ used_at: now })
-      .where("user_id", "=", userId).where("purpose", "=", "invite").where("used_at", "is", null).execute();
+    await cancelOpenInvites(trx, now, userId);
     const token = await issueToken(trx, now, userId, "invite", LIFETIMES.inviteMs);
     await audit(trx, now, actor, "user.invite", email, `passkeys_removed=${Number(removed.numDeletedRows)}`);
     return token;
   }, options);
 }
 
+/**
+ * A one-time link for the user's own further device: opened there, it adds a passkey like an invite,
+ * but keeps the existing ones (unlike `reinvite`). Replaces any earlier open link: at most one exists.
+ */
+export function deviceLink(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<string> {
+  return db.transaction().execute(async (trx) => {
+    await cancelOpenInvites(trx, now, userId);
+    const token = await issueToken(trx, now, userId, "invite", LIFETIMES.deviceLinkMs);
+    await audit(trx, now, actor, "passkey.link", await emailOf(trx, userId));
+    return token;
+  });
+}
+
 export async function endSessions(db: AuthDb, now: Date, actor: Actor, userId: number): Promise<void> {
   await db.transaction().execute(async (trx) => {
     const email = await emailOf(trx, userId);
     await revokeUserSessions(trx, now, userId);
+    await cancelOpenInvites(trx, now, userId);
     await audit(trx, now, actor, "user.sessions.revoke", email);
   });
 }
@@ -186,6 +209,7 @@ export async function removePasskey(
     if (!own.some((k) => k.credential_id === credentialId)) throw new AuthInputError("Diesen Passkey gibt es nicht.");
     if (own.length === 1) throw new AuthInputError("Der letzte Passkey kann nicht entfernt werden.");
     await trx.deleteFrom("admin_passkey").where("credential_id", "=", credentialId).where("user_id", "=", userId).execute();
+    await cancelOpenInvites(trx, now, userId);
     await trx.updateTable("admin_session").set({ revoked_at: now })
       .where("user_id", "=", userId).where("revoked_at", "is", null).where("token_hash", "!=", hashToken(keepSession)).execute();
     await audit(trx, now, actor, "passkey.remove", await emailOf(trx, userId));

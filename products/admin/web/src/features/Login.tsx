@@ -1,5 +1,5 @@
 /**
- * Anmeldung: Passkey, Einladung (#invite=… richtet den ersten Passkey ein) oder Anmeldelink
+ * Anmeldung: Passkey, Einladung oder Link für ein weiteres Gerät (#invite=… richtet hier einen Passkey ein) oder Anmeldelink
  * (#magic=…). Die Token stehen nur im Fragment, damit sie in keinem Serverlog landen.
  */
 import { useEffect, useState, type JSX } from "react";
@@ -45,7 +45,7 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
       <h1>TCW Admin</h1>
       {invite && (
         <>
-          <p>Willkommen! Lege für dieses Gerät einen Passkey an. Danach meldest du dich damit an, ohne Passwort.</p>
+          <p>Lege für dieses Gerät einen Passkey an. Danach meldest du dich damit an, ohne Passwort.</p>
           <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void attempt(() => authApi.redeemInvite(invite))}>
             Passkey einrichten
           </button>

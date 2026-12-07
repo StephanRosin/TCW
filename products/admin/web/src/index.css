@@ -222,6 +222,10 @@ button.btn:disabled {
 .table-scroll {
   overflow-x: auto;
 }
+.msg code {
+  overflow-wrap: anywhere;
+}
+
 .hint {
   font-size: 0.85rem;
   color: var(--ink-500);

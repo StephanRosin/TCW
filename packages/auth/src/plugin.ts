@@ -20,7 +20,7 @@ import { createSession, resolveSession, revokeSession, type AdminIdentity } from
 import { countHit } from "./throttle.js";
 import { hashToken } from "./tokens.js";
 import {
-  AuthInputError, createUser, endSessions, findUserByEmail, listPasskeys, listUsers, reinvite, removePasskey, replacePermissions, setDisabled,
+  AuthInputError, createUser, deviceLink, endSessions, findUserByEmail, listPasskeys, listUsers, reinvite, removePasskey, replacePermissions, setDisabled,
 } from "./users.js";
 
 export type RouteAuth = "public" | "session" | { module: Module; level: Level };
@@ -141,12 +141,12 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
     return { ok: true };
   }));
 
-  // ----- Invite: register the first passkey -----
+  // ----- Invite or device link: register a passkey on this device -----
   app.post("/api/auth/invite/options", { config: { auth: "public" } }, handled(async (request, reply) => {
     await throttle(request);
     const token = stringField(request.body, "token");
     const userId = await peekToken(db, now(), token, "invite");
-    if (userId === null) throw new HttpError(400, "Diese Einladung ist ungültig oder abgelaufen.");
+    if (userId === null) throw new HttpError(400, "Dieser Link ist ungültig oder abgelaufen.");
     const { options, binding } = await registrationOptions(db, config, now(), userId, hashToken(token));
     setCookies(reply, [cookie(challengeCookie, binding, LIFETIMES.challengeMs / 1000, secure)]);
     return options;
@@ -169,13 +169,17 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
       await audit(trx, at, { userId: pending.userId, label: `user:${pending.userId}`, ip: ip(request) }, "passkey.add", undefined, "invite");
       return true;
     });
-    if (!stored) throw new HttpError(400, "Diese Einladung ist ungültig oder abgelaufen.");
+    if (!stored) throw new HttpError(400, "Dieser Link ist ungültig oder abgelaufen.");
     await startSession(request, reply, pending.userId, "invite");
     return { ok: true };
   }));
 
   // ----- Own passkeys: list, add (e.g. a second device), remove -----
   const ownFresh = { auth: "session", fresh: true } as const;
+  app.post("/api/auth/passkeys/link", { config: ownFresh }, handled(async (request) => {
+    await throttle(request);
+    return { link: `${config.origin}/login#invite=${await deviceLink(db, now(), actorOf(request), request.admin!.userId)}` };
+  }));
   app.get("/api/auth/passkeys", { config: { auth: "session" } }, handled(async (request) => ({ items: await listPasskeys(db, request.admin!.userId) })));
 
   // The id goes in the body: credential ids can be longer than a path parameter may be.
