@@ -1,0 +1,114 @@
+/**
+ * Helfer admin (C7b): an event's registrations and status changes by an admin, one by one or in bulk.
+ *
+ * Every change goes through `changeStatusIn` (transition table, capacity, reserve). Each row runs in its
+ * own transaction, so one refusal does not undo the others; the result says per row what happened.
+ * Mails: an admin cancel tells the helper (same text as a member cancel), a manual promotion from the
+ * reserve tells them like an automatic one. Outcomes (erledigt, nicht gebraucht, nicht erschienen) and
+ * corrections send nothing.
+ */
+import { sql } from "kysely";
+import type { TcwDb } from "../../db/kysely.js";
+import { ConflictError, ValidationError } from "../admin/errors.js";
+import { buildTeamTitle } from "../teams-service.js";
+import { enqueueMail } from "./outbox.js";
+import { changeStatusIn, type Trx } from "./registrations.js";
+import { STATUSES, type Status } from "./transitions.js";
+
+const hhmm = (t: string): string => t.slice(0, 5);
+
+export interface EventRegistration {
+  id: number; personId: number; name: string; team: string | null; dayId: number; day: string;
+  shift: string | null; task: string | null; availability: string | null; status: Status; verified: boolean; note: string;
+  /** 1-based place on the reserve of its shift (direct) or day (collect); null when not waiting. */
+  waitlistPosition: number | null;
+}
+
+/** All registrations of an event, every status, by day, shift start, status and sign-up order. */
+export async function eventRegistrations(db: TcwDb, eventId: number): Promise<EventRegistration[]> {
+  const event = await db.selectFrom("event").select(["season", "mode"]).where("id", "=", eventId).executeTakeFirst();
+  if (!event) throw new ValidationError("Diesen Anlass gibt es nicht.");
+  const rows = await db.selectFrom("registration")
+    .innerJoin("person", "person.id", "registration.person_id")
+    .innerJoin("event_day", "event_day.id", "registration.day_id")
+    .leftJoin("shift", "shift.id", "registration.shift_id")
+    .leftJoin("task", "task.id", "registration.task_id")
+    .leftJoin("team_assignment", (j) => j.onRef("team_assignment.person_id", "=", "person.id")
+      .on("team_assignment.season", "=", event.season).on("team_assignment.is_primary", "=", true))
+    .leftJoin("team", "team.id", "team_assignment.team_id")
+    .select([
+      "registration.id", "registration.person_id", "person.name", "registration.day_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day"),
+      "shift.label", "shift.starts", "shift.ends", "task.name as task", "registration.status", "registration.verified", "registration.note",
+      "registration.whole_day", "team.gender", "team.category", "team.liga",
+      sql<string | null>`(SELECT string_agg(w.label, ', ' ORDER BY w.starts) FROM helfer.registration_window rw
+        JOIN helfer.availability_window w ON w.id = rw.window_id WHERE rw.registration_id = registration.id)`.as("windows"),
+      // Same queue as promotion: per shift in direct mode, per day in collect mode, FIFO by waitlisted_at.
+      sql<number | null>`CASE WHEN registration.status = 'waitlisted' THEN (
+        SELECT count(*) FROM helfer.registration o WHERE o.status = 'waitlisted'
+          AND (CASE WHEN ${event.mode} = 'direct' THEN o.shift_id IS NOT DISTINCT FROM registration.shift_id ELSE o.day_id = registration.day_id END)
+          AND (o.waitlisted_at, o.id) < (registration.waitlisted_at, registration.id))::int + 1 END`.as("position"),
+    ])
+    .where("registration.event_id", "=", eventId)
+    .orderBy("event_day.day").orderBy("shift.starts").orderBy(sql`registration.status = 'waitlisted'`)
+    .orderBy(sql`coalesce(registration.waitlisted_at, registration.created_at)`).orderBy("registration.id")
+    .execute();
+  return rows.map((r) => ({
+    id: r.id, personId: r.person_id, name: r.name, team: r.gender && r.category ? buildTeamTitle(r.gender, r.category, r.liga ?? "") : null,
+    dayId: r.day_id, day: r.day,
+    shift: r.label && r.starts && r.ends ? `${r.label}, ${hhmm(r.starts)}–${hhmm(r.ends)}` : null, task: r.task,
+    availability: event.mode === "collect" ? (r.whole_day ? "Ganzer Tag" : r.windows) : null,
+    status: r.status as Status, verified: r.verified, note: r.note, waitlistPosition: r.position,
+  }));
+}
+
+export interface AdminStatusInput {
+  /** Checked here against the status list (it comes straight from the route). */
+  registrationIds: number[]; to: string; adminId: number; now: Date;
+  /** Give a place although the shift or day is full (the screen asks first). */
+  overCapacity?: boolean;
+}
+export type AdminStatusResult = { id: number; ok: true; status: Status; promoted: number[] } | { id: number; ok: false; error: string; full?: true };
+
+/**
+ * Cancel tells the helper, unless the day is over (then it is a correction after the fact); a move up
+ * from the reserve tells them like an automatic promotion.
+ */
+async function mailFor(trx: Trx, id: number, from: Status, to: Status, now: Date): Promise<void> {
+  if (from === "waitlisted" && to === "registered") {
+    await enqueueMail(trx, { kind: "promoted", registrationId: id, now });
+    return;
+  }
+  if (to !== "cancelled") return;
+  const reg = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
+    .select(["registration.person_id", sql<boolean>`event_day.day < (${now}::timestamptz AT TIME ZONE 'Europe/Zurich')::date`.as("over")])
+    .where("registration.id", "=", id).executeTakeFirstOrThrow();
+  if (!reg.over) await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: id, now });
+}
+
+/** Changes the status of each registration in its own transaction; refusals are reported per row. */
+export async function adminChangeStatus(db: TcwDb, input: AdminStatusInput): Promise<AdminStatusResult[]> {
+  if (!(STATUSES as readonly string[]).includes(input.to)) throw new ValidationError("Ungültiger Status.");
+  const to = input.to as Status;
+  const ids = [...new Set(input.registrationIds)];
+  if (ids.length === 0 || ids.length > 500) throw new ValidationError("1 bis 500 Anmeldungen auswählen.");
+  const results: AdminStatusResult[] = [];
+  // One after the other on purpose: each in its own transaction, in the order shown (reserve is FIFO).
+  for (const id of ids) {
+    try {
+      const done = await db.transaction().execute(async (trx) => {
+        const change = await changeStatusIn(trx, {
+          registrationId: id, to, actor: { kind: "admin", adminId: input.adminId }, now: input.now, overCapacity: input.overCapacity,
+        });
+        // `from` is read under the lock: a racing change that already did this queues no second mail.
+        if (change.from !== to) await mailFor(trx, id, change.from, to, input.now);
+        return change;
+      });
+      results.push({ id, ok: true, status: done.status, promoted: done.promoted });
+    } catch (error) {
+      if (error instanceof ConflictError) results.push({ id, ok: false, error: error.message, full: true });
+      else if (error instanceof ValidationError) results.push({ id, ok: false, error: error.message });
+      else throw error;
+    }
+  }
+  return results;
+}

@@ -442,3 +442,5 @@ button.btn--danger {
 .grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
 .day-card .grid + .grid { margin-top: 0.8rem; }
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+output.msg { display: block; }
+.grid input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; }

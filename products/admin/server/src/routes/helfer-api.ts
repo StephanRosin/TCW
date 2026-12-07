@@ -1,12 +1,12 @@
 /**
  * Helfer planner (module "helfer", C6b): collect-mode days, assigning helpers to shifts and tasks,
  * publishing the plan (queues the assignment mails), the task catalogue and per-shift task needs.
- * C7a: events with their days, shifts and availability windows.
+ * C7a: events with their days, shifts and availability windows. C7b: registrations and status changes.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminEvents, assign, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminChangeStatus, adminEvents, assign, eventRegistrations, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -191,5 +191,19 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     await deleteWindow(database, id);
     await record(request, "helfer.window.delete", `window:${id}`);
     return { ok: true };
+  });
+
+  app.get("/api/helfer/events/:id/registrations", read, async (request) => ({ registrations: await eventRegistrations(database, param(request, "id")) }));
+
+  app.post("/api/helfer/registrations/status", write, async (request) => {
+    const b = body(request);
+    if (!Array.isArray(b.registrationIds) || b.registrationIds.length > 500) throw new ValidationError("1 bis 500 Anmeldungen auswählen.");
+    if (typeof b.to !== "string") throw new ValidationError("Ungültiger Status.");
+    const results = await adminChangeStatus(database, {
+      registrationIds: b.registrationIds.map(idOf), to: b.to, adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
+    });
+    const done = results.filter((r) => r.ok).map((r) => r.id);
+    if (done.length > 0) await record(request, "helfer.status", `registrations:${done.join(",")}`, `to=${String(b.to)}`);
+    return { results };
   });
 }

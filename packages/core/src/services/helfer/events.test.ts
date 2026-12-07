@@ -1,6 +1,7 @@
 // Helfer admin (C7a) against PostgreSQL: events, days, shifts and windows under live registrations. Synthetic data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sql } from "kysely";
 import { deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
@@ -138,4 +139,26 @@ test("events: saving a shift while members sign up does not deadlock", async () 
       assert.deepEqual(failed, [], `round ${round}`);
     }
   }, 8);
+});
+
+test("events: season fixed once days exist; deleting a collect shift promotes the day reserve", async () => {
+  await withDb(async (db) => {
+    const cup = await saveEvent(db, { ...base, name: "Cup", mode: "collect" });
+    await saveEvent(db, { ...base, id: cup, season: 2027, name: "Cup 2027", mode: "collect" });
+    const day = await saveDay(db, { eventId: cup, day: "2027-07-03", need: null }, NOW);
+    const keep = await saveShift(db, { dayId: day, label: "Früh", starts: "09:00", ends: "13:00", min: 1, max: 3 }, NOW);
+    const drop = await saveShift(db, { dayId: day, label: "Spät", starts: "17:00", ends: "21:00", min: 0, max: 3 }, NOW);
+    const lea = await personWithEmail(db, "Lea Muster", "lea@example.test");
+    const tom = await personWithEmail(db, "Tom Muster", "tom@example.test");
+    await signUpCollect(db, { personId: lea, dayId: day, wholeDay: true, windowIds: [], verified: true, now: NOW });
+    const tomReg = await signUpCollect(db, { personId: tom, dayId: day, wholeDay: true, windowIds: [], verified: true, now: NOW });
+    assert.equal(tomReg.status, "waitlisted");
+    // Spät has min 0: deleting it changes nothing; deleting Früh too leaves no shift, so the day takes everyone.
+    await deleteShift(db, drop, NOW);
+    assert.equal((await db.selectFrom("registration").select("status").where("id", "=", tomReg.id).executeTakeFirstOrThrow()).status, "waitlisted");
+    await deleteShift(db, keep, NOW);
+    assert.equal((await db.selectFrom("registration").select("status").where("id", "=", tomReg.id).executeTakeFirstOrThrow()).status, "registered");
+    await sql`INSERT INTO core.season (year) VALUES (2028) ON CONFLICT DO NOTHING`.execute(db);
+    await assert.rejects(saveEvent(db, { ...base, id: cup, season: 2028, name: "Cup", mode: "collect" }), /Saison lässt sich nicht/);
+  });
 });

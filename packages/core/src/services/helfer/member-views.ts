@@ -179,7 +179,7 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
         WHEN 'waitlisted' THEN ${start} > ${input.now}
         ELSE false END`.as("cancellable"),
       sql<number | null>`CASE WHEN registration.status = 'waitlisted' THEN (SELECT count(*) FROM helfer.registration w
-        WHERE w.status = 'waitlisted' AND w.waitlisted_at <= registration.waitlisted_at AND w.id <> registration.id
+        WHERE w.status = 'waitlisted' AND (w.waitlisted_at, w.id) < (registration.waitlisted_at, registration.id)
           AND (w.shift_id = registration.shift_id OR (registration.shift_id IS NULL AND w.shift_id IS NULL AND w.day_id = registration.day_id))
         )::int + 1 END`.as("position"),
     ])
