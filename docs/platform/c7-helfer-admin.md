@@ -99,10 +99,15 @@ row locks and the persons lock:
 
 - Registrations move to the surviving person. Where both hold the same place (the same shift in direct
   mode, the same day in collect mode, neither cancelled), the better status wins: erledigt, nicht gebraucht,
-  eingetragen, Reserve, nicht erschienen; on a tie the surviving person's own registration stays. The other
+  eingetragen, Reserve, nicht erschienen; on a tie what the helper was told wins (a published shift, then a
+  planned one), then the earlier reserve place, else the surviving person's own registration. The other
   becomes `cancelled` with a history note ("Personen zusammengeführt, gilt Anmeldung n") and no mail; a place
   it held goes to the reserve as usual (with the promotion mail).
 - Links tied to a registration (manage, "nicht ich") and queued mails move too; identity links (device,
   address, recovery) of the merged-away person expire with it; of two reminders for the same day
   only the surviving person's stays.
-- Which persons may be merged away is unchanged (C1): imported, no team, no player-registry link.
+- Who may be merged away: imported persons and guests, without team and player-registry link (c1).
+- Locks: the persons lock and both person rows, then the scopes of both persons' live registrations (direct
+  shifts, then collect days, in id order), then the registration rows, like shift and day edits.
+- Known limit: if the surviving person's reminder for a day was already sent, the other one's pending reminder
+  for that day is dropped (one reminder per person and day).

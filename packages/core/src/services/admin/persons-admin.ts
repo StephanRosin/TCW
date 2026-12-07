@@ -240,7 +240,7 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
   const season = await currentSeason(db);
   const rows = await db.selectFrom("person as p")
     .select((eb) => [
-      "p.id", "p.name", "p.registry_id", "p.imported_at",
+      "p.id", "p.name", "p.registry_id", "p.imported_at", "p.kind",
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").where("a.season", "=", season).as("teams"),
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").as("ever"),
     ])
@@ -255,7 +255,7 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
     name: r.name,
     emails: emails.get(r.id) ?? [],
     teams: Number(r.teams ?? 0),
-    mergeable: r.imported_at !== null && r.registry_id === null && Number(r.ever ?? 0) === 0,
+    mergeable: (r.imported_at !== null || r.kind === "guest") && r.registry_id === null && Number(r.ever ?? 0) === 0,
   }));
 }
 
@@ -269,12 +269,14 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number, by
   await db.transaction().execute(async (trx) => {
     await lockPersons(trx);
     // Row locks as in the player writes: a team added to `fromId` meanwhile waits and then fails.
-    const both = await trx.selectFrom("person").select(["id", "registry_id", "imported_at"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
+    const both = await trx.selectFrom("person").select(["id", "registry_id", "imported_at", "kind"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
     const from = both.find((p) => p.id === fromId);
-    if (!from || !both.some((p) => p.id === intoId)) throw new ValidationError("Diese Person gibt es nicht.");
+    const into = both.find((p) => p.id === intoId);
+    if (!from || !into) throw new ValidationError("Diese Person gibt es nicht.");
     const assigned = await trx.selectFrom("team_assignment").select("id").where("person_id", "=", fromId).executeTakeFirst();
-    if (from.imported_at === null || from.registry_id !== null || assigned) {
-      throw new ValidationError("Nur importierte Personen ohne Team und ohne Spielerregister können in eine andere übergehen.");
+    // A guest (C3) never has a team or registry link: merging it into the member who later shows up is the point.
+    if ((from.imported_at === null && from.kind !== "guest") || from.registry_id !== null || assigned) {
+      throw new ValidationError("Nur importierte Personen oder Gäste ohne Team und ohne Spielerregister können in eine andere übergehen.");
     }
     // Registrations, tokens and queued mails go along; on the same place the better status wins (helfer/merge.ts).
     await moveHelferData(trx, fromId, intoId, { adminId: by.adminId, now: by.now ?? new Date() });
@@ -290,5 +292,7 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number, by
       .where("device_id", "in", trx.selectFrom("device_person").select("device_id").where("person_id", "=", intoId)).execute();
     await trx.updateTable("device_person").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
     await trx.deleteFrom("person").where("id", "=", fromId).execute();
+    // A member merged into a guest record: the survivor is a club member now.
+    if (from.kind === "member" && into.kind === "guest") await trx.updateTable("person").set({ kind: "member" }).where("id", "=", intoId).execute();
   });
 }
