@@ -113,12 +113,24 @@ export interface MatchesTable {
 export interface MemberTokenTable {
   token_hash: Buffer;
   purpose: string;
-  person_id: number;
+  person_id: number | null;
   registration_id: number | null;
   email: string | null;
   created_at: Date;
   expires_at: Date;
   used_at: Date | null;
+  pending_id: number | null;
+}
+
+export interface PendingGuestTable {
+  id: Generated<number>;
+  handle_hash: Buffer;
+  name: string;
+  email: string;
+  signup: string;
+  created_at: Date;
+  expires_at: Date;
+  completed_at: Date | null;
 }
 
 export interface PersonTable {
@@ -406,6 +418,7 @@ export interface TcwSchema {
   import_state: ImportStateTable;
   matches: MatchesTable;
   member_token: MemberTokenTable;
+  pending_guest: PendingGuestTable;
   person: PersonTable;
   person_email: PersonEmailTable;
   player_matches: PlayerMatchesTable;

@@ -125,7 +125,7 @@ test("auth schema: only the admin login reaches it, and the audit is append-only
 
 test("helfer schema: only the admin login reaches it, and the history is append-only", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
-    for (const table of ["registration", "member_token", "device", "device_person"]) {
+    for (const table of ["registration", "member_token", "device", "device_person", "pending_guest"]) {
       await asRole(role, () => assert.rejects(client.query(`SELECT 1 FROM helfer.${table}`), /permission denied/, `${role} ${table}`));
     }
   }

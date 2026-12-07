@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanPlayerName, playerNameKey } from "./names.js";
+import { cleanPlayerName, personNameKey, playerNameKey } from "./names.js";
 
 test("cleanPlayerName entfernt Klassierungs-/Status-Suffixe am Ende", () => {
   assert.equal(cleanPlayerName("Rosin Stephan (R4)"), "Rosin Stephan");
@@ -35,4 +35,13 @@ test("cleanPlayerName ist auch bei vielen '(' schnell (kein ReDoS)", () => {
 test("playerNameKey ist reihenfolge-unabhängig und klassierungsfrei", () => {
   assert.equal(playerNameKey("Rosin Stephan (R4)"), playerNameKey("Stephan Rosin"));
   assert.equal(playerNameKey("Rosin Stephan (R4)"), "rosin stephan");
+});
+
+test("personNameKey: umlaut = spelled out, case, spaces, hyphens and accents do not count, order does", () => {
+  assert.equal(personNameKey("Lea Müller"), personNameKey("lea  MUELLER"));
+  assert.equal(personNameKey("Lea Müller"), "lea mueller");
+  assert.notEqual(personNameKey("Lea Müller"), personNameKey("Lea Muller"));
+  assert.equal(personNameKey(" Anne-Sophie Chèvre "), personNameKey("anne sophie chevre"));
+  assert.equal(personNameKey("Hans Strauß"), "hans strauss");
+  assert.notEqual(personNameKey("Lea Müller"), personNameKey("Müller Lea"));
 });
