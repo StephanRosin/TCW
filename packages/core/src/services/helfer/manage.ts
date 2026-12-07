@@ -21,7 +21,7 @@ const hhmm = (t: string): string => t.slice(0, 5);
 const reported = (wholeDay: boolean, windows: string | null): string | null => (wholeDay ? "Ganzer Tag" : windows);
 
 export interface EventRegistration {
-  id: number; personId: number; name: string; team: string | null; dayId: number; day: string;
+  id: number; personId: number; name: string; team: string | null; dayId: number; day: string; shiftId: number | null;
   shift: string | null; task: string | null; availability: string | null; status: Status; verified: boolean; note: string;
   /** 1-based place on the reserve of its shift (direct) or day (collect); null when not waiting. */
   waitlistPosition: number | null;
@@ -40,7 +40,7 @@ export async function eventRegistrations(db: TcwDb, eventId: number): Promise<Ev
       .on("team_assignment.season", "=", event.season).on("team_assignment.is_primary", "=", true))
     .leftJoin("team", "team.id", "team_assignment.team_id")
     .select([
-      "registration.id", "registration.person_id", "person.name", "registration.day_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day"),
+      "registration.id", "registration.person_id", "person.name", "registration.day_id", "registration.shift_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day"),
       "shift.label", "shift.starts", "shift.ends", "task.name as task", "registration.status", "registration.verified", "registration.note",
       "registration.whole_day", "team.gender", "team.category", "team.liga",
       sql<string | null>`(SELECT string_agg(w.label, ', ' ORDER BY w.starts) FROM helfer.registration_window rw
@@ -57,7 +57,7 @@ export async function eventRegistrations(db: TcwDb, eventId: number): Promise<Ev
     .execute();
   return rows.map((r) => ({
     id: r.id, personId: r.person_id, name: r.name, team: r.gender && r.category ? buildTeamTitle(r.gender, r.category, r.liga ?? "") : null,
-    dayId: r.day_id, day: r.day,
+    dayId: r.day_id, day: r.day, shiftId: r.shift_id,
     shift: r.label && r.starts && r.ends ? `${r.label}, ${hhmm(r.starts)}–${hhmm(r.ends)}` : null, task: r.task,
     availability: event.mode === "collect" ? reported(r.whole_day, r.windows) : null,
     status: r.status as Status, verified: r.verified, note: r.note, waitlistPosition: r.position,
@@ -135,22 +135,26 @@ export function moveRegistration(
     if (reg.mode !== "direct") throw new ValidationError("Bei Anlässen mit Verfügbarkeiten wird im Schichtplaner eingeteilt.");
     if (reg.status !== "registered") throw new ValidationError("Nur eingetragene Helfer lassen sich verschieben.");
     if (reg.shift_id === input.toShiftId) return { promoted: [] };
+    const targetEvent = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
+      .select("event_day.event_id").where("shift.id", "=", input.toShiftId).executeTakeFirst();
+    if (targetEvent?.event_id !== reg.event_id) throw new ValidationError("Diese Schicht gehört nicht zu diesem Anlass.");
+    for (const id of [reg.shift_id!, input.toShiftId].sort((a, b) => a - b)) await lockScope(trx, { kind: "shift", id });
+    // Max and times only now: a shift edit waits on the shift lock, so they cannot change before the move commits.
     const target = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
-      .select(["shift.id", "shift.day_id", "shift.max", "shift.starts", "shift.ends", "event_day.event_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
-      .where("shift.id", "=", input.toShiftId).executeTakeFirst();
-    if (target?.event_id !== reg.event_id) throw new ValidationError("Diese Schicht gehört nicht zu diesem Anlass.");
-    for (const id of [reg.shift_id!, target.id].sort((a, b) => a - b)) await lockScope(trx, { kind: "shift", id });
+      .select(["shift.id", "shift.day_id", "shift.max", "shift.starts", "shift.ends", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
+      .where("shift.id", "=", input.toShiftId).executeTakeFirstOrThrow();
     const taken = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
       .where("shift_id", "=", target.id).where("status", "in", OCCUPYING as string[]).executeTakeFirstOrThrow();
     const waiting = await trx.selectFrom("registration").select("id").where("shift_id", "=", target.id).where("status", "=", "waitlisted").limit(1).executeTakeFirst();
     // Like a sign-up: no place while the shift is full or others wait for it, unless the admin insists.
     if ((Number(taken.n) >= target.max || waiting) && !input.overCapacity) throw new ConflictError("Diese Schicht ist voll.");
     await assertNoClash(trx, reg.person_id, { day: target.day, starts: target.starts, ends: target.ends }, reg.id);
+    const old = await trx.selectFrom("shift").select(["label", "starts", "ends"]).where("id", "=", reg.shift_id!).executeTakeFirstOrThrow();
     await trx.updateTable("registration").set({ shift_id: target.id, day_id: target.day_id, task_id: null, updated_at: input.now })
       .where("id", "=", reg.id).execute();
     await writeHistory(trx, {
       registrationId: reg.id, now: input.now, actor: { kind: "admin", adminId: input.adminId }, from: "registered", to: "registered",
-      shiftId: target.id, detail: `verschoben von Schicht ${reg.shift_id}`,
+      shiftId: target.id, detail: `verschoben von ${old.label} ${hhmm(old.starts)}–${hhmm(old.ends)} (Schicht ${reg.shift_id})`,
     });
     await enqueueMail(trx, { kind: "assignment", registrationId: reg.id, now: input.now });
     const promoted = await promoteInScope(trx, { kind: "shift", id: reg.shift_id! }, input.now);

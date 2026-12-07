@@ -88,7 +88,7 @@ mails, exports and data protection requests.
 - Locks: person, then both shifts in id order, like a sign-up. The target must have a free place and nobody
   waiting for it, unless `overCapacity` (the screen asks "Trotzdem verschieben?"); a clash with another of the
   helper's shifts is never overridden.
-- The task is cleared, history records "verschoben von Schicht n", the helper gets "Deine Einteilung" (newest
+- The task is cleared, history records "verschoben von <label> <time> (Schicht n)", the helper gets "Deine Einteilung" (newest
   plan mail wins, as in C6), and the old shift's reserve moves up.
 - `changeStatusIn` now reads shift and day after the person lock (closes the C2 open point): every path that
   moves a registration holds the person lock, so the capacity scope cannot change before it is locked.

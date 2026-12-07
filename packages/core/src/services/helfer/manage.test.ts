@@ -127,6 +127,18 @@ test("move: to a free shift of the event, reserve of the old shift moves up, one
     // Each mail shows the shift as it is when sent: Tom's promotion and move both name Grill.
     assert.deepEqual(mails.filter((m) => m.subject.startsWith("Deine Einteilung")).map((m) => m.to).sort(), ["ana@example.test", "lea@example.test", "tom@example.test"]);
     assert.ok(mails.filter((m) => m.to === "tom@example.test").every((m) => /Grill/.test(m.text)));
+    // Override: into the full Grill (Tom holds it, max 1); a clash stays refused even then.
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: grill, adminId: ADMIN, now: NOW }), /voll/);
+    await assert.rejects(moveRegistration(db, { registrationId: anaLate, toShiftId: kasse, adminId: ADMIN, now: NOW, overCapacity: true }), /schon/);
+    // A full target with a reserve is "full" too: the move would jump the queue.
+    const day2 = await saveDay(db, { eventId: event, day: "2027-06-21", need: null }, NOW);
+    const sunday = await saveShift(db, { dayId: day2, label: "Sonntag", starts: "10:00", ends: "12:00", min: 0, max: 3 }, NOW);
+    const max = await sign("Max Beispiel", sunday);
+    await db.updateTable("registration").set({ status: "waitlisted", waitlisted_at: NOW }).where("id", "=", max).execute();
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: sunday, adminId: ADMIN, now: NOW }), /voll/);
+    await moveRegistration(db, { registrationId: lea, toShiftId: sunday, adminId: ADMIN, now: NOW, overCapacity: true });
+    const moved = await db.selectFrom("registration").select(["shift_id", "day_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(moved, { shift_id: sunday, day_id: day2 }, "the day follows the shift");
     const history = await db.selectFrom("registration_history").select("detail").where("registration_id", "=", lea).orderBy("id", "desc").executeTakeFirstOrThrow();
     assert.match(history.detail, /verschoben/);
 

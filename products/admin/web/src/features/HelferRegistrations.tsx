@@ -91,23 +91,26 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       });
   };
 
-  const move = (r: EventRegistration, toShiftId: number, overCapacity = false): void => {
+  const move = async (r: EventRegistration, toShiftId: number): Promise<void> => {
     if (busy) return;
     setBusy(true);
     const target = moveTargets.find((t) => t.id === toShiftId)?.label ?? "";
-    void helferApi.move(r.id, toShiftId, overCapacity)
-      .then(() => { setOutcome({ text: `${r.name} verschoben nach ${target}. Die Mail ist unterwegs.`, isError: false, full: [] }); regs.reload(); onChanged(); })
-      .catch((e: unknown) => {
-        const text = e instanceof Error ? e.message : String(e);
+    try {
+      try {
+        await helferApi.move(r.id, toShiftId);
+      } catch (e) {
         // Only a full shift may be overridden; a clash with another shift of the helper may not.
-        if (e instanceof ApiError && /voll/.test(text) && !overCapacity && window.confirm(`${target}: ${text} Trotzdem verschieben?`)) {
-          setBusy(false);
-          move(r, toShiftId, true);
-          return;
-        }
-        setOutcome({ text: `${r.name}: ${text}`, isError: true, full: [] });
-      })
-      .finally(() => setBusy(false));
+        if (!(e instanceof ApiError && /voll/.test(e.message) && window.confirm(`${target}: ${e.message} Trotzdem verschieben?`))) throw e;
+        await helferApi.move(r.id, toShiftId, true);
+      }
+      setOutcome({ text: `${r.name} verschoben nach ${target}. Die Mail ist unterwegs.`, isError: false, full: [] });
+      regs.reload();
+      onChanged();
+    } catch (e) {
+      setOutcome({ text: `${r.name}: ${e instanceof Error ? e.message : String(e)}`, isError: true, full: [] });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -165,10 +168,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                 <td>
                   {[r.shift ?? r.availability ?? "nicht eingeteilt", r.task].filter(Boolean).join(" · ")}
                   {editable && r.status === "registered" && moveTargets.length > 1 && (
-                    <select aria-label={`${r.name} verschieben`} value="" onChange={(e) => { if (e.target.value) move(r, Number(e.target.value)); }}>
-                      <option value="">Verschieben nach …</option>
-                      {moveTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                    </select>
+                    <MoveControl name={r.name} targets={moveTargets.filter((t) => t.id !== r.shiftId)} onMove={(to) => move(r, to)} />
                   )}
                 </td>
                 <td>{STATUS_TEXT[r.status] ?? r.status}{r.waitlistPosition !== null && ` (${r.waitlistPosition}.)`}</td>
@@ -180,5 +180,21 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         </table>
       </div>
     </section>
+  );
+}
+
+/** Choosing a shift does nothing yet; only the button moves (a keystroke in a select must not send mails). */
+function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets: MoveTarget[]; onMove: (shiftId: number) => Promise<void> }>) {
+  const [to, setTo] = useState("");
+  return (
+    <span className="move-control">
+      <select aria-label={`${name} verschieben nach`} value={to} onChange={(e) => setTo(e.target.value)}>
+        <option value="">Verschieben nach …</option>
+        {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+      </select>
+      <button type="button" aria-disabled={to === ""} onClick={() => { if (to) void onMove(Number(to)).then(() => setTo("")); }}>
+        Verschieben
+      </button>
+    </span>
   );
 }

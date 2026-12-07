@@ -28,7 +28,7 @@ export interface AdminEvent {
 export type EventInput = Omit<AdminEvent, "id" | "registrations" | "days"> & { id?: number };
 
 export interface EventRegistration {
-  id: number; personId: number; name: string; team: string | null; dayId: number; day: string;
+  id: number; personId: number; name: string; team: string | null; dayId: number; day: string; shiftId: number | null;
   shift: string | null; task: string | null; availability: string | null; status: string; verified: boolean; note: string; waitlistPosition: number | null;
 }
 export type StatusResult = { id: number; ok: true; status: string } | { id: number; ok: false; error: string; full?: true };
