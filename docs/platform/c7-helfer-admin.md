@@ -49,3 +49,28 @@ deadlocks every run.
 Event points, label, cancel cutoff and season stay editable under live registrations. Points are read at
 display time, so a change applies retroactively to everyone who helped.
 "Anmeldung jetzt schliessen" sets `signups_close_at` to now; it takes effect with "Speichern".
+
+## C7b – registrations and status changes
+
+Code: `packages/core/src/services/helfer/manage.ts`; screen `products/admin/web/src/features/HelferRegistrations.tsx`
+(below the days of an event that has registrations).
+
+| Route | Level | |
+|---|---|---|
+| `GET /api/helfer/events/:id/registrations` | read | every status, with team, shift or reported time, task, note, reserve position |
+| `POST /api/helfer/registrations/status` | write | `{ registrationIds (1–500), to, overCapacity? }`; audited with the ids changed |
+
+- Every row goes through `changeStatusIn` (transition table, capacity, reserve, plan reset) in its own
+  transaction, in the order given; the answer lists per row `ok` or the reason. A full shift or day comes
+  back with `full: true`, and the screen offers "Trotzdem eintragen" (`overCapacity`).
+- Mails: an admin cancel queues the same `cancelled` mail as a member cancel; a manual move up from the
+  reserve queues `promoted`, like an automatic one; places freed by a cancel promote the reserve as usual.
+  Outcomes (erledigt, nicht gebraucht, nicht erschienen), corrections and restoring a cancellation send
+  nothing.
+- The reserve position is counted like promotion picks: per shift in direct mode, per day in collect mode,
+  first come first served.
+- Screen: filter by day and status, select rows (or all shown), then one of Erledigt, Nicht gebraucht,
+  Nicht erschienen, Eintragen, Abmelden. Actions that send mail ask first. Rows that failed stay selected.
+
+Not in C7b: moving a registration to another shift, merging persons with registrations, "Einsatz bestätigt"
+mails, exports and data protection requests.

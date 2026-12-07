@@ -7,6 +7,7 @@
 import { useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
+import { HelferRegistrations } from "./HelferRegistrations.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 
@@ -56,7 +57,7 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
       <label>Ort <input maxLength={120} value={e.location} onChange={(x) => set("location", x.target.value)} /></label>
       <label className="event-form__wide">Beschreibung <textarea maxLength={2000} rows={3} value={e.description} onChange={(x) => set("description", x.target.value)} /></label>
       <label>Punkte <input type="number" min={0} max={20} step={0.5} value={e.points} onChange={(x) => set("points", x.target.value)} /></label>
-      <label>Modus
+      <label><span>Modus</span>
         <select value={e.mode} disabled={locked} onChange={(x) => set("mode", x.target.value as EventInput["mode"])}
           aria-describedby={locked ? "mode-locked" : undefined}>
           <option value="direct">Schichten direkt wählen</option>
@@ -87,11 +88,18 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
   );
 }
 
+function shiftLoad(s: AdminShift): string {
+  const reserve = s.waitlist ? `, ${s.waitlist} Reserve` : "";
+  return `${s.taken}/${s.max}${reserve}`;
+}
+
 type SlotDraft = { label: string; starts: string; ends: string; min: string; max: string };
 
 /** One shift or window as an editable table row; Enter saves; refusals show in the row below it. */
-function SlotRow({ slot, kind, dayId, editable, onChanged }: Readonly<{
+function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly<{
   slot: AdminShift | AdminWindow | null; kind: "shift" | "window"; dayId: number; editable: boolean; onChanged: () => void;
+  /** The row disappears: its card shows the message and takes the focus. */
+  onDeleted: (message: string) => void;
 }>): JSX.Element {
   const shift = kind === "shift" ? (slot as AdminShift | null) : null;
   const empty: SlotDraft = { label: "", starts: "", ends: "", min: "1", max: "1" };
@@ -112,12 +120,15 @@ function SlotRow({ slot, kind, dayId, editable, onChanged }: Readonly<{
   };
   const remove = (): void => {
     if (busy || !window.confirm(`${kind === "shift" ? "Schicht" : "Zeitfenster"} „${slot!.label}“ löschen?`)) return;
-    void run(() => (kind === "shift" ? helferApi.deleteShift(slot!.id) : helferApi.deleteWindow(slot!.id)), `${slot!.label} gelöscht.`);
+    void run(async () => {
+      await (kind === "shift" ? helferApi.deleteShift(slot!.id) : helferApi.deleteWindow(slot!.id));
+      onDeleted(`${slot!.label} gelöscht.`);
+    }, `${slot!.label} gelöscht.`);
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); save(); }
   };
-  const occupied = shift ? `${shift.taken}/${shift.max}${shift.waitlist ? `, ${shift.waitlist} Reserve` : ""}` : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
+  const occupied = shift ? shiftLoad(shift) : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
   return (
     <>
       <tr onKeyDown={editable ? onKey : undefined}>
@@ -142,8 +153,13 @@ function SlotRow({ slot, kind, dayId, editable, onChanged }: Readonly<{
   );
 }
 
-function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEvent; day: AdminDay; editable: boolean; onChanged: () => void }>): JSX.Element {
+function DayCard({ event, day, editable, onChanged, onDeleted }: Readonly<{
+  event: AdminEvent; day: AdminDay; editable: boolean; onChanged: () => void; onDeleted: (message: string) => void;
+}>): JSX.Element {
   const [date, setDate] = useState(day.day);
+  const [notice, setNotice] = useState("");
+  const headingId = `helfer-day-${day.id}`;
+  const rowDeleted = (message: string): void => { setNotice(message); setTimeout(() => document.getElementById(headingId)?.focus()); };
   const [need, setNeed] = useState(day.need === null ? "" : String(day.need));
   const { status, busy, run } = useMutation(onChanged);
   const collect = event.mode === "collect";
@@ -154,7 +170,7 @@ function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEve
   };
   const removeDay = (): void => {
     if (busy || !window.confirm(`${label} mit allen Schichten löschen?`)) return;
-    void run(() => helferApi.deleteDay(day.id), `${label} gelöscht.`);
+    void run(async () => { await helferApi.deleteDay(day.id); onDeleted(`${label} gelöscht.`); }, `${label} gelöscht.`);
   };
   const slots = (kind: "shift" | "window", list: (AdminShift | AdminWindow)[]): JSX.Element => (
     <div className="table-scroll">
@@ -167,8 +183,8 @@ function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEve
           </tr>
         </thead>
         <tbody>
-          {list.map((s) => <SlotRow key={s.id} slot={s} kind={kind} dayId={day.id} editable={editable} onChanged={onChanged} />)}
-          {editable && <SlotRow slot={null} kind={kind} dayId={day.id} editable onChanged={onChanged} />}
+          {list.map((s) => <SlotRow key={s.id} slot={s} kind={kind} dayId={day.id} editable={editable} onChanged={onChanged} onDeleted={rowDeleted} />)}
+          {editable && <SlotRow slot={null} kind={kind} dayId={day.id} editable onChanged={onChanged} onDeleted={rowDeleted} />}
         </tbody>
       </table>
     </div>
@@ -176,7 +192,7 @@ function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEve
   return (
     <section className="day-card" aria-label={label}>
       <div className="toolbar">
-        <h4>{label}</h4>
+        <h4 id={headingId} tabIndex={-1}>{label}</h4>
         <span className="hint">{day.taken} eingetragen{day.waitlist ? `, ${day.waitlist} auf Reserve` : ""}</span>
       </div>
       {editable && (
@@ -188,6 +204,7 @@ function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEve
         </div>
       )}
       <StatusMessage status={status} />
+      {notice && <output className="msg msg--ok">{notice}</output>}
       {collect && slots("window", day.windows)}
       {slots("shift", day.shifts)}
     </section>
@@ -196,7 +213,9 @@ function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEve
 
 function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event: AdminEvent; editable: boolean; onChanged: () => void; onDeleted: () => void }>): JSX.Element {
   const [newDay, setNewDay] = useState("");
+  const [notice, setNotice] = useState("");
   const { status, busy, run } = useMutation(onChanged);
+  const dayDeleted = (message: string): void => { setNotice(message); setTimeout(() => document.getElementById("helfer-days")?.focus()); };
   const { id, registrations, days, ...rest } = event;
   const addDay = (x: FormEvent): void => {
     x.preventDefault();
@@ -208,8 +227,9 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
       {editable
         ? <EventForm key={id} initial={{ id, ...rest }} locked={registrations > 0} onSaved={onChanged} onDeleted={registrations === 0 ? onDeleted : undefined} />
         : <p>{event.points} Punkte · {event.visible ? "sichtbar" : "verborgen"}</p>}
-      <h4>Tage</h4>
-      {days.map((d) => <DayCard key={d.id} event={event} day={d} editable={editable} onChanged={onChanged} />)}
+      <h4 id="helfer-days" tabIndex={-1}>Tage</h4>
+      {notice && <output className="msg msg--ok">{notice}</output>}
+      {days.map((d) => <DayCard key={d.id} event={event} day={d} editable={editable} onChanged={onChanged} onDeleted={dayDeleted} />)}
       {editable && (
         <form className="toolbar" onSubmit={addDay}>
           <label>Neuer Tag <input type="date" required value={newDay} onChange={(x) => setNewDay(x.target.value)} /></label>
@@ -217,6 +237,7 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
         </form>
       )}
       <StatusMessage status={status} />
+      {registrations > 0 && <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged} />}
     </div>
   );
 }
@@ -241,14 +262,14 @@ export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX
   };
   return (
     <section>
-      <h2>Anlässe</h2>
+      <h2 id="helfer-events" tabIndex={-1}>Anlässe</h2>
       <div className="toolbar">
         <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(x) => setSeasonText(x.target.value)}
           onBlur={changeSeason} onKeyDown={(x) => { if (x.key === "Enter") changeSeason(); }} /></label>
         {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
       </div>
       {events.error && <div className="msg msg--err" role="alert">{events.error}</div>}
-      {notice && selected === null && <div className="msg msg--ok" role="status">{notice}</div>}
+      {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
       <div className="table-scroll">
         <table className="grid">
           <thead><tr><th>Anlass</th><th>Modus</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th><th /></tr></thead>
@@ -270,13 +291,16 @@ export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX
       {selected !== null && (
         <h3 id={TITLE_ID} tabIndex={-1}>{selected === "new" ? "Neuer Anlass" : current?.name}</h3>
       )}
-      {notice && selected !== null && <div className="msg msg--ok" role="status">{notice}</div>}
+      {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
         <EventForm initial={blank(season)} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
       )}
       {current && (
         <EventDetail event={current} editable={editable} onChanged={() => { setNotice(""); events.reload(); }}
-          onDeleted={() => { setSelected(null); setNotice(`Anlass „${current.name}“ gelöscht.`); events.reload(); }} />
+          onDeleted={() => {
+            setSelected(null); setNotice(`Anlass „${current.name}“ gelöscht.`); events.reload();
+            setTimeout(() => document.getElementById("helfer-events")?.focus());
+          }} />
       )}
     </section>
   );

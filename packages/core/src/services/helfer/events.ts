@@ -91,8 +91,11 @@ export async function saveEvent(db: TcwDb, input: EventInput): Promise<number> {
   if (input.id === undefined) return (await db.insertInto("event").values(values).returning("id").executeTakeFirstOrThrow()).id;
   const id = input.id;
   return db.transaction().execute(async (trx) => {
-    const current = await trx.selectFrom("event").select("mode").where("id", "=", id).forUpdate().executeTakeFirst();
+    const current = await trx.selectFrom("event").select(["mode", "season"]).where("id", "=", id).forUpdate().executeTakeFirst();
     if (!current) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    if (current.season !== input.season && (await trx.selectFrom("event_day").select("id").where("event_id", "=", id).limit(1).executeTakeFirst())) {
+      throw new ValidationError("Die Saison lässt sich nicht mehr ändern: Der Anlass hat schon Tage.");
+    }
     if (current.mode !== input.mode && (await hasRegistrations(trx, "event_id", id))) {
       throw new ValidationError("Der Modus lässt sich nicht mehr ändern: Es gibt schon Anmeldungen.");
     }
@@ -222,29 +225,32 @@ export async function saveShift(db: TcwDb, input: ShiftInput, now: Date): Promis
     const collect = day.mode === "collect";
     // Collect: day first (as sign-up and planner). Direct: the shift alone, as a sign-up does.
     if (collect) await lockScope(trx, { kind: "day", id: input.dayId });
-    let id: number;
-    if (input.id === undefined) {
-      id = (await trx.insertInto("shift").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id;
-    } else {
-      id = input.id;
-      const current = await trx.selectFrom("shift").select(["day_id", "starts", "ends", "max",
-        sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
-        .where("id", "=", id).forUpdate().executeTakeFirst();
-      if (current?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gibt es an diesem Tag nicht.");
-      if (current.hasNeeds && current.max !== input.max) throw new ValidationError("Das Maximum ergibt sich aus dem Bedarf pro Aufgabe; bitte im Schichtplaner ändern.");
-      const held = await heldIn(trx, id);
-      if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && held.live > 0) {
-        throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Es sind schon Helfer eingetragen. Bitte eine neue Schicht anlegen.");
-      }
-      if (input.max < held.occupying) throw new ValidationError(`In dieser Schicht sind schon ${held.occupying} Personen; das Maximum muss mindestens so gross sein.`);
-      await trx.updateTable("shift").set(values).where("id", "=", id).execute();
-    }
+    const id = input.id === undefined
+      ? (await trx.insertInto("shift").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id
+      : await updateShift(trx, { ...input, id: input.id }, values);
     // Collect: shift minimums make up the day's capacity while it has no need of its own.
     if (collect) await assertDayHolds(trx, input.dayId);
     // The capacity a change frees lives on the shift in direct mode and on the day in collect mode.
     await promoteInScope(trx, collect ? { kind: "day", id: input.dayId } : { kind: "shift", id }, now);
     return id;
   });
+}
+
+/** Changes a shift under the rules above; the caller holds the day lock in collect mode. */
+async function updateShift(trx: Trx, input: ShiftInput & { id: number }, values: { label: string; starts: string; ends: string; min: number; max: number; sort: number }): Promise<number> {
+  const id = input.id;
+  const current = await trx.selectFrom("shift").select(["day_id", "starts", "ends", "max",
+    sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
+    .where("id", "=", id).forUpdate().executeTakeFirst();
+  if (current?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gibt es an diesem Tag nicht.");
+  if (current.hasNeeds && current.max !== input.max) throw new ValidationError("Das Maximum ergibt sich aus dem Bedarf pro Aufgabe; bitte im Schichtplaner ändern.");
+  const held = await heldIn(trx, id);
+  if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && held.live > 0) {
+    throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Es sind schon Helfer eingetragen. Bitte eine neue Schicht anlegen.");
+  }
+  if (input.max < held.occupying) throw new ValidationError(`In dieser Schicht sind schon ${held.occupying} Personen; das Maximum muss mindestens so gross sein.`);
+  await trx.updateTable("shift").set(values).where("id", "=", id).execute();
+  return id;
 }
 
 /** Registrations in a shift, published or planned: live ones (incl. reserve) and those holding a place. */

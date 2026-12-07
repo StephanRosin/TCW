@@ -24,5 +24,5 @@ export function StatusMessage({ status }: Readonly<{ status: StatusInfo | null }
   if (!status) {
     return null;
   }
-  return <div className={`msg ${status.isError ? "msg--err" : "msg--ok"}`} role={status.isError ? "alert" : "status"}>{status.text}</div>;
+  return status.isError ? <div className="msg msg--err" role="alert">{status.text}</div> : <output className="msg msg--ok">{status.text}</output>;
 }
