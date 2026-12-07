@@ -6,6 +6,7 @@ import { LIFETIMES, type Actor, type AuthDb } from "./context.js";
 import { issueToken } from "./one-time.js";
 import { MODULES, type Permissions } from "./permissions.js";
 import { permissionsOf, revokeUserSessions } from "./sessions.js";
+import { hashToken } from "./tokens.js";
 
 export class AuthInputError extends Error {
   override readonly name = "AuthInputError";
@@ -155,6 +156,40 @@ export async function endSessions(db: AuthDb, now: Date, actor: Actor, userId: n
     await revokeUserSessions(trx, now, userId);
     await audit(trx, now, actor, "user.sessions.revoke", email);
   });
+}
+
+export interface PasskeyRow {
+  id: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+  /** "multiDevice" = synced (e.g. iCloud Keychain, Google Password Manager), "singleDevice" = bound to one device. */
+  deviceType: string;
+  backedUp: boolean;
+}
+
+export async function listPasskeys(db: AuthDb, userId: number): Promise<PasskeyRow[]> {
+  const rows = await db.selectFrom("admin_passkey")
+    .select(["credential_id", "created_at", "last_used_at", "device_type", "backed_up"])
+    .where("user_id", "=", userId).orderBy("created_at").execute();
+  return rows.map((r) => ({ id: r.credential_id, createdAt: r.created_at, lastUsedAt: r.last_used_at, deviceType: r.device_type, backedUp: r.backed_up }));
+}
+
+/**
+ * Removes one of the user's own passkeys; the last one stays, or the account could no longer log in.
+ * Also ends the user's other sessions (one may have come from that device); `keepSession` stays.
+ */
+export async function removePasskey(
+  db: AuthDb, now: Date, actor: Actor, userId: number, credentialId: string, keepSession: string,
+): Promise<void> {
+  await inUserTransaction(db, async (trx) => {
+    const own = await trx.selectFrom("admin_passkey").select("credential_id").where("user_id", "=", userId).execute();
+    if (!own.some((k) => k.credential_id === credentialId)) throw new AuthInputError("Diesen Passkey gibt es nicht.");
+    if (own.length === 1) throw new AuthInputError("Der letzte Passkey kann nicht entfernt werden.");
+    await trx.deleteFrom("admin_passkey").where("credential_id", "=", credentialId).where("user_id", "=", userId).execute();
+    await trx.updateTable("admin_session").set({ revoked_at: now })
+      .where("user_id", "=", userId).where("revoked_at", "is", null).where("token_hash", "!=", hashToken(keepSession)).execute();
+    await audit(trx, now, actor, "passkey.remove", await emailOf(trx, userId));
+  }, {});
 }
 
 async function emailOf(db: AuthDb, userId: number): Promise<string> {

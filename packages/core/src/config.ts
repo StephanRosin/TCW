@@ -83,9 +83,10 @@ export interface AppConfig {
   resultsCacheTtlSeconds: number;
   enableBackgroundJobs: boolean;
   resolvePlayerUrls: boolean;
-  /** Optionale Basic-Auth für den Admin-Server (leer = keine Auth, nur lokal). */
-  adminUser: string;
-  adminPassword: string;
+  /** Origin des Admins, wie der Browser ihn sieht (Passkeys, CSRF); Default = Vite-Dev-Server. */
+  adminOrigin: string;
+  /** Adresse des Reverse-Proxys, dessen X-Real-IP gilt (leer = keiner). */
+  trustedProxy: string;
   /** GotCourts-Zugangsdaten für die Platzbelegung (leer = Funktion deaktiviert). */
   gotcourtsEmail: string;
   gotcourtsPassword: string;
@@ -122,8 +123,9 @@ export function loadConfig(): AppConfig {
     enableBackgroundJobs: readBoolean("IC_ENABLE_JOBS", true),
     // Link-Auflösung standardmäßig aus (schont MyTennis); in Produktion aktivierbar.
     resolvePlayerUrls: readBoolean("IC_RESOLVE_PLAYER_URLS", false),
-    adminUser: process.env.IC_ADMIN_USER?.trim() ?? "",
-    adminPassword: process.env.IC_ADMIN_PASSWORD ?? "",
+    // Normalised (no trailing slash or path): the Origin check and the passkey origin compare exactly.
+    adminOrigin: new URL(process.env.ADMIN_ORIGIN?.trim() || "http://localhost:5174").origin,
+    trustedProxy: process.env.TRUSTED_PROXY?.trim() ?? "",
     gotcourtsEmail: process.env.GC_EMAIL?.trim() ?? "",
     gotcourtsPassword: process.env.GC_PASSWORD ?? "",
     gotcourtsClubId: readNumber("GC_CLUB_ID", 193),

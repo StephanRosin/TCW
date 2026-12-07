@@ -66,6 +66,9 @@ interface KlassierungJob {
 const KLASSIERUNG_DELAY_MS = 5000; // ~48 Min über ~571 Spieler; schont MyTennis
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencies): void {
+  // The IC admin tabs are module "ic_teams"; reading never changes anything (GET skips the Origin check).
+  const read = { config: { auth: { module: "ic_teams", level: "read" } } } as const;
+  const write = { config: { auth: { module: "ic_teams", level: "write" } } } as const;
   const { database, config } = deps;
   const timeout = config.swisstennisTimeoutMs;
 
@@ -82,68 +85,68 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   };
 
   // ----- Teams -----
-  app.get("/api/teams", async () => ({ items: await listTeams(database) }));
-  app.post("/api/teams", async (request, reply) => {
+  app.get("/api/teams", read, async () => ({ items: await listTeams(database) }));
+  app.post("/api/teams", write, async (request, reply) => {
     await createTeam(database, request.body as Record<string, unknown>);
     return reply.code(201).send({ ok: true });
   });
-  app.put("/api/teams/:id", async (request) => {
+  app.put("/api/teams/:id", write, async (request) => {
     await updateTeam(database, parseId((request.params as { id: string }).id, "Team-ID"), request.body as Record<string, unknown>);
     return { ok: true };
   });
-  app.delete("/api/teams/:id", async (request) => {
+  app.delete("/api/teams/:id", write, async (request) => {
     await deleteTeam(database, parseId((request.params as { id: string }).id, "Team-ID"));
     return { ok: true };
   });
 
   // ----- Spieler -----
-  app.get("/api/players", async () => ({ items: await listPlayers(database) }));
-  app.post("/api/players", async (request, reply) => {
+  app.get("/api/players", read, async () => ({ items: await listPlayers(database) }));
+  app.post("/api/players", write, async (request, reply) => {
     await createPlayer(database, request.body as Record<string, unknown>, timeout);
     return reply.code(201).send({ ok: true });
   });
-  app.put("/api/players/:id", async (request) => {
+  app.put("/api/players/:id", write, async (request) => {
     await updatePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"), request.body as Record<string, unknown>, timeout);
     return { ok: true };
   });
-  app.delete("/api/players/:id", async (request) => {
+  app.delete("/api/players/:id", write, async (request) => {
     await deletePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"));
     return { ok: true };
   });
 
   // ----- Mitglieder-Verzeichnis -----
-  app.get("/api/players/members", async (request) => {
+  app.get("/api/players/members", read, async (request) => {
     const q = (request.query as { q?: string }).q;
     return { items: await listMembers(database, { query: q, limit: 25 }) };
   });
 
   // ----- Trainingsslots -----
-  app.get("/api/training-slots", async () => ({ items: await listTrainingSlots(database) }));
-  app.post("/api/training-slots/bulk", async (request) => {
+  app.get("/api/training-slots", read, async () => ({ items: await listTrainingSlots(database) }));
+  app.post("/api/training-slots/bulk", write, async (request) => {
     const body = request.body as { items?: unknown };
     await saveTrainingGrid(database, (body.items ?? []) as never);
     return { ok: true };
   });
 
   // ----- Klassierungsänderungen -----
-  app.get("/api/ranking-changes", async () => ({ items: await listRankingChanges(database) }));
-  app.put("/api/ranking-changes/:id", async (request) => {
+  app.get("/api/ranking-changes", read, async () => ({ items: await listRankingChanges(database) }));
+  app.put("/api/ranking-changes/:id", write, async (request) => {
     await updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), request.body as Record<string, unknown>);
     return { ok: true };
   });
-  app.delete("/api/ranking-changes/:id", async (request) => {
+  app.delete("/api/ranking-changes/:id", write, async (request) => {
     await deleteRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"));
     return { ok: true };
   });
 
   // ----- Turniere -----
-  app.get("/api/tournaments", async () => ({ items: await listAdminTournaments(database) }));
-  app.post("/api/tournaments", async (request) => {
+  app.get("/api/tournaments", read, async () => ({ items: await listAdminTournaments(database) }));
+  app.post("/api/tournaments", write, async (request) => {
     const body = request.body as { items?: unknown };
     await saveTournaments(database, body.items);
     return { ok: true };
   });
-  app.post("/api/tournaments/:id/refresh", async (request) => {
+  app.post("/api/tournaments/:id/refresh", write, async (request) => {
     const tournamentId = parseId((request.params as { id: string }).id, "Turnier-ID");
     const tournamentConfig = (await listAdminTournaments(database)).find(
       (tournament) => tournament.swisstennisTournamentId === tournamentId,
@@ -166,7 +169,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
 
   // ----- Aktionen -----
-  app.post("/api/actions/update-klassierung", async () => {
+  app.post("/api/actions/update-klassierung", write, () => {
     if (klassierungJob.running) {
       return { started: false, alreadyRunning: true };
     }
@@ -203,8 +206,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
       });
     return { started: true };
   });
-  app.get("/api/actions/update-klassierung/status", async () => klassierungJob);
-  app.post("/api/actions/import-matches", async () => {
+  app.get("/api/actions/update-klassierung/status", read, () => klassierungJob);
+  app.post("/api/actions/import-matches", write, async () => {
     try {
       const count = await deps.matchesImporter.importMatches();
       return { ok: true, count };
@@ -213,14 +216,14 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
       throw error;
     }
   });
-  app.post("/api/actions/import-agenda", async () => {
+  app.post("/api/actions/import-agenda", write, async () => {
     const count = await deps.agendaImporter.importAgenda();
     return { ok: true, count };
   });
 
   // ----- Seiten-Einstellungen (Sichtbarkeit) -----
-  app.get("/api/settings", async () => getSiteSettings(database));
-  app.put("/api/settings", async (request) => {
+  app.get("/api/settings", read, () => getSiteSettings(database));
+  app.put("/api/settings", write, (request) => {
     const body = (request.body ?? {}) as { showTraining?: unknown; showMatches?: unknown };
     return updateSiteSettings(database, {
       showTraining: typeof body.showTraining === "boolean" ? body.showTraining : undefined,

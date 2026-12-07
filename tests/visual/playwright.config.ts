@@ -19,6 +19,8 @@ const DATABASE_URL = PG_URL && Object.assign(new URL(PG_URL), { pathname: "/tcw_
 
 // Eigene Ports, damit `npm run dev` und die Live-Ports nicht stören.
 export const PORTS = { public: 18092, admin: 18093, waidcup: 18096, helfer: 13108, helferAdmin: 13109 };
+/** Session token of the seeded baseline admin (fresh-db.ts); only in the throwaway tcw_visual. */
+export const VISUAL_ADMIN_SESSION = "visual-baseline-admin-session";
 
 const COMMON_ENV = {
   DATABASE_URL,
@@ -28,6 +30,7 @@ const COMMON_ENV = {
   IC_WAIDCUP_PORT: String(PORTS.waidcup),
   IC_PUBLIC_HOST: "127.0.0.1",
   IC_WAIDCUP_HOST: "127.0.0.1",
+  ADMIN_ORIGIN: `http://127.0.0.1:${PORTS.admin}`,
   // Keine Fremdabrufe aus den Servern: Galerie leer, GotCourts ohne Zugang.
   WAIDCUP_GALLERY_DIR: `${RUN}/keine-galerie`,
   GC_EMAIL: "",

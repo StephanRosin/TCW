@@ -4,5 +4,5 @@ export type { Mailer } from "./mailer.js";
 export * from "./permissions.js";
 export { installAuth, type RouteAuth } from "./plugin.js";
 export { purgeExpired, type AdminIdentity } from "./sessions.js";
-export { AuthInputError, createUser, findUserByEmail, listUsers, reinvite, replacePermissions, setDisabled, endSessions } from "./users.js";
+export { AuthInputError, createUser, findUserByEmail, listUsers, reinvite, replacePermissions, setDisabled, endSessions, type PasskeyRow } from "./users.js";
 export type { AuthSchema } from "./db-types.js";

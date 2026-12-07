@@ -1,10 +1,10 @@
 import type { AuthDb } from "./context.js";
 
 /**
- * Counts one hit for `key` in the current fixed window and says whether the limit is exceeded.
+ * Counts one hit for `key` in the current fixed window and returns the hits so far, this one included.
  * Atomic (upsert), so parallel requests cannot slip past the count.
  */
-export async function overLimit(db: AuthDb, now: Date, key: string, limit: number, windowMs: number): Promise<boolean> {
+export async function countHit(db: AuthDb, now: Date, key: string, windowMs: number): Promise<number> {
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
   const { hits } = await db
     .insertInto("throttle")
@@ -12,5 +12,5 @@ export async function overLimit(db: AuthDb, now: Date, key: string, limit: numbe
     .onConflict((oc) => oc.columns(["key", "window_start"]).doUpdateSet((eb) => ({ hits: eb("throttle.hits", "+", 1) })))
     .returning("hits")
     .executeTakeFirstOrThrow();
-  return hits > limit;
+  return hits;
 }
