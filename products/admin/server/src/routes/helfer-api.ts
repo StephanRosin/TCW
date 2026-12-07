@@ -1,11 +1,13 @@
 /**
  * Helfer planner (module "helfer", C6b): collect-mode days, assigning helpers to shifts and tasks,
  * publishing the plan (queues the assignment mails), the task catalogue and per-shift task needs.
+ * C7a: events with their days, shifts and availability windows.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  assign, copyNeeds, listTasks, plannerDay, plannerEvents, publishDay, saveTask, setShiftNeeds, ValidationError, type TcwDb,
+  adminEvents, assign, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
 interface HelferDependencies {
@@ -25,6 +27,32 @@ const optId = (value: unknown): number | null => (value === null || value === un
 const body = (request: FastifyRequest): Record<string, unknown> => (request.body ?? {}) as Record<string, unknown>;
 const param = (request: FastifyRequest, key: string): number => idOf((request.params as Record<string, unknown>)[key]);
 
+const str = (value: unknown, label: string): string => {
+  if (typeof value !== "string") throw new ValidationError(`${label} fehlt.`);
+  return value;
+};
+const optStr = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+const int = (value: unknown, label: string): number => {
+  if (!Number.isInteger(value)) throw new ValidationError(`${label}: ganze Zahl angeben.`);
+  return value as number;
+};
+const optInt = (value: unknown, label: string): number | null => (value === null || value === undefined ? null : int(value, label));
+const sortOf = (value: unknown): number => {
+  const n = optInt(value, "Reihenfolge") ?? 0;
+  if (n < 0 || n > 10_000) throw new ValidationError("Reihenfolge: 0 bis 10000.");
+  return n;
+};
+const bool = (value: unknown, label: string): boolean => {
+  if (typeof value !== "boolean") throw new ValidationError(`${label}: ja oder nein angeben.`);
+  return value;
+};
+
+function seasonOf(request: FastifyRequest): number {
+  const season = Number((request.query as { season?: string }).season ?? new Date().getFullYear());
+  if (!Number.isInteger(season) || season < 2000 || season > 2100) throw new ValidationError("Ungültige Saison.");
+  return season;
+}
+
 function needsOf(value: unknown): { taskId: number; count: number }[] {
   if (!Array.isArray(value) || value.length > 30) throw new ValidationError("Ungültiger Bedarf.");
   return value.map((n: { taskId?: unknown; count?: unknown }) => {
@@ -43,11 +71,7 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     audit(authDb, new Date(), actorOf(request), action, target, detail)
       .catch((error: Error) => request.log.error(`Audit ${action} fehlgeschlagen: ${error.message}`));
 
-  app.get("/api/helfer/planner", read, async (request) => {
-    const season = Number((request.query as { season?: string }).season ?? new Date().getFullYear());
-    if (!Number.isInteger(season) || season < 2000 || season > 2100) throw new ValidationError("Ungültige Saison.");
-    return { events: await plannerEvents(database, season) };
-  });
+  app.get("/api/helfer/planner", read, async (request) => ({ events: await plannerEvents(database, seasonOf(request)) }));
 
   app.get("/api/helfer/days/:dayId/plan", read, async (request) => plannerDay(database, param(request, "dayId")));
 
@@ -94,5 +118,78 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     const copied = await copyNeeds(database, idOf(body(request).fromDayId), dayId);
     await record(request, "helfer.needs", `day:${dayId}`, `copied=${copied}`);
     return { copied };
+  });
+
+  app.get("/api/helfer/events", read, async (request) => ({ events: await adminEvents(database, seasonOf(request)) }));
+
+  app.post("/api/helfer/events", write, async (request) => {
+    const b = body(request);
+    const close = b.signupsCloseAt === null || b.signupsCloseAt === undefined ? null : new Date(str(b.signupsCloseAt, "Anmeldeschluss"));
+    if (close && Number.isNaN(close.getTime())) throw new ValidationError("Ungültiger Anmeldeschluss.");
+    if (typeof b.points !== "number") throw new ValidationError("Punkte fehlen.");
+    const id = await saveEvent(database, {
+      id: b.id === undefined ? undefined : idOf(b.id), season: int(b.season, "Saison"), name: str(b.name, "Name"),
+      description: optStr(b.description), location: optStr(b.location), points: b.points, mode: b.mode as "direct" | "collect",
+      visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
+    });
+    await record(request, "helfer.event", `event:${id}`);
+    return { id };
+  });
+
+  app.delete("/api/helfer/events/:id", write, async (request) => {
+    const id = param(request, "id");
+    await deleteEvent(database, id);
+    await record(request, "helfer.event.delete", `event:${id}`);
+    return { ok: true };
+  });
+
+  app.post("/api/helfer/days", write, async (request) => {
+    const b = body(request);
+    const id = await saveDay(database, {
+      id: b.id === undefined ? undefined : idOf(b.id), eventId: idOf(b.eventId), day: str(b.day, "Datum"), need: optInt(b.need, "Bedarf"),
+    }, new Date());
+    await record(request, "helfer.day", `day:${id}`);
+    return { id };
+  });
+
+  app.delete("/api/helfer/days/:id", write, async (request) => {
+    const id = param(request, "id");
+    await deleteDay(database, id);
+    await record(request, "helfer.day.delete", `day:${id}`);
+    return { ok: true };
+  });
+
+  app.post("/api/helfer/shifts", write, async (request) => {
+    const b = body(request);
+    const id = await saveShift(database, {
+      id: b.id === undefined ? undefined : idOf(b.id), dayId: idOf(b.dayId), label: str(b.label, "Bezeichnung"),
+      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), min: int(b.min, "Minimum"), max: int(b.max, "Maximum"), sort: sortOf(b.sort),
+    }, new Date());
+    await record(request, "helfer.shift", `shift:${id}`);
+    return { id };
+  });
+
+  app.delete("/api/helfer/shifts/:id", write, async (request) => {
+    const id = param(request, "id");
+    await deleteShift(database, id, new Date());
+    await record(request, "helfer.shift.delete", `shift:${id}`);
+    return { ok: true };
+  });
+
+  app.post("/api/helfer/windows", write, async (request) => {
+    const b = body(request);
+    const id = await saveWindow(database, {
+      id: b.id === undefined ? undefined : idOf(b.id), dayId: idOf(b.dayId), label: str(b.label, "Bezeichnung"),
+      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), sort: sortOf(b.sort),
+    });
+    await record(request, "helfer.window", `window:${id}`);
+    return { id };
+  });
+
+  app.delete("/api/helfer/windows/:id", write, async (request) => {
+    const id = param(request, "id");
+    await deleteWindow(database, id);
+    await record(request, "helfer.window.delete", `window:${id}`);
+    return { ok: true };
   });
 }

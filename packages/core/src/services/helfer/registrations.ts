@@ -191,7 +191,7 @@ export async function signUpCollectIn(trx: Trx, input: CollectInput): Promise<Si
   return { id: row.id, status };
 }
 
-interface Scope {
+export interface Scope {
   kind: "shift" | "day";
   id: number;
 }
@@ -209,7 +209,7 @@ async function countIn(trx: Trx, scope: Scope, statuses: readonly Status[]): Pro
  * Places in a shift (`max`) or on a day: the need, else the sum of its shifts' minimums; a day
  * without need and without shifts is not planned yet and takes everyone.
  */
-async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
+export async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
   if (scope.kind === "shift") {
     return (await trx.selectFrom("shift").select("max").where("id", "=", scope.id).executeTakeFirstOrThrow()).max;
   }
@@ -253,7 +253,7 @@ async function assertNotOnDay(trx: Trx, personId: number, dayId: number, exceptI
  * Fills free places from the reserve list, oldest first, while the shift (or day) starts more than
  * 24 hours after `now` and sign-up is still open. Caller holds the lock on the scope row. Returns the promoted registrations.
  */
-async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number[]> {
+export async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number[]> {
   const info = scope.kind === "shift"
     ? await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
       .select(sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now} AND ${OPEN_FOR_PROMOTION(now)}`.as("open"))
@@ -288,7 +288,7 @@ export function promoteWaitlisted(db: TcwDb, scope: Scope, now: Date): Promise<n
   });
 }
 
-async function lockScope(trx: Trx, scope: Scope): Promise<void> {
+export async function lockScope(trx: Trx, scope: Scope): Promise<void> {
   const table = scope.kind === "shift" ? "shift" : "event_day";
   const row = await trx.selectFrom(table).select("id").where("id", "=", scope.id).forUpdate().executeTakeFirst();
   if (!row) throw new ValidationError("Diese Schicht oder diesen Tag gibt es nicht.");
