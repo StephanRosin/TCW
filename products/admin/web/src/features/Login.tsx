@@ -5,6 +5,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { toErrorMessage } from "@tcw/shared";
 import { authApi, passkeyLogin } from "../api/authClient.js";
+import { ThemeSwitch } from "../components/ThemeSwitch.js";
 
 function takeFragment(name: "invite" | "magic"): string | null {
   const match = new RegExp(`^#${name}=([A-Za-z0-9_-]+)$`).exec(window.location.hash);
@@ -42,7 +43,13 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
 
   return (
     <main className="login">
-      <h1>TCW Admin</h1>
+      <div className="login__head">
+        <h1 className="admin-header__title">
+          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />
+          TCW Admin
+        </h1>
+        <ThemeSwitch />
+      </div>
       {invite && (
         <>
           <p>Lege für dieses Gerät einen Passkey an. Danach meldest du dich damit an, ohne Passwort.</p>
