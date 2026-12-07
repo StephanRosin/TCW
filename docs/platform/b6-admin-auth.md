@@ -64,7 +64,8 @@ open the printed link on the device that should hold the passkey.
   device of that account; on any other computer "Mit Passkey anmelden" offers the phone via QR code
   (hybrid, needs Bluetooth). For a device with neither, "Mein Konto → Link für ein weiteres Gerät"
   (`POST /api/auth/passkeys/link`, fresh login) gives an invite-style link for the own account:
-  15 min, single use, adds a passkey and keeps the existing ones. Audit `passkey.link`.
+  15 min, single use, adds a passkey and keeps the existing ones. Audit `passkey.link`. A new link,
+  "Alle meine Sitzungen beenden" and removing a passkey cancel an open link (and an open invite).
 - **New login in the same browser** revokes the session that browser had.
 - **Lost device**: a new invite (API or `user:invite`) removes all passkeys of the account, ends its
   sessions and cancels older invites. Disabling an account also cancels its open invites and magic
@@ -84,13 +85,14 @@ are logged.
 | Session | 365 days from login, used or not (decided 07.12.2026: log in as rarely as possible). Ends earlier by logout, disabling the account or `sessions:revoke` |
 | Step-up (passkeys, user management) | login at most 10 min old |
 | Challenge | 5 min |
+| Link for a further own device | 15 min, single use, at most one open; cancelled by ending sessions, removing a passkey, re-invite or disabling |
 | Requests per IP on login/invite/magic-link routes | 30 per 15 min |
 | Magic-link mails per address | 5 per 15 min |
 
 **Suspected stolen cookie or lost unlocked device:** a cookie alone cannot add a passkey or manage
 users (step-up), but whoever had the device within 10 minutes of a login could. So: "Neu einladen"
 in the admin (or `user:invite`), which removes every passkey of the account and ends all its
-sessions. Then check the audit since the suspected theft for `passkey.add`, `user.create` and
+sessions and cancels open device links. Then check the audit since the suspected theft for `passkey.link`, `passkey.add`, `user.create` and
 `user.permissions`. The audit also records `login.failed` and the first refused request per throttle
 key and window (`throttle.block`); failed logins at most three per IP and window. The audit view lists these apart from account changes.
 

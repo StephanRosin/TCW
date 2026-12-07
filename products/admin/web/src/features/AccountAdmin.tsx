@@ -1,6 +1,7 @@
 /**
- * Mein Konto: eigene Passkeys (hinzufügen, entfernen) und alle eigenen Sitzungen beenden.
- * Hinzufügen und Entfernen verlangen eine frische Anmeldung; der Browser fragt dann den Passkey ab.
+ * Mein Konto: eigene Passkeys (hinzufügen, Link für ein weiteres Gerät, entfernen) und alle eigenen
+ * Sitzungen beenden. Hinzufügen, Link und Entfernen verlangen eine frische Anmeldung; der Browser fragt
+ * dann den Passkey ab. Sitzungen beenden und Passkey entfernen machen einen offenen Link ungültig.
  */
 import { useState, type JSX } from "react";
 import { authApi } from "../api/authClient.js";
@@ -58,7 +59,8 @@ export function AccountAdmin({ onSignedOut }: Readonly<{ onSignedOut: () => void
       </div>
       {link && (
         <div className="msg msg--ok">
-          Diesen Link auf dem anderen Gerät öffnen (15 Minuten gültig, nur einmal, nur jetzt sichtbar). Dort wird ein eigener Passkey angelegt:<br />
+          Diesen Link auf deinem anderen Gerät öffnen (15 Minuten gültig, nur einmal, nur jetzt sichtbar). Dort wird ein eigener Passkey angelegt.
+          Nicht weitergeben: wer ihn öffnet, erhält Zugang zu deinem Konto.<br />
           <code>{link}</code>
         </div>
       )}

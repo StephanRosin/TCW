@@ -439,29 +439,47 @@ test("Bestätigung: Passkeys und Benutzerverwaltung nur mit frischer Anmeldung; 
 test("Link für ein weiteres Gerät: frische Anmeldung, einmalig, 15 Minuten, bestehende Passkeys bleiben", async () => {
   const h = await setup();
   try {
-    const me = await userWithSession(h, "me@example.test", { ic_teams: "write" });
+    // Manager: removing a passkey checks that someone can still manage users.
+    const me = await userWithSession(h, "me@example.test", { users: "write" });
     const linkOf = async (cookie: string) => {
       const response = await call(h, "POST", "/api/auth/passkeys/link", { cookie });
       assert.equal(response.statusCode, 200);
       return (response.json() as { link: string }).link.split("#invite=")[1]!;
     };
+    let session = "";
     const redeem = async (token: string, device: SoftAuthenticator) => {
       const opts = await call(h, "POST", "/api/auth/invite/options", { body: { token } });
       if (opts.statusCode !== 200) return opts.statusCode;
-      return (await call(h, "POST", "/api/auth/invite/verify", { cookie: cookieValue(opts, CHALLENGE), body: { token, response: device.register(opts.json()) } })).statusCode;
+      const done = await call(h, "POST", "/api/auth/invite/verify", { cookie: cookieValue(opts, CHALLENGE), body: { token, response: device.register(opts.json()) } });
+      if (done.statusCode === 200) session = cookieValue(done, SESSION);
+      return done.statusCode;
     };
 
     const phone = new SoftAuthenticator(ORIGIN, RP_ID);
+    const replaced = await linkOf(me.cookie);
     const token = await linkOf(me.cookie);
+    assert.equal(await redeem(replaced, phone), 400, "a new link replaces the open one");
     assert.equal(await redeem(token, phone), 200);
+    assert.equal((await call(h, "GET", "/api/whoami", { cookie: session })).statusCode, 200, "the new device is logged in");
     assert.equal(await redeem(token, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "single use");
     const keys = await h.db.selectFrom("admin_passkey").select("credential_id").where("user_id", "=", me.id).execute();
     assert.equal(keys.length, 2, "the existing passkey stays");
 
-    const late = await linkOf(me.cookie);
+    // Cleaning up after a suspected theft also kills a link minted from the stolen session.
+    const stolen = await linkOf(session);
+    assert.equal((await call(h, "POST", "/api/auth/passkeys/remove", { cookie: me.cookie, body: { id: keys.find((k) => k.credential_id !== `test-${me.id}`)!.credential_id } })).statusCode, 200);
+    assert.equal(await redeem(stolen, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "removing a passkey cancels the link");
+    const stolen2 = await linkOf(me.cookie);
+    assert.equal((await call(h, "POST", "/api/auth/sessions/revoke", { cookie: me.cookie })).statusCode, 200);
+    assert.equal(await redeem(stolen2, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "ending all sessions cancels the link");
+    const audit = (await h.db.selectFrom("audit").select("action").where("action", "=", "passkey.link").execute()).length;
+    assert.equal(audit, 4);
+
+    const again = await userWithSession(h, "me2@example.test", {});
+    const late = await linkOf(again.cookie);
     h.advance(16 * 60_000);
     assert.equal(await redeem(late, new SoftAuthenticator(ORIGIN, RP_ID)), 400, "expired after 15 minutes");
-    const stale = await call(h, "POST", "/api/auth/passkeys/link", { cookie: me.cookie });
+    const stale = await call(h, "POST", "/api/auth/passkeys/link", { cookie: again.cookie });
     assert.deepEqual([stale.statusCode, stale.json().reauth], [403, true], "needs a fresh login");
     assert.equal((await call(h, "POST", "/api/auth/passkeys/link")).statusCode, 401);
   } finally {
