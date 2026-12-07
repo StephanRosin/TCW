@@ -13,32 +13,35 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; overflow-x: clip; background: var(--color-bg); }
+/* Court-Foto als fixierter Hintergrund unter dem Schleier, wie auf der Spielbetrieb-Seite */
+.oeffentlich { min-height: 100vh; background: var(--photo-overlay), url("/platz.jpg") center / cover fixed no-repeat; background-color: var(--color-bg); }
 h1, h2, h3, summary, legend { font-family: var(--font-title); line-height: 1.05; margin: 0; color: var(--color-heading); }
 a { color: var(--color-link); }
 .leise { color: var(--color-text-muted); font-size: .9em; }
 .zahl { text-align: right !important; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ---------- Kopf: weiss bzw. navy, das Platzfoto unter dem Schleier ---------- */
+/* ---------- Kopf: kompakt wie Spielbetrieb, Waidcup und Admin ---------- */
 .kopf {
   color: var(--color-header-text);
-  background: var(--photo-overlay), url("/platz.jpg") center 62% / cover, var(--color-header-bg);
+  background: var(--color-header-bg);
   border-bottom: 1px solid var(--color-border);
 }
-.kopf a { color: inherit; }
 .kopf-innen {
-  max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.5rem 2.5rem;
-  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "logo text schalter" "logo text zahl";
-  gap: .75rem 1.75rem; align-items: center;
+  max-width: 72rem; margin: 0 auto; padding: .8rem 1.5rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
 }
-.kopf-logo { grid-area: logo; width: 96px; height: 96px; }
-.kopf-text { grid-area: text; padding-top: 1rem; }
-.kopf .tcw-theme-switch { grid-area: schalter; justify-self: end; align-self: start; background: var(--color-surface); }
-.kopf-zeile { margin: 0 0 .25rem; font-family: var(--font-title); font-weight: 600; font-size: .95rem; letter-spacing: .18em; text-transform: uppercase; color: var(--color-accent-text); }
-.kopf h1 { font-size: clamp(2.6rem, 6vw, 4.2rem); font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
-.kopf-lead { margin: .5rem 0 0; max-width: 32rem; font-size: 1.1rem; color: var(--color-text-muted); }
-.kopf-zahl { grid-area: zahl; margin: 0; text-align: right; font-family: var(--font-title); text-transform: uppercase; animation: auftauchen .5s var(--ease) 1.4s both; }
-.kopf-zahl b { display: block; font-size: clamp(3.5rem, 8vw, 5.5rem); line-height: .9; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.kopf-marke { display: flex; align-items: center; gap: .85rem; }
+.kopf .tcw-theme-switch { margin-left: auto; }
+.kopf-logo { width: 46px; height: 46px; }
+.kopf-zeile { margin: 0; font-family: var(--font-title); font-weight: 600; font-size: .78rem; letter-spacing: .2em; text-transform: uppercase; color: var(--color-text-muted); }
+.kopf h1 { font-size: clamp(1.35rem, 3vw, 1.85rem); font-weight: 700; letter-spacing: .01em; }
+
+/* ---------- Einleitung mit Zähler über der Rangliste ---------- */
+.intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; padding-top: 1.5rem; }
+.intro-lead { margin: 0; max-width: 34rem; font-size: 1.05rem; color: var(--color-text-muted); }
+.kopf-zahl { margin: 0; text-align: right; font-family: var(--font-title); text-transform: uppercase; animation: auftauchen .5s var(--ease) 1.4s both; }
+.kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent); font-variant-numeric: tabular-nums; }
 .kopf-zahl span { font-weight: 600; letter-spacing: .12em; font-size: .9rem; color: var(--color-text-muted); }
 
 /* ---------- Inhalt ---------- */
@@ -163,12 +166,8 @@ a { color: var(--color-link); }
 
 /* ---------- Handy ---------- */
 @media (max-width: 760px) {
-  .kopf-innen { grid-template-areas: "logo text text" "zahl zahl schalter"; gap: .25rem 1rem; padding: 1rem 1.1rem; }
-  .kopf-text { padding-top: 0; }
-  .kopf .tcw-theme-switch { align-self: center; }
-  .kopf-logo { width: 44px; height: 44px; }
-  .kopf-zeile, .kopf-lead { display: none; }
-  .kopf h1 { font-size: 1.8rem; }
+  .kopf-innen { padding: .8rem 1rem; }
+  .intro { padding-top: 1rem; }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
   .kopf-zahl b { display: inline; font-size: 2rem; }
   .inhalt { padding: 0 1.1rem; }
@@ -195,8 +194,8 @@ a { color: var(--color-link); }
   display: flex; align-items: center; gap: 1rem; padding: 0 1.25rem; min-height: 56px; flex-wrap: wrap;
   background: var(--color-header-bg); color: var(--color-header-text); border-bottom: 1px solid var(--color-border); box-shadow: var(--shadow-sm);
 }
-.admin-logo { width: 36px; height: 36px; }
-.admin-kopf h1 { font-size: 1.5rem; text-transform: uppercase; letter-spacing: .02em; }
+.admin-logo { width: 46px; height: 46px; }
+.admin-kopf h1 { font-size: 1.5rem; letter-spacing: .01em; }
 .reiter { display: flex; align-self: stretch; margin-left: 1rem; }
 .reiter button {
   border: 0; background: none; color: var(--color-text-muted); font-family: var(--font-title); font-size: 1.05rem; font-weight: 600;
