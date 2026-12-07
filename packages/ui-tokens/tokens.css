@@ -65,6 +65,8 @@
 
   /* Text directly on a photo: dark scrim, white text, the same in both themes */
   --photo-scrim: linear-gradient(rgba(14, 26, 54, 0.55), rgba(14, 26, 54, 0.8));
+  --color-scrim: rgba(14, 26, 54, 0.72);
+  --color-scrim-strong: rgba(14, 26, 54, 0.9);
   --color-on-photo: var(--tcw-white);
   /* Search hits and marked cells */
   --color-highlight-bg: #fff1c2;

@@ -30,12 +30,10 @@
   --ink-400: var(--color-text-muted);
   --ball: var(--color-accent);
 
-  /* Foto-Abdunkelung: Schrift direkt auf Teamfotos und Webcam-Bild braucht unabhängig vom Theme
-     eine dunkle Fläche mit heller Schrift. Abweichung: direkt aus der Palette, weil es dafür noch
-     keine semantischen Tokens gibt (Vorschlag --photo-scrim / --color-on-photo in ui-tokens). */
-  --scrim: color-mix(in srgb, var(--tcw-navy-deep) 72%, transparent);
-  --scrim-strong: color-mix(in srgb, var(--tcw-navy-deep) 90%, transparent);
-  --on-scrim: var(--tcw-white);
+  /* Foto-Abdunkelung: Schrift direkt auf Teamfotos und Webcam-Bild, in beiden Themes gleich. */
+  --scrim: var(--color-scrim);
+  --scrim-strong: var(--color-scrim-strong);
+  --on-scrim: var(--color-on-photo);
 }
 
 * {

@@ -240,7 +240,15 @@ button.btn {
   letter-spacing: 0.03em;
   text-decoration: none;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+button.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+@media (max-width: 760px) {
+  button.btn {
+    min-height: 44px;
+  }
 }
 button.btn:hover {
   background: var(--color-btn-hover-bg);
