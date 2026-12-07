@@ -83,6 +83,12 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
   const known = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id").select("person.id")
     .where("person_email.email", "=", email).where("person.active", "=", true).executeTakeFirst();
   if (known) throw new ValidationError("Diese Adresse kennen wir schon. Bitte damit anmelden.");
+  const target = input.signup.mode === "direct"
+    ? await db.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
+      .select("shift.id").where("shift.id", "=", input.signup.shiftId).where("event.visible", "=", true).executeTakeFirst()
+    : await db.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
+      .select("event_day.id").where("event_day.id", "=", input.signup.dayId).where("event.visible", "=", true).executeTakeFirst();
+  if (!target) throw new ValidationError("Diesen Einsatz gibt es nicht.");
   const handle = newToken();
   const pending = await db.insertInto("pending_guest").values({
     handle_hash: hashOf(handle), name, email, signup: JSON.stringify(input.signup),
@@ -149,7 +155,7 @@ async function completeSignup(db: TcwDb, pending: { signup: string }, personId: 
 /**
  * Guest link opened and confirmed (POST): creates the guest with the confirmed address, verifies the
  * device and completes the sign-up. Null when the link is unknown, used, expired or its sign-up is done.
- * Two pending sign-ups with the same name and address make one guest.
+ * Two pending sign-ups with the same name and address make one guest; an active person with both is reused.
  */
 export async function verifyGuest(db: TcwDb, input: { token: string; deviceToken: string | null; ip: string; now: Date }): Promise<Completed | null> {
   const first = await db.transaction().execute(async (trx) => {
@@ -161,8 +167,9 @@ export async function verifyGuest(db: TcwDb, input: { token: string; deviceToken
     await sql`SELECT pg_advisory_xact_lock(${GUEST_EMAIL_LOCK}, hashtext(${tokenRow.email}))`.execute(trx);
     const pending = await lockOpenPending(trx, tokenRow.pending_id, input.now);
     if (!pending || !(await redeem(trx, input.token, "guest_verify", input.now))) return null;
+    // Any active person with this name and address, also a member the import created meanwhile: no duplicate.
     const existing = await trx.selectFrom("person").innerJoin("person_email", "person_email.person_id", "person.id")
-      .select(["person.id", "person.name"]).where("person.kind", "=", "guest").where("person.active", "=", true)
+      .select(["person.id", "person.name"]).where("person.active", "=", true)
       .where("person_email.email", "=", pending.email).execute();
     let personId = existing.find((p) => personNameKey(p.name) === personNameKey(pending.name))?.id;
     if (personId === undefined) {

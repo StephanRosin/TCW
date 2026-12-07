@@ -59,7 +59,9 @@ pointing to the pending row.
   never how many persons. Without a match the guest link goes out at once.
 - **"Nein, ich bin Gast"** (`sendGuestLink`): link to the typed address, 3 per address and day.
   `verifyGuest` creates the guest (`kind = guest`, address `guest`, confirmed), verifies the device and
-  signs up. Two pending rows with the same name and address make one guest (lock per address).
+  signs up. Two pending rows with the same name and address make one guest (lock per address); an
+  active person (also a member imported meanwhile) with that name and address is reused. An unknown or
+  hidden shift or day is refused in the form.
 - **"Ja, Link an diese Adresse"** (`requestRecovery`): link to the **stored** address only; 3 per target
   person, 10 per IP and 50 in total per day, own counters (burning them blocks no normal sign-up); audit row.
   `recover` verifies the device for the member, confirms the stored address, signs up and returns the

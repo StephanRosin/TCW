@@ -163,6 +163,18 @@ test("recovery: 'Nein, ich bin Gast' makes a guest despite the namesake; caps pe
   });
 });
 
+test("guest: an unknown shift is refused; a member the import created meanwhile is reused, not duplicated", async () => {
+  await withDb(async (db) => {
+    await assert.rejects(start(db, { mode: "direct", shiftId: 999_999 }), /gibt es nicht/);
+    const s = await shift(db);
+    const { mail } = await start(db, { mode: "direct", shiftId: s });
+    const imported = await member(db, "Gina Gast", "gina@example.test");
+    const done = await verifyGuest(db, { token: tokenOf(mail), deviceToken: null, ip: IP, now: NOW });
+    assert.equal(done?.personId, imported);
+    assert.equal((await db.selectFrom("person").select("id").where("kind", "=", "guest").execute()).length, 0);
+  });
+});
+
 test("recovery: the member merged away meanwhile gives null, no error", async () => {
   await withDb(async (db) => {
     const s = await shift(db);
