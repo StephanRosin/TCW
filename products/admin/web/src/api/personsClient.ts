@@ -24,7 +24,8 @@ const post = <T,>(url: string, body: unknown): Promise<T> => request<T>(url, { m
 export function readAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    // readAsDataURL always yields a string.
+    reader.onload = () => resolve((reader.result as string).replace(/^data:[^,]*,/, ""));
     reader.onerror = () => reject(new Error("Datei konnte nicht gelesen werden.", { cause: reader.error }));
     reader.readAsDataURL(file);
   });

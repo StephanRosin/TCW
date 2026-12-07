@@ -165,7 +165,7 @@ export async function previewImport(db: TcwDb, file: Buffer): Promise<ImportRow[
  * Applies the import. The plan is recomputed here from the parsed file, not taken from the browser:
  * `createRows` only selects which "decide" rows become new persons.
  */
-export async function applyImport(db: TcwDb, contacts: FairgateContact[], createRows: readonly number[]): Promise<ImportResult> {
+export function applyImport(db: TcwDb, contacts: FairgateContact[], createRows: readonly number[]): Promise<ImportResult> {
   const wanted = new Set(createRows);
   return db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(${PERSONS_LOCK})`.execute(trx);
