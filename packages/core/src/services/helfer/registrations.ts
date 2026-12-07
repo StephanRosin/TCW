@@ -314,17 +314,8 @@ export function changeStatus(
     if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
       throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
     }
-    // Promotion by an admin or reinstating a cancellation: the place must exist and the person be free.
     if (input.to === "registered" && (from === "waitlisted" || from === "cancelled")) {
-      if (from === "cancelled") {
-        if (scope.kind === "shift" && reg.starts !== null && reg.ends !== null) {
-          await assertNoClash(trx, reg.person_id, { day: reg.day, starts: reg.starts, ends: reg.ends }, reg.id);
-        } else {
-          await assertNotOnDay(trx, reg.person_id, reg.day_id, reg.id);
-        }
-      }
-      const full = (await countIn(trx, scope, OCCUPYING)) >= (await capacityOf(trx, scope));
-      if (full && !(input.actor.kind === "admin" && input.overCapacity)) throw new ConflictError("Diese Schicht ist voll.");
+      await assertPlaceFor(trx, { ...reg, from }, scope, input.actor.kind === "admin" && input.overCapacity === true);
     }
 
     await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
@@ -355,4 +346,22 @@ export function closeEndedWaitlists(db: TcwDb, now: Date): Promise<number> {
     }))).execute();
     return ended.length;
   });
+}
+
+/** Promotion by an admin or reinstating a cancellation: the place must exist and the person be free. */
+async function assertPlaceFor(
+  trx: Trx,
+  reg: { id: number; from: Status; person_id: number; day_id: number; day: string; starts: string | null; ends: string | null },
+  scope: Scope,
+  overCapacity: boolean,
+): Promise<void> {
+  if (reg.from === "cancelled") {
+    if (scope.kind === "shift" && reg.starts !== null && reg.ends !== null) {
+      await assertNoClash(trx, reg.person_id, { day: reg.day, starts: reg.starts, ends: reg.ends }, reg.id);
+    } else {
+      await assertNotOnDay(trx, reg.person_id, reg.day_id, reg.id);
+    }
+  }
+  const full = (await countIn(trx, scope, OCCUPYING)) >= (await capacityOf(trx, scope));
+  if (full && !overCapacity) throw new ConflictError("Diese Schicht ist voll.");
 }
