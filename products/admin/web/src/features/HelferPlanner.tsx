@@ -16,6 +16,9 @@ const dayLabel = (iso: string): string =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
 
 /** Select value of a place in the plan: "shift:task", "shift:" or "" for not assigned. */
+/** Stable ref callback: React calls it once on mount (an inline one would refocus on every render). */
+const focusOnMount = (el: HTMLElement | null): void => el?.focus();
+
 /** "Früh · Bar" for a place key, so a refusal names what was refused. */
 function placeName(day: PlannerDay, value: string): string {
   const { shiftId, taskId } = parsePlace(value);
@@ -127,7 +130,12 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
   if (!day) return <p className="hint">Lädt …</p>;
 
   const note = (id: number, value: { text: string; override?: string } | null): void =>
-    setNotes((all) => { const next = { ...all }; if (value) next[id] = value; else delete next[id]; return next; });
+    setNotes((all) => {
+      const next = { ...all };
+      if (value) next[id] = value;
+      else delete next[id];
+      return next;
+    });
   const place = (r: PlannerRegistration, value: string, override = false): void => {
     note(r.id, null);
     void (async () => {
@@ -177,7 +185,7 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
           confirmPublish ? (
             <span className="toolbar">
               <span>{day.unpublished} {day.unpublished === 1 ? "Person bekommt" : "Personen bekommen"} eine Mail.</span>
-              <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy} autoFocus
+              <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy} ref={focusOnMount}
                 onClick={() => void run(async () => {
                   await helferApi.publish(day.id);
                   setConfirmPublish(false);
@@ -284,7 +292,8 @@ export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JS
   const tasks = useAsync(() => helferApi.tasks());
   const [dayId, setDayId] = useState<number | null>(null);
   const list: PlannerEvent[] = events.data ?? [];
-  const days = list.flatMap((e) => e.days.map((d) => ({ id: d.id, label: `${e.name}, ${dayLabel(d.day)}${d.unpublished ? ` (${d.unpublished} offen)` : ""}` })));
+  const open = (n: number): string => (n ? ` (${n} offen)` : "");
+  const days = list.flatMap((e) => e.days.map((d) => ({ id: d.id, label: `${e.name}, ${dayLabel(d.day)}${open(d.unpublished)}` })));
   // On Enter or leaving the field, not per keystroke ("20" is no season).
   const changeSeason = (): void => {
     const value = Number(seasonText);
