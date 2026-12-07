@@ -19,7 +19,7 @@ export interface TestDb<S> {
 }
 
 /** Fresh PostgreSQL database from the template, used as the given app role. */
-export async function openPgTestDb<S>(searchPath: readonly string[], role: string): Promise<TestDb<S>> {
+export async function openPgTestDb<S>(searchPath: readonly string[], role: string, max = 2): Promise<TestDb<S>> {
   const adminUrl = process.env.TCW_TEST_PG_URL;
   if (!adminUrl) throw new Error("TCW_TEST_PG_URL fehlt: die Tests brauchen einen Wegwerf-PostgreSQL (siehe README).");
   const name = `tcw_t_${randomBytes(6).toString("hex")}`;
@@ -33,7 +33,7 @@ export async function openPgTestDb<S>(searchPath: readonly string[], role: strin
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   // As the app's own login role: a grant the app lacks fails the test, not the cut-over.
-  const db = openPgKysely<S>({ connectionString: url.toString(), searchPath, max: 2, role });
+  const db = openPgKysely<S>({ connectionString: url.toString(), searchPath, max, role });
   return {
     db,
     async close() {
@@ -49,9 +49,9 @@ export async function openPgTestDb<S>(searchPath: readonly string[], role: strin
   };
 }
 
-/** Fresh, empty Spielbetrieb/Waidcup database as the admin app's login. */
-export function openTestDb(): Promise<TestDb<TcwSchema>> {
-  return openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin");
+/** Fresh, empty Spielbetrieb/Waidcup database as the admin app's login; `max` > 2 for race tests. */
+export function openTestDb(max = 2): Promise<TestDb<TcwSchema>> {
+  return openPgTestDb<TcwSchema>(TCW_SEARCH_PATH, "tcw_admin", max);
 }
 
 /** Tests: a person with one assignment in the current season (the migrations seed 2027); returns both ids. */

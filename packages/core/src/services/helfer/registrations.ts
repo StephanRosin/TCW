@@ -1,0 +1,297 @@
+/**
+ * Helper registrations: sign-up (direct and collect mode), status changes and promotion from the
+ * reserve list. Mail, identity and routes come later (C3–C5); promotions are returned to the caller.
+ *
+ * Locking, always in this order, so two transactions never wait on each other in a circle:
+ *   1. the persons advisory lock, shared (sign-ups run side by side, never during import or merge),
+ *   2. the person row (one person cannot grab two overlapping shifts at once),
+ *   3. the capacity row: the shift (direct mode) or the event day (collect mode).
+ * Status changes take only 3 and then the registration row.
+ *
+ * Time: dates and times are Europe/Zurich wall time. Instants are computed in SQL with
+ * AT TIME ZONE 'Europe/Zurich'; "24 hours before" is interval '24 hours', not '1 day', so a DST
+ * switch in between moves the wall-clock cutoff by an hour as it should. `now` comes from the caller.
+ */
+import { sql, type Transaction } from "kysely";
+import type { TcwDb } from "../../db/kysely.js";
+import type { TcwSchema } from "../../db/types.js";
+import { ConflictError, ValidationError } from "../admin/errors.js";
+import { lockPersonsShared } from "../admin/persons-admin.js";
+import { canTransition, OCCUPYING, OUTCOMES, type ActorKind, type Status } from "./transitions.js";
+
+type Trx = Transaction<TcwSchema>;
+
+export interface Actor {
+  kind: ActorKind;
+  /** auth.admin_user id; required for admin actions. */
+  adminId?: number;
+}
+
+export interface SignUpResult {
+  id: number;
+  status: "registered" | "waitlisted";
+}
+
+export interface StatusChangeResult {
+  id: number;
+  status: Status;
+  /** Registrations moved from the reserve list into the freed place (C4 mails them). */
+  promoted: number[];
+}
+
+/** Automatic promotion stops this long before the shift (or the day) starts. */
+const AUTO_PROMOTION_STOP = sql`interval '24 hours'`;
+const ZONE = "Europe/Zurich";
+
+interface Common {
+  personId: number;
+  now: Date;
+  /** false when the device is not verified (C3); admins see it. */
+  verified: boolean;
+  /** The address typed at sign-up. */
+  email?: string | null;
+  note?: string;
+}
+
+async function lockPerson(trx: Trx, personId: number): Promise<void> {
+  await lockPersonsShared(trx);
+  const person = await trx.selectFrom("person").select("id").where("id", "=", personId).forUpdate().executeTakeFirst();
+  if (!person) throw new ValidationError("Diese Person gibt es nicht.");
+}
+
+async function writeHistory(
+  trx: Trx,
+  entry: { registrationId: number; now: Date; actor: Actor; from: Status | null; to: Status; shiftId?: number | null; taskId?: number | null; detail?: string },
+): Promise<void> {
+  await trx.insertInto("registration_history").values({
+    registration_id: entry.registrationId,
+    at: entry.now,
+    actor_kind: entry.actor.kind,
+    actor_admin_id: entry.actor.adminId ?? null,
+    from_status: entry.from,
+    to_status: entry.to,
+    shift_id: entry.shiftId ?? null,
+    task_id: entry.taskId ?? null,
+    detail: entry.detail ?? "",
+  }).execute();
+}
+
+/** Direct mode: sign up for one shift; full shifts put the person on its reserve list. */
+export async function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Promise<SignUpResult> {
+  return db.transaction().execute(async (trx) => {
+    await lockPerson(trx, input.personId);
+    const shift = await trx
+      .selectFrom("shift")
+      .innerJoin("event_day", "event_day.id", "shift.day_id")
+      .innerJoin("event", "event.id", "event_day.event_id")
+      .select([
+        "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode",
+        sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} <= ${input.now}`.as("started"),
+      ])
+      .where("shift.id", "=", input.shiftId)
+      .forUpdate("shift")
+      .executeTakeFirst();
+    if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
+    if (shift.mode !== "direct") throw new ValidationError("Für diesen Anlass meldet man sich mit seiner Verfügbarkeit an, nicht für eine Schicht.");
+    if (shift.started) throw new ValidationError("Diese Schicht hat schon begonnen.");
+
+    // Same date, overlapping times, still alive (a reserve place counts: it may turn into a place).
+    const clash = await trx
+      .selectFrom("registration")
+      .innerJoin("shift", "shift.id", "registration.shift_id")
+      .innerJoin("event_day", "event_day.id", "shift.day_id")
+      .select("registration.id")
+      .where("registration.person_id", "=", input.personId)
+      .where("registration.status", "in", ["registered", "waitlisted"])
+      .where("event_day.day", "=", shift.day)
+      .where("shift.starts", "<", shift.ends)
+      .where("shift.ends", ">", shift.starts)
+      .executeTakeFirst();
+    if (clash) throw new ConflictError("Du bist zu dieser Zeit schon für eine andere Schicht eingetragen.");
+
+    const occupied = await countIn(trx, "shift_id", shift.id);
+    const status = occupied < shift.max ? "registered" : "waitlisted";
+    const row = await trx.insertInto("registration").values({
+      person_id: input.personId,
+      event_id: shift.eventId,
+      day_id: shift.dayId,
+      shift_id: shift.id,
+      status,
+      verified: input.verified,
+      waitlisted_at: status === "waitlisted" ? input.now : null,
+      note: input.note ?? "",
+      signup_email: input.email ?? null,
+      created_at: input.now,
+      updated_at: input.now,
+    }).returning("id").executeTakeFirstOrThrow();
+    await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status, shiftId: shift.id });
+    return { id: row.id, status };
+  });
+}
+
+/** Collect mode: report availability for a day ("Ganzer Tag" or windows); beyond the day's need → reserve. */
+export async function signUpCollect(
+  db: TcwDb,
+  input: Common & { dayId: number; wholeDay: boolean; windowIds: number[] },
+): Promise<SignUpResult> {
+  const windowIds = [...new Set(input.windowIds)];
+  if (input.wholeDay === windowIds.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
+  return db.transaction().execute(async (trx) => {
+    await lockPerson(trx, input.personId);
+    const day = await trx
+      .selectFrom("event_day")
+      .innerJoin("event", "event.id", "event_day.event_id")
+      .select(["event_day.id", "event_day.need", "event.id as eventId", "event.mode",
+        sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} <= ${input.now}`.as("started")])
+      .where("event_day.id", "=", input.dayId)
+      .forUpdate("event_day")
+      .executeTakeFirst();
+    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    if (day.mode !== "collect") throw new ValidationError("Für diesen Anlass meldet man sich für eine Schicht an.");
+    if (day.started) throw new ValidationError("Dieser Tag hat schon begonnen.");
+    if (windowIds.length > 0) {
+      const own = await trx.selectFrom("availability_window").select("id").where("day_id", "=", day.id).where("id", "in", windowIds).execute();
+      if (own.length !== windowIds.length) throw new ValidationError("Ein gewähltes Zeitfenster gehört nicht zu diesem Tag.");
+    }
+    const existing = await trx.selectFrom("registration").select("id")
+      .where("person_id", "=", input.personId).where("day_id", "=", day.id).where("status", "!=", "cancelled").executeTakeFirst();
+    if (existing) throw new ConflictError("Du bist für diesen Tag schon eingetragen.");
+
+    const occupied = await countIn(trx, "day_id", day.id);
+    const status = occupied < (await needOf(trx, day.id, day.need)) ? "registered" : "waitlisted";
+    const row = await trx.insertInto("registration").values({
+      person_id: input.personId,
+      event_id: day.eventId,
+      day_id: day.id,
+      whole_day: input.wholeDay,
+      status,
+      verified: input.verified,
+      waitlisted_at: status === "waitlisted" ? input.now : null,
+      note: input.note ?? "",
+      signup_email: input.email ?? null,
+      created_at: input.now,
+      updated_at: input.now,
+    }).returning("id").executeTakeFirstOrThrow();
+    if (windowIds.length > 0) {
+      await trx.insertInto("registration_window").values(windowIds.map((w) => ({ registration_id: row.id, window_id: w }))).execute();
+    }
+    await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status });
+    return { id: row.id, status };
+  });
+}
+
+/** Places taken in a shift or on a day. */
+async function countIn(trx: Trx, column: "shift_id" | "day_id", id: number): Promise<number> {
+  const row = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(column, "=", id).where("status", "in", OCCUPYING).executeTakeFirstOrThrow();
+  return row.n;
+}
+
+/** The day's need: set explicitly, otherwise the sum of its shifts' minimums. */
+async function needOf(trx: Trx, dayId: number, explicit: number | null): Promise<number> {
+  if (explicit !== null) return explicit;
+  const row = await trx.selectFrom("shift").select((eb) => eb.fn.coalesce(eb.fn.sum<number>("min"), sql<number>`0`).as("n"))
+    .where("day_id", "=", dayId).executeTakeFirstOrThrow();
+  return row.n;
+}
+
+interface Scope {
+  kind: "shift" | "day";
+  id: number;
+}
+
+/**
+ * Fills free places from the reserve list, oldest first, while the shift (or day) starts more than
+ * 24 hours after `now`. Caller holds the lock on the scope row. Returns the promoted registrations.
+ */
+async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number[]> {
+  const info = scope.kind === "shift"
+    ? await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
+      .select(["shift.max as capacity", sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open")])
+      .where("shift.id", "=", scope.id).executeTakeFirstOrThrow()
+    : await trx.selectFrom("event_day")
+      .select(["need as capacity", sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open")])
+      .where("id", "=", scope.id).executeTakeFirstOrThrow();
+  if (!info.open) return [];
+  const capacity = scope.kind === "shift" ? (info.capacity ?? 0) : await needOf(trx, scope.id, info.capacity);
+  const column = scope.kind === "shift" ? "shift_id" : "day_id";
+  const free = capacity - (await countIn(trx, column, scope.id));
+  if (free <= 0) return [];
+  const next = await trx.selectFrom("registration").select(["id", "shift_id"])
+    .where(column, "=", scope.id).where("status", "=", "waitlisted")
+    .orderBy("waitlisted_at").orderBy("id").limit(free).forUpdate().execute();
+  for (const r of next) {
+    await trx.updateTable("registration").set({ status: "registered", updated_at: now }).where("id", "=", r.id).execute();
+    await writeHistory(trx, { registrationId: r.id, now, actor: { kind: "system" }, from: "waitlisted", to: "registered", shiftId: r.shift_id, detail: "Von der Reserveliste nachgerückt" });
+  }
+  return next.map((r) => r.id);
+}
+
+/** Promotion after capacity grew (admin raised max or the need); same rules as after a cancellation. */
+export async function promoteWaitlisted(db: TcwDb, scope: Scope, now: Date): Promise<number[]> {
+  return db.transaction().execute(async (trx) => {
+    await lockScope(trx, scope);
+    return promoteInScope(trx, scope, now);
+  });
+}
+
+async function lockScope(trx: Trx, scope: Scope): Promise<void> {
+  const table = scope.kind === "shift" ? "shift" : "event_day";
+  const row = await trx.selectFrom(table).select("id").where("id", "=", scope.id).forUpdate().executeTakeFirst();
+  if (!row) throw new ValidationError("Diese Schicht oder diesen Tag gibt es nicht.");
+}
+
+/**
+ * Moves a registration to another status, enforcing the transition table, the member's
+ * cancellation cutoff and "only the admin who confirmed may revert". A cancelled place is offered
+ * to the reserve list at once.
+ */
+export async function changeStatus(
+  db: TcwDb,
+  input: { registrationId: number; to: Status; actor: Actor; now: Date; detail?: string },
+): Promise<StatusChangeResult> {
+  if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
+  return db.transaction().execute(async (trx) => {
+    const ref = await trx.selectFrom("registration").select(["shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
+    if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+    const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
+    // Capacity lives on the shift in direct mode and on the day in collect mode.
+    const scope: Scope = event.mode === "direct" && ref.shift_id !== null ? { kind: "shift", id: ref.shift_id } : { kind: "day", id: ref.day_id };
+    await lockScope(trx, scope);
+    const reg = await trx
+      .selectFrom("registration")
+      .innerJoin("event_day", "event_day.id", "registration.day_id")
+      .innerJoin("event", "event.id", "registration.event_id")
+      .leftJoin("shift", "shift.id", "registration.shift_id")
+      .select([
+        "registration.id", "registration.status", "registration.shift_id", "registration.task_id",
+        // Start of the shift, or of the day while no shift is assigned (collect mode).
+        sql<boolean>`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}
+          - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}`.as("beforeCutoff"),
+      ])
+      .where("registration.id", "=", input.registrationId)
+      .forUpdate("registration")
+      .executeTakeFirstOrThrow();
+    const from = reg.status as Status;
+    if (from === input.to) return { id: reg.id, status: from, promoted: [] };
+    if (!canTransition(from, input.to, input.actor.kind)) throw new ValidationError("Dieser Statuswechsel ist nicht erlaubt.");
+    if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
+      throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
+    }
+    if (OUTCOMES.includes(from) && input.actor.kind === "admin") await assertOwnOutcome(trx, reg.id, from, input.actor.adminId);
+
+    await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
+    await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });
+    const freed = OCCUPYING.includes(from) && !OCCUPYING.includes(input.to);
+    const promoted = freed ? await promoteInScope(trx, scope, input.now) : [];
+    return { id: reg.id, status: input.to, promoted };
+  });
+}
+
+/** An outcome (completed / not_needed / no_show) may only be changed by the admin who set it. */
+async function assertOwnOutcome(trx: Trx, registrationId: number, outcome: Status, adminId: number | undefined): Promise<void> {
+  const last = await trx.selectFrom("registration_history").select("actor_admin_id")
+    .where("registration_id", "=", registrationId).where("to_status", "=", outcome)
+    .orderBy("at", "desc").orderBy("id", "desc").executeTakeFirst();
+  if (last && last.actor_admin_id !== adminId) throw new ValidationError("Nur wer diesen Einsatz bestätigt hat, kann das ändern.");
+}

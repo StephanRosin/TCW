@@ -71,6 +71,11 @@ export async function lockPersons(trx: TcwDb): Promise<void> {
   await sql`SELECT pg_advisory_xact_lock(${PERSONS_LOCK})`.execute(trx);
 }
 
+/** Taken by helper sign-ups: they run side by side, but never during an import or a merge. */
+export async function lockPersonsShared(trx: TcwDb): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock_shared(${PERSONS_LOCK})`.execute(trx);
+}
+
 /** "Muster, Hans (Familie)" → "Hans Muster". */
 function displayName(raw: string): string {
   const cleaned = cleanPlayerName(raw.replace(/\s+/g, " "));
@@ -262,6 +267,9 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number): P
     if (from.imported_at === null || from.registry_id !== null || assigned) {
       throw new ValidationError("Nur importierte Personen ohne Team und ohne Spielerregister können in eine andere übergehen.");
     }
+    // Moving helper registrations (better status wins on duplicates) comes with the helper admin (C7).
+    const registered = await trx.selectFrom("registration").select("id").where("person_id", "=", fromId).executeTakeFirst();
+    if (registered) throw new ValidationError("Diese Person hat Helfereinsätze und kann noch nicht zusammengeführt werden.");
     await trx.updateTable("person_email").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
     await trx.deleteFrom("person").where("id", "=", fromId).execute();
   });
