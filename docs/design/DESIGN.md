@@ -78,7 +78,7 @@ keep an app's class names and copy their declarations exactly; both must render 
   in both themes. Never put text straight on the light `--photo-overlay`.
 - **Media frames** (lightbox, webcam, 3D tour): `--color-media-bg`, dark in both themes.
 - **Highlights** (search hits, marked cells): `--color-highlight-bg`.
-- **Forms:** inputs `--color-surface`, 1 px `--color-border`, `--radius-sm`, focus ring `--color-focus`.
+- **Forms:** inputs `--color-surface`, 1 px `--color-input-border` (3:1), `--radius-sm`, focus ring `--color-focus`.
 
 ## Motion
 
@@ -89,6 +89,8 @@ animation on content. Existing purposeful animations (e.g. Helferpunkte balls) m
 
 - **Helferpunkte:** the clay court (red sand `#b5482a`) and the yellow ball (`#d8ec3f`) stay as the
   ranking graphic; everything around it (header, text, buttons, tables) uses the tokens.
+- **Waidcup kiosk ball and trophies:** the tennis ball graphic keeps the ball yellow, the trophies gold and
+  silver; the copy-to-email table in Order of Play keeps literal colours because mail clients ignore CSS variables.
 - **Waidcup 3D tour:** the WebGL scene keeps its own colours; the UI around it uses the tokens.
 - **Charts / brackets:** may use the palette directly where a series needs a colour, with a comment.
 

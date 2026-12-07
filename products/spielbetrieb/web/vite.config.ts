@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { tcwThemeInit } from "@tcw/ui-tokens/vite-plugin";
 
 const PUBLIC_API_TARGET = process.env.IC_PUBLIC_API_URL ?? "http://localhost:8090";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tcwThemeInit()],
   server: {
     port: 5173,
     proxy: {

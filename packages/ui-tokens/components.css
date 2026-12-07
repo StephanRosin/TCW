@@ -25,7 +25,7 @@
 }
 /* The group clips overflow, so the focus ring is drawn inside the button. */
 .tcw-theme-switch button:focus-visible { outline-offset: -3px; }
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .tcw-theme-switch button { min-height: 44px; }
 }
 .tcw-theme-switch button[aria-pressed="true"] {
@@ -55,7 +55,7 @@
 }
 .tcw-btn:hover { background: var(--color-btn-hover-bg); text-decoration: none; }
 .tcw-btn:active:not(:disabled) { transform: scale(0.98); }
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .tcw-btn { min-height: 44px; }
 }
 .tcw-btn:disabled { opacity: 0.55; cursor: not-allowed; }

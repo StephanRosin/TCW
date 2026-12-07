@@ -167,6 +167,7 @@ a { color: var(--color-link); }
   .kopf-text { padding-top: 0; }
   .kopf .tcw-theme-switch { align-self: center; }
   .kopf-logo { width: 44px; height: 44px; }
+  .team-name a { min-height: 44px; display: inline-flex; align-items: center; }
   .kopf-zeile, .kopf-lead { display: none; }
   .kopf h1 { font-size: 1.8rem; }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
@@ -210,7 +211,7 @@ a { color: var(--color-link); }
 .admin-inhalt { padding: 1rem 1.25rem 0; }
 
 label { display: flex; flex-direction: column; gap: .2rem; font-family: var(--font-title); font-size: .9rem; font-weight: 600; letter-spacing: .04em; color: var(--color-text-muted); }
-input, select { font: inherit; font-family: var(--font-body); font-size: .95rem; letter-spacing: 0; padding: .35rem .5rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
+input, select { font: inherit; font-family: var(--font-body); font-size: .95rem; letter-spacing: 0; padding: .35rem .5rem; border: 1px solid var(--color-input-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
 input:invalid { border-color: var(--color-danger); }
 .zahlfeld { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 input.schmal { width: 8rem; }

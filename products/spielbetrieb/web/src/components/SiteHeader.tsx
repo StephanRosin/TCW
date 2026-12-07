@@ -23,20 +23,20 @@ export function SiteHeader(): JSX.Element {
           </div>
           <div className="site-header__controls">
             <a
-              className="header-cta"
+              className="tcw-btn"
               href="https://tcw-cm.sterostxc.ch/"
               target="_blank"
               rel="noopener noreferrer"
             >
-              {t("nav.cmReservation")} <span aria-hidden="true">↗</span>
+              {t("nav.cmReservation")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
             </a>
             <a
-              className="header-cta"
+              className="tcw-btn"
               href="https://tcwaidberg.ch/helfereinsatz"
               target="_blank"
               rel="noopener noreferrer"
             >
-              {t("nav.helfereinsatz")} <span aria-hidden="true">↗</span>
+              {t("nav.helfereinsatz")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
             </a>
             <div className="site-header__switches">
               <LanguageSwitch />

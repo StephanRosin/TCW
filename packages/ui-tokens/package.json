@@ -8,7 +8,8 @@
     ".": "./src/theme.ts",
     "./tokens.css": "./tokens.css",
     "./fonts.css": "./fonts.css",
-    "./components.css": "./components.css"
+    "./components.css": "./components.css",
+    "./vite-plugin": "./vite-plugin.ts"
   },
   "types": "./src/theme.ts",
   "scripts": {

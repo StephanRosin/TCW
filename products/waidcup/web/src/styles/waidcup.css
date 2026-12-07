@@ -562,41 +562,6 @@
   .live-board__event {
     display: none;
   }
-  /* Mobile: 2×2-Raster im Header. Reihe 1: Stadt-Zürich-Logo neben der
-     Sprachauswahl, Reihe 2: Kontakt neben der Themeauswahl. `display: contents`
-     löst den Switches-Wrapper auf, damit Sprache/Theme eigene Rasterzellen sind;
-     `align-items: stretch` gibt beiden Zellen einer Reihe dieselbe Höhe. */
-  .site-header__controls {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: stretch;
-    gap: 0.35rem 0.4rem;
-  }
-  .site-header__switches {
-    display: contents;
-  }
-  /* Link-Buttons kompakter, damit beide Rasterspalten auf schmale Screens passen. */
-  .site-header__controls .tcw-btn {
-    justify-content: center;
-    padding-inline: 0.7rem;
-  }
-  .header-partner {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .site-header__switches .lang-switch {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .header-contact {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .site-header__switches .theme-switch,
-  .site-header__switches .tcw-theme-switch {
-    grid-column: 2;
-    grid-row: 2;
-  }
   .header-partner__logo {
     width: 5.5rem;
     height: 1.3rem;
@@ -937,6 +902,7 @@
   display: block;
   flex: none;
   background: var(--color-btn-text);
+  -webkit-mask: var(--wc-mask) center / contain no-repeat;
   mask: var(--wc-mask) center / contain no-repeat;
 }
 .header-partner__logo {
@@ -949,14 +915,6 @@
   width: 1.4rem;
   height: 1.4rem;
 }
-/* Buttons in ihrer .tcw-btn-Höhe, nicht auf die Höhe der gestapelten Schalter gezogen
-   (mobil gilt das 2×2-Raster oben). */
-@media (min-width: 641px) {
-  .site-header__controls {
-    align-items: center;
-  }
-}
-
 /* 3D-Tour */
 .tour--intro {
   display: flex;
@@ -1061,7 +1019,7 @@
   max-width: 26rem;
   padding: 0.6rem 0.8rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-input-border);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -1483,7 +1441,7 @@
 }
 .wc-admin__input {
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-input-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -1517,6 +1475,10 @@
   color: var(--color-danger);
   font-weight: 600;
   font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-danger-bg);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
 }
 
 /* Bezahlt-Tab */

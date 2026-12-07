@@ -26,6 +26,8 @@
   --color-surface: var(--tcw-white);
   --color-surface-2: var(--tcw-tint);
   --color-border: var(--tcw-line);
+  /* Form fields: 3:1 against white and tint (WCAG non-text contrast) */
+  --color-input-border: #7487ab;
   --color-text: var(--tcw-navy);
   --color-text-muted: var(--tcw-muted);
   --color-heading: var(--tcw-navy);
@@ -98,6 +100,7 @@ html[data-theme="dunkel"] {
   --color-surface: var(--tcw-navy);
   --color-surface-2: var(--tcw-navy-raised);
   --color-border: #2c4475;
+  --color-input-border: #7591c2;
   --color-text: var(--tcw-tint);
   --color-text-muted: #b3c5e0;
   --color-heading: var(--tcw-white);

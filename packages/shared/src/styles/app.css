@@ -204,46 +204,18 @@ main.container {
 }
 
 /* Rechts im Header: Aktionen neben der gestapelten Sprach-/Themenwahl */
+/* Gleich in Spielbetrieb und Waidcup: zwei Link-Buttons (.tcw-btn), daneben Sprache über Theme. */
 .site-header__controls {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 0.5rem;
 }
 .site-header__switches {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-end;
   gap: 0.35rem;
 }
-/* Aktions-Links im Header: Knopf Variante C (wie .tcw-btn), Pfeil in Coral */
-.header-cta {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  padding-inline: 1.1rem;
-  min-height: 44px;
-  border: 1px solid var(--color-btn-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  font-family: var(--font-title);
-  font-weight: 600;
-  font-size: 1.05rem;
-  letter-spacing: 0.03em;
-  text-decoration: none;
-  transition: background var(--dur-fast) var(--ease);
-}
-.header-cta:hover {
-  background: var(--color-btn-hover-bg);
-  color: var(--color-btn-text);
-  text-decoration: none;
-}
-.header-cta span {
-  margin-left: 0.4rem;
-  color: var(--color-btn-icon);
-  font-weight: 700;
-}
-
 /* ---------- Haupt-Tabs (weiss, sticky, Coral-Balken am aktiven Tab) ---------- */
 .tabbar {
   position: sticky;
@@ -862,6 +834,9 @@ table.board .player-row td {
 }
 .state--error {
   color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
 }
 .spinner {
   width: 26px;
@@ -1415,7 +1390,7 @@ table.board .player-row td {
   min-height: 44px;
   padding: 0.6rem 0.85rem;
   font: inherit;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-input-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -1860,16 +1835,30 @@ a.pm-name {
 }
 /* Handy: Aktionen und Schalter umbrechen statt über den Rand zu laufen */
 @media (max-width: 640px) {
+  /* Handy: 2×2-Raster. Links die beiden Link-Buttons, rechts Sprache über Theme;
+     `display: contents` macht Sprache und Theme zu eigenen Rasterzellen. */
   .site-header__controls {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    align-items: stretch;
+    gap: 0.35rem 0.4rem;
     width: 100%;
-  }
-  .site-header__controls .header-cta {
-    flex: 1 1 0;
-    justify-content: center;
   }
   .site-header__switches {
-    width: 100%;
+    display: contents;
+  }
+  .site-header__controls > .tcw-btn {
+    justify-content: center;
+    padding-inline: 0.7rem;
+  }
+  .site-header__switches .tcw-theme-switch button {
+    flex: 1;
+  }
+  /* Teamtitel öffnet das Foto: auf dem Handy ein volles Touch-Ziel */
+  .card__title--photo {
+    min-height: 44px;
   }
   /* Touch-Ziele mindestens 44 px */
   .lang-switch__btn,
