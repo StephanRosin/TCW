@@ -59,6 +59,37 @@ never in a URL.
 | `TRUSTED_PROXY` | address of NPM |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` | Cloudflare Turnstile; unset = off. The secret only in the service's env |
 
+## Screens (C5b, `products/helfer/web`)
+
+React and Vite like the admin, tokens and fonts from `@tcw/ui-tokens` (DESIGN.md), mobile first, with
+the bottom navigation Events / Meine Einsätze / Mein Team (the last only when a person on the device has
+a Hauptteam).
+
+- **Events:** "Jetzt gebraucht" (urgent, as cards with the tag row of the first shift) and "Später in der
+  Saison" (compact, badge "Du bist dabei", "x frei", "Voll"). Tapping a card opens it in place and shows
+  every shift with its tag row and "Schild aufhängen" (or "Auf die Reserve"). Tags: own place "Du",
+  others filled without a name, free below the minimum dashed in the accent colour, free above it dashed
+  in the line colour.
+- **Sign-up** in a bottom sheet: a known device picks one of its persons; otherwise address, then the
+  person ("Lea M."), "Dieses Gerät merken" and an optional note. An unknown address leads to the guest
+  form; a name match offers the masked addresses or "Nein, ich bin Gast", then "Schau in dein Postfach"
+  (resend after 60 s).
+- **Link pages** `/link/<purpose>#<token>`: the token leaves the address bar at once
+  (`history.replaceState`); the page explains the link and acts only on the button.
+- **Meine Einsätze:** upcoming with "Austragen" or "Von der Reserve nehmen" (with a confirmation step),
+  reserve position, the season's past ones, confirmed points, "Dieses Gerät vergessen", Hell/Dunkel.
+- **Mein Team:** points and helpers against the targets.
+
+Motion follows the brief's rules with the tokens in `helfer.css`: the sheet dims and blocks the page
+behind it (5), enters with ease-out and leaves faster with ease-in (7, 8); cards open in place with the
+View Transitions API where available (2, 10, 13); the first list staggers, capped at six rows (6); success
+pulses at the card and reveals with a mask (1, 4); skeletons while loading (19). With reduced motion only
+short fades remain (20). Not built: drag to dismiss and the "+1" arc (14, 16).
+
+Local run: `DATABASE_URL=… HELFER_ORIGIN=http://127.0.0.1:3110 npm -w @tcw/helfer-member-server run dev`
+after `npm -w @tcw/helfer-member-web run build` (the server serves `web/dist`), or `vite` on 5175 with the
+API proxied.
+
 ## Not yet
 
 "Mein Team" uses the standard singles count per team (`einzelFuerTeam`); the Helferpunkte admin's own
