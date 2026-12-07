@@ -91,7 +91,8 @@ function ComparePanel(): JSX.Element {
               return (
                 <tr key={row.lk}>
                   <td>{row.lk}</td>
-                  <td style={{ color, fontWeight: 700 }}>{row.swiss}</td>
+                  {/* Farbe nur im Balken: als Text wären die hellen Stufen auf Weiss zu schwach. */}
+                  <td style={{ fontWeight: 700 }}>{row.swiss}</td>
                   <td>
                     <div className="compare-bar">
                       <div

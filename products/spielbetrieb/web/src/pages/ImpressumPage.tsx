@@ -12,7 +12,7 @@ export function ImpressumPage(): JSX.Element {
         <h2>Verantwortlich für den Inhalt</h2>
         <p>
           <strong>Interclub (TCW)</strong><br />
-          Musterstraße 123<br />
+          Musterstrasse 123<br />
           8000 Zürich<br />
           Schweiz
         </p>
@@ -46,9 +46,9 @@ export function ImpressumPage(): JSX.Element {
         </p>
       </section>
 
-      <div style={{ marginTop: "3rem", paddingTop: "2rem", borderTop: "1px solid #ccc" }}>
+      <div style={{ marginTop: "3rem", paddingTop: "2rem", borderTop: "1px solid var(--color-border)" }}>
         <p>
-          <a href="/" style={{ color: "#0066cc", textDecoration: "none" }}>← Zurück zur Startseite</a>
+          <a href="/">← Zurück zur Startseite</a>
         </p>
       </div>
     </div>

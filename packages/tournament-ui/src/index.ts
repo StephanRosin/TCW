@@ -8,7 +8,7 @@ export { useHashRoute } from "./useHashRoute.js";
 export { ResourceView } from "./ResourceView.js";
 export { LanguageSwitch } from "./LanguageSwitch.js";
 export { ThemeSwitch } from "./ThemeSwitch.js";
-export { THEMES, applyTheme, getStoredTheme } from "./theme.js";
+export { THEMES, applyTheme, getStoredTheme, type Theme } from "./theme.js";
 export { TournamentBracket } from "./TournamentBracket.js";
 export { MatchList } from "./MatchList.js";
 export { PoolStandings } from "./PoolStandings.js";
