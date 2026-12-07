@@ -1833,8 +1833,8 @@ a.pm-name {
 .site-header__controls .lang-switch__label {
   display: none;
 }
-/* Handy: 2×2-Raster. Links die beiden Link-Buttons, rechts Sprache über Theme;
-   display: contents macht Sprache und Theme zu eigenen Rasterzellen. */
+/* Handy: 2×2-Raster. Links die beiden Link-Buttons, rechts Sprache über Theme.
+   Der Schalter-Wrapper löst sich auf, damit Sprache und Theme eigene Rasterzellen sind. */
 @media (max-width: 640px) {
   .site-header__controls {
     display: grid;
