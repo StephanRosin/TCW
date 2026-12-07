@@ -5,12 +5,17 @@ Central admin, tab **Personen** (permission module `persons`; `read` sees the li
 ## Data
 
 - `core.person` is the list of club people (roster players plus imported Fairgate contacts).
-- `core.person_email` (migration 0005) holds their email addresses: one address belongs to one person, a person
-  may have several (after a merge). Only `tcw_admin` can read it; the public site and Waidcup cannot.
+- `core.person_email` (migrations 0005, 0007) holds their email addresses, stored lowercased and trimmed.
+  A person may have several addresses, and an address may belong to several persons (families share one in
+  Fairgate; decided 07.12.2026, an edge case). `source` (`fairgate`, `user_added`, `guest`) and `verified_at`
+  are there for the Helfer identity (C3). Only `tcw_admin` can read it; the public site and Waidcup cannot.
+- `core.person.kind` is `member` or `guest` (guests never count for a team); `active` = false for members
+  who left Fairgate (deactivated, never deleted).
 - Names in `core.person` stay readable by `tcw_reader` as before (the public site needs the roster);
   no public endpoint lists persons without a team assignment. `person.imported_at` marks persons the
   import created.
-  Rollback: `ops/postgres/rollback/0005_person_email.down.sql` (drops the addresses, imported persons stay).
+  Rollback: `ops/postgres/rollback/0007_person_kind_shared_email.down.sql` (fails while an address has
+  several owners), then `0005_person_email.down.sql` (drops the addresses, imported persons stay).
 
 ## Import
 
@@ -19,10 +24,10 @@ ignored, the file is not stored or logged). Per contact:
 
 | Result | When | Applied |
 |---|---|---|
-| schon bekannt | address already known, or no address and exactly one person with that name | nothing (listed in the preview) |
+| schon bekannt | address held by a person with that name; address known and nobody has that name (merged or renamed); or no address and exactly one person with that name | nothing (listed in the preview) |
 | E-Mail zu bestehender Person | exactly one person with that name, without an address | address added |
 | neue Person | no person with that name, valid address | person + address created |
-| unklar | bracketed part in the name, missing or invalid address, name twice in the file or in the database, person already has another address, name without latin letters | only what the admin picks per row: new person, or the address added to the one same-name person |
+| unklar | address already held by someone else while a person with the contact's name exists (family member or namesake), bracketed part in the name, missing or invalid address, name twice in the file or in the database, person already has another address, name without latin letters | only what the admin picks per row: new person, or the address added to the one same-name person |
 
 Names are compared with `playerNameKey` (order, case and accents ignored); a name without latin letters
 or digits is never matched. The server recomputes the plan when
@@ -32,7 +37,8 @@ it again with the same file creates nothing. The audit gets one row with counts 
 ## Merge
 
 A person created by the import (`imported_at`), without any team assignment and without a player-registry
-link, can be merged into another; its addresses move, it is deleted. Roster persons are never merged away,
+link, can be merged into another; its addresses move (one both have is kept once), it is deleted. A person
+with helper registrations cannot be merged yet (C7 moves them). Roster persons are never merged away,
 because their ids are referenced outside this database. Audit: `persons.merge`.
 
 ## Adding an imported member to a team

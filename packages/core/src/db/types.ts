@@ -92,12 +92,16 @@ export interface PersonTable {
   registry_id: number | null;
   created_at: Generated<string>;
   imported_at: Date | null;
+  kind: Generated<string>;
+  active: Generated<boolean>;
 }
 
 export interface PersonEmailTable {
   email: string;
   person_id: number;
   created_at: Generated<Date>;
+  source: Generated<string>;
+  verified_at: Date | null;
 }
 
 export interface PlayerMatchesTable {

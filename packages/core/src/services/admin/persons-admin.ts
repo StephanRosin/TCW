@@ -121,15 +121,16 @@ export async function parseFairgateContacts(file: Buffer): Promise<FairgateConta
 
 export interface Snapshot {
   persons: Map<number, { name: string; emails: string[] }>;
-  owner: Map<string, number>;
+  /** Address → its persons (families share one address). */
+  owner: Map<string, number[]>;
 }
 
 /** Call inside a transaction (repeatable read or the persons lock), so both reads see the same state. */
 export async function snapshot(db: TcwDb): Promise<Snapshot> {
   const persons = new Map((await db.selectFrom("person").select(["id", "name"]).execute()).map((p) => [p.id, { name: p.name, emails: [] as string[] }]));
-  const owner = new Map<string, number>();
-  for (const e of await db.selectFrom("person_email").select(["email", "person_id"]).execute()) {
-    owner.set(e.email, e.person_id);
+  const owner = new Map<string, number[]>();
+  for (const e of await db.selectFrom("person_email").select(["email", "person_id"]).orderBy("person_id").execute()) {
+    owner.set(e.email, [...(owner.get(e.email) ?? []), e.person_id]);
     persons.get(e.person_id)?.emails.push(e.email);
   }
   return { persons, owner };
@@ -180,9 +181,17 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
     const row = (action: ImportAction, reason: string | null = null, shown = persons): ImportRow =>
       ({ row: c.row, name: c.name, email: c.email, action, persons: shown, reason });
 
-    if (c.email && current.owner.has(c.email)) {
-      const id = current.owner.get(c.email)!;
-      return row("known", null, [{ id, name: current.persons.get(id)!.name }]);
+    const owners = c.email ? current.owner.get(c.email) ?? [] : [];
+    const sameName = owners.filter((id) => key !== "" && playerNameKey(current.persons.get(id)!.name) === key);
+    if (sameName.length > 0) return row("known", null, sameName.map((id) => ({ id, name: current.persons.get(id)!.name })));
+    // Nobody carries this name, but the address is known: the contact was merged into (or renamed as)
+    // its owner, as before shared addresses. Listing it as "unklar" would invite a duplicate.
+    if (owners.length > 0 && ids.length === 0) return row("known", null, owners.map((id) => ({ id, name: current.persons.get(id)!.name })));
+    // Someone with this name exists and the address belongs to someone else: a family member (link) or a
+    // namesake. Never decided automatically.
+    if (owners.length > 0) {
+      const names = owners.map((id) => current.persons.get(id)!.name).join(", ");
+      return row("decide", [`Adresse gehört schon: ${names}`, ...reasonsFor(c, key, ids, context)].join(", "));
     }
     if (!c.email && !c.badEmail && ids.length === 1) return row("known");
 
@@ -212,13 +221,12 @@ export function applyImport(db: TcwDb, contacts: FairgateContact[], choices: Imp
     for (const r of plan) {
       const linkChosen = r.action === "decide" && link.has(r.row) && r.persons.length === 1;
       if ((r.action === "link" || linkChosen) && r.email) {
-        // An address twice in the file goes to the first person; the second is skipped.
+        // Shared addresses are fine (families); the same person and address twice is skipped.
         const added = await trx.insertInto("person_email").values({ email: r.email, person_id: r.persons[0]!.id })
           .onConflict((oc) => oc.doNothing()).executeTakeFirst();
         result.linked += Number(added.numInsertedOrUpdatedRows ?? 0);
       } else if (r.action === "create" || (r.action === "decide" && create.has(r.row))) {
         const { id } = await trx.insertInto("person").values({ name: r.name, imported_at: new Date() }).returning("id").executeTakeFirstOrThrow();
-        // An address twice in the file goes to the first person created; the second stays without.
         if (r.email) await trx.insertInto("person_email").values({ email: r.email, person_id: id }).onConflict((oc) => oc.doNothing()).execute();
         result.created++;
       }
@@ -270,6 +278,12 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number): P
     // Moving helper registrations (better status wins on duplicates) comes with the helper admin (C7).
     const registered = await trx.selectFrom("registration").select("id").where("person_id", "=", fromId).executeTakeFirst();
     if (registered) throw new ValidationError("Diese Person hat Helfereinsätze und kann noch nicht zusammengeführt werden.");
+    // An address both already have (guest and member on one family address) is kept once, with the
+    // earlier confirmation of either.
+    await sql`UPDATE person_email i SET verified_at = least(i.verified_at, f.verified_at)
+      FROM person_email f WHERE i.person_id = ${intoId} AND f.person_id = ${fromId} AND f.email = i.email`.execute(trx);
+    await trx.deleteFrom("person_email").where("person_id", "=", fromId)
+      .where("email", "in", trx.selectFrom("person_email").select("email").where("person_id", "=", intoId)).execute();
     await trx.updateTable("person_email").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
     await trx.deleteFrom("person").where("id", "=", fromId).execute();
   });

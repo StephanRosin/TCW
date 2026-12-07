@@ -296,6 +296,10 @@ test("points: once per event, completed and not_needed count, to the Hauptteam o
     await confirm(member, s2, "not_needed");
     await confirm(member, other, "no_show");
     await confirm(guest, s1, "completed");
+    // A guest never counts for a team, even with a team assignment.
+    const { id: visitor } = await db.insertInto("person").values({ name: "Besuch Test", kind: "guest" }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("team_assignment").values({ person_id: visitor, team_id: team, season: 2027, is_primary: true }).execute();
+    await confirm(visitor, s1, "completed");
     // Reserve: a full shift, the entry stays on the reserve, is closed after the day and earns nothing.
     const full = await shift(db, d, "14:00", "16:00", 1);
     await signUp(db, await person(db, "Platz Test"), full);
@@ -305,7 +309,7 @@ test("points: once per event, completed and not_needed count, to the Hauptteam o
     await assert.rejects(changeStatus(db, { registrationId: waiting.id, to: "completed", actor: ADMIN, now: after }), /nicht erlaubt/);
     await closeEndedWaitlists(db, after);
     const rows = await earnedPoints(db, 2027);
-    assert.deepEqual(rows.map((r) => [r.personId, r.points, r.teamId]), [[member, 1.5, team], [guest, 1.5, null]].sort((a, b) => Number(a[0]) - Number(b[0])));
+    assert.deepEqual(rows.map((r) => [r.personId, r.points, r.teamId]), [[member, 1.5, team], [guest, 1.5, null], [visitor, 1.5, null]].sort((a, b) => Number(a[0]) - Number(b[0])));
     assert.deepEqual([...teamTotals(rows)], [[team, 1.5]]);
   });
 });

@@ -98,16 +98,12 @@ Europe/Zurich session would not change the result.
 
 Computed when read (`earnedPoints`, `teamTotals`), not stored: a person earns an event's points
 once if any registration for it is `completed` or `not_needed`. They count for the person's
-Hauptteam (`is_primary`) in the event's season, or for no team. A Hauptteam change during the season
-moves all of that season's points to the new team (decided 07.12.2026). Guests have no team assignment and so
-never count. Because nothing is stored, a later merge or correction shows up at once.
+Hauptteam (`is_primary`) in the event's season, or for no team. Guests (`person.kind = 'guest'`, C3a)
+never count for a team, even with a team assignment. A Hauptteam change during the season moves all of
+that season's points to the new team (decided 07.12.2026). Because nothing is stored, a later merge or
+correction shows up at once.
 
 ## Open questions
 
 - `changeStatus` picks the lock scope (shift or day) from an unlocked read. Harmless while nothing moves
   registrations between shifts; C7 (planner) must re-check the scope after locking.
-- `core.person_email.email` is the primary key, so one address belongs to one person. The brief wants
-  shared family addresses plus `source` and `verified_at`. Needs a migration in C3 (identity).
-- `core.person` has no `kind` (member/guest) and no active flag yet; C3.
-- Reserve entries that remain after the event are not closed by a job yet; the admin (C7) excludes them
-  from bulk confirmation.
