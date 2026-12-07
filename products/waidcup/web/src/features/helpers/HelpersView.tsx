@@ -238,7 +238,7 @@ export function HelpersView(): JSX.Element {
             {PLAN_META.provisional ? <span className="helpers__badge">{t("helpers.provisional")}</span> : null}
           </p>
         </div>
-        <a className="helpers__download" href={pdfUrl} download target="_blank" rel="noopener noreferrer">
+        <a className="tcw-btn helpers__download" href={pdfUrl} download target="_blank" rel="noopener noreferrer">
           ⬇ {t("helpers.downloadPdf")}
         </a>
       </header>

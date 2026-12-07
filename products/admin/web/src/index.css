@@ -1,63 +1,112 @@
-:root {
-  --navy-900: #142539;
-  --navy-700: #28507f;
-  --blue-600: #336297;
-  --sand-50: #faf8f3;
-  --sand-100: #f1eee7;
-  --border: #dcd6c8;
-  --ink-900: #1a1f27;
-  --ink-500: #5a6472;
-  --grass: #2f6b46;
-  --clay: #a8492a;
-  /* Formularfelder immer hell rendern (sonst weiß-auf-weiß im OS-Dark-Mode). */
-  color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--ink-900);
-}
+/* TCW Admin on the shared design (docs/design/DESIGN.md): only semantic tokens from
+   @tcw/ui-tokens, no literal colours. Focus ring and theme switch come from components.css. */
 
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: var(--sand-50);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--color-heading);
+  line-height: 1.15;
+}
+h2 {
+  font-size: 1.6rem;
+  margin: 1.5rem 0 0.75rem;
+}
+h3 {
+  font-size: 1.2rem;
+}
+a {
+  color: var(--color-link);
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: 0.15em;
+}
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.1rem 0.3rem;
+}
+
+/* Header: white (hell) / navy (dunkel), thin line underneath, no coloured bar */
 .admin-header {
-  background: var(--navy-900);
-  color: #fff;
-  padding: 1rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  background: var(--color-header-bg);
+  color: var(--color-header-text);
+  padding: 0.75rem 1.5rem;
 }
-.admin-header h1 {
+.admin-header__title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.6rem;
+  color: var(--color-header-text);
 }
-.admin-header span {
-  font-size: 0.8rem;
-  color: #9fb3c9;
+.admin-header__logo {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.admin-header__user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-text-muted);
 }
 
+/* Tabs: text tabs, the active one with a coral bar; hover changes the text colour only */
 .admin-tabs {
   display: flex;
   gap: 0.25rem;
-  background: var(--navy-700);
+  background: var(--color-header-bg);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
   padding: 0 1rem;
   overflow-x: auto;
 }
 .admin-tabs button {
+  min-height: 44px;
   border: 0;
-  background: transparent;
-  color: #cfe0f0;
-  padding: 0.8rem 1.1rem;
-  font-weight: 600;
-  font-size: 0.92rem;
-  white-space: nowrap;
   border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 0.6rem 0.8rem;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color var(--dur-fast) var(--ease);
+}
+.admin-tabs button:hover {
+  color: var(--color-text);
 }
 .admin-tabs button[aria-selected="true"] {
-  color: #fff;
-  border-bottom-color: var(--clay);
+  color: var(--color-text);
+  border-bottom-color: var(--color-tab-active);
+}
+.admin-tabs button:focus-visible {
+  outline-offset: -3px;
 }
 
 .admin-main {
@@ -65,81 +114,163 @@ body {
   margin: 0 auto;
   padding: 1.5rem;
 }
-.admin-main h2 {
+.admin-main h2:first-child {
   margin-top: 0;
 }
 
+/* Tables: tinted header row with Barlow Condensed labels, rows separated by lines */
 table.grid {
   width: 100%;
-  border-collapse: collapse;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 0.9rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  font-size: 0.95rem;
 }
 table.grid th,
 table.grid td {
   padding: 0.5rem 0.6rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   text-align: left;
   vertical-align: middle;
 }
 table.grid thead th {
-  background: var(--navy-900);
-  color: #fff;
-  font-size: 0.75rem;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 0.85rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   border-top: 0;
 }
-table.grid tbody tr:nth-child(even) td {
-  background: var(--sand-50);
+/* Rounded header corners without overflow: hidden, which would cut off the member suggestions */
+table.grid thead th:first-child {
+  border-top-left-radius: calc(var(--radius) - 1px);
+}
+table.grid thead th:last-child {
+  border-top-right-radius: calc(var(--radius) - 1px);
 }
 
+/* Forms */
 input,
 select {
   font: inherit;
-  padding: 0.4rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--ink-900);
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
   width: 100%;
   max-width: 100%;
 }
-option {
-  color: var(--ink-900);
-  background: #fff;
+/* Inside a scrolling table the fields keep a readable width instead of shrinking to one letter */
+table.grid input:not([type="checkbox"]) {
+  min-width: 6.5rem;
 }
-input:focus,
-select:focus {
-  outline: 2px solid var(--blue-600);
-  outline-offset: 1px;
+table.grid select {
+  min-width: 8rem;
+}
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+input[type="file"] {
+  padding: 0.3rem;
+}
+/* Same look as .btn (variant C) for the native file button */
+input[type="file"]::file-selector-button {
+  min-height: 34px;
+  margin-right: 0.75rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--color-btn-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+input[type="file"]::file-selector-button:hover {
+  background: var(--color-btn-hover-bg);
+}
+input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--color-brand);
+}
+option {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+label {
+  color: var(--color-text);
+}
+summary {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.05rem;
+  cursor: pointer;
+  padding: 0.3rem 0;
+}
+summary::marker {
+  color: var(--color-accent);
 }
 
+/* Buttons, variant C: the .tcw-btn declarations from @tcw/ui-tokens/components.css, 1:1 */
 button.btn {
-  font: inherit;
-  border: 1px solid var(--border);
-  background: #fff;
-  color: var(--ink-900);
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-btn-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font-family: var(--font-title);
   font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  text-decoration: none;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
-button.btn--primary {
-  background: var(--navy-700);
-  border-color: var(--navy-700);
-  color: #fff;
+button.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
-button.btn--danger {
-  color: var(--clay);
-  border-color: var(--clay);
+@media (max-width: 640px) {
+  button.btn,
+  input:not([type="checkbox"]),
+  select {
+    min-height: 44px;
+  }
+}
+button.btn:hover {
+  background: var(--color-btn-hover-bg);
 }
 button.btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+button.btn--primary {
+  background: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+button.btn--primary:hover {
+  background: var(--color-btn-primary-bg);
+  filter: brightness(1.12);
+}
+button.btn--danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
 }
 
 .toolbar {
@@ -163,42 +294,73 @@ button.btn:disabled {
   margin-left: auto;
 }
 
+/* Messages: status background, 3 px left border in the status colour.
+   The modifiers also stand alone (error text inside a table cell). */
 .msg {
   padding: 0.6rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin: 0.75rem 0;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+}
+.msg--ok,
+.msg--err {
+  border-left: 3px solid;
 }
 .msg--ok {
-  background: rgba(47, 107, 70, 0.12);
-  color: var(--grass);
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 .msg--err {
-  background: rgba(168, 73, 42, 0.12);
-  color: var(--clay);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+/* Error text inside a table cell, without the .msg box */
+.msg--err:not(.msg) {
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+}
+.msg code {
+  overflow-wrap: anywhere;
 }
 
 .muted {
-  color: var(--ink-500);
+  color: var(--color-text-muted);
 }
+.hint {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  margin-bottom: 1rem;
+}
+
+/* Member suggestions for the name field. They open upwards: the field sits in the last table row,
+   and the .table-scroll wrapper would cut off (and scroll) a list that opens downwards.
+   shortcut: with fewer than about four players above, the list still gets cut at the table head. */
 .member-suggest-wrap {
   position: relative;
 }
 .member-suggest-list {
   position: absolute;
   z-index: 20;
-  top: 100%;
+  bottom: 100%;
   left: 0.4rem;
   right: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: 0 4px 10px rgba(20, 37, 57, 0.18);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
   max-height: 12rem;
   overflow-y: auto;
+  transform-origin: bottom center;
+  animation: suggest-in var(--dur) var(--ease) both;
+}
+@keyframes suggest-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 .member-suggest-item {
   display: block;
@@ -206,14 +368,15 @@ button.btn:disabled {
   text-align: left;
   border: 0;
   background: transparent;
-  padding: 0.35rem 0.5rem;
+  padding: 0.4rem 0.6rem;
   cursor: pointer;
   font: inherit;
-  color: var(--ink-900);
+  color: var(--color-text);
 }
 .member-suggest-item:hover {
-  background: var(--sand-100);
+  background: var(--color-surface-2);
 }
+
 .actions-cell {
   display: flex;
   gap: 0.4rem;
@@ -222,38 +385,58 @@ button.btn:disabled {
 .table-scroll {
   overflow-x: auto;
 }
-.msg code {
-  overflow-wrap: anywhere;
-}
 
-.hint {
-  font-size: 0.85rem;
-  color: var(--ink-500);
-  margin-bottom: 1rem;
-}
 .progress {
-  background: var(--sand-100);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   height: 0.6rem;
   overflow: hidden;
   margin: 0.5rem 0 0.25rem;
 }
 .progress__bar {
   height: 100%;
-  background: var(--navy-700);
-  transition: width 0.3s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .progress__bar {
-    transition: none;
-  }
+  background: var(--color-accent);
+  transform-origin: left;
+  transition: transform var(--dur) var(--ease);
 }
 
+/* Login: one panel in the middle of the page */
 .login {
   max-width: 28rem;
   margin: 4rem auto;
-  padding: 0 1rem;
+  padding: 1.5rem;
   display: grid;
   gap: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.login__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.login p {
+  margin: 0;
+}
+.login .btn {
+  justify-content: center;
+}
+
+@media (max-width: 600px) {
+  .admin-header,
+  .admin-main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .admin-tabs {
+    padding: 0 0.5rem;
+  }
+  .login {
+    margin: 1.5rem 1rem;
+  }
 }

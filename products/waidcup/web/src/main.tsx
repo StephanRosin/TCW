@@ -1,12 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
-import { getStoredTheme } from "@tcw/tournament-ui";
+// Wendet das gespeicherte Farbthema (hell/dunkel) schon beim Import an, vor dem ersten Rendern.
+import "@tcw/ui-tokens";
+import "@tcw/ui-tokens/fonts.css";
+import "@tcw/ui-tokens/tokens.css";
+import "@tcw/ui-tokens/components.css";
 import "@tcw/shared/styles/app.css";
 import "./styles/waidcup.css";
-
-// Gespeichertes Farbthema früh anwenden (Default: Club) – wie auf der Hauptseite.
-document.documentElement.dataset.theme = getStoredTheme();
 
 const container = document.getElementById("root");
 if (!container) {

@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Waidcup-spezifische Styles: Live-Board (Kacheln + Als-Nächstes-Liste)
-   und der chromelose Kiosk-Modus. Basis-Design kommt aus @tcw/shared.
+   Waidcup-spezifische Styles. Basis-Design kommt aus @tcw/shared (app.css), Farben, Schriften,
+   Radien und Schatten ausschliesslich aus den semantischen Tokens von @tcw/ui-tokens
+   (docs/design/DESIGN.md). Link-Buttons sind die gemeinsamen .tcw-btn.
    ========================================================================== */
 
 /* ==========================================================================
@@ -42,24 +43,24 @@
   margin-top: auto;
   width: 100%;
   padding: 3rem 1.8rem 1.6rem;
-  color: #fff;
-  /* Erst spät abdunkeln, damit die Plätze im oberen Bereich sichtbar bleiben. */
-  background: linear-gradient(180deg, rgba(10, 16, 40, 0) 0%, rgba(10, 16, 40, 0.55) 55%, rgba(10, 16, 40, 0.88) 100%);
+  color: var(--color-on-photo);
+  isolation: isolate;
 }
-.loc__eyebrow {
-  margin: 0 0 0.3rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #d6e0ff;
+/* Abdunklung nur hinter dem Text unten, oben weich ausgeblendet: die Plätze bleiben hell. */
+.loc__hero-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--photo-scrim);
+  mask-image: linear-gradient(transparent, black 3rem);
 }
 .loc__title {
   margin: 0 0 0.5rem;
-  font-family: var(--font-display);
+  color: var(--color-on-photo);
+  font-family: var(--font-title);
   font-size: clamp(1.6rem, 4vw, 2.5rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
   line-height: 1.05;
 }
 .loc__lead {
@@ -67,7 +68,6 @@
   max-width: 46rem;
   font-size: 1.02rem;
   line-height: 1.5;
-  color: #eaf0ff;
 }
 
 /* Info-Karten (Anlage + Anreise) */
@@ -78,59 +78,28 @@
   gap: 1.2rem;
 }
 .loc__card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 1.3rem 1.15rem;
 }
 .loc__card > p {
   line-height: 1.55;
-  color: var(--text);
+  color: var(--color-text);
 }
 .loc__card-title {
   margin: 0 0 0.6rem;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--own);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .loc__card-title--sub {
   margin-top: 1.3rem;
 }
-.loc__addr {
-  font-weight: 700;
-  line-height: 1.4;
-  margin: 0 0 0.8rem;
-}
 .loc__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
   margin-top: 1rem;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  background: var(--own);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.92rem;
-  text-decoration: none;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-.loc__btn:hover {
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  transform: translateY(-1px);
-}
-.loc__btn--pdf {
-  background: var(--ball, #c8f135);
-  color: #1c2410;
-}
-.loc__btn--pdf:hover {
-  background: var(--ball, #c8f135);
-  filter: brightness(1.06);
-  color: #1c2410;
 }
 
 /* Karte (2/3) + Anreise-Panel (1/3) nebeneinander; die Zeilenhöhe richtet
@@ -141,8 +110,7 @@
   gap: 1.2rem;
 }
 /* Karte ~62% / Anreise-Panel ~38%: gibt der Überschrift „Anreise mit dem öV
-   (empfohlen)" genug Breite, damit sie auch in breiteren Theme-Schriften
-   (z. B. Schiefer/Nunito Sans) nicht umbricht. */
+   (empfohlen)" genug Breite, damit sie nicht umbricht. */
 .loc__row .loc__map {
   flex: 1.65;
   min-width: 0;
@@ -156,7 +124,7 @@
 .loc__map {
   border-radius: var(--radius);
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
   line-height: 0;
 }
@@ -186,33 +154,20 @@
   flex-direction: column;
   gap: 1.4rem;
 }
-/* Glas-Panel, damit der Kopftitel auf dem Hintergrundbild in jedem Theme
-   lesbar bleibt. */
+/* Kopf als Karte: der Titel steht nicht direkt auf dem Hintergrundbild. */
 .infos__head {
   padding: 1.1rem 1.4rem;
   border-radius: var(--radius);
-  background: rgba(13, 17, 25, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-}
-.infos__eyebrow {
-  margin: 0 0 0.3rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  font-size: 0.78rem;
-  color: #c8d3ee;
 }
 .infos__title {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: clamp(1.3rem, 3vw, 1.8rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #fff;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
 /* Kompakte Karten (Termine/Tableaux/Preisgelder) nebeneinander, Hinweise
@@ -225,21 +180,19 @@
   gap: 1.2rem;
 }
 .infos__card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 1.3rem 1.4rem;
-  /* Textfarbe auf die Kartenfläche zurücksetzen (sonst erbt sie die helle
-     „auf-Hintergrundbild"-Farbe und ist auf hellen Karten unlesbar). */
-  color: var(--text);
+  color: var(--color-text);
 }
 .infos__card-title {
   margin: 0 0 0.9rem;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--own);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
 /* Datentabellen in den Karten */
@@ -253,7 +206,7 @@
   padding: 0.5rem 0;
   vertical-align: top;
   line-height: 1.4;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
 }
 .info-tab tr:first-child th,
 .info-tab tr:first-child td {
@@ -261,20 +214,21 @@
 }
 .info-tab th {
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   padding-right: 1rem;
 }
 .info-tab td:last-child {
   text-align: right;
   white-space: nowrap;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
 .info-tab__strong {
-  font-weight: 800;
-  color: var(--own);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .info-tab__muted {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 /* Tableaux: drei Spalten (Disziplin – Klasse – Grösse), letzte nicht rechts */
 .info-tab--tableaux td {
@@ -290,10 +244,10 @@
   margin-top: 1.1rem;
 }
 .prize__label {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.9rem;
   margin-bottom: 0.3rem;
-  color: var(--text);
+  color: var(--color-text);
 }
 .prize .info-tab td:first-child {
   width: 1.6em;
@@ -317,18 +271,18 @@
   position: relative;
   padding-left: 1.4rem;
   line-height: 1.5;
-  color: var(--text);
+  color: var(--color-text);
 }
 .info-hints li::before {
   content: "—";
   position: absolute;
   left: 0;
-  color: var(--own);
+  color: var(--color-accent);
   font-weight: 700;
 }
 .info-hints a {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--color-link);
 }
 
 /* ==========================================================================
@@ -347,31 +301,31 @@
   flex-wrap: wrap;
 }
 .oop__date {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1rem;
-  color: #fff;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--color-heading);
   text-transform: capitalize;
   padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  background: rgba(13, 17, 25, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   /* Doppelklick kopiert die Mail-Tabelle – daher keine Textauswahl. */
   user-select: none;
 }
 .oop__copied {
   font-weight: 700;
   font-size: 0.85rem;
-  color: #fff;
+  color: var(--color-success);
   padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  background: var(--green-600, #2f9e44);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--color-success);
+  background: var(--color-success-bg);
 }
 .oop__scroll {
   overflow-x: auto;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
 }
 /* Unsichtbare, exakt eingefärbte Kopiervorlage – off-screen, aber gerendert
@@ -390,44 +344,46 @@
   width: 100%;
   min-width: 620px;
   font-family: var(--font-body);
-  background: var(--surface);
+  background: var(--color-surface);
 }
-/* Court-Kopf und Uhrzeit-Band nutzen die Blau-Palette des Themes (immer dunkel
-   genug für weisse Schrift, auch im gelben „night"-Theme). Court dunkler als
-   die Uhrzeit-Bänder, damit sich die Kopfzeile klar abhebt. */
+/* Tabellenregeln (DESIGN.md): Court-Kopf als Kopfzeile in surface-2 mit Versalien, die
+   Uhrzeit-Bänder als Zwischenzeile mit der Zeit in Coral-Text. */
 .oopt__court {
-  background: var(--blue-900);
-  color: #fff;
-  font-family: var(--font-display);
-  font-weight: 800;
+  background: var(--color-surface-2);
+  color: var(--color-heading);
+  font-family: var(--font-title);
+  font-weight: 700;
   font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-align: center;
   padding: 0.7rem 0.4rem;
-  border: 1px solid var(--blue-900);
+  border: 1px solid var(--color-border);
 }
 .oopt__band {
-  background: var(--blue-700);
-  color: #fff;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 0.9rem;
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.95rem;
   letter-spacing: 0.03em;
   text-align: center;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--blue-700);
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--color-border);
 }
 .oopt__cell {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 0.84rem;
   text-align: center;
   vertical-align: middle;
   padding: 0.55rem 0.4rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   line-height: 1.3;
 }
 .oopt__cell--empty {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 /* Mehrzeilige Zelle: jeder Spieler eigene Zeile, „vs" dazwischen. */
@@ -443,30 +399,27 @@
 .oopt__vs {
   font-size: 0.68rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin: 0.12rem 0;
 }
 /* Gewinnerseite fett (gespielte Partie). */
 .oopt__player--winner {
-  font-weight: 800;
+  font-weight: 700;
 }
-/* Anwesend-Häkchen (Check-In) hinter dem Spielernamen – klar sichtbares Grün. */
+/* Anwesend-Häkchen (Check-In) hinter dem Spielernamen. */
 .oopt__present {
   margin-left: 0.3em;
-  color: var(--green-600);
-  font-weight: 800;
-}
-.kiosk__oop .oopt__present {
-  color: #22c55e;
+  color: var(--color-success);
+  font-weight: 700;
 }
 /* Ergebniszeile unter dem Matchup (nur gespielte Partien). */
 .oopt__result {
   margin-top: 0.2rem;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.8rem;
-  color: var(--accent);
+  color: var(--color-accent-text);
   font-variant-numeric: tabular-nums;
 }
 /* Runde unter dem Matchup (offene Partie, noch kein Ergebnis): „Event Runde"
@@ -475,36 +428,26 @@
   margin-top: 0.2rem;
   font-size: 0.72rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   letter-spacing: 0.01em;
 }
 /* Noch nicht feststehende Spieler: „tbd" bzw. „Event · Runde" gedämpft/kursiv. */
 .oopt__tbd {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 .oopt__match--tbd {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-style: italic;
   font-size: 0.8rem;
   line-height: 1.25;
 }
-.kiosk__oop .oopt__tbd,
-.kiosk__oop .oopt__match--tbd {
-  color: #8b94ad;
-}
-.kiosk--light .kiosk__oop .oopt__tbd,
-.kiosk--light .kiosk__oop .oopt__match--tbd {
-  color: #57627b;
-}
-/* Aktuell laufende Zeitzeile: hervorgehoben, Tennisball links. */
-/* Aktuell laufende Zeitzeile: kräftig grün (klar abgesetzt vom Blau der übrigen
-   Bänder), damit man sofort sieht, welche Runde gerade läuft. */
+/* Aktuell laufende Zeitzeile: grün abgesetzt (Tennisball links), damit man sofort sieht,
+   welche Runde gerade läuft. */
 .oopt__band--current {
-  background: var(--green-600);
-  border-color: var(--green-700);
-  color: #fff;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  box-shadow: inset 3px 0 0 var(--color-success);
 }
 .oopt__ball {
   font-size: 1.3em;
@@ -519,8 +462,8 @@
    ========================================================================== */
 .webcam__frame {
   margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -530,7 +473,7 @@
   display: block;
   width: 100%;
   height: auto;
-  background: #0b0e14;
+  background: var(--color-media-bg);
 }
 .webcam__error {
   aspect-ratio: 16 / 9;
@@ -541,8 +484,8 @@
   margin: 0;
   padding: 0.7rem 1.1rem;
   font-size: 0.85rem;
-  color: var(--text-muted);
-  border-top: 1px solid var(--border);
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
 }
 
 /* --- Live-Seite --- */
@@ -557,8 +500,8 @@
 /* Live-Board: identische Spalten für "Jetzt auf dem Platz" und "Als Nächstes"
    (Platz – Uhrzeit – Matchup – Kategorie) */
 .live-board {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -575,18 +518,19 @@
   align-items: center;
   gap: 1rem;
   padding: 0.65rem 1rem;
-  color: var(--text);
+  color: var(--color-text);
 }
 .live-board__row + .live-board__row {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
 }
 .live-board__court {
-  font-family: var(--font-display);
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-weight: 700;
   font-size: 1.05rem;
-  color: var(--own);
+  color: var(--color-heading);
 }
 .live-board__when {
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   white-space: nowrap;
@@ -603,12 +547,12 @@
 .live-board__vs {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   text-transform: uppercase;
 }
 .live-board__event {
   font-size: 0.8rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 @media (max-width: 640px) {
@@ -618,52 +562,9 @@
   .live-board__event {
     display: none;
   }
-  /* Mobile: 2×2-Raster im Header. Reihe 1: Stadt-Zürich-Logo neben der
-     Sprachauswahl, Reihe 2: Kontakt neben der Themeauswahl. `display: contents`
-     löst den Switches-Wrapper auf, damit Sprache/Theme eigene Rasterzellen sind;
-     `align-items: stretch` gibt beiden Zellen einer Reihe dieselbe Höhe. */
-  .site-header__controls {
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-content: flex-end;
-    align-items: stretch;
-    gap: 0.35rem 0.4rem;
-  }
-  .site-header__switches {
-    display: contents;
-  }
-  /* Kontakt-Button kompakter, damit beide Rasterspalten auf schmale Screens
-     passen (Höhe kommt aus der Reihe und bleibt gleich zur Themeauswahl).
-     `.site-header__controls`-Präfix erhöht die Spezifität über die späteren
-     Basis-Regeln (sonst gewinnen die wegen gleicher Spezifität + Reihenfolge). */
-  .site-header__controls .header-cta.header-cta--whatsapp {
-    padding-inline: 0.8rem;
-    gap: 0.4rem;
-  }
-  .site-header__controls .header-cta .header-cta__label {
-    font-size: 1rem;
-  }
-  .site-header__controls .header-cta__icon {
-    height: 1.9em;
-  }
-  .header-partner {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .site-header__switches .lang-switch {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .header-cta--whatsapp {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .site-header__switches .theme-switch {
-    grid-column: 2;
-    grid-row: 2;
-  }
   .header-partner__logo {
-    height: 22px;
+    width: 5.5rem;
+    height: 1.3rem;
   }
 }
 
@@ -684,8 +585,8 @@
   flex-direction: column;
   gap: 1.5vh;
   padding: 2vh 3vw;
-  background: linear-gradient(180deg, #0d1119 0%, #0b0e14 60%, #090b10 100%);
-  color: #e9edf5;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 .kiosk__head {
   flex: 0 0 auto;
@@ -698,7 +599,7 @@
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-weight: 700;
   font-size: min(1.8vw, 3.2vh);
 }
@@ -707,10 +608,9 @@
   height: auto;
 }
 .kiosk__title {
-  font-family: var(--font-display);
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-weight: 700;
   font-size: min(3vw, 5vh);
-  letter-spacing: -0.02em;
 }
 .kiosk__meta {
   display: flex;
@@ -722,20 +622,21 @@
 }
 .kiosk__time {
   display: block;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
   font-size: min(3.4vw, 6vh);
   font-weight: 700;
   line-height: 1;
 }
 .kiosk__date {
-  color: #8b94ad;
+  color: var(--color-text-muted);
   font-size: min(1.3vw, 2.4vh);
 }
 .kiosk__empty {
   flex: 1;
   display: grid;
   place-items: center;
-  color: #8b94ad;
+  color: var(--color-text-muted);
   font-size: min(2.6vw, 4.5vh);
 }
 
@@ -745,8 +646,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: rgba(21, 26, 38, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: none;
   margin-bottom: 0;
 }
@@ -761,15 +660,11 @@
      gehoert dem Matchup (Doppel mit 4 Namen brauchen die volle Breite) */
   grid-template-columns: minmax(min-content, 6.5vw) minmax(min-content, 4.5vw) 1fr auto;
   padding: 0 1.6rem;
-  color: #e9edf5;
   overflow: hidden;
 }
 .kiosk > .live-board .live-board__row {
   flex: 1 1 0;
   min-height: 0;
-}
-.kiosk .live-board__row + .live-board__row {
-  border-top-color: rgba(255, 255, 255, 0.1);
 }
 .kiosk .live-board__players {
   min-width: 0;
@@ -783,7 +678,6 @@
    (per Screenshot verifiziert) */
 .kiosk .live-board__court {
   font-size: min(1.7vw, 2.7vh);
-  color: #c8f135;
 }
 .kiosk .live-board__when,
 .kiosk .live-board__side,
@@ -800,18 +694,19 @@
   min-height: 0;
   padding-top: 1vh;
   padding-bottom: 0.5vh;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--color-border);
 }
 .live-board__row--head span {
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-size: min(1vw, 1.8vh);
-  color: #8b94ad;
+  color: var(--color-text-muted);
 }
 
-/* Tennisball-Badge mit Platznummer statt "Platz N" */
+/* Tennisball-Badge mit Platznummer statt "Platz N". Die Ballfarben sind Grafik, keine
+   Themenfarben (Ausnahme wie der Helferpunkte-Ball in DESIGN.md). */
 .court-ball {
   position: relative;
   display: inline-grid;
@@ -822,7 +717,7 @@
   overflow: hidden;
   background: radial-gradient(circle at 32% 28%, #fffbb0, #ffe93a 55%, #d9b91c 100%);
   color: #3a2f05;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.95em;
   box-shadow: inset -0.14em -0.2em 0.35em rgba(0, 0, 0, 0.2);
   transform-origin: 50% 85%;
@@ -915,15 +810,15 @@
 .kiosk__upcoming {
   /* Feste Zeilen-Mindesthoehe in vh: Titel + max. 6 einzeilige Zeilen. */
   flex: 0 0 auto;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid var(--color-border);
   padding-top: 1.2vh;
 }
 .kiosk__upcoming-title {
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-weight: 700;
-  color: #8b94ad;
+  color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   font-size: min(1.1vw, 2vh);
   margin-bottom: 0.6vh;
 }
@@ -943,19 +838,13 @@
 .kiosk__upcoming .live-board__event {
   font-size: min(1.4vw, 2.4vh);
 }
-.kiosk__upcoming .live-board__court {
-  color: #c8f135;
-}
-.kiosk__upcoming .live-board__event {
-  color: #8b94ad;
-}
 
 /* --- Kiosk-Schalter (Animation an/aus, hell/dunkel) --- */
 .kiosk__mode {
   display: inline-grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-btn-border);
+  background: var(--color-btn-bg);
   border-radius: 50%;
   width: min(3.4vw, 6vh);
   height: min(3.4vw, 6vh);
@@ -963,7 +852,7 @@
   line-height: 1;
   cursor: pointer;
   /* Explizite Symbolfarbe: Buttons erben keine Textfarbe vom Umfeld */
-  color: #e9edf5;
+  color: var(--color-btn-text);
 }
 .kiosk__mode-icon {
   width: 48%;
@@ -972,53 +861,6 @@
   display: block;
 }
 
-/* --- Helle Kiosk-Variante: für Aussenbereich/Sonnenlicht (Default) --- */
-.kiosk--light {
-  background: #eef1f6;
-  color: #172033;
-}
-.kiosk--light .kiosk__date,
-.kiosk--light .kiosk__empty,
-.kiosk--light .kiosk__upcoming-title {
-  color: #57627b;
-}
-.kiosk--light .kiosk__mode {
-  border-color: rgba(23, 32, 51, 0.25);
-  background: #fff;
-  color: #172033;
-}
-.kiosk--light > .live-board {
-  background: #fff;
-  border: 1px solid #d5dbea;
-}
-.kiosk--light .live-board__row {
-  color: #172033;
-}
-.kiosk--light .live-board__row + .live-board__row {
-  border-top-color: #e2e7f2;
-}
-.kiosk--light .live-board__court {
-  color: #3d7a27;
-}
-.kiosk--light .live-board__vs,
-.kiosk--light .live-board__event {
-  color: #57627b;
-}
-.kiosk--light .kiosk__upcoming {
-  border-top-color: rgba(23, 32, 51, 0.15);
-}
-.kiosk--light .kiosk__upcoming .live-board__court {
-  color: #3d7a27;
-}
-.kiosk--light .kiosk__upcoming .live-board__event {
-  color: #57627b;
-}
-.kiosk--light .live-board__row--head {
-  border-bottom-color: #e2e7f2;
-}
-.kiosk--light .live-board__row--head span {
-  color: #57627b;
-}
 
 /* --- Order-of-Play-Kiosk: das Tagesraster skaliert per Fit-to-Screen (JS),
    damit die ganze Tabelle ohne Scrollen auf den Bildschirm passt (Breite UND
@@ -1039,9 +881,8 @@
   width: auto;
   min-width: 0;
   font-size: 1.05rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
-  background: rgba(21, 26, 38, 0.92);
 }
 .kiosk__oop .oopt__court,
 .kiosk__oop .oopt__band {
@@ -1052,102 +893,28 @@
 .kiosk__oop .oopt__cell {
   padding: 0.6rem 0.85rem;
   font-size: 0.95rem;
-  background: rgba(21, 26, 38, 0.92);
-  color: #e9edf5;
-  border-color: rgba(255, 255, 255, 0.12);
-}
-.kiosk__oop .oopt__cell--empty {
-  color: #8b94ad;
-}
-.kiosk__oop .oopt__vs {
-  color: #8b94ad;
-}
-.kiosk__oop .oopt__result {
-  color: #c8f135;
-}
-.kiosk__oop .oopt__round {
-  color: #8b94ad;
-}
-.kiosk--light .kiosk__oop .oopt__round {
-  color: #57627b;
-}
-/* Helle Kiosk-Variante */
-.kiosk--light .kiosk__oop .oopt,
-.kiosk--light .kiosk__oop .oopt__cell {
-  background: #fff;
-  color: #172033;
-}
-.kiosk--light .kiosk__oop .oopt__cell {
-  border-color: #e2e7f2;
-}
-.kiosk--light .kiosk__oop .oopt__cell--empty {
-  color: #97a0b5;
-}
-.kiosk--light .kiosk__oop .oopt__vs {
-  color: #57627b;
-}
-.kiosk--light .kiosk__oop .oopt__result {
-  color: #2f7d1e;
 }
 
-/* --- Spielleiter-Kontakt (WhatsApp) im Header: WhatsApp-Gruen mit weissem
-   transparentem Glyph (klassischer WhatsApp-Look) --- */
-.header-cta.header-cta--whatsapp {
-  gap: 0.65rem;
-  padding-inline: 1.5rem;
-  background: #25d366;
-  border: 0;
-  color: #fff;
-}
-/* Partner-Logo (Stadt Zürich) im Header: weisses Badge, damit das offizielle
-   blaue Logo auf jedem Theme-Hintergrund lesbar bleibt. Höhengleich zum CTA.
-   Klasse/Datei bewusst ohne das Wort „sponsor", sonst blenden Ad-Blocker sie aus. */
-.header-partner {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  border-radius: 14px;
-  padding: 4px 12px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.header-partner:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
+/* --- Link-Buttons im Header (Stadt Zürich, Kontakt per WhatsApp) sind .tcw-btn. Logo und
+   Glyph liegen als Maske vor und nehmen die Buttontextfarbe an: Navy (hell), Tint (dunkel).
+   Klasse/Datei bewusst ohne das Wort „sponsor", sonst blenden Ad-Blocker sie aus. --- */
+.wc-mask-icon {
+  display: block;
+  flex: none;
+  background: var(--color-btn-text);
+  -webkit-mask: var(--wc-mask) center / contain no-repeat;
+  mask: var(--wc-mask) center / contain no-repeat;
 }
 .header-partner__logo {
-  display: block;
-  height: 26px;
-  width: auto;
-  max-width: 160px;
+  --wc-mask: url("/stadt-zuerich-maske.png");
+  width: 6.7rem;
+  height: 1.6rem;
 }
-.header-cta.header-cta--whatsapp:hover {
-  background: #1ebe5b;
-  color: #fff;
+.header-contact__icon {
+  --wc-mask: url("/whatsapp.png");
+  width: 1.4rem;
+  height: 1.4rem;
 }
-.header-cta__icon {
-  height: 2.4em;
-  width: auto;
-  display: block;
-}
-/* .header-cta .x statt nur .x: schlaegt die generische ".header-cta span"-Regel
-   aus app.css (font-size: 0.85em), die sonst die Schriftgroesse hier ueberschreibt */
-.header-cta .header-cta__label {
-  /* Gleiche Display-Schrift wie der Seitentitel ("Waidcup 2026") */
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-/* --- Header-Switches: in jedem Theme klar erkennbar (wie IC-Classic) --- */
-.site-header__switches .lang-switch,
-.site-header__switches .theme-switch {
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-}
-
 /* 3D-Tour */
 .tour--intro {
   display: flex;
@@ -1160,25 +927,17 @@
 .tour__title {
   margin: 0;
   font-size: 1.6rem;
-  color: var(--text);
+  color: var(--color-text);
 }
 .tour__lead {
   margin: 0;
   max-width: 40rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .tour__start {
-  padding: 0.9rem 1.8rem;
+  min-height: 48px;
+  padding-inline: 1.6rem;
   font-size: 1.1rem;
-  font-weight: 600;
-  color: #fff;
-  background: var(--accent, #0a66c2);
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-}
-.tour__start:hover {
-  filter: brightness(1.08);
 }
 .tour--running {
   padding: 0;
@@ -1188,8 +947,8 @@
   width: 100%;
   height: min(78vh, 820px);
   border: 0;
-  border-radius: 12px;
-  background: #0d1420;
+  border-radius: var(--radius);
+  background: var(--color-media-bg);
 }
 .tour__error {
   padding: 3rem 1rem;
@@ -1211,54 +970,42 @@
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-  /* Glas-Panel wie bei den Infos: Kopftitel bleibt auf dem Hintergrundbild in
-     jedem Theme lesbar. */
+  /* Kopf als Karte wie bei den Infos. */
   padding: 1.1rem 1.4rem;
   border-radius: var(--radius);
-  background: rgba(13, 17, 25, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
 }
 .helpers__title {
   margin: 0 0 0.15rem;
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: clamp(1.3rem, 3vw, 1.8rem);
-  font-weight: 800;
-  color: #fff;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .helpers__subtitle {
   margin: 0;
-  color: #c8d3ee;
+  color: var(--color-text-muted);
   max-width: 60ch;
 }
 .helpers__badge {
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   vertical-align: middle;
 }
 .helpers__download {
   flex: none;
-  padding: 0.55rem 0.95rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
   white-space: nowrap;
-  box-shadow: var(--shadow-sm);
-}
-.helpers__download:hover {
-  filter: brightness(1.06);
 }
 
 /* Suche */
@@ -1272,32 +1019,28 @@
   max-width: 26rem;
   padding: 0.6rem 0.8rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 1rem;
-}
-.helpers__searchinput:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  border: 1px solid var(--color-input-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
 }
 .helpers__results {
-  color: var(--text);
+  color: var(--color-text);
 
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 0.75rem 1rem;
 }
 .helpers__resultcount {
   margin: 0 0 0.5rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.85rem;
 }
 .helpers__noresults {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .helpers__resultlist {
   list-style: none;
@@ -1316,16 +1059,16 @@
   font-weight: 700;
 }
 .helpers__resultmeta {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 
 /* Rollen-Legende */
 .helpers__legend {
-  color: var(--text);
+  color: var(--color-text);
 
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 0.4rem 1rem;
@@ -1345,29 +1088,26 @@
   gap: 0.4rem;
 }
 .helpers__tasks li {
-  color: var(--text);
+  color: var(--color-text);
 }
 .helpers__general {
   margin: 0;
   padding: 0.6rem 0.8rem;
-  background: var(--surface-2);
+  background: var(--color-surface-2);
   border-radius: var(--radius-sm);
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.92rem;
 }
 
 /* Desktop-Raster */
 .helpers-grid__scroll {
-  color: var(--text);
+  color: var(--color-text);
 
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  background: var(--surface);
-}
-.helpers-grid__scroll:focus-visible {
-  outline: 2px solid var(--accent);
+  background: var(--color-surface);
 }
 .helpers-grid {
   border-collapse: collapse;
@@ -1377,15 +1117,17 @@
 }
 .helpers-grid th,
 .helpers-grid td {
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   vertical-align: top;
   text-align: left;
 }
 .helpers-grid__timehead,
 .helpers-grid__dayhead {
-  background: var(--surface-2);
+  background: var(--color-surface-2);
   padding: 0.5rem 0.6rem;
+  font-family: var(--font-title);
   font-weight: 700;
+  color: var(--color-heading);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -1396,42 +1138,45 @@
 }
 .helpers-grid__weekday {
   display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 .helpers-grid__date {
   display: block;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.78rem;
 }
 .helpers-grid__daylabel {
   display: block;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--color-accent-text);
   font-size: 0.76rem;
 }
 .helpers-grid__dayhead--hit {
-  box-shadow: inset 0 -3px 0 var(--accent);
+  box-shadow: inset 0 -3px 0 var(--color-accent);
 }
 /* Aktueller Turniertag: hervorgehoben und beim Aufruf an den linken Rand
    gescrollt, damit der Plan sofort beim heutigen Tag steht. */
 .helpers-grid__dayhead--today {
-  background: var(--own-row);
-  box-shadow: inset 0 -3px 0 var(--green-600);
+  background: var(--color-own-row);
+  box-shadow: inset 0 -3px 0 var(--color-success);
 }
 .helpers-grid__todaytag {
   display: inline-block;
   margin-top: 0.25rem;
   padding: 0.08rem 0.4rem;
-  border-radius: 999px;
-  background: var(--green-600);
-  color: #fff;
-  font-size: 0.66rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-family: var(--font-title);
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .helpers-grid__cell--today {
-  background: var(--own-row);
+  background: var(--color-own-row);
 }
 .helpers-grid__timehead {
   left: 0;
@@ -1441,8 +1186,9 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--surface-2);
+  background: var(--color-surface-2);
   padding: 0.5rem 0.6rem;
+  font-family: var(--font-numeric);
   font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1457,20 +1203,20 @@
 .helpers-cell__note {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--color-accent-text);
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   margin-bottom: 0.3rem;
 }
 .helpers-line {
   display: flex;
   gap: 0.35rem;
   padding: 0.08rem 0.2rem;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   line-height: 1.3;
 }
 .helpers-line__role {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   flex: none;
 }
 .helpers-line__role::after {
@@ -1482,15 +1228,15 @@
   overflow-wrap: anywhere;
 }
 .helpers-line__names--empty {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-weight: 400;
 }
 .helpers-line--hit {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  outline: 1px solid var(--accent);
+  background: var(--color-highlight-bg);
+  outline: 1px solid var(--color-accent);
 }
 .helpers-line--hit .helpers-line__names {
-  color: var(--accent);
+  color: var(--color-accent-text);
 }
 
 /* Im Raster: Zellen kompakt halten – lange Namenslisten (z. B. Vorbereitung
@@ -1524,25 +1270,25 @@
   gap: 0.1rem;
   padding: 0.4rem 0.55rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
   cursor: pointer;
   min-width: 3.4rem;
 }
 .helpers-daypicker__btn.is-active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+  border-color: var(--color-btn-primary-bg);
 }
 .helpers-daypicker__btn.has-hit:not(.is-active) {
-  box-shadow: inset 0 -3px 0 var(--accent);
+  box-shadow: inset 0 -3px 0 var(--color-accent);
 }
 /* Heutiger Tag bleibt als solcher erkennbar, auch wenn gerade ein anderer
    Tag ausgewaehlt ist. */
 .helpers-daypicker__btn.is-today:not(.is-active) {
-  border-color: var(--green-600);
-  background: var(--own-row);
+  border-color: var(--color-success);
+  background: var(--color-own-row);
   font-weight: 700;
 }
 .helpers-daypicker__btn.is-today::after {
@@ -1550,23 +1296,25 @@
   width: 0.32rem;
   height: 0.32rem;
   border-radius: 50%;
-  background: var(--green-600);
+  background: var(--color-success);
 }
 .helpers-daypicker__btn.is-today.is-active::after {
-  background: #fff;
+  background: var(--color-btn-primary-text);
 }
 .helpers-daylist__today {
   margin-left: 0.5rem;
   padding: 0.08rem 0.45rem;
-  border-radius: 999px;
-  background: var(--green-600);
-  color: #fff;
-  font-size: 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-family: var(--font-title);
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .helpers-daypicker__wd {
+  font-family: var(--font-title);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -1579,26 +1327,27 @@
   align-items: baseline;
   gap: 0.6rem;
   flex-wrap: wrap;
-  color: #fff;
+  color: var(--color-heading);
 }
 .helpers-daylist__label {
-  color: #c8d3ee;
+  color: var(--color-text-muted);
   font-weight: 600;
   font-size: 0.9rem;
 }
 .helpers-slotcard {
-  color: var(--text);
+  color: var(--color-text);
 
   display: flex;
   gap: 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 0.6rem 0.8rem;
 }
 .helpers-slotcard__time {
   flex: none;
+  font-family: var(--font-numeric);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   min-width: 6.2rem;
@@ -1607,7 +1356,7 @@
   flex: 1;
 }
 .helpers-empty {
-  color: #c8d3ee;
+  color: var(--color-text-muted);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1619,9 +1368,9 @@
 }
 .wc-event-matches__title {
   margin: 0 0 0.6rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: #fff;
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 
 /* Chip-Zeile mit rechtsbündigem Zusatz (Suche + SwissTennis-Link) */
@@ -1648,21 +1397,8 @@
 }
 .st-link {
   white-space: nowrap;
-  font-weight: 600;
-  font-size: 0.85rem;
-  text-decoration: none;
-  color: var(--blue-800);
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.42rem 0.9rem;
-}
-.st-link:hover {
-  background: #fff;
-  filter: brightness(1.02);
 }
 
-/* ==========================================================================
 /* ==========================================================================
    Waidcup-Adminseite (#admin) – im Look der Waidcup-Seite (Site-Design-Tokens)
    ========================================================================== */
@@ -1674,7 +1410,7 @@
 .wc-admin__note {
   padding: 2.5rem 1rem;
   text-align: center;
-  color: var(--on-image);
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -1701,64 +1437,48 @@
   margin-top: 0.4rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-admin__input {
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-input-border);
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
 }
 .wc-admin__input:read-only {
-  background: var(--surface-2);
-  color: var(--text-muted);
-}
-.wc-admin__input:focus {
-  outline: 2px solid var(--blue-600);
-  outline-offset: 1px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
 }
 .wc-admin__primary {
   align-self: flex-start;
   margin-top: 0.8rem;
-  padding: 0.6rem 1.3rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--own);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.wc-admin__primary:hover {
-  background: var(--blue-700);
-}
-.wc-admin__primary:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .wc-admin__hint {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.9rem;
   line-height: 1.45;
 }
 .wc-admin__result {
   margin-top: 0.5rem;
   padding: 0.6rem 0.85rem;
-  border: 1px solid rgba(79, 154, 50, 0.35);
+  border-left: 3px solid var(--color-success);
   border-radius: var(--radius-sm);
-  background: rgba(79, 154, 50, 0.12);
-  color: var(--green-700);
+  background: var(--color-success-bg);
+  color: var(--color-text);
   font-size: 0.9rem;
   line-height: 1.4;
 }
 .wc-admin__error {
-  color: var(--red-600);
+  color: var(--color-danger);
   font-weight: 600;
   font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-danger-bg);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
 }
 
 /* Bezahlt-Tab */
@@ -1770,16 +1490,16 @@
 }
 .wc-pay__totals {
   margin-bottom: 0.9rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.92rem;
 }
 .wc-pay__totals strong {
-  color: var(--own);
+  color: var(--color-heading);
 }
 .wc-pay__scroll {
   max-height: 60vh;
   overflow: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 .wc-pay__scroll table.board thead th {
@@ -1788,38 +1508,38 @@
   z-index: 1;
 }
 .wc-pay__disc {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-pay__na {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-pay__table tbody tr.is-paid td {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-pay__check {
   width: 1.15rem;
   height: 1.15rem;
-  accent-color: var(--green-600);
+  accent-color: var(--color-success);
   cursor: pointer;
 }
 .wc-pay__empty {
   padding: 1.4rem;
   text-align: center;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-pay__sortarrow {
-  color: var(--green-600);
+  color: var(--color-success);
 }
 .wc-pay__table tbody tr.is-cancelled td {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(194, 65, 50, 0.7);
+  text-decoration-color: var(--color-danger);
 }
 .wc-pay__table tbody tr.is-cancelled .wc-pay__check {
   text-decoration: none;
 }
 .wc-pay__check--cancel {
-  accent-color: var(--red-600);
+  accent-color: var(--color-danger);
 }
 
 /* ---------- Fotogalerie ---------- */
@@ -1837,28 +1557,24 @@
 .gallery__tile {
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--color-surface-2);
   cursor: pointer;
   aspect-ratio: 4 / 3;
   /* Kacheln blenden beim Filterwechsel gestaffelt ein (siehe animationDelay). */
-  animation: gallery-tile-in 260ms ease-out both;
+  animation: gallery-tile-in var(--dur) var(--ease) both;
 }
 .gallery__tile:hover .gallery__image,
 .gallery__tile:focus-visible .gallery__image {
   transform: scale(1.05);
-}
-.gallery__tile:focus-visible {
-  outline: 3px solid var(--green-600);
-  outline-offset: 2px;
 }
 .gallery__image {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 220ms ease;
+  transition: transform var(--dur) var(--ease);
 }
 @keyframes gallery-tile-in {
   from {
@@ -1890,12 +1606,12 @@
   justify-content: center;
   padding: 1rem;
   border: 0;
-  background: rgba(0, 0, 0, 0.9);
+  background: color-mix(in srgb, var(--color-media-bg) 94%, transparent);
   overflow: hidden;
-  animation: lightbox-in 180ms ease-out both;
+  animation: lightbox-in var(--dur) var(--ease) both;
 }
 .lightbox::backdrop {
-  background: rgba(0, 0, 0, 0.9);
+  background: color-mix(in srgb, var(--color-media-bg) 94%, transparent);
 }
 /* Klickflaeche hinter dem Bild; schliesst den Dialog. */
 .lightbox__backdrop {
@@ -1921,14 +1637,14 @@
   width: auto;
   height: auto;
   object-fit: contain;
-  border-radius: 8px;
-  background: #000;
+  border-radius: var(--radius-sm);
+  background: var(--color-media-bg);
 }
 .lightbox__caption {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--color-on-photo);
   font-size: 0.9rem;
 }
 .lightbox__counter {
@@ -1941,8 +1657,8 @@
   z-index: 1;
   border: 0;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
+  background: var(--photo-scrim);
+  color: var(--color-on-photo);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1951,14 +1667,8 @@
 .lightbox__close:hover,
 .lightbox__download:hover,
 .lightbox__nav:hover {
-  background: rgba(0, 0, 0, 0.85);
-  color: #fff;
-}
-.lightbox__close:focus-visible,
-.lightbox__download:focus-visible,
-.lightbox__nav:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 2px;
+  background: var(--color-media-bg);
+  color: var(--color-on-photo);
 }
 .lightbox__close {
   top: 0.9rem;
@@ -2019,22 +1729,18 @@
   flex-direction: column;
   gap: 1.1rem;
 }
-/* Steht direkt auf dem Hintergrundbild – wie der Kopf der Infos-Seite auf ein
-   abgedunkeltes Glas-Panel gelegt, sonst ist der Titel dort nicht lesbar. */
+/* Titel als Karte wie der Kopf der Infos-Seite. */
 .wc-results__title {
   margin: 0;
   padding: 0.9rem 1.3rem;
   border-radius: var(--radius);
-  background: rgba(13, 17, 25, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: clamp(1.15rem, 2.4vw, 1.6rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #fff;
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .wc-results--compact .wc-results__title {
   background: none;
@@ -2060,19 +1766,21 @@
   grid-template-columns: 8.5rem minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
   gap: 0.35rem 1.6rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   padding: 0.95rem 1.3rem;
-  color: var(--text);
-  /* Ergebnisse erscheinen nacheinander, wie ans Brett gehängt. */
-  animation: wc-results-in 420ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  color: var(--color-text);
+  /* Ergebnisse erscheinen nacheinander, wie ans Brett gehängt (50 ms Abstand, ab der
+     sechsten Zeile gemeinsam). */
+  animation: wc-results-in var(--dur) var(--ease) both;
 }
-.wc-results__card:nth-child(2) { animation-delay: 70ms; }
-.wc-results__card:nth-child(3) { animation-delay: 140ms; }
-.wc-results__card:nth-child(4) { animation-delay: 210ms; }
-.wc-results__card:nth-child(n + 5) { animation-delay: 280ms; }
+.wc-results__card:nth-child(2) { animation-delay: 50ms; }
+.wc-results__card:nth-child(3) { animation-delay: 100ms; }
+.wc-results__card:nth-child(4) { animation-delay: 150ms; }
+.wc-results__card:nth-child(5) { animation-delay: 200ms; }
+.wc-results__card:nth-child(n + 6) { animation-delay: 250ms; }
 @keyframes wc-results-in {
   from {
     opacity: 0;
@@ -2086,11 +1794,12 @@
 
 /* Konkurrenz: Metadaten, keine Schlagzeile. */
 .wc-results__event {
-  font-size: 0.76rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
 }
 /* Pokal | Namen. Beide Zeilen teilen dieselbe Icon-Spaltenbreite, damit die
    Namen von Sieger und Runner-up bündig stehen. */
@@ -2115,6 +1824,7 @@
 .wc-trophy {
   justify-self: center;
   display: block;
+  /* Pokal-Grafik: Schatten und Gold/Silber (TournamentResults.tsx) sind Bild, keine Themenfarbe. */
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
 }
 /* Deutlich höher als zwei umbrechende Namenszeilen (Doppel), damit der Pokal
@@ -2128,10 +1838,9 @@
   height: 2.7rem;
 }
 .wc-results__row--winner .wc-results__names {
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-size: clamp(1.05rem, 1.7vw, 1.3rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 700;
   line-height: 1.2;
 }
 /* Doppelpaarungen stehen untereinander statt nebeneinander – beim Mixed sind
@@ -2143,13 +1852,13 @@
 }
 .wc-results__row--runner .wc-results__names {
   font-size: 0.95rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .wc-results__names a {
   color: inherit;
 }
 .wc-results__names a:hover {
-  color: var(--own);
+  color: var(--color-link);
 }
 .wc-results--compact .wc-results__card {
   padding: 1.2rem 1.7rem;

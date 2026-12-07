@@ -1,5 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+// Zuerst: setzt das gespeicherte Farbthema auf <html>, bevor irgendetwas rendert.
+import "@tcw/ui-tokens";
+import "@tcw/ui-tokens/fonts.css";
+import "@tcw/ui-tokens/tokens.css";
+import "@tcw/ui-tokens/components.css";
 import { Auswertung } from "./Auswertung";
 import { Admin } from "./Admin";
 import "./helfer.css";

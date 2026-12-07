@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { teamZiel, type HelferAuswertung, type TeamStand } from "@tcw/shared";
 import { api, zahl } from "./api";
+import { ThemaSchalter } from "./ThemaSchalter";
 
 /** Das Netz steht in der Mitte: die Bahn reicht bis zum doppelten Ziel, darüber klemmt der Ball an der Grundlinie. */
 const SKALA = 2;
@@ -38,6 +39,7 @@ export function Auswertung() {
               Jeder Helfereinsatz bringt deinem Team Punkte. Liegt der Ball hinter dem Netz, ist das Ziel geschafft.
             </p>
           </div>
+          <ThemaSchalter />
           {daten && daten.teams.length > 0 && (
             <p className="kopf-zahl">
               <b>

@@ -62,7 +62,7 @@ export function LocationView(): JSX.Element {
           <p>{t("location.transitText")}</p>
           <h3 className="loc__card-title loc__card-title--sub">🚗 {t("location.parkingTitle")}</h3>
           <p>{t("location.parkingText")}</p>
-          <a className="loc__btn loc__btn--pdf" href="/parkkarte.pdf" target="_blank" rel="noopener noreferrer">
+          <a className="tcw-btn loc__btn" href="/parkkarte.pdf" target="_blank" rel="noopener noreferrer">
             ⬇ {t("location.parkingDownload")}
           </a>
         </article>

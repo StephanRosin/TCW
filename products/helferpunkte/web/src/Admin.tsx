@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { teamZiel, type HelferDaten, type HelferEvent, type HelferPerson, type HelferTeam } from "@tcw/shared";
 import { api, zahl } from "./api";
+import { ThemaSchalter } from "./ThemaSchalter";
 
 type Reiter = "einsaetze" | "punkte";
 const OEFFENTLICHE_SEITE = "https://tcwhelfer.sterostxc.ch";
@@ -42,6 +43,7 @@ export function Admin() {
         <a className="admin-link" href={OEFFENTLICHE_SEITE} target="_blank" rel="noreferrer">
           Zur öffentlichen Seite ↗
         </a>
+        <ThemaSchalter />
       </header>
       <main className="admin-inhalt">
         {fehler && <p className="hinweis hinweis-fehler">Daten konnten nicht geladen werden: {fehler}</p>}
@@ -213,10 +215,10 @@ function PersonZeile(props: Readonly<{ person: HelferPerson; events: HelferEvent
       <td className="aktion">
         {loeschenFragen ? (
           <span className="nachfrage">
-            <button className="knopf knopf-gefahr" onClick={() => void loeschen()}>
+            <button className="tcw-btn tcw-btn--danger" onClick={() => void loeschen()}>
               Person löschen
             </button>
-            <button className="knopf knopf-leise" onClick={() => setLoeschenFragen(false)}>
+            <button className="tcw-btn" onClick={() => setLoeschenFragen(false)}>
               Abbrechen
             </button>
           </span>
@@ -261,7 +263,7 @@ function NeuePerson({ angelegt }: Readonly<{ angelegt: () => Promise<void> }>) {
           <span>Nachname</span>
           <input required value={nachname} onChange={(e) => setNachname(e.target.value)} />
         </label>
-        <button className="knopf" type="submit">
+        <button className="tcw-btn tcw-btn--primary" type="submit">
           Person hinzufügen
         </button>
         {meldung && (
@@ -315,7 +317,7 @@ function Abgleich({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden: 
       <div className="abgleich">
         <div className="abgleich-kopf">
           <p className="leise">Teams und Spieler kommen von tcw.sterostxc.ch. Der Abgleich läuft stündlich von selbst.</p>
-          <button className="knopf knopf-leise" onClick={() => void abgleichen()} disabled={laeuft}>
+          <button className="tcw-btn" onClick={() => void abgleichen()} disabled={laeuft}>
             {laeuft ? "Gleicht ab …" : "Jetzt abgleichen"}
           </button>
         </div>
@@ -492,7 +494,7 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
               Beim Speichern werden {geloeschteEvents.map((e) => e.name).join(", ")} und {einsaetzeWeg} erfasste Einsätze gelöscht.
             </p>
           )}
-          <button type="button" className="knopf knopf-leise" onClick={() => setEvents([...events, { name: "", datum: "", punkte: 1, schluessel: schluessel() }])}>
+          <button type="button" className="tcw-btn" onClick={() => setEvents([...events, { name: "", datum: "", punkte: 1, schluessel: schluessel() }])}>
             Event hinzufügen
           </button>
         </fieldset>
@@ -535,7 +537,7 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
         <p className={`speichern-status ${meldung?.fehler ? "fehler" : ""}`} role="status">
           {statusText}
         </p>
-        <button className="knopf" type="submit" disabled={!ungespeichert}>
+        <button className="tcw-btn tcw-btn--primary" type="submit" disabled={!ungespeichert}>
           Änderungen speichern
         </button>
       </div>

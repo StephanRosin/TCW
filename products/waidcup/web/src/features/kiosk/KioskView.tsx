@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import type { WaidcupLiveResponse } from "@tcw/shared";
 import { useI18n } from "@tcw/tournament-ui";
+import { getStoredTheme } from "@tcw/ui-tokens";
 import type { KioskTarget } from "../../app/navigation.js";
 import { waidcupApi } from "../../api/client.js";
 import { LiveMatchRows } from "./../live/LiveBoard.js";
@@ -89,7 +90,7 @@ function KioskShell({
 }>): JSX.Element {
   const { t } = useI18n();
   return (
-    <div className={`kiosk kiosk--${mode}${animated ? "" : " kiosk--no-anim"}`}>
+    <div className={`kiosk${animated ? "" : " kiosk--no-anim"}`}>
       <header className="kiosk__head">
         <div className="kiosk__brand">
           <img src="/logo-tcw.png" alt="TC Waidberg" />
@@ -250,6 +251,15 @@ export function KioskView({ target }: Readonly<{ target: KioskTarget }>): JSX.El
     }
     setMode(next);
   };
+
+  // Der Kiosk hat einen eigenen Hell/Dunkel-Schalter: er setzt die Design-Tokens über data-theme,
+  // ohne die gespeicherte Wahl der Website zu ändern, und gibt sie beim Verlassen zurück.
+  useEffect(() => {
+    document.documentElement.dataset.theme = mode === "dark" ? "dunkel" : "hell";
+    return () => {
+      document.documentElement.dataset.theme = getStoredTheme();
+    };
+  }, [mode]);
 
   const toggleAnimation = (): void => {
     const next = !animated;

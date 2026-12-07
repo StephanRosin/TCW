@@ -15,6 +15,7 @@ import { PersonsAdmin } from "./features/PersonsAdmin.js";
 import { UsersAdmin } from "./features/UsersAdmin.js";
 import { AccountAdmin } from "./features/AccountAdmin.js";
 import { Login } from "./features/Login.js";
+import { ThemeSwitch } from "./components/ThemeSwitch.js";
 
 interface Tab {
   key: string;
@@ -65,11 +66,15 @@ export function App(): JSX.Element {
   return (
     <div>
       <header className="admin-header">
-        <h1>TCW Admin</h1>
-        <span>
-          {me.displayName} ·{" "}
+        <h1 className="admin-header__title">
+          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />{" "}
+          TCW Admin
+        </h1>
+        <div className="admin-header__user">
+          <span>{me.displayName}</span>
           <button type="button" className="btn" onClick={logout}>Abmelden</button>
-        </span>
+          <ThemeSwitch />
+        </div>
       </header>
       <nav className="admin-tabs" role="tablist">
         {tabs.map((tab) => (
