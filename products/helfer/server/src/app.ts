@@ -1,0 +1,280 @@
+/**
+ * Helfer member app (helfer.sterostxc.ch, Phase C5): events, sign-up, link pages, "Meine Einsätze",
+ * "Mein Team". No login: a verified device (cookie) or a link from a mail identifies the person
+ * (docs/platform/c3-identity.md, c5-member-app.md). Runs as tcw_member, which may only read the plan
+ * and write a member's own actions. Mails are only queued here; the admin process sends them.
+ */
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import fastifyStatic from "@fastify/static";
+import rateLimit from "@fastify/rate-limit";
+import {
+  cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
+  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, personPoints, recover, requestAddEmail,
+  requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, startGuest, ValidationError, verifyDevice,
+  verifyGuest, type TcwDb,
+} from "@tcw/core";
+import { clientIp } from "@tcw/auth";
+import { HELFER_SECURITY_HEADERS, verifyTurnstile } from "./security.js";
+
+export interface HelferConfig {
+  databaseUrl: string;
+  /** Own origin: CSRF check, cookie prefix (https → __Host-). */
+  origin: string;
+  trustedProxy: string;
+  /** Unset = Turnstile off (development, or until the Cloudflare keys exist). */
+  turnstileSecret: string;
+  turnstileSiteKey: string;
+  webDist: string;
+  /** Tests: a fixed clock. */
+  now?: () => Date;
+}
+
+export function readHelferConfig(env: NodeJS.ProcessEnv = process.env): HelferConfig {
+  const databaseUrl = env.DATABASE_URL?.trim() ?? "";
+  if (!databaseUrl) throw new Error("DATABASE_URL fehlt (Login tcw_member).");
+  return {
+    databaseUrl,
+    origin: new URL(env.HELFER_ORIGIN?.trim() || "http://localhost:5175").origin,
+    trustedProxy: env.TRUSTED_PROXY?.trim() ?? "",
+    turnstileSecret: env.TURNSTILE_SECRET?.trim() ?? "",
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY?.trim() ?? "",
+    webDist: resolve(import.meta.dirname, "../../web/dist"),
+  };
+}
+
+const TOO_MANY = /^Zu viele Versuche/;
+const PURPOSES = ["verify_device", "not_me", "guest_verify", "recovery", "add_email"] as const;
+type Purpose = (typeof PURPOSES)[number];
+
+/** Body fields: strings and ids are checked here, the services check the rest. */
+function str(body: unknown, key: string, max = 200): string {
+  const value = (body as Record<string, unknown> | null)?.[key];
+  if (typeof value !== "string" || value.length > max) throw new ValidationError("Ungültige Anfrage.");
+  return value;
+}
+function optStr(body: unknown, key: string, max = 500): string | undefined {
+  const value = (body as Record<string, unknown> | null)?.[key];
+  return value === undefined || value === null || value === "" ? undefined : str(body, key, max);
+}
+function id(body: unknown, key: string): number {
+  const value = (body as Record<string, unknown> | null)?.[key];
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw new ValidationError("Ungültige Anfrage.");
+  return value;
+}
+
+export async function buildHelferApp(config: HelferConfig, database: TcwDb = openTcwDb(config.databaseUrl)): Promise<FastifyInstance> {
+  const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS }, bodyLimit: 16 * 1024 });
+  const now = config.now ?? (() => new Date());
+  const secure = config.origin.startsWith("https://");
+  // __Host- needs Secure; plain http (local development) uses the name without the prefix.
+  const deviceCookie = secure ? "__Host-helfer_device" : "helfer_device";
+  const ipOf = (request: FastifyRequest): string => clientIp(request, config.trustedProxy);
+
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: ipOf });
+
+  const readDevice = (request: FastifyRequest): string | null => {
+    for (const part of (request.headers.cookie ?? "").split(";")) {
+      const [key, ...rest] = part.trim().split("=");
+      if (key === deviceCookie) return rest.join("=") || null;
+    }
+    return null;
+  };
+  const setDevice = (reply: FastifyReply, value: string, maxAgeMs: number): void => {
+    reply.header("set-cookie", `${deviceCookie}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(maxAgeMs / 1000)}${secure ? "; Secure" : ""}`);
+  };
+  const turnstile = async (request: FastifyRequest): Promise<void> => {
+    if (!config.turnstileSecret) return;
+    const ok = await verifyTurnstile(config.turnstileSecret, optStr(request.body, "turnstile", 4096) ?? "", ipOf(request));
+    if (!ok) throw new ValidationError("Bitte die Sicherheitsprüfung wiederholen.");
+  };
+  /** The persons this device knows; a requested person must be one of them. */
+  const knownPerson = async (request: FastifyRequest, personId: number): Promise<void> => {
+    const persons = await devicePersons(database, readDevice(request), now());
+    if (!persons.some((p) => p.id === personId)) throw new ValidationError("Dieses Gerät kennt diese Person nicht.");
+  };
+
+  app.addHook("onRequest", async (request, reply) => {
+    // CSRF: every state change comes from our own pages.
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.origin !== config.origin) {
+      return reply.code(403).send({ error: "Ungültige Anfrage." });
+    }
+  });
+  app.addHook("onSend", (request, reply, payload, done) => {
+    for (const [header, value] of Object.entries(HELFER_SECURITY_HEADERS)) reply.header(header, value);
+    if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
+    done(null, payload);
+  });
+  app.addHook("onClose", async () => {
+    await database.destroy();
+  });
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    if (error instanceof ValidationError) return reply.code(TOO_MANY.test(error.message) ? 429 : 400).send({ error: error.message });
+    if (error instanceof ConflictError) return reply.code(409).send({ error: error.message });
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) return reply.code(status).send({ error: status === 429 ? "Zu viele Anfragen." : "Ungültige Anfrage." });
+    request.log.error(error);
+    return reply.code(500).send({ error: "Interner Serverfehler" });
+  });
+
+  app.get("/api/health", async (request, reply) => {
+    const { database: backend, error } = await databaseHealth(database);
+    if (error !== undefined) {
+      request.log.error(`Datenbank antwortet nicht: ${error}`);
+      void reply.code(503);
+    }
+    return { ok: error === undefined, service: "helfer", time: now().toISOString(), database: backend };
+  });
+
+  app.get("/api/config", () => ({ turnstileSiteKey: config.turnstileSiteKey || null }));
+
+  /** The device's persons (empty when unknown) and the events with counts; own entries marked. */
+  app.get("/api/events", async (request) => {
+    const persons = await devicePersons(database, readDevice(request), now());
+    const events = await listMemberEvents(database, { personIds: persons.map((p) => p.id), now: now() });
+    return { persons, events };
+  });
+
+  app.post("/api/lookup", async (request) => {
+    await turnstile(request);
+    return { persons: await lookupByEmail(database, { email: str(request.body, "email"), ip: ipOf(request), now: now() }) };
+  });
+
+  app.post("/api/signup", async (request) => {
+    const body = request.body;
+    const deviceToken = readDevice(request);
+    const personId = id(body, "personId");
+    const email = optStr(body, "email", 200) ?? null;
+    if (!(await devicePersons(database, deviceToken, now())).some((p) => p.id === personId)) await turnstile(request);
+    const { result } = await signUpMember(database, {
+      mode: "direct", personId, shiftId: id(body, "shiftId"), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now(),
+    });
+    // "Dieses Gerät merken": a 24 h link to the typed address; the sign-up stands either way.
+    let verifyMail = false;
+    if ((body as { remember?: unknown }).remember === true && email) {
+      verifyMail = await requestDeviceVerification(database, { personId, email, ip: ipOf(request), now: now() }).then(() => true, () => false);
+    }
+    return { status: result.status, verifyMail };
+  });
+
+  app.post("/api/guest", async (request) => {
+    await turnstile(request);
+    const body = request.body;
+    return startGuest(database, {
+      firstName: str(body, "firstName", 60), lastName: str(body, "lastName", 60), email: str(body, "email"),
+      signup: { mode: "direct", shiftId: id(body, "shiftId"), note: optStr(body, "note") }, ip: ipOf(request), now: now(),
+    });
+  });
+  app.post("/api/guest/send", async (request) => {
+    await sendGuestLink(database, { handle: str(request.body, "handle", 100), now: now() });
+    return { ok: true };
+  });
+  app.post("/api/guest/recover", async (request) => {
+    const choice = (request.body as { choice?: unknown } | null)?.choice;
+    if (typeof choice !== "number" || !Number.isSafeInteger(choice) || choice < 0) throw new ValidationError("Ungültige Anfrage.");
+    await requestRecovery(database, { handle: str(request.body, "handle", 100), choice, ip: ipOf(request), now: now() });
+    return { ok: true };
+  });
+
+  // Link pages: the token comes from the URL fragment in the POST body, never in a URL (logs).
+  app.post("/api/link/inspect", async (request) => {
+    const purpose = str(request.body, "purpose", 20);
+    const token = str(request.body, "token", 100);
+    if (purpose === "manage") {
+      const t = await inspectToken(database, token, "manage", now());
+      if (!t?.registrationId) return { valid: false };
+      const regs = await memberRegistrations(database, { personIds: [t.personId], season: await currentSeason(database), now: now() });
+      return { valid: true, label: t.label, registration: regs.find((r) => r.id === t.registrationId) ?? null };
+    }
+    if (!PURPOSES.includes(purpose as Purpose)) throw new ValidationError("Ungültige Anfrage.");
+    // A guest link has no person yet: the page offers the button, the POST tells whether it worked.
+    if (purpose === "guest_verify") return { valid: true, label: null };
+    const t = await inspectToken(database, token, purpose as Exclude<Purpose, "guest_verify">, now());
+    return t ? { valid: true, label: t.label } : { valid: false };
+  });
+
+  app.post("/api/link/redeem", async (request, reply) => {
+    const purpose = str(request.body, "purpose", 20);
+    const token = str(request.body, "token", 100);
+    const input = { token, deviceToken: readDevice(request), ip: ipOf(request), now: now() };
+    switch (purpose) {
+      case "verify_device": {
+        const done = await verifyDevice(database, input);
+        if (!done) return { ok: false };
+        setDevice(reply, done.deviceToken, DEVICE_MS);
+        return { ok: true };
+      }
+      case "not_me":
+        return { ok: (await notMe(database, input)) !== null };
+      case "guest_verify":
+      case "recovery": {
+        const done = purpose === "guest_verify" ? await verifyGuest(database, input) : await recover(database, input);
+        if (!done) return { ok: false };
+        setDevice(reply, done.deviceToken, DEVICE_MS);
+        const signup = "error" in done.signup ? { error: done.signup.error } : { status: done.signup.result.status };
+        return { ok: true, personId: done.personId, signup, offerEmail: "typedEmail" in done ? done.typedEmail : null };
+      }
+      case "add_email":
+        return { ok: (await confirmAddEmail(database, { token, ip: input.ip, now: input.now })) !== null };
+      default:
+        throw new ValidationError("Ungültige Anfrage.");
+    }
+  });
+
+  /** "Austragen" from a management link (no verified device needed). */
+  app.post("/api/link/cancel", async (request) => {
+    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), manageToken: str(request.body, "token", 100), now: now() });
+    return { ok: true };
+  });
+
+  /** "Meine Einsätze": only with a verified device. */
+  app.get("/api/my", async (request) => {
+    const persons = await devicePersons(database, readDevice(request), now());
+    if (persons.length === 0) return { persons, registrations: [], points: [] };
+    const season = await currentSeason(database);
+    const ids = persons.map((p) => p.id);
+    const registrations = await memberRegistrations(database, { personIds: ids, season, now: now() });
+    const points = await Promise.all(ids.map(async (personId) => ({ personId, points: await personPoints(database, personId, season) })));
+    return { persons, registrations, points };
+  });
+
+  app.post("/api/my/cancel", async (request) => {
+    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), deviceToken: readDevice(request), now: now() });
+    return { ok: true };
+  });
+
+  app.get("/api/team/:personId", async (request) => {
+    const personId = Number((request.params as { personId: string }).personId);
+    if (!Number.isSafeInteger(personId)) throw new ValidationError("Ungültige Anfrage.");
+    await knownPerson(request, personId);
+    return { team: await memberTeam(database, personId, await currentSeason(database)) };
+  });
+
+  /** "Diese Adresse künftig auch erkennen?": a link to the typed address, for a person this device knows. */
+  app.post("/api/add-email", async (request) => {
+    const personId = id(request.body, "personId");
+    await knownPerson(request, personId);
+    await requestAddEmail(database, { personId, email: str(request.body, "email"), deviceToken: readDevice(request), now: now() });
+    return { ok: true };
+  });
+
+  app.post("/api/forget", async (request, reply) => {
+    const token = readDevice(request);
+    if (token) await forgetDevice(database, token);
+    setDevice(reply, "", 0);
+    return { ok: true };
+  });
+
+  if (existsSync(config.webDist)) {
+    await app.register(fastifyStatic, { root: config.webDist });
+    // Client-side routes (link pages, tabs) all load the app shell.
+    app.setNotFoundHandler((request, reply) => {
+      if (request.method === "GET" && !request.url.startsWith("/api/")) return reply.sendFile("index.html");
+      return reply.code(404).send({ error: "Not Found" });
+    });
+  } else {
+    app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not Found" }));
+  }
+  return app;
+}

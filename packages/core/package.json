@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-db": "./src/db/test-db.ts"
+    "./test-db": "./src/db/test-db.ts",
+    "./test-mail": "./src/services/helfer/test-mail.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

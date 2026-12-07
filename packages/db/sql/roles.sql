@@ -10,6 +10,7 @@
 --   tcw_admin     login of the Spielbetrieb admin server and its jobs (member of tcw_writer)
 --   tcw_waidcup   login of the Waidcup server: payments and check-in (member of tcw_writer)
 --   tcw_helfer    login of the Helferpunkte server (schema helferpunkte only, migration 0002)
+--   tcw_member    login of the Helfer member app (helfer.sterostxc.ch): narrow grants, migration 0012
 --
 -- New logins get no password here: they cannot log in until one is set on the box (B4).
 DO $$
@@ -37,6 +38,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_helfer') THEN
     CREATE ROLE tcw_helfer LOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tcw_member') THEN
+    CREATE ROLE tcw_member LOGIN;
   END IF;
 END
 $$;

@@ -33,7 +33,7 @@ interface PlayerRow {
   is_primary: boolean;
 }
 
-function buildTeamTitle(gender: string, category: string, liga: string): string {
+export function buildTeamTitle(gender: string, category: string, liga: string): string {
   return `${gender} ${category} ${liga}`.replace(/\s+/g, " ").trim();
 }
 
