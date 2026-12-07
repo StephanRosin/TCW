@@ -26,7 +26,7 @@ ignored, the file is not stored or logged). Per contact:
 
 Names are compared with `playerNameKey` (order, case and accents ignored); a name without latin letters
 or digits is never matched. The server recomputes the plan when
-applying; the browser only says which "unklar" rows to create. The import never deletes or renames, and running
+applying; the browser only sends what to do with "unklar" rows (create, or add the address). The import never deletes or renames, and running
 it again with the same file creates nothing. The audit gets one row with counts (`persons.import`).
 
 ## Merge
@@ -40,4 +40,5 @@ because their ids are referenced outside this database. Audit: `persons.merge`.
 "Spieler hinzufügen" with the name of an imported member (or a MyTennis id plus that name) takes over that
 person instead of creating a second one, and links it to the player registry like an edited player
 (Klassierung, profile). It takes the same lock as the import. Two unlinked persons with the same name are
-refused with a hint to merge them first.
+refused with a hint to merge them first. Same-name people (e.g. parent and child) are one person to this
+rule: add the second one with a different spelling or merge/split by hand.
