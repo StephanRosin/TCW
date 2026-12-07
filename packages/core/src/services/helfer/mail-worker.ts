@@ -153,15 +153,19 @@ async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<
   if (row.kind === "cancelled") return texts.cancelled(to, name, a);
   const manage = await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   if (row.kind === "promoted") return texts.promoted(to, name, a, manage);
-  if (row.kind === "assignment" || row.kind === "assignment_change") {
-    const plan = await planMail(trx, row.id, reg.id);
-    if (plan.superseded) return { drop: "superseded" };
-    // The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say.
-    if (reg.shift_id === null) return plan.toldBefore ? texts.assignmentChange(to, name, a, false, manage) : { drop: "status" };
-    return plan.toldBefore ? texts.assignmentChange(to, name, a, true, manage) : texts.assignment(to, name, a, manage);
-  }
+  if (row.kind === "assignment" || row.kind === "assignment_change") return preparePlanMail(trx, row.id, reg, { to, name, a, manage });
   const notMe = await mint("not_me", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   return texts.signupConfirmation(to, name, a, reg.status === "waitlisted", manage, notMe);
+}
+
+/** The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say. */
+async function preparePlanMail(
+  trx: Trx, rowId: number, reg: { id: number; shift_id: number | null }, m: { to: string; name: string; a: texts.Assignment; manage: string },
+): Promise<Prepared> {
+  const plan = await planMail(trx, rowId, reg.id);
+  if (plan.superseded) return { drop: "superseded" };
+  if (!plan.toldBefore) return reg.shift_id === null ? { drop: "status" } : texts.assignment(m.to, m.name, m.a, m.manage);
+  return texts.assignmentChange(m.to, m.name, m.a, reg.shift_id !== null, m.manage);
 }
 
 /** Reminder: the person's registered places that day (visible events), in time order; none left drops it. */

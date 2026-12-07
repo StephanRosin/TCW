@@ -413,3 +413,21 @@ button.btn--danger {
     margin: 1.5rem 1rem;
   }
 }
+
+/* Helfer planner: unassigned helpers left, shifts right; stacked on narrow screens. */
+.planner__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 900px) { .planner__cols { grid-template-columns: 1fr; } }
+.plan-list { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.35rem; }
+.plan-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; align-items: center;
+  padding: 0.45rem 0.6rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface);
+}
+.plan-row.is-changed { border-color: var(--color-accent); }
+.plan-row__name { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
+.plan-row__meta { grid-column: 1; font-size: 0.88rem; color: var(--color-text-muted); }
+.plan-row select { grid-column: 2; grid-row: 1 / span 2; max-width: 16rem; min-height: 36px; }
+.plan-shift { padding: 0.6rem 0.75rem; margin-bottom: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.plan-shift__head { display: flex; gap: 0.5rem; align-items: baseline; }
+.needs-editor summary { cursor: pointer; font-size: 0.9rem; color: var(--color-link); }
+.needs-editor input[type="number"] { width: 4.5rem; }
+.plan-row__note { grid-column: 1 / -1; margin: 0.3rem 0 0; }

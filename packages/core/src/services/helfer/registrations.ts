@@ -316,7 +316,12 @@ export function changeStatus(db: TcwDb, input: StatusChangeInput): Promise<Statu
  */
 function planReset(mode: string, from: Status, to: Status) {
   if (mode !== "collect") return {};
-  if (to === "registered") return { shift_id: null, task_id: null, planned_shift_id: null, planned_task_id: null };
+  if (to === "registered") {
+    // Back from the reserve or a cancellation: unassigned. Correcting an outcome (completed → registered)
+    // keeps what the helper was told, and the draft matches it again, so publishing sends nothing.
+    if (from === "cancelled" || from === "waitlisted") return { shift_id: null, task_id: null, planned_shift_id: null, planned_task_id: null };
+    return { planned_shift_id: sql<number | null>`shift_id`, planned_task_id: sql<number | null>`task_id` };
+  }
   if (from === "registered") return { planned_shift_id: null, planned_task_id: null };
   return {};
 }

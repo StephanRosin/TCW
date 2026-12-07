@@ -150,7 +150,10 @@ test("planner review: no publishing on direct days; stale plans reset; override 
     const tom = await report(db, "Tom Muster", c.day, []);
     await assign(db, { registrationId: lea, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
     await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    await assign(db, { registrationId: lea, shiftId: c.morning, taskId: c.bar, adminId: ADMIN, now: NOW }); // a draft on top
     await changeStatus(db, { registrationId: lea, to: "cancelled", actor: { kind: "member" }, now: NOW });
+    const cancelled = await db.selectFrom("registration").select(["shift_id", "planned_shift_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(cancelled, { shift_id: c.evening, planned_shift_id: null }, "the draft goes, the told shift stays for the mail");
     await assign(db, { registrationId: tom, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
     await changeStatus(db, { registrationId: lea, to: "registered", actor: { kind: "admin", adminId: ADMIN }, now: NOW });
     const row = await db.selectFrom("registration").select(["shift_id", "planned_shift_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
@@ -190,5 +193,22 @@ test("plan mails: changed again before sending gives one mail with the latest pl
     await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
     const later = await deliver(db, NOW);
     assert.match(later[0]!.text, /zurückgenommen/);
+  });
+});
+
+test("correcting an outcome through 'registered' keeps the told shift and sends nothing", async () => {
+  await withDb(async (db) => {
+    const c = await cupDay(db);
+    const lea = await report(db, "Lea Muster", c.day, []);
+    await assign(db, { registrationId: lea, shiftId: c.morning, taskId: c.bar, adminId: ADMIN, now: NOW });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    await deliver(db, NOW);
+    const admin = { kind: "admin" as const, adminId: ADMIN };
+    const after = new Date("2027-07-04T08:00:00Z");
+    await changeStatus(db, { registrationId: lea, to: "completed", actor: admin, now: after });
+    await changeStatus(db, { registrationId: lea, to: "registered", actor: admin, now: after });
+    const row = await db.selectFrom("registration").select(["shift_id", "task_id", "planned_shift_id", "planned_task_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(row, { shift_id: c.morning, task_id: c.bar, planned_shift_id: c.morning, planned_task_id: c.bar });
+    assert.deepEqual(await publishDay(db, { dayId: c.day, adminId: ADMIN, now: after }), { assigned: 0, changed: 0 });
   });
 });

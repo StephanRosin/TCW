@@ -6,12 +6,18 @@ import { ConfirmButton, Message } from "./ui.js";
 
 type Data = Awaited<ReturnType<typeof api.my>>;
 
+/** The shift, or in collect mode the reported time until the plan is published. */
+function when(r: MemberRegistration): string {
+  if (r.shift) return `${r.shift.label}, ${r.shift.starts}–${r.shift.ends}`;
+  return r.availability ? `${r.availability}, Einteilung folgt` : "Einteilung folgt";
+}
+
 export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegistration; who?: string; action?: JSX.Element; index?: number }>): JSX.Element {
   return (
     <li className={`reg reg--${r.status}`} style={index === undefined ? undefined : { ["--i" as string]: index }}>
       <div className="reg__main">
         <span className="reg__event">{r.event}</span>
-        <span className="reg__when">{dateText(r.day)}{r.shift ? ` · ${r.shift.label}, ${r.shift.starts}–${r.shift.ends}` : ` · ${r.availability ? `${r.availability}, ` : ""}Einteilung folgt`}</span>
+        <span className="reg__when">{dateText(r.day)} · {when(r)}</span>
         {who && <span className="reg__who">{who}</span>}
       </div>
       <span className={`badge badge--${r.status}`}>
