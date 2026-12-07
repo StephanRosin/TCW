@@ -20,6 +20,9 @@ CREATE TABLE helfer.event (
   mode text NOT NULL DEFAULT 'direct' CHECK (mode IN ('direct', 'collect')),
   visible boolean NOT NULL DEFAULT false,
   cancel_cutoff_hours integer NOT NULL DEFAULT 48 CHECK (cancel_cutoff_hours BETWEEN 0 AND 720),
+  -- Sign-up closes here (admin: "jetzt schliessen" or e.g. 48 h before the Waidcup, when the plan is
+  -- fixed); NULL = open until the shift starts. Also stops automatic promotion from the reserve.
+  signups_close_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

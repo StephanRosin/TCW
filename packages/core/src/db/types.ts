@@ -46,6 +46,7 @@ export interface EventTable {
   mode: Generated<string>;
   visible: Generated<boolean>;
   cancel_cutoff_hours: Generated<number>;
+  signups_close_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

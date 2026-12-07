@@ -113,6 +113,27 @@ test("hidden events take no sign-ups", async () => {
   });
 });
 
+test("closed sign-up: no new sign-ups (also not to the reserve) and no automatic promotion; admins still promote", async () => {
+  await withDb(async (db) => {
+    const e = await event(db, { mode: "collect" });
+    const d = await day(db, e, "2027-06-19", 1);
+    const report = (p: number, now: Date) => signUpCollect(db, { personId: p, dayId: d, wholeDay: true, windowIds: [], now, verified: true });
+    const placed = await report(await person(db, "Fix Test"), EARLY);
+    const waiting = await report(await person(db, "Reserve Test"), EARLY);
+    // Waidcup: closed 48 h before the first day (2027-06-19 00:00 CEST = 2027-06-18T22:00Z).
+    await db.updateTable("event").set({ signups_close_at: new Date("2027-06-16T22:00:00Z") }).where("id", "=", e).execute();
+    const after = new Date("2027-06-17T08:00:00Z");
+    await assert.rejects(report(await person(db, "Spaet Test"), after), /geschlossen/);
+    const result = await changeStatus(db, { registrationId: placed.id, to: "cancelled", actor: ADMIN, now: after });
+    assert.deepEqual(result.promoted, []);
+    assert.equal(await status(db, waiting.id), "waitlisted");
+    assert.equal((await changeStatus(db, { registrationId: waiting.id, to: "registered", actor: ADMIN, now: after })).status, "registered");
+    // Before the close, sign-up still works.
+    await db.updateTable("event_day").set({ need: 5 }).where("id", "=", d).execute();
+    assert.equal((await report(await person(db, "Frueh Test"), new Date("2027-06-16T21:00:00Z"))).status, "registered");
+  });
+});
+
 test("direct race: 8 parallel sign-ups for the last place give exactly one registration", async () => {
   await withDb(async (db) => {
     const s = await directShift(db, 1);
@@ -275,6 +296,14 @@ test("points: once per event, completed and not_needed count, to the Hauptteam o
     await confirm(member, s2, "not_needed");
     await confirm(member, other, "no_show");
     await confirm(guest, s1, "completed");
+    // Reserve: a full shift, the entry stays on the reserve, is closed after the day and earns nothing.
+    const full = await shift(db, d, "14:00", "16:00", 1);
+    await signUp(db, await person(db, "Platz Test"), full);
+    const reserve = (await addRosterPlayer(db, { name: "Reserve Test", team_id: team })).personId;
+    const waiting = await signUp(db, reserve, full);
+    await assert.rejects(changeStatus(db, { registrationId: waiting.id, to: "not_needed", actor: ADMIN, now: after }), /nicht erlaubt/);
+    await assert.rejects(changeStatus(db, { registrationId: waiting.id, to: "completed", actor: ADMIN, now: after }), /nicht erlaubt/);
+    await closeEndedWaitlists(db, after);
     const rows = await earnedPoints(db, 2027);
     assert.deepEqual(rows.map((r) => [r.personId, r.points, r.teamId]), [[member, 1.5, team], [guest, 1.5, null]].sort((a, b) => Number(a[0]) - Number(b[0])));
     assert.deepEqual([...teamTotals(rows)], [[team, 1.5]]);

@@ -8,7 +8,7 @@ from the 2026 Helferpunkte data is migrated in this phase (D8 comes with the Hel
 
 | Table | Holds |
 |---|---|
-| `event` | season, name, points (half steps), mode `direct`/`collect`, visibility, cancellation cutoff in hours (default 48) |
+| `event` | season, name, points (half steps), mode `direct`/`collect`, visibility, cancellation cutoff in hours (default 48), `signups_close_at` |
 | `event_day` | the event's dates; `need` = helpers wanted (collect mode, NULL = sum of the shifts' `min`) |
 | `shift` | label, start and end (same day), `min`, `max` |
 | `task`, `shift_task_need` | task catalogue (Bar, Grill …) and how many per shift |
@@ -38,7 +38,9 @@ Single source: `TRANSITIONS` in `transitions.ts`, enforced by `changeStatus`.
 2. Automatic promotion, only until 24 hours before the shift (or day) starts.
 3. Any helper admin may correct an outcome; the history records who (decided 07.12.2026).
 
-Nothing moves back onto the reserve list, and reserve entries never earn points. Reserve entries end
+Nothing moves back onto the reserve list, and **reserve entries never earn points** (decided
+07.12.2026: the reserve must not be a way to collect points): no transition leads from `waitlisted` to
+an outcome, only a real promotion to `registered` (and work done) counts. Reserve entries end
 with their day: the admin's background job (`closeEndedWaitlists`, daily) sets them to `cancelled`
 (actor system, no mail) after Europe/Zurich midnight.
 
@@ -51,7 +53,11 @@ with their day: the admin's background job (`closeEndedWaitlists`, daily) sets t
   windows, never both, and one registration per person and day. A day with neither need nor shifts
   is not planned yet and takes everyone.
 - **Hidden events** (`visible = false`) take no sign-ups. Members can sign up until the shift (or
-  the day, in collect mode) starts.
+  the day, in collect mode) starts, unless the admin closed sign-up.
+- **Closing sign-up** (`signups_close_at`): "jetzt schliessen" sets it to now; for the Waidcup it is
+  usually 48 h before the first day, when the plan and shifts are fixed. After it, no sign-ups (also
+  none to the reserve) and no automatic promotion; admins still promote by hand. Cancelling keeps its
+  own cutoff.
 - **Admin promotion and reinstating** (`waitlisted`/`cancelled` → `registered`) check capacity under
   the same lock; going over is allowed after a warning in the admin UI (`overCapacity: true`). Reinstating also
   checks overlap.

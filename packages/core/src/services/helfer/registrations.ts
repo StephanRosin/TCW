@@ -42,6 +42,9 @@ export interface StatusChangeResult {
 /** Automatic promotion stops this long before the shift (or the day) starts. */
 const AUTO_PROMOTION_STOP = sql`interval '24 hours'`;
 const ZONE = "Europe/Zurich";
+const SIGNUPS_CLOSED = "Die Anmeldung für diesen Anlass ist geschlossen.";
+/** Automatic promotion also stops once sign-up is closed: the plan is fixed, admins promote by hand. */
+const OPEN_FOR_PROMOTION = (now: Date) => sql<boolean>`(event.signups_close_at IS NULL OR event.signups_close_at > ${now})`;
 
 interface Common {
   personId: number;
@@ -86,6 +89,7 @@ export function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Pr
       .innerJoin("event", "event.id", "event_day.event_id")
       .select([
         "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode", "event.visible",
+        sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
         sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} <= ${input.now}`.as("started"),
       ])
       .where("shift.id", "=", input.shiftId)
@@ -94,6 +98,7 @@ export function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Pr
     if (!shift?.visible) throw new ValidationError("Diese Schicht gibt es nicht.");
     if (shift.mode !== "direct") throw new ValidationError("Für diesen Anlass meldet man sich mit seiner Verfügbarkeit an, nicht für eine Schicht.");
     if (shift.started) throw new ValidationError("Diese Schicht hat schon begonnen.");
+    if (shift.closed) throw new ValidationError(SIGNUPS_CLOSED);
 
     await assertNoClash(trx, input.personId, shift);
     const status = (await placeFree(trx, { kind: "shift", id: shift.id })) ? "registered" : "waitlisted";
@@ -128,6 +133,7 @@ export function signUpCollect(
       .selectFrom("event_day")
       .innerJoin("event", "event.id", "event_day.event_id")
       .select(["event_day.id", "event.id as eventId", "event.mode", "event.visible",
+        sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
         sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} <= ${input.now}`.as("started")])
       .where("event_day.id", "=", input.dayId)
       .forUpdate("event_day")
@@ -135,6 +141,7 @@ export function signUpCollect(
     if (!day?.visible) throw new ValidationError("Diesen Tag gibt es nicht.");
     if (day.mode !== "collect") throw new ValidationError("Für diesen Anlass meldet man sich für eine Schicht an.");
     if (day.started) throw new ValidationError("Dieser Tag hat schon begonnen.");
+    if (day.closed) throw new ValidationError(SIGNUPS_CLOSED);
     if (windowIds.length > 0) {
       const own = await trx.selectFrom("availability_window").select("id").where("day_id", "=", day.id).where("id", "in", windowIds).execute();
       if (own.length !== windowIds.length) throw new ValidationError("Ein gewähltes Zeitfenster gehört nicht zu diesem Tag.");
@@ -222,16 +229,16 @@ async function assertNotOnDay(trx: Trx, personId: number, dayId: number, exceptI
 
 /**
  * Fills free places from the reserve list, oldest first, while the shift (or day) starts more than
- * 24 hours after `now`. Caller holds the lock on the scope row. Returns the promoted registrations.
+ * 24 hours after `now` and sign-up is still open. Caller holds the lock on the scope row. Returns the promoted registrations.
  */
 async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number[]> {
   const info = scope.kind === "shift"
-    ? await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
-      .select(sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open"))
+    ? await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
+      .select(sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now} AND ${OPEN_FOR_PROMOTION(now)}`.as("open"))
       .where("shift.id", "=", scope.id).executeTakeFirstOrThrow()
-    : await trx.selectFrom("event_day")
-      .select(sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now}`.as("open"))
-      .where("id", "=", scope.id).executeTakeFirstOrThrow();
+    : await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
+      .select(sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} - ${AUTO_PROMOTION_STOP} > ${now} AND ${OPEN_FOR_PROMOTION(now)}`.as("open"))
+      .where("event_day.id", "=", scope.id).executeTakeFirstOrThrow();
   if (!info.open) return [];
   const free = (await capacityOf(trx, scope)) - (await countIn(trx, scope, OCCUPYING));
   if (free <= 0) return [];
