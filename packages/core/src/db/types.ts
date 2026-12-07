@@ -29,6 +29,20 @@ export interface CutoverTable {
   switched_at: Generated<Date>;
 }
 
+export interface DeviceTable {
+  id: Generated<number>;
+  token_hash: Buffer;
+  created_at: Date;
+  last_seen_at: Date;
+  expires_at: Date;
+}
+
+export interface DevicePersonTable {
+  device_id: number;
+  person_id: number;
+  verified_at: Date;
+}
+
 export interface EncounterDetailStateTable {
   competition_code: string;
   encount_id: number;
@@ -58,6 +72,16 @@ export interface EventDayTable {
   need: number | null;
 }
 
+export interface IdentityAuditTable {
+  id: Generated<number>;
+  at: Date;
+  action: string;
+  person_id: number | null;
+  registration_id: number | null;
+  ip: string | null;
+  detail: Generated<string>;
+}
+
 export interface ImportStateTable {
   key: string;
   updated_at: Generated<string>;
@@ -84,6 +108,17 @@ export interface MatchesTable {
   playoff_title: Generated<string>;
   playoff_ligue_id: Generated<number>;
   sort_index: Generated<number>;
+}
+
+export interface MemberTokenTable {
+  token_hash: Buffer;
+  purpose: string;
+  person_id: number;
+  registration_id: number | null;
+  email: string | null;
+  created_at: Date;
+  expires_at: Date;
+  used_at: Date | null;
 }
 
 export interface PersonTable {
@@ -254,6 +289,12 @@ export interface TeamAssignmentTable {
   created_at: Generated<string>;
 }
 
+export interface ThrottleTable {
+  key: string;
+  window_start: Date;
+  hits: number;
+}
+
 export interface TournamentEventExtrasTable {
   tournament_id: number;
   event_id: number;
@@ -356,11 +397,15 @@ export interface TcwSchema {
   agenda_events: AgendaEventsTable;
   availability_window: AvailabilityWindowTable;
   cutover: CutoverTable;
+  device: DeviceTable;
+  device_person: DevicePersonTable;
   encounter_detail_state: EncounterDetailStateTable;
   event: EventTable;
   event_day: EventDayTable;
+  identity_audit: IdentityAuditTable;
   import_state: ImportStateTable;
   matches: MatchesTable;
+  member_token: MemberTokenTable;
   person: PersonTable;
   person_email: PersonEmailTable;
   player_matches: PlayerMatchesTable;
@@ -377,6 +422,7 @@ export interface TcwSchema {
   task: TaskTable;
   team: TeamTable;
   team_assignment: TeamAssignmentTable;
+  throttle: ThrottleTable;
   tournament_event_extras: TournamentEventExtrasTable;
   tournament_events: TournamentEventsTable;
   tournament_matches: TournamentMatchesTable;

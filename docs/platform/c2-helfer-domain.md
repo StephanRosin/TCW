@@ -27,7 +27,7 @@ Single source: `TRANSITIONS` in `transitions.ts`, enforced by `changeStatus`.
 
 | From → to | registered | waitlisted | cancelled | completed | not_needed | no_show |
 |---|---|---|---|---|---|---|
-| registered | | – | member¹, admin | admin | admin | admin |
+| registered | | – | member¹, admin, system⁴ | admin | admin | admin |
 | waitlisted | system², admin | | member, admin, system | – | – | – |
 | cancelled | admin | – | | – | – | – |
 | completed | admin³ | – | – | | admin³ | admin³ |
@@ -37,6 +37,7 @@ Single source: `TRANSITIONS` in `transitions.ts`, enforced by `changeStatus`.
 1. Only until the event's cutoff before the shift starts (collect mode without a shift: before the day starts).
 2. Automatic promotion, only until 24 hours before the shift (or day) starts.
 3. Any helper admin may correct an outcome; the history records who (decided 07.12.2026).
+4. "Das war ich nicht" from the confirmation mail, also after the cutoff (C3b, `docs/platform/c3-identity.md`).
 
 Nothing moves back onto the reserve list, and **reserve entries never earn points** (decided
 07.12.2026: the reserve must not be a way to collect points): no transition leads from `waitlisted` to

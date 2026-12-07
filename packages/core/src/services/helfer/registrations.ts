@@ -19,7 +19,7 @@ import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import { canTransition, OCCUPYING, type ActorKind, type Status } from "./transitions.js";
 
-type Trx = Transaction<TcwSchema>;
+export type Trx = Transaction<TcwSchema>;
 
 export interface Actor {
   kind: ActorKind;
@@ -49,11 +49,26 @@ const OPEN_FOR_PROMOTION = (now: Date) => sql<boolean>`(event.signups_close_at I
 interface Common {
   personId: number;
   now: Date;
-  /** false when the device is not verified (C3); admins see it. */
+  /** true only when a verified device of this person signs up (identity.ts); admins see the flag. */
   verified: boolean;
-  /** The address typed at sign-up. */
+  /** The address typed at sign-up; required from unverified devices. */
   email?: string | null;
   note?: string;
+}
+
+/**
+ * The signing person: active, and from an unverified device only with an address this person holds
+ * (the picker shows persons by address; the server never trusts the chosen id alone).
+ */
+async function lockSigningPerson(trx: Trx, input: Common): Promise<void> {
+  await lockPerson(trx, input.personId);
+  const person = await trx.selectFrom("person").select("active").where("id", "=", input.personId).executeTakeFirstOrThrow();
+  if (!person.active) throw new ValidationError("Diese Person gibt es nicht.");
+  if (input.verified) return;
+  const email = input.email?.trim().toLowerCase() ?? "";
+  const holds = email !== "" && await trx.selectFrom("person_email").select("person_id")
+    .where("person_id", "=", input.personId).where("email", "=", email).executeTakeFirst();
+  if (!holds) throw new ValidationError("Diese Person gibt es nicht.");
 }
 
 async function lockPerson(trx: Trx, personId: number): Promise<void> {
@@ -80,93 +95,98 @@ async function writeHistory(
 }
 
 /** Direct mode: sign up for one shift; full shifts put the person on its reserve list. */
-export function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Promise<SignUpResult> {
-  return db.transaction().execute(async (trx) => {
-    await lockPerson(trx, input.personId);
-    const shift = await trx
-      .selectFrom("shift")
-      .innerJoin("event_day", "event_day.id", "shift.day_id")
-      .innerJoin("event", "event.id", "event_day.event_id")
-      .select([
-        "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode", "event.visible",
-        sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
-        sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} <= ${input.now}`.as("started"),
-      ])
-      .where("shift.id", "=", input.shiftId)
-      .forUpdate("shift")
-      .executeTakeFirst();
-    if (!shift?.visible) throw new ValidationError("Diese Schicht gibt es nicht.");
-    if (shift.mode !== "direct") throw new ValidationError("Für diesen Anlass meldet man sich mit seiner Verfügbarkeit an, nicht für eine Schicht.");
-    if (shift.started) throw new ValidationError("Diese Schicht hat schon begonnen.");
-    if (shift.closed) throw new ValidationError(SIGNUPS_CLOSED);
+export function signUpDirect(db: TcwDb, input: DirectInput): Promise<SignUpResult> {
+  return db.transaction().execute((trx) => signUpDirectIn(trx, input));
+}
 
-    await assertNoClash(trx, input.personId, shift);
-    const status = (await placeFree(trx, { kind: "shift", id: shift.id })) ? "registered" : "waitlisted";
-    const row = await trx.insertInto("registration").values({
-      person_id: input.personId,
-      event_id: shift.eventId,
-      day_id: shift.dayId,
-      shift_id: shift.id,
-      status,
-      verified: input.verified,
-      waitlisted_at: status === "waitlisted" ? input.now : null,
-      note: input.note ?? "",
-      signup_email: input.email ?? null,
-      created_at: input.now,
-      updated_at: input.now,
-    }).returning("id").executeTakeFirstOrThrow();
-    await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status, shiftId: shift.id });
-    return { id: row.id, status };
-  });
+export type DirectInput = Common & { shiftId: number };
+export type CollectInput = Common & { dayId: number; wholeDay: boolean; windowIds: number[] };
+
+/** Same as signUpDirect inside the caller's transaction (identity.ts adds the mail tokens atomically). */
+export async function signUpDirectIn(trx: Trx, input: DirectInput): Promise<SignUpResult> {
+  await lockSigningPerson(trx, input);
+  const shift = await trx
+    .selectFrom("shift")
+    .innerJoin("event_day", "event_day.id", "shift.day_id")
+    .innerJoin("event", "event.id", "event_day.event_id")
+    .select([
+      "shift.id", "shift.max", "shift.starts", "shift.ends", "event_day.id as dayId", "event_day.day", "event.id as eventId", "event.mode", "event.visible",
+      sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
+      sql<boolean>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE} <= ${input.now}`.as("started"),
+    ])
+    .where("shift.id", "=", input.shiftId)
+    .forUpdate("shift")
+    .executeTakeFirst();
+  if (!shift?.visible) throw new ValidationError("Diese Schicht gibt es nicht.");
+  if (shift.mode !== "direct") throw new ValidationError("Für diesen Anlass meldet man sich mit seiner Verfügbarkeit an, nicht für eine Schicht.");
+  if (shift.started) throw new ValidationError("Diese Schicht hat schon begonnen.");
+  if (shift.closed) throw new ValidationError(SIGNUPS_CLOSED);
+
+  await assertNoClash(trx, input.personId, shift);
+  const status = (await placeFree(trx, { kind: "shift", id: shift.id })) ? "registered" : "waitlisted";
+  const row = await trx.insertInto("registration").values({
+    person_id: input.personId,
+    event_id: shift.eventId,
+    day_id: shift.dayId,
+    shift_id: shift.id,
+    status,
+    verified: input.verified,
+    waitlisted_at: status === "waitlisted" ? input.now : null,
+    note: input.note ?? "",
+    signup_email: input.email ?? null,
+    created_at: input.now,
+    updated_at: input.now,
+  }).returning("id").executeTakeFirstOrThrow();
+  await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status, shiftId: shift.id });
+  return { id: row.id, status };
 }
 
 /** Collect mode: report availability for a day ("Ganzer Tag" or windows); beyond the day's need → reserve. */
-export function signUpCollect(
-  db: TcwDb,
-  input: Common & { dayId: number; wholeDay: boolean; windowIds: number[] },
-): Promise<SignUpResult> {
+export function signUpCollect(db: TcwDb, input: CollectInput): Promise<SignUpResult> {
+  return db.transaction().execute((trx) => signUpCollectIn(trx, input));
+}
+
+export async function signUpCollectIn(trx: Trx, input: CollectInput): Promise<SignUpResult> {
   const windowIds = [...new Set(input.windowIds)];
-  return db.transaction().execute(async (trx) => {
-    if (input.wholeDay === windowIds.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
-    await lockPerson(trx, input.personId);
-    const day = await trx
-      .selectFrom("event_day")
-      .innerJoin("event", "event.id", "event_day.event_id")
-      .select(["event_day.id", "event.id as eventId", "event.mode", "event.visible",
-        sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
-        sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} <= ${input.now}`.as("started")])
-      .where("event_day.id", "=", input.dayId)
-      .forUpdate("event_day")
-      .executeTakeFirst();
-    if (!day?.visible) throw new ValidationError("Diesen Tag gibt es nicht.");
-    if (day.mode !== "collect") throw new ValidationError("Für diesen Anlass meldet man sich für eine Schicht an.");
-    if (day.started) throw new ValidationError("Dieser Tag hat schon begonnen.");
-    if (day.closed) throw new ValidationError(SIGNUPS_CLOSED);
-    if (windowIds.length > 0) {
-      const own = await trx.selectFrom("availability_window").select("id").where("day_id", "=", day.id).where("id", "in", windowIds).execute();
-      if (own.length !== windowIds.length) throw new ValidationError("Ein gewähltes Zeitfenster gehört nicht zu diesem Tag.");
-    }
-    await assertNotOnDay(trx, input.personId, day.id);
-    const status = (await placeFree(trx, { kind: "day", id: day.id })) ? "registered" : "waitlisted";
-    const row = await trx.insertInto("registration").values({
-      person_id: input.personId,
-      event_id: day.eventId,
-      day_id: day.id,
-      whole_day: input.wholeDay,
-      status,
-      verified: input.verified,
-      waitlisted_at: status === "waitlisted" ? input.now : null,
-      note: input.note ?? "",
-      signup_email: input.email ?? null,
-      created_at: input.now,
-      updated_at: input.now,
-    }).returning("id").executeTakeFirstOrThrow();
-    if (windowIds.length > 0) {
-      await trx.insertInto("registration_window").values(windowIds.map((w) => ({ registration_id: row.id, window_id: w }))).execute();
-    }
-    await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status });
-    return { id: row.id, status };
-  });
+  if (input.wholeDay === windowIds.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
+  await lockSigningPerson(trx, input);
+  const day = await trx
+    .selectFrom("event_day")
+    .innerJoin("event", "event.id", "event_day.event_id")
+    .select(["event_day.id", "event.id as eventId", "event.mode", "event.visible",
+      sql<boolean>`coalesce(event.signups_close_at <= ${input.now}, false)`.as("closed"),
+      sql<boolean>`event_day.day::timestamp AT TIME ZONE ${ZONE} <= ${input.now}`.as("started")])
+    .where("event_day.id", "=", input.dayId)
+    .forUpdate("event_day")
+    .executeTakeFirst();
+  if (!day?.visible) throw new ValidationError("Diesen Tag gibt es nicht.");
+  if (day.mode !== "collect") throw new ValidationError("Für diesen Anlass meldet man sich für eine Schicht an.");
+  if (day.started) throw new ValidationError("Dieser Tag hat schon begonnen.");
+  if (day.closed) throw new ValidationError(SIGNUPS_CLOSED);
+  if (windowIds.length > 0) {
+    const own = await trx.selectFrom("availability_window").select("id").where("day_id", "=", day.id).where("id", "in", windowIds).execute();
+    if (own.length !== windowIds.length) throw new ValidationError("Ein gewähltes Zeitfenster gehört nicht zu diesem Tag.");
+  }
+  await assertNotOnDay(trx, input.personId, day.id);
+  const status = (await placeFree(trx, { kind: "day", id: day.id })) ? "registered" : "waitlisted";
+  const row = await trx.insertInto("registration").values({
+    person_id: input.personId,
+    event_id: day.eventId,
+    day_id: day.id,
+    whole_day: input.wholeDay,
+    status,
+    verified: input.verified,
+    waitlisted_at: status === "waitlisted" ? input.now : null,
+    note: input.note ?? "",
+    signup_email: input.email ?? null,
+    created_at: input.now,
+    updated_at: input.now,
+  }).returning("id").executeTakeFirstOrThrow();
+  if (windowIds.length > 0) {
+    await trx.insertInto("registration_window").values(windowIds.map((w) => ({ registration_id: row.id, window_id: w }))).execute();
+  }
+  await writeHistory(trx, { registrationId: row.id, now: input.now, actor: { kind: "member" }, from: null, to: status });
+  return { id: row.id, status };
 }
 
 interface Scope {
@@ -276,54 +296,56 @@ async function lockScope(trx: Trx, scope: Scope): Promise<void> {
  * cancellation cutoff; any helper admin may correct an outcome (the history shows who). A cancelled
  * place is offered to the reserve list at once.
  */
-export function changeStatus(
-  db: TcwDb,
-  input: {
-    registrationId: number; to: Status; actor: Actor; now: Date; detail?: string;
-    /** Admin only: give a place although the shift or day is full (the admin UI warns first). */
-    overCapacity?: boolean;
-  },
-): Promise<StatusChangeResult> {
-  return db.transaction().execute(async (trx) => {
-    if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
-    const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
-    if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
-    await lockPerson(trx, ref.person_id);
-    const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
-    // Capacity lives on the shift in direct mode and on the day in collect mode.
-    const scope: Scope = event.mode === "direct" && ref.shift_id !== null ? { kind: "shift", id: ref.shift_id } : { kind: "day", id: ref.day_id };
-    await lockScope(trx, scope);
-    const reg = await trx
-      .selectFrom("registration")
-      .innerJoin("event_day", "event_day.id", "registration.day_id")
-      .innerJoin("event", "event.id", "registration.event_id")
-      .leftJoin("shift", "shift.id", "registration.shift_id")
-      .select([
-        "registration.id", "registration.status", "registration.shift_id", "registration.task_id", "registration.person_id",
-        "registration.day_id", "event_day.day", "shift.starts", "shift.ends",
-        // Start of the shift, or of the day while no shift is assigned (collect mode).
-        sql<boolean>`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}
-          - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}`.as("beforeCutoff"),
-      ])
-      .where("registration.id", "=", input.registrationId)
-      .forUpdate("registration")
-      .executeTakeFirstOrThrow();
-    const from = reg.status as Status;
-    if (from === input.to) return { id: reg.id, status: from, promoted: [] };
-    if (!canTransition(from, input.to, input.actor.kind)) throw new ValidationError("Dieser Statuswechsel ist nicht erlaubt.");
-    if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
-      throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
-    }
-    if (input.to === "registered" && (from === "waitlisted" || from === "cancelled")) {
-      await assertPlaceFor(trx, { ...reg, from }, scope, input.actor.kind === "admin" && input.overCapacity === true);
-    }
+export interface StatusChangeInput {
+  registrationId: number; to: Status; actor: Actor; now: Date; detail?: string;
+  /** Admin only: give a place although the shift or day is full (the admin UI warns first). */
+  overCapacity?: boolean;
+}
 
-    await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
-    await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });
-    const freed = OCCUPYING.includes(from) && !OCCUPYING.includes(input.to);
-    const promoted = freed ? await promoteInScope(trx, scope, input.now) : [];
-    return { id: reg.id, status: input.to, promoted };
-  });
+export function changeStatus(db: TcwDb, input: StatusChangeInput): Promise<StatusChangeResult> {
+  return db.transaction().execute((trx) => changeStatusIn(trx, input));
+}
+
+/** Same as changeStatus inside the caller's transaction. */
+export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promise<StatusChangeResult> {
+  if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
+  const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
+  if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+  await lockPerson(trx, ref.person_id);
+  const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
+  // Capacity lives on the shift in direct mode and on the day in collect mode.
+  const scope: Scope = event.mode === "direct" && ref.shift_id !== null ? { kind: "shift", id: ref.shift_id } : { kind: "day", id: ref.day_id };
+  await lockScope(trx, scope);
+  const reg = await trx
+    .selectFrom("registration")
+    .innerJoin("event_day", "event_day.id", "registration.day_id")
+    .innerJoin("event", "event.id", "registration.event_id")
+    .leftJoin("shift", "shift.id", "registration.shift_id")
+    .select([
+      "registration.id", "registration.status", "registration.shift_id", "registration.task_id", "registration.person_id",
+      "registration.day_id", "event_day.day", "shift.starts", "shift.ends",
+      // Start of the shift, or of the day while no shift is assigned (collect mode).
+      sql<boolean>`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}
+        - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}`.as("beforeCutoff"),
+    ])
+    .where("registration.id", "=", input.registrationId)
+    .forUpdate("registration")
+    .executeTakeFirstOrThrow();
+  const from = reg.status as Status;
+  if (from === input.to) return { id: reg.id, status: from, promoted: [] };
+  if (!canTransition(from, input.to, input.actor.kind)) throw new ValidationError("Dieser Statuswechsel ist nicht erlaubt.");
+  if (input.actor.kind === "member" && from === "registered" && !reg.beforeCutoff) {
+    throw new ValidationError("Abmelden geht jetzt nur noch über die Organisatoren.");
+  }
+  if (input.to === "registered" && (from === "waitlisted" || from === "cancelled")) {
+    await assertPlaceFor(trx, { ...reg, from }, scope, input.actor.kind === "admin" && input.overCapacity === true);
+  }
+
+  await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
+  await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });
+  const freed = OCCUPYING.includes(from) && !OCCUPYING.includes(input.to);
+  const promoted = freed ? await promoteInScope(trx, scope, input.now) : [];
+  return { id: reg.id, status: input.to, promoted };
 }
 
 /**

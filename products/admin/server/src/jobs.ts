@@ -12,6 +12,7 @@
 import {
   applyCmReservationDates,
   closeEndedWaitlists,
+  purgeIdentity,
   createAgendaImporter,
   createMatchesImporter,
   createTournamentService,
@@ -202,8 +203,10 @@ export function startBackgroundJobs(
       try {
         const closed = await closeEndedWaitlists(database, new Date());
         if (closed > 0) logger.info(`Helfer: ${closed} Reserve-Einträge nach dem Anlass geschlossen.`);
+        const purged = await purgeIdentity(database, new Date());
+        if (purged > 0) logger.info(`Helfer: ${purged} abgelaufene Links, Geräte und Zähler entfernt.`);
       } catch (error) {
-        logger.error({ error }, "Helfer: Reserveliste aufräumen fehlgeschlagen.");
+        logger.error({ error }, "Helfer: Aufräumen (Reserve, Links, Geräte) fehlgeschlagen.");
       }
     },
     DAY_MS,
