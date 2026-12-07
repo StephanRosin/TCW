@@ -33,10 +33,10 @@ export function Admin() {
         <img src="/logo-tcw.png" alt="" className="admin-logo" />
         <h1>Helfereinsätze {daten?.saison}</h1>
         <nav className="reiter" aria-label="Bereiche">
-          <button aria-pressed={reiter === "einsaetze"} onClick={() => setReiter("einsaetze")}>
+          <button className="tcw-tab" aria-pressed={reiter === "einsaetze"} onClick={() => setReiter("einsaetze")}>
             Personen und Einsätze
           </button>
-          <button aria-pressed={reiter === "punkte"} onClick={() => setReiter("punkte")}>
+          <button className="tcw-tab" aria-pressed={reiter === "punkte"} onClick={() => setReiter("punkte")}>
             Punkte, Teams und Ziele
           </button>
         </nav>

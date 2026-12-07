@@ -71,7 +71,7 @@ export function TabBar({
             key={item.view}
             type="button"
             role="tab"
-            className="tabbar__btn"
+            className="tcw-tab tabbar__btn"
             aria-selected={item.view === activeView}
             onClick={() => onSelect(item.view)}
           >

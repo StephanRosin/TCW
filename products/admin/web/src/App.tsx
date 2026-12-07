@@ -78,7 +78,7 @@ export function App(): JSX.Element {
       </header>
       <nav className="admin-tabs" role="tablist">
         {tabs.map((tab) => (
-          <button key={tab.key} type="button" role="tab" aria-selected={tab.key === activeTab.key} onClick={() => setActive(tab.key)}>
+          <button key={tab.key} type="button" className="tcw-tab" role="tab" aria-selected={tab.key === activeTab.key} onClick={() => setActive(tab.key)}>
             {tab.label}
           </button>
         ))}

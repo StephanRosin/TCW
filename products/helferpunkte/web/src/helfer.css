@@ -5,14 +5,14 @@
 
 :root {
   font-family: var(--font-body);
-  font-size: 17px;
   color: var(--color-text);
   background: var(--color-bg);
   line-height: 1.5;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; overflow-x: clip; background: var(--color-bg); }
+/* Text 17px, rem bleibt 16px wie in den anderen Apps (gleich grosse gemeinsame Komponenten) */
+body { margin: 0; overflow-x: clip; background: var(--color-bg); font-size: 17px; }
 /* Court-Foto als fixierter Hintergrund unter dem Schleier, wie auf der Spielbetrieb-Seite */
 .oeffentlich { min-height: 100vh; background: var(--photo-overlay), url("/platz.jpg") center / cover fixed no-repeat; background-color: var(--color-bg); }
 h1, h2, h3, summary, legend { font-family: var(--font-title); line-height: 1.05; margin: 0; color: var(--color-heading); }
@@ -202,14 +202,7 @@ a { color: var(--color-link); }
 }
 .admin-logo { width: 46px; height: 46px; }
 .admin-kopf h1 { font-size: 1.5rem; letter-spacing: .01em; }
-.reiter { display: flex; align-self: stretch; margin-left: 1rem; }
-.reiter button {
-  border: 0; background: none; color: var(--color-text-muted); font-family: var(--font-title); font-size: 1.05rem; font-weight: 600;
-  letter-spacing: .06em; text-transform: uppercase; padding: 0 1rem; cursor: pointer; border-bottom: 3px solid transparent;
-  transition: color var(--dur-fast) var(--ease);
-}
-.reiter button:hover { color: var(--color-text); }
-.reiter button[aria-pressed="true"] { color: var(--color-text); border-bottom-color: var(--color-tab-active); }
+.reiter { display: flex; align-self: stretch; margin: -.5rem 0 -.5rem 1rem; }
 .admin-link { margin-left: auto; font-family: var(--font-title); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--color-link); }
 .admin-link:hover { text-decoration: underline; }
 .admin-inhalt { padding: 1rem 1.25rem 0; }
@@ -289,6 +282,22 @@ input.schmal { width: 8rem; }
 @media (max-width: 900px) {
   .konfig-raster { grid-template-columns: 1fr; }
   .reiter { margin-left: 0; }
+}
+
+/* Handy: Touch-Ziele mindestens 44 px; sehr schmal: Kopf bleibt einzeilig */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]), select { min-height: 44px; }
+  .knopf-icon { min-width: 44px; min-height: 44px; }
+  .admin-link { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Reiter als eigene, seitlich scrollbare Zeile statt über den Rand */
+  .reiter { order: 5; width: 100%; margin: 0; overflow-x: auto; }
+}
+@media (max-width: 380px) {
+  .kopf-innen { padding-inline: .75rem; }
+  .kopf h1 { font-size: 1.2rem; }
+  .kopf-marke { gap: .5rem; }
+  .kopf-logo { width: 36px; height: 36px; }
+  .kopf .tcw-theme-switch button { padding-inline: .45rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

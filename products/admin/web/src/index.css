@@ -82,33 +82,6 @@ code {
   padding: 0 1rem;
   overflow-x: auto;
 }
-.admin-tabs button {
-  min-height: 44px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--color-text-muted);
-  padding: 0.6rem 0.8rem;
-  font-family: var(--font-title);
-  font-weight: 600;
-  font-size: 0.95rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--dur-fast) var(--ease);
-}
-.admin-tabs button:hover {
-  color: var(--color-text);
-}
-.admin-tabs button[aria-selected="true"] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-tab-active);
-}
-.admin-tabs button:focus-visible {
-  outline-offset: -3px;
-}
-
 .admin-main {
   max-width: 78rem;
   margin: 0 auto;
