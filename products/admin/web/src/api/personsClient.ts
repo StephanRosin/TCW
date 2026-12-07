@@ -1,0 +1,38 @@
+/** Personen (Modul "persons"): Liste, Zusammenführen, Fairgate-Import. */
+import { request } from "./adminClient.js";
+
+export interface Person {
+  id: number;
+  name: string;
+  emails: string[];
+  teams: number;
+  mergeable: boolean;
+}
+
+export interface ImportRow {
+  row: number;
+  name: string;
+  email: string | null;
+  action: "known" | "link" | "create" | "decide";
+  persons: Array<{ id: number; name: string }>;
+  reason: string | null;
+}
+
+const post = <T,>(url: string, body: unknown): Promise<T> => request<T>(url, { method: "POST", body: JSON.stringify(body) });
+
+/** The file as base64 (without the data-URL prefix); the server parses it, the browser only shows the result. */
+export function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(new Error("Datei konnte nicht gelesen werden.", { cause: reader.error }));
+    reader.readAsDataURL(file);
+  });
+}
+
+export const personsApi = {
+  list: () => request<{ items: Person[] }>("/api/persons").then((d) => d.items),
+  preview: (file: string) => post<{ items: ImportRow[] }>("/api/persons/import/preview", { file }).then((d) => d.items),
+  apply: (file: string, create: number[]) => post<{ linked: number; created: number }>("/api/persons/import/apply", { file, create }),
+  merge: (from: number, into: number) => post("/api/persons/merge", { from, into }),
+};

@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { ApiError } from "./api/adminClient.js";
-import { authApi, canRead, type Me } from "./api/authClient.js";
+import { authApi, canRead, canWrite, type Me } from "./api/authClient.js";
 import { TeamsAdmin } from "./features/TeamsAdmin.js";
 import { PlayersAdmin } from "./features/PlayersAdmin.js";
 import { TrainingAdmin } from "./features/TrainingAdmin.js";
@@ -11,6 +11,7 @@ import { RankingAdmin } from "./features/RankingAdmin.js";
 import { TournamentsAdmin } from "./features/TournamentsAdmin.js";
 import { ActionsAdmin } from "./features/ActionsAdmin.js";
 import { SettingsAdmin } from "./features/SettingsAdmin.js";
+import { PersonsAdmin } from "./features/PersonsAdmin.js";
 import { UsersAdmin } from "./features/UsersAdmin.js";
 import { AccountAdmin } from "./features/AccountAdmin.js";
 import { Login } from "./features/Login.js";
@@ -32,6 +33,7 @@ const TABS: Tab[] = [
   { key: "tournaments", label: "Turniere", visible: ic, render: () => <TournamentsAdmin /> },
   { key: "anzeige", label: "Anzeige", visible: ic, render: () => <SettingsAdmin /> },
   { key: "actions", label: "Aktionen", visible: ic, render: () => <ActionsAdmin /> },
+  { key: "persons", label: "Personen", visible: (me) => canRead(me.permissions, "persons"), render: (me) => <PersonsAdmin editable={canWrite(me.permissions, "persons")} /> },
   { key: "users", label: "Benutzer", visible: (me) => canRead(me.permissions, "users"), render: (me) => <UsersAdmin permissions={me.permissions} myId={me.userId} /> },
   { key: "account", label: "Mein Konto", visible: () => true, render: (_me, signedOut) => <AccountAdmin onSignedOut={signedOut} /> },
 ];

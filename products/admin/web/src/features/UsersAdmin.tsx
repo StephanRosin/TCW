@@ -9,7 +9,7 @@ import { useMutation } from "../useMutation.js";
 import { StatusMessage } from "../components/Status.js";
 
 /** Only the modules the central admin has today; others a user holds are kept as they are. */
-const MODULES: Array<[Module, string]> = [["ic_teams", "Spielbetrieb"], ["users", "Benutzer"]];
+const MODULES: Array<[Module, string]> = [["ic_teams", "Spielbetrieb"], ["persons", "Personen"], ["users", "Benutzer"]];
 
 function PermissionSelect({ value, onChange }: Readonly<{ value: Level | undefined; onChange: (l: Level | undefined) => void }>): JSX.Element {
   return (

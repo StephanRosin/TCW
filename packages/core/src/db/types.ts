@@ -62,6 +62,12 @@ export interface PersonTable {
   created_at: Generated<string>;
 }
 
+export interface PersonEmailTable {
+  email: string;
+  person_id: number;
+  created_at: Generated<Date>;
+}
+
 export interface PlayerMatchesTable {
   match_uid: string;
   year: number;
@@ -256,6 +262,7 @@ export interface TcwSchema {
   import_state: ImportStateTable;
   matches: MatchesTable;
   person: PersonTable;
+  person_email: PersonEmailTable;
   player_matches: PlayerMatchesTable;
   player_registry: PlayerRegistryTable;
   ranking_changes: RankingChangesTable;

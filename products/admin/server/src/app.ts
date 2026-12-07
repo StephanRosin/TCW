@@ -27,6 +27,7 @@ import {
 import type { HealthResponse } from "@tcw/shared";
 import { clientIp, installAuth, openAuthDb, purgeExpired } from "@tcw/auth";
 import { registerAdminRoutes } from "./routes/admin-api.js";
+import { registerPersonsRoutes } from "./routes/persons-api.js";
 import { startBackgroundJobs } from "./jobs.js";
 
 const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/admin/web/dist");
@@ -97,6 +98,7 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
   });
 
   registerAdminRoutes(app, { database, config, tournamentService, matchesImporter, agendaImporter });
+  registerPersonsRoutes(app, { database, authDb, trustedProxy: config.trustedProxy });
 
   startBackgroundJobs(config, database, app.log);
 
