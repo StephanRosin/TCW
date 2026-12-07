@@ -12,7 +12,7 @@ import rateLimit from "@fastify/rate-limit";
 import {
   cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
   listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, personPoints, recover, requestAddEmail,
-  requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, startGuest, ValidationError, verifyDevice,
+  requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
 import { clientIp } from "@tcw/auth";
@@ -58,9 +58,18 @@ function optStr(body: unknown, key: string, max = 500): string | undefined {
   const value = (body as Record<string, unknown> | null)?.[key];
   return value === undefined || value === null || value === "" ? undefined : str(body, key, max);
 }
+/** Collect mode: one day's report ("Ganzer Tag" or windows); the service checks they belong to the day. */
+function dayReport(value: unknown): { dayId: number; wholeDay: boolean; windowIds: number[] } {
+  const v = value as { dayId?: unknown; wholeDay?: unknown; windowIds?: unknown } | null;
+  const windowIds = Array.isArray(v?.windowIds) ? v.windowIds : null;
+  if (!v || typeof v.wholeDay !== "boolean" || !windowIds || windowIds.length > 20
+    || !windowIds.every((w) => typeof w === "number" && Number.isInteger(w) && w > 0 && w <= 2_147_483_647)) throw new ValidationError("Ungültige Anfrage.");
+  return { dayId: id(v, "dayId"), wholeDay: v.wholeDay, windowIds: windowIds as number[] };
+}
 function id(body: unknown, key: string): number {
   const value = (body as Record<string, unknown> | null)?.[key];
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw new ValidationError("Ungültige Anfrage.");
+  // ids are int4: larger values would reach PostgreSQL as an error (500).
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 2_147_483_647) throw new ValidationError("Ungültige Anfrage.");
   return value;
 }
 
@@ -151,15 +160,19 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     const personId = id(body, "personId");
     const email = optStr(body, "email", 200) ?? null;
     if (!(await devicePersons(database, deviceToken, now())).some((p) => p.id === personId)) await turnstile(request);
-    const { result } = await signUpMember(database, {
-      mode: "direct", personId, shiftId: id(body, "shiftId"), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now(),
-    });
+    const days = (body as { days?: unknown }).days;
+    // Collect mode: several days at once, one result per day.
+    const outcome = Array.isArray(days)
+      ? { days: await signUpMemberDays(database, { personId, days: days.map(dayReport), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now() }) }
+      : { status: (await signUpMember(database, {
+        mode: "direct", personId, shiftId: id(body, "shiftId"), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now(),
+      })).result.status };
     // "Dieses Gerät merken": a 24 h link to the typed address; the sign-up stands either way.
     let verifyMail = false;
     if ((body as { remember?: unknown }).remember === true && email) {
       verifyMail = await requestDeviceVerification(database, { personId, email, ip: ipOf(request), now: now() }).then(() => true, () => false);
     }
-    return { status: result.status, verifyMail };
+    return { ...outcome, verifyMail };
   });
 
   app.post("/api/guest", async (request) => {
@@ -167,7 +180,10 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     const body = request.body;
     return startGuest(database, {
       firstName: str(body, "firstName", 60), lastName: str(body, "lastName", 60), email: str(body, "email"),
-      signup: { mode: "direct", shiftId: id(body, "shiftId"), note: optStr(body, "note") }, ip: ipOf(request), now: now(),
+      signup: (body as { day?: unknown }).day === undefined
+        ? { mode: "direct", shiftId: id(body, "shiftId"), note: optStr(body, "note") }
+        : { mode: "collect", ...dayReport((body as { day: unknown }).day), note: optStr(body, "note") },
+      ip: ipOf(request), now: now(),
     });
   });
   app.post("/api/guest/send", async (request) => {

@@ -11,7 +11,7 @@ export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegi
     <li className={`reg reg--${r.status}`} style={index === undefined ? undefined : { ["--i" as string]: index }}>
       <div className="reg__main">
         <span className="reg__event">{r.event}</span>
-        <span className="reg__when">{dateText(r.day)}{r.shift ? ` · ${r.shift.label}, ${r.shift.starts}–${r.shift.ends}` : " · Einteilung folgt"}</span>
+        <span className="reg__when">{dateText(r.day)}{r.shift ? ` · ${r.shift.label}, ${r.shift.starts}–${r.shift.ends}` : ` · ${r.availability ? `${r.availability}, ` : ""}Einteilung folgt`}</span>
         {who && <span className="reg__who">{who}</span>}
       </div>
       <span className={`badge badge--${r.status}`}>

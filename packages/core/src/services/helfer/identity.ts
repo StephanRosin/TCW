@@ -12,7 +12,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { sql, type RawBuilder } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
-import { ValidationError } from "../admin/errors.js";
+import { ConflictError, ValidationError } from "../admin/errors.js";
 import { enqueueMail } from "./outbox.js";
 import {
   changeStatusIn, lockPerson, signUpCollectIn, signUpDirectIn, type CollectInput, type DirectInput, type SignUpResult, type Trx,
@@ -187,6 +187,40 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
     await enqueueMail(trx, { kind: "signup_confirmation", personId: req.personId, registrationId: result.id, now: req.now });
     return { result };
   });
+}
+
+/**
+ * Collect mode, several days in one go (Waidcup): checked and counted once like one sign-up, then one
+ * registration per day in its own transaction, so a day that fails (started, closed, already reported)
+ * does not stop the others. Each day gets its confirmation mail with its own links.
+ */
+export async function signUpMemberDays(
+  db: TcwDb,
+  req: { personId: number; days: { dayId: number; wholeDay: boolean; windowIds: number[] }[]; email?: string | null; note?: string; deviceToken?: string | null; ip: string; now: Date },
+): Promise<({ dayId: number; status: SignUpResult["status"] } | { dayId: number; error: string })[]> {
+  if (req.days.length === 0 || req.days.length > 31) throw new ValidationError("Bitte mindestens einen Tag wählen.");
+  const verified = await deviceKnows(db, req.deviceToken, req.personId, req.now);
+  const email = req.email ? normalEmail(req.email) : null;
+  const owned = await holdsAddress(db, req.personId, email);
+  if (!verified) {
+    if (await overLimits(db, { kind: "signup", personId: req.personId, email, ip: req.ip, now: req.now, owned })) throw new ValidationError(TOO_MANY);
+    if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
+  }
+  const results = [];
+  for (const day of req.days) {
+    try {
+      const result = await db.transaction().execute(async (trx) => {
+        const r = await signUpCollectIn(trx, { personId: req.personId, now: req.now, verified, email, note: req.note, ...day });
+        await enqueueMail(trx, { kind: "signup_confirmation", personId: req.personId, registrationId: r.id, now: req.now });
+        return r;
+      });
+      results.push({ dayId: day.dayId, status: result.status });
+    } catch (error) {
+      if (!(error instanceof ValidationError || error instanceof ConflictError)) throw error;
+      results.push({ dayId: day.dayId, error: error.message });
+    }
+  }
+  return results;
 }
 
 /** "Das war ich nicht": cancels the registration (also after the cutoff) and logs it. POST only. */

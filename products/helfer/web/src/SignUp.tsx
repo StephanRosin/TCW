@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from "react";
-import { api, ApiError, type MemberEvent, type MemberShift, type PersonChoice } from "./api.js";
-import { dateText } from "./format.js";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from "react";
+import { api, ApiError, type PersonChoice } from "./api.js";
 import { focusFirst, Message, Turnstile } from "./ui.js";
 
 type Step =
@@ -10,12 +9,28 @@ type Step =
   | { kind: "guest"; email: string }
   | { kind: "match"; handle: string; choices: string[] }
   | { kind: "mailbox"; handle: string | null; recovery: boolean }
-  | { kind: "done"; status: string; verifyMail: boolean };
+  | { kind: "done"; done: Done };
 
-interface Props { event: MemberEvent; day: string; shift: MemberShift; devicePersons: PersonChoice[]; siteKey: string | null; onDone: () => void }
+/** What the sign-up says afterwards. */
+export interface Done { title: string; lines: string[]; verifyMail: boolean }
+export interface MemberBody { personId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }
+export interface GuestBody { firstName: string; lastName: string; email: string; note?: string; turnstile?: string }
+
+interface Props {
+  summary: ReactNode;
+  /** Shown before the steps, e.g. "voll, du kommst auf die Reserve". */
+  notice?: string;
+  /** Shown above the guest form (collect mode: only the first day). */
+  guestNotice?: string;
+  devicePersons: PersonChoice[];
+  siteKey: string | null;
+  submitMember: (body: MemberBody) => Promise<Done>;
+  submitGuest: (body: GuestBody) => Promise<{ handle: string; choices: string[] }>;
+  onDone: () => void;
+}
 
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
-export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Readonly<Props>): JSX.Element {
+export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, submitMember, submitGuest, onDone }: Readonly<Props>): JSX.Element {
   const [step, setStep] = useState<Step>(devicePersons.length > 0 ? { kind: "who" } : { kind: "email" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +38,6 @@ export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Re
   // A Turnstile answer is good for one request: a new widget after each try.
   const [widget, setWidget] = useState(0);
   const onToken = useCallback((t: string | undefined) => setToken(t), []);
-  const full = shift.taken >= shift.max || shift.waitlist > 0;
 
   const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true);
@@ -42,11 +56,8 @@ export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Re
     const value = new FormData(e.currentTarget).get(name);
     return typeof value === "string" ? value.trim() : "";
   };
-  const signUp = (body: { personId: number; email?: string; note?: string; remember?: boolean }): Promise<void> =>
-    run(async () => {
-      const r = await api.signup({ ...body, shiftId: shift.id, turnstile: token });
-      setStep({ kind: "done", status: r.status, verifyMail: r.verifyMail });
-    });
+  const signUp = (body: MemberBody): Promise<void> =>
+    run(async () => setStep({ kind: "done", done: await submitMember({ ...body, turnstile: token }) }));
   const needsCheck = siteKey !== null && token === undefined;
   const check = <Turnstile key={widget} siteKey={siteKey} onToken={onToken} />;
   const note = (
@@ -57,18 +68,11 @@ export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Re
   );
 
   const root = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; } // the sheet focuses the first step itself
-    focusFirst(root.current);
-  }, [step.kind]);
+  useEffect(() => focusFirst(root.current), [step.kind]);
   return (
     <div className="signup" ref={root}>
-      <p className="signup__what">
-        <strong>{event.name}</strong><br />
-        {dateText(day)} · {shift.label}, {shift.starts}–{shift.ends}
-      </p>
-      {full && step.kind !== "done" && <Message kind="info">Dieser Einsatz ist voll. Du kommst auf die Reserveliste und rückst automatisch nach, wenn ein Platz frei wird.</Message>}
+      <div className="signup__what">{summary}</div>
+      {notice && step.kind !== "done" && <Message kind="info">{notice}</Message>}
 
       {step.kind === "who" && (
         <form onSubmit={(e) => { e.preventDefault(); const id = Number(field(e, "person")); if (id) void signUp({ personId: id, note: field(e, "note") || undefined }); else setStep({ kind: "email" }); }}>
@@ -116,13 +120,13 @@ export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Re
           e.preventDefault();
           const body = { firstName: field(e, "first"), lastName: field(e, "last"), email: field(e, "email"), note: field(e, "note") || undefined };
           void run(async () => {
-            const r = await api.guest({ ...body, shiftId: shift.id, turnstile: token });
+            const r = await submitGuest({ ...body, turnstile: token });
             if (r.choices.length > 0) setStep({ kind: "match", handle: r.handle, choices: r.choices });
             // startGuest already mailed the link when nobody of that name is known.
             else setStep({ kind: "mailbox", handle: r.handle, recovery: false });
           });
         }}>
-          <Message kind="info">Diese Adresse kennen wir nicht. Du kannst dich als Gast anmelden.</Message>
+          <Message kind="info">Diese Adresse kennen wir nicht. Du kannst dich als Gast anmelden.{guestNotice ? ` ${guestNotice}` : ""}</Message>
           <label className="field">Vorname<input name="first" required maxLength={60} autoComplete="given-name" /></label>
           <label className="field">Nachname<input name="last" required maxLength={60} autoComplete="family-name" /></label>
           <label className="field">E-Mail-Adresse<input name="email" type="email" required maxLength={200} defaultValue={step.email} autoComplete="email" /></label>
@@ -153,9 +157,10 @@ export function SignUp({ event, day, shift, devicePersons, siteKey, onDone }: Re
 
       {step.kind === "done" && (
         <div className="done reveal">
-          <p className="done__title" tabIndex={-1}>{step.status === "waitlisted" ? "Du stehst auf der Reserveliste." : "Du bist eingetragen."}</p>
+          <p className="done__title" tabIndex={-1}>{step.done.title}</p>
+          {step.done.lines.map((line) => <p key={line}>{line}</p>)}
           <p>Die Bestätigung kommt per Mail, mit einem Link zum Abmelden.</p>
-          {step.verifyMail && <p>Wir haben dir zusätzlich einen Link geschickt. Damit erkennt dich dieses Gerät beim nächsten Mal.</p>}
+          {step.done.verifyMail && <p>Wir haben dir zusätzlich einen Link geschickt. Damit erkennt dich dieses Gerät beim nächsten Mal.</p>}
           <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onDone}>Fertig</button></div>
         </div>
       )}
