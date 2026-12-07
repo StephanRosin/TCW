@@ -4,6 +4,13 @@
 -- and tcw_writer by default (public site, Waidcup), and addresses are personal data only the
 -- central admin needs. So everything is revoked again and only tcw_admin gets rights.
 -- A person can have several addresses (after a merge); an address belongs to one person.
+--
+-- person.imported_at marks persons created by the import: only those may be merged away, because
+-- roster ids are referenced outside this database (public /api/teams, Helferpunkte).
+-- Note: core.person itself (names) stays readable by tcw_reader like before; no public endpoint
+-- lists persons without a team assignment.
+
+ALTER TABLE core.person ADD COLUMN imported_at timestamptz;
 
 CREATE TABLE core.person_email (
   email text PRIMARY KEY CHECK (email = lower(btrim(email)) AND email ~ '^[^@\s]+@[^@\s]+$'),

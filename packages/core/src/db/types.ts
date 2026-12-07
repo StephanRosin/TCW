@@ -60,6 +60,7 @@ export interface PersonTable {
   name: string;
   registry_id: number | null;
   created_at: Generated<string>;
+  imported_at: Date | null;
 }
 
 export interface PersonEmailTable {

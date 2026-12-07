@@ -1,6 +1,6 @@
 /**
  * Personen (module "persons"): list, merge, Fairgate import. The file travels as base64 in JSON
- * (no multipart plugin needed; the default 1 MB body limit is far above a club export) and is
+ * (no multipart plugin needed; the server's 2 MiB body limit is far above a club export) and is
  * neither logged nor stored: only name and email reach the database, the audit gets counts.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -21,10 +21,10 @@ function fileOf(body: unknown): Buffer {
   return Buffer.from(file, "base64");
 }
 
-function rowsOf(body: unknown): number[] {
-  const create = (body as { create?: unknown }).create ?? [];
-  if (!Array.isArray(create) || !create.every((n) => Number.isInteger(n))) throw new ValidationError("Ungültige Zeilenauswahl.");
-  return create as number[];
+function rowsOf(body: unknown, field: "create" | "link"): number[] {
+  const rows = (body as Record<string, unknown>)[field] ?? [];
+  if (!Array.isArray(rows) || !rows.every((n) => Number.isInteger(n))) throw new ValidationError("Ungültige Zeilenauswahl.");
+  return rows as number[];
 }
 
 function idOf(value: unknown): number {
@@ -44,9 +44,11 @@ export function registerPersonsRoutes(app: FastifyInstance, { database, authDb, 
 
   app.post("/api/persons/import/apply", write, async (request) => {
     const contacts = await parseFairgateContacts(fileOf(request.body));
-    const result = await applyImport(database, contacts, rowsOf(request.body));
+    const result = await applyImport(database, contacts, { create: rowsOf(request.body, "create"), link: rowsOf(request.body, "link") });
+    // The import is committed: a failing audit write must not turn it into an error for the admin.
     await audit(authDb, new Date(), actorOf(request), "persons.import", undefined,
-      `rows=${contacts.length},linked=${result.linked},created=${result.created}`);
+      `rows=${contacts.length},linked=${result.linked},created=${result.created}`)
+      .catch((error: Error) => request.log.error(`Audit persons.import fehlgeschlagen: ${error.message}`));
     return result;
   });
 
@@ -55,7 +57,8 @@ export function registerPersonsRoutes(app: FastifyInstance, { database, authDb, 
     const from = idOf(body.from);
     const into = idOf(body.into);
     await mergePersons(database, from, into);
-    await audit(authDb, new Date(), actorOf(request), "persons.merge", `person:${from}`, `into=person:${into}`);
+    await audit(authDb, new Date(), actorOf(request), "persons.merge", `person:${from}`, `into=person:${into}`)
+      .catch((error: Error) => request.log.error(`Audit persons.merge fehlgeschlagen: ${error.message}`));
     return { ok: true };
   });
 }

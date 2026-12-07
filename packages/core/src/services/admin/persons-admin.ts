@@ -5,6 +5,7 @@
  * email first, then by the order-independent name key. Only unambiguous cases are applied
  * automatically; everything else is listed as "decide" and only created when the admin ticks it.
  * The import never deletes and never renames; running it twice changes nothing the second time.
+ * Persons it creates carry `imported_at`; only those can later be merged into another person.
  */
 import { sql } from "kysely";
 import readXlsxFile from "read-excel-file/node";
@@ -44,6 +45,12 @@ export interface ImportRow {
   reason: string | null;
 }
 
+/** The admin's choice for "decide" rows: create a new person, or add the address to the one same-name person. */
+export interface ImportChoices {
+  create: readonly number[];
+  link: readonly number[];
+}
+
 export interface ImportResult {
   linked: number;
   created: number;
@@ -55,8 +62,13 @@ export interface PersonRow {
   emails: string[];
   /** Team assignments in the current season. */
   teams: number;
-  /** Only a person without any team (any season) and without a player-registry link may be merged away. */
+  /** Only a person created by the import, without any team (any season) and registry link, may be merged away. */
   mergeable: boolean;
+}
+
+/** Taken by the import, merges and createPlayer: a person created meanwhile is seen, not doubled. */
+export async function lockPersons(trx: TcwDb): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(${PERSONS_LOCK})`.execute(trx);
 }
 
 /** "Muster, Hans (Familie)" → "Hans Muster". */
@@ -86,12 +98,14 @@ export async function parseFairgateContacts(file: Buffer): Promise<FairgateConta
   const contacts: FairgateContact[] = [];
   rows.forEach((cells, index) => {
     const raw = String(cells[nameAt] ?? "").trim();
-    if (raw === "") return;
+    const name = displayName(raw);
+    // Nothing usable as a name (e.g. only "," or a bracket): not a contact.
+    if (name === "") return;
     const rawEmail = String(cells[emailAt] ?? "").trim().toLowerCase();
     const valid = EMAIL.test(rawEmail);
     contacts.push({
       row: index + 2,
-      name: displayName(raw),
+      name,
       email: valid ? rawEmail : null,
       parenthesis: raw.includes("("),
       badEmail: rawEmail !== "" && !valid,
@@ -105,6 +119,7 @@ export interface Snapshot {
   owner: Map<string, number>;
 }
 
+/** Call inside a transaction (repeatable read or the persons lock), so both reads see the same state. */
 export async function snapshot(db: TcwDb): Promise<Snapshot> {
   const persons = new Map((await db.selectFrom("person").select(["id", "name"]).execute()).map((p) => [p.id, { name: p.name, emails: [] as string[] }]));
   const owner = new Map<string, number>();
@@ -133,7 +148,8 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
 
   return contacts.map((c): ImportRow => {
     const key = playerNameKey(c.name);
-    const ids = byKey.get(key) ?? [];
+    // Names without latin letters or digits have an empty key: never matched by name.
+    const ids = key === "" ? [] : byKey.get(key) ?? [];
     const persons = ids.map((id) => ({ id, name: current.persons.get(id)!.name }));
     const row = (action: ImportAction, reason: string | null = null, shown = persons): ImportRow =>
       ({ row: c.row, name: c.name, email: c.email, action, persons: shown, reason });
@@ -142,13 +158,14 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
       const id = current.owner.get(c.email)!;
       return row("known", null, [{ id, name: current.persons.get(id)!.name }]);
     }
-    if (!c.email && ids.length === 1) return row("known");
+    if (!c.email && !c.badEmail && ids.length === 1) return row("known");
 
     const reasons: string[] = [];
+    if (key === "") reasons.push("Name nicht vergleichbar");
     if (c.parenthesis) reasons.push("Klammerzusatz im Namen");
     if (c.badEmail) reasons.push("ungültige E-Mail-Adresse");
     else if (!c.email) reasons.push("keine E-Mail-Adresse");
-    if ((keysInFile.get(key) ?? 0) > 1) reasons.push("Name mehrfach in der Datei");
+    if (key !== "" && (keysInFile.get(key) ?? 0) > 1) reasons.push("Name mehrfach in der Datei");
     if (c.email && (emailsInFile.get(c.email) ?? 0) > 1) reasons.push("E-Mail mehrfach in der Datei");
     if (ids.length > 1) reasons.push("mehrere Personen mit diesem Namen");
     if (ids.length === 1 && current.persons.get(ids[0]!)!.emails.length > 0) reasons.push("Person hat schon eine andere E-Mail-Adresse");
@@ -158,25 +175,31 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
 }
 
 export async function previewImport(db: TcwDb, file: Buffer): Promise<ImportRow[]> {
-  return planImport(await parseFairgateContacts(file), await snapshot(db));
+  const contacts = await parseFairgateContacts(file);
+  return planImport(contacts, await db.transaction().setIsolationLevel("repeatable read").execute(snapshot));
 }
 
 /**
  * Applies the import. The plan is recomputed here from the parsed file, not taken from the browser:
- * `createRows` only selects which "decide" rows become new persons.
+ * `choices` only says what happens to "decide" rows; a link choice is honoured only where the row
+ * has an address and exactly one same-name person.
  */
-export function applyImport(db: TcwDb, contacts: FairgateContact[], createRows: readonly number[]): Promise<ImportResult> {
-  const wanted = new Set(createRows);
+export function applyImport(db: TcwDb, contacts: FairgateContact[], choices: ImportChoices): Promise<ImportResult> {
+  const create = new Set(choices.create);
+  const link = new Set(choices.link);
   return db.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(${PERSONS_LOCK})`.execute(trx);
+    await lockPersons(trx);
     const plan = planImport(contacts, await snapshot(trx));
     const result: ImportResult = { linked: 0, created: 0 };
     for (const r of plan) {
-      if (r.action === "link" && r.email) {
-        await trx.insertInto("person_email").values({ email: r.email, person_id: r.persons[0]!.id }).execute();
-        result.linked++;
-      } else if (r.action === "create" || (r.action === "decide" && wanted.has(r.row))) {
-        const { id } = await trx.insertInto("person").values({ name: r.name }).returning("id").executeTakeFirstOrThrow();
+      const linkChosen = r.action === "decide" && link.has(r.row) && r.persons.length === 1;
+      if ((r.action === "link" || linkChosen) && r.email) {
+        // An address twice in the file goes to the first person; the second is skipped.
+        const added = await trx.insertInto("person_email").values({ email: r.email, person_id: r.persons[0]!.id })
+          .onConflict((oc) => oc.doNothing()).executeTakeFirst();
+        result.linked += Number(added.numInsertedOrUpdatedRows ?? 0);
+      } else if (r.action === "create" || (r.action === "decide" && create.has(r.row))) {
+        const { id } = await trx.insertInto("person").values({ name: r.name, imported_at: new Date() }).returning("id").executeTakeFirstOrThrow();
         // An address twice in the file goes to the first person created; the second stays without.
         if (r.email) await trx.insertInto("person_email").values({ email: r.email, person_id: id }).onConflict((oc) => oc.doNothing()).execute();
         result.created++;
@@ -190,7 +213,7 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
   const season = await currentSeason(db);
   const rows = await db.selectFrom("person as p")
     .select((eb) => [
-      "p.id", "p.name", "p.registry_id",
+      "p.id", "p.name", "p.registry_id", "p.imported_at",
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").where("a.season", "=", season).as("teams"),
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").as("ever"),
     ])
@@ -205,26 +228,26 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
     name: r.name,
     emails: emails.get(r.id) ?? [],
     teams: Number(r.teams ?? 0),
-    mergeable: r.registry_id === null && Number(r.ever ?? 0) === 0,
+    mergeable: r.imported_at !== null && r.registry_id === null && Number(r.ever ?? 0) === 0,
   }));
 }
 
 /**
- * Merges `fromId` into `intoId`: the addresses move, `fromId` is deleted. Only a person without
- * teams and registry link may go, because roster ids are referenced outside this database
- * (Helferpunkte, Waidcup history); the surviving id is always the other one.
+ * Merges `fromId` into `intoId`: the addresses move, `fromId` is deleted. Only a person created by
+ * the import, without teams and registry link, may go, because roster ids are referenced outside this
+ * database (public /api/teams, Helferpunkte); the surviving id is always the other one.
  */
 export async function mergePersons(db: TcwDb, fromId: number, intoId: number): Promise<void> {
   if (fromId === intoId) throw new ValidationError("Eine Person kann nicht mit sich selbst zusammengeführt werden.");
   await db.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(${PERSONS_LOCK})`.execute(trx);
+    await lockPersons(trx);
     // Row locks as in the player writes: a team added to `fromId` meanwhile waits and then fails.
-    const both = await trx.selectFrom("person").select(["id", "registry_id"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
+    const both = await trx.selectFrom("person").select(["id", "registry_id", "imported_at"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
     const from = both.find((p) => p.id === fromId);
     if (!from || !both.some((p) => p.id === intoId)) throw new ValidationError("Diese Person gibt es nicht.");
     const assigned = await trx.selectFrom("team_assignment").select("id").where("person_id", "=", fromId).executeTakeFirst();
-    if (from.registry_id !== null || assigned) {
-      throw new ValidationError("Nur Personen ohne Team und ohne Spielerregister können in eine andere übergehen.");
+    if (from.imported_at === null || from.registry_id !== null || assigned) {
+      throw new ValidationError("Nur importierte Personen ohne Team und ohne Spielerregister können in eine andere übergehen.");
     }
     await trx.updateTable("person_email").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
     await trx.deleteFrom("person").where("id", "=", fromId).execute();

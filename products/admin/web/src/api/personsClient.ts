@@ -34,6 +34,6 @@ export function readAsBase64(file: File): Promise<string> {
 export const personsApi = {
   list: () => request<{ items: Person[] }>("/api/persons").then((d) => d.items),
   preview: (file: string) => post<{ items: ImportRow[] }>("/api/persons/import/preview", { file }).then((d) => d.items),
-  apply: (file: string, create: number[]) => post<{ linked: number; created: number }>("/api/persons/import/apply", { file, create }),
+  apply: (file: string, create: number[], link: number[]) => post<{ linked: number; created: number }>("/api/persons/import/apply", { file, create, link }),
   merge: (from: number, into: number) => post("/api/persons/merge", { from, into }),
 };

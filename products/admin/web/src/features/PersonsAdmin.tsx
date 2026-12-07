@@ -1,7 +1,7 @@
 /**
  * Personen: alle Vereinsmitglieder mit E-Mail-Adressen, Zusammenführen von Doppelten und der
- * Kontakt-Import aus Fairgate (Vorschau, dann Übernehmen). Unklare Zeilen werden nur angelegt,
- * wenn sie angekreuzt sind; der Import löscht und ändert nie bestehende Namen.
+ * Kontakt-Import aus Fairgate (Vorschau, dann Übernehmen). Unklare Zeilen werden nur übernommen,
+ * wenn sie ausgewählt sind; der Import löscht und ändert nie bestehende Namen.
  */
 import { useState, type JSX } from "react";
 import { personsApi, readAsBase64, type ImportRow, type Person } from "../api/personsClient.js";
@@ -33,15 +33,21 @@ function ImportRows({ rows, title }: Readonly<{ rows: ImportRow[]; title: string
   );
 }
 
+type Choice = "skip" | "create" | "link";
+
 function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Element {
   const [file, setFile] = useState<string | null>(null);
   const [plan, setPlan] = useState<ImportRow[] | null>(null);
-  const [create, setCreate] = useState<Set<number>>(new Set());
+  const [choices, setChoices] = useState<Record<number, Choice>>({});
+  const [result, setResult] = useState<string | null>(null);
+  // A new key empties the file input, so the same file can be chosen again.
+  const [inputKey, setInputKey] = useState(0);
   const { status, busy, run } = useMutation();
 
   const choose = (selected: File | undefined): void => {
     setPlan(null);
-    setCreate(new Set());
+    setChoices({});
+    setResult(null);
     if (!selected) return;
     void run(async () => {
       const content = await readAsBase64(selected);
@@ -50,34 +56,32 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
     }, "Vorschau erstellt. Noch nichts übernommen.");
   };
 
+  const chosen = (c: Choice): number[] => Object.entries(choices).filter(([, v]) => v === c).map(([row]) => Number(row));
+
   const apply = (): void => {
     if (!file) return;
     void run(async () => {
-      const result = await personsApi.apply(file, [...create]);
+      const done = await personsApi.apply(file, chosen("create"), chosen("link"));
+      setResult(`${done.linked} E-Mail-Adressen zugeordnet, ${done.created} neue Personen angelegt.`);
       setPlan(null);
       setFile(null);
+      setInputKey((k) => k + 1);
       onDone();
-      return result;
     }, "Import übernommen.");
   };
 
-  const toggle = (row: number): void => {
-    const next = new Set(create);
-    if (next.has(row)) next.delete(row);
-    else next.add(row);
-    setCreate(next);
-  };
-
   const of = (action: ImportRow["action"]): ImportRow[] => (plan ?? []).filter((r) => r.action === action);
+  const pending = of("link").length + of("create").length + chosen("create").length + chosen("link").length;
 
   return (
     <section>
       <h2>Import aus Fairgate</h2>
       <p className="hint">Kontakt-Export aus Fairgate (.xlsx). Übernommen werden nur Name und E-Mail; Adresse und Telefon werden ignoriert, die Datei wird nicht gespeichert.</p>
       <div className="toolbar">
-        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy}
-          onChange={(e) => choose(e.target.files?.[0])} />
+        <input key={inputKey} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy}
+          aria-label="Fairgate-Export wählen" onChange={(e) => choose(e.target.files?.[0])} />
       </div>
+      {result && <p>{result}</p>}
       {plan && (
         <>
           <p>
@@ -85,18 +89,26 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
           </p>
           <ImportRows rows={of("link")} title="E-Mail wird bestehender Person zugeordnet" />
           <ImportRows rows={of("create")} title="Neue Personen" />
+          <ImportRows rows={of("known")} title="Schon bekannt (nichts zu tun)" />
           {of("decide").length > 0 && (
             <>
-              <h3>Unklar – nur angekreuzte werden als neue Person angelegt</h3>
+              <h3>Unklar – ohne Auswahl wird nichts übernommen</h3>
               <div className="table-scroll">
                 <table className="grid">
-                  <thead><tr><th>Anlegen</th><th>Zeile</th><th>Name</th><th>E-Mail</th><th>Grund</th><th>Gleichnamige Personen</th></tr></thead>
+                  <thead><tr><th>Zeile</th><th>Name</th><th>E-Mail</th><th>Grund</th><th>Übernehmen als</th></tr></thead>
                   <tbody>
                     {of("decide").map((r) => (
                       <tr key={r.row}>
-                        <td><input type="checkbox" aria-label={`${r.name} anlegen`} checked={create.has(r.row)} onChange={() => toggle(r.row)} /></td>
                         <td>{r.row}</td><td>{r.name}</td><td>{r.email ?? "–"}</td><td>{r.reason}</td>
-                        <td>{r.persons.map((p) => p.name).join(", ")}</td>
+                        <td>
+                          <select aria-label={`${r.name}: übernehmen als`} value={choices[r.row] ?? "skip"}
+                            onChange={(e) => setChoices({ ...choices, [r.row]: e.target.value as Choice })}>
+                            <option value="skip">nicht übernehmen</option>
+                            <option value="create">neue Person</option>
+                            {r.email && r.persons.length === 1 && <option value="link">E-Mail zu {r.persons[0]!.name}</option>}
+                          </select>
+                          {r.persons.length > 1 && <div className="muted">gleichnamig: {r.persons.map((p) => p.name).join(", ")}</div>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -105,7 +117,7 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
             </>
           )}
           <div className="toolbar toolbar--top-gap">
-            <button type="button" className="btn btn--primary" disabled={busy || (of("link").length + of("create").length + create.size === 0)} onClick={apply}>
+            <button type="button" className="btn btn--primary" disabled={busy || pending === 0} onClick={apply}>
               Übernehmen
             </button>
           </div>
@@ -133,6 +145,8 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
 
   const merge = (): void => {
     if (!from || into === "") return;
+    const target = persons.find((p) => p.id === Number(into));
+    if (!window.confirm(`${from.name} in ${target?.name ?? "die gewählte Person"} übergehen lassen? Das lässt sich nicht rückgängig machen.`)) return;
     void run(async () => {
       await personsApi.merge(from.id, Number(into));
       setFrom(null);
@@ -147,19 +161,6 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
       <div className="toolbar">
         <input type="search" placeholder="Name oder E-Mail suchen" aria-label="Personen suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
-      {from && (
-        <div className="toolbar">
-          <span><strong>{from.name}</strong> übergeht in</span>
-          <select value={into} onChange={(e) => setInto(e.target.value)} aria-label="Zielperson">
-            <option value="">– Person wählen –</option>
-            {persons.filter((p) => p.id !== from.id).map((p) => (
-              <option key={p.id} value={p.id}>{p.name}{p.teams > 0 ? " (Team)" : ""}{p.emails[0] ? ` – ${p.emails[0]}` : ""}</option>
-            ))}
-          </select>
-          <button type="button" className="btn btn--primary" disabled={busy || into === ""} onClick={merge}>Zusammenführen</button>
-          <button type="button" className="btn" onClick={() => setFrom(null)}>Abbrechen</button>
-        </div>
-      )}
       <StatusMessage status={status} />
       <div className="table-scroll">
         <table className="grid">
@@ -172,10 +173,23 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                 <td>{p.teams}</td>
                 {editable && (
                   <td className="actions-cell">
-                    {p.mergeable && (
+                    {p.mergeable && from?.id !== p.id && (
                       <button type="button" className="btn" disabled={busy} onClick={() => { setFrom(p); setInto(""); }}>
                         Zusammenführen…
                       </button>
+                    )}
+                    {from?.id === p.id && (
+                      <span className="toolbar">
+                        übergeht in
+                        <select value={into} onChange={(e) => setInto(e.target.value)} aria-label="Zielperson">
+                          <option value="">– Person wählen –</option>
+                          {persons.filter((o) => o.id !== p.id).map((o) => (
+                            <option key={o.id} value={o.id}>{o.name}{o.teams > 0 ? " (Team)" : ""}{o.emails[0] ? ` – ${o.emails[0]}` : ""}</option>
+                          ))}
+                        </select>
+                        <button type="button" className="btn btn--primary" disabled={busy || into === ""} onClick={merge}>Zusammenführen</button>
+                        <button type="button" className="btn" onClick={() => setFrom(null)}>Abbrechen</button>
+                      </span>
                     )}
                   </td>
                 )}
