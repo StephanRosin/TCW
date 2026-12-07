@@ -27,6 +27,9 @@ before(async () => {
   await admin.query(readFileSync(join(import.meta.dirname, "../sql/roles.sql"), "utf8"));
   // Same as production: C collation, so ORDER BY matches SQLite's byte order.
   await admin.query(`CREATE DATABASE ${DB_NAME} OWNER tcw_migrator TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'`);
+  // As ops/postgres/init/10-tcw.sh: only granted logins may connect.
+  await admin.query(`REVOKE CONNECT ON DATABASE ${DB_NAME} FROM PUBLIC`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${DB_NAME} TO tcw_migrator, tcw_reader, tcw_writer`);
   const url = new URL(ADMIN_URL);
   url.pathname = `/${DB_NAME}`;
   client = new pg.Client({ connectionString: url.toString() });
@@ -139,6 +142,9 @@ test("helfer schema: only the admin login reaches it, and the history is append-
 });
 
 test("tcw_member (Helfer member app): reads the plan, writes only a member's own actions, no admin data", async () => {
+  // Its own CONNECT: SET ROLE in the tests below would not notice a login that cannot connect.
+  const { rows } = await admin.query<{ ok: boolean }>(`SELECT has_database_privilege('tcw_member', '${DB_NAME}', 'CONNECT') AS ok`);
+  assert.equal(rows[0]?.ok, true);
   await asRole("tcw_member", async () => {
     await client.query("SELECT 1 FROM helfer.event, helfer.shift, core.person, core.person_email LIMIT 1");
     for (const table of ["auth.admin_user", "auth.admin_session", "helfer.mail_outbox", "spielbetrieb.settings", "core.player_registry"]) {
