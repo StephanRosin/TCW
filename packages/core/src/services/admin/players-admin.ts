@@ -224,9 +224,10 @@ export async function createPlayer(
     let known = byName === undefined ? undefined : await trx.selectFrom("person").select(["id", "registry_id"]).where("id", "=", byName).executeTakeFirst();
     if (!known && regId > 0) known = await trx.selectFrom("person").select(["id", "registry_id"]).where("registry_id", "=", regId).executeTakeFirst();
     if (!known) known = await unlinkedPersonByName(trx, player.name);
-    if (known && known.registry_id === null && regId > 0) {
-      await runDatabaseWrite(() => trx.updateTable("person").set({ registry_id: regId }).where("id", "=", known!.id).execute());
-      known = { ...known, registry_id: regId };
+    if (known?.registry_id === null && regId > 0) {
+      const id = known.id;
+      await runDatabaseWrite(() => trx.updateTable("person").set({ registry_id: regId }).where("id", "=", id).execute());
+      known = { id, registry_id: regId };
     }
     const person = known ?? await runDatabaseWrite(() =>
       trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),

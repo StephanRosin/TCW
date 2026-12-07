@@ -180,7 +180,7 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                     )}
                     {from?.id === p.id && (
                       <span className="toolbar">
-                        übergeht in
+                        <span>übergeht in</span>
                         <select value={into} onChange={(e) => setInto(e.target.value)} aria-label="Zielperson">
                           <option value="">– Person wählen –</option>
                           {persons.filter((o) => o.id !== p.id).map((o) => (

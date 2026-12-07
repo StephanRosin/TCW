@@ -136,6 +136,26 @@ const countBy = (values: Array<string | null>): Map<string, number> => {
   return counts;
 };
 
+interface Context {
+  current: Snapshot;
+  keysInFile: Map<string, number>;
+  emailsInFile: Map<string, number>;
+}
+
+/** Why a contact cannot be applied automatically; empty = unambiguous. */
+function reasonsFor(c: FairgateContact, key: string, ids: number[], { current, keysInFile, emailsInFile }: Context): string[] {
+  const reasons: string[] = [];
+  if (key === "") reasons.push("Name nicht vergleichbar");
+  if (c.parenthesis) reasons.push("Klammerzusatz im Namen");
+  if (c.badEmail) reasons.push("ungültige E-Mail-Adresse");
+  else if (!c.email) reasons.push("keine E-Mail-Adresse");
+  if (key !== "" && (keysInFile.get(key) ?? 0) > 1) reasons.push("Name mehrfach in der Datei");
+  if (c.email && (emailsInFile.get(c.email) ?? 0) > 1) reasons.push("E-Mail mehrfach in der Datei");
+  if (ids.length > 1) reasons.push("mehrere Personen mit diesem Namen");
+  if (ids.length === 1 && current.persons.get(ids[0]!)!.emails.length > 0) reasons.push("Person hat schon eine andere E-Mail-Adresse");
+  return reasons;
+}
+
 /** What the import would do with each contact, given the persons and addresses in the database. */
 export function planImport(contacts: FairgateContact[], current: Snapshot): ImportRow[] {
   const byKey = new Map<string, number[]>();
@@ -145,6 +165,7 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
   }
   const keysInFile = countBy(contacts.map((c) => playerNameKey(c.name)));
   const emailsInFile = countBy(contacts.map((c) => c.email));
+  const context: Context = { current, keysInFile, emailsInFile };
 
   return contacts.map((c): ImportRow => {
     const key = playerNameKey(c.name);
@@ -160,15 +181,7 @@ export function planImport(contacts: FairgateContact[], current: Snapshot): Impo
     }
     if (!c.email && !c.badEmail && ids.length === 1) return row("known");
 
-    const reasons: string[] = [];
-    if (key === "") reasons.push("Name nicht vergleichbar");
-    if (c.parenthesis) reasons.push("Klammerzusatz im Namen");
-    if (c.badEmail) reasons.push("ungültige E-Mail-Adresse");
-    else if (!c.email) reasons.push("keine E-Mail-Adresse");
-    if (key !== "" && (keysInFile.get(key) ?? 0) > 1) reasons.push("Name mehrfach in der Datei");
-    if (c.email && (emailsInFile.get(c.email) ?? 0) > 1) reasons.push("E-Mail mehrfach in der Datei");
-    if (ids.length > 1) reasons.push("mehrere Personen mit diesem Namen");
-    if (ids.length === 1 && current.persons.get(ids[0]!)!.emails.length > 0) reasons.push("Person hat schon eine andere E-Mail-Adresse");
+    const reasons = reasonsFor(c, key, ids, context);
     if (reasons.length > 0) return row("decide", reasons.join(", "));
     return ids.length === 1 ? row("link") : row("create");
   });
