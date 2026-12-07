@@ -385,6 +385,16 @@ export interface AdminTrainingSlot {
   displayLabel: string;
 }
 
+/** Admin "Klassierungen": every TCW player (registry member), with the newest change if there is one. */
+export interface AdminRankingPlayer {
+  registryId: number;
+  playerName: string;
+  /** MyTennis profile URL. */
+  profileUrl: string | null;
+  klassierung: string | null;
+  change: AdminRankingChange | null;
+}
+
 export interface AdminRankingChange {
   id: number;
   playerId: number;

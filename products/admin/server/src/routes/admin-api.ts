@@ -15,7 +15,7 @@ import {
   listAdminTournaments,
   listMembers,
   listPlayers,
-  listRankingChanges,
+  listRankingPlayers,
   listTeams,
   listTrainingSlots,
   getSiteSettings,
@@ -129,7 +129,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
 
   // ----- Klassierungsänderungen -----
-  app.get("/api/ranking-changes", read, async () => ({ items: await listRankingChanges(database) }));
+  app.get("/api/ranking-changes", read, async () => ({ items: await listRankingPlayers(database) }));
   app.put("/api/ranking-changes/:id", write, async (request) => {
     await updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), request.body as Record<string, unknown>);
     return { ok: true };

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Database from "better-sqlite3";
 import type { TcwDb } from "../db/kysely.js";
 import { addRosterPlayer, openTestDb } from "../db/test-db.js";
-import { listRankingChanges } from "./admin/ranking-admin.js";
+import { listRankingPlayers } from "./admin/ranking-admin.js";
 import { getRankingChanges, sqliteDatetime } from "./ranking-service.js";
 
 const URL_MEMBER = "https://www.mytennis.ch/de/spieler/111";
@@ -152,7 +152,7 @@ test("sqliteDatetime: entspricht SQLite datetime() für die gespeicherten Format
   }
 });
 
-test("getRankingChanges/listRankingChanges: Zeitpunkt zählt, nicht der Text (Zeitzone, Format, ungültig)", async () => {
+test("getRankingChanges/listRankingPlayers: Zeitpunkt zählt, nicht der Text (Zeitzone, Format, ungültig)", async () => {
   const { db, close } = await openTestDb();
   try {
     const member = await addRegistry(db, "Anna Mitglied", URL_MEMBER, true);
@@ -167,8 +167,12 @@ test("getRankingChanges/listRankingChanges: Zeitpunkt zählt, nicht der Text (Ze
     const { items } = await getRankingChanges(db);
     assert.deepEqual(items.map((i) => i.newKlassierung), ["R4"]);
 
-    const admin = await listRankingChanges(db);
-    assert.deepEqual(admin.map((i) => i.changedAt), ["2026-10-07 07:00:00", "2026-10-07T08:00:00+02:00", "kaputt"]);
+    // Admin: every TCW player once, with the newest change (same order rule) or none; opponents not at all.
+    const quiet = await addRegistry(db, "Bea Ruhig", "https://www.mytennis.ch/de/spieler/333", true);
+    const guest = await addRegistry(db, "Otto Gegner", URL_GUEST, false);
+    await addChanges(db, [{ player_id: guest, player_name: "Otto Gegner", myTennisID: URL_GUEST, old_klassierung: "R7", new_klassierung: "R6", changed_at: "2026-10-07 09:00:00" }]);
+    const admin = await listRankingPlayers(db);
+    assert.deepEqual(admin.map((p) => [p.registryId, p.change?.changedAt ?? null]), [[member, "2026-10-07 07:00:00"], [quiet, null]]);
   } finally {
     await close();
   }

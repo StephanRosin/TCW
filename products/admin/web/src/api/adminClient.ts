@@ -3,7 +3,7 @@
  */
 import type {
   AdminPlayer,
-  AdminRankingChange,
+  AdminRankingPlayer,
   AdminTeam,
   AdminTournament,
   AdminTrainingSlot,
@@ -76,7 +76,7 @@ export const adminApi = {
   saveTrainingGrid: (gridItems: unknown[]) =>
     request("/api/training-slots/bulk", { method: "POST", body: JSON.stringify({ items: gridItems }) }),
 
-  rankingChanges: () => items<AdminRankingChange>("/api/ranking-changes"),
+  rankingChanges: () => items<AdminRankingPlayer>("/api/ranking-changes"),
   updateRankingChange: (id: number, body: Record<string, unknown>) =>
     request(`/api/ranking-changes/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteRankingChange: (id: number) => request(`/api/ranking-changes/${id}`, { method: "DELETE" }),
