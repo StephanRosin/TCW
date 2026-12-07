@@ -12,10 +12,13 @@ import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
-import { changeStatusIn, type Trx } from "./registrations.js";
+import { assertNoClash, changeStatusIn, lockPerson, lockScope, promoteInScope, writeHistory, type Trx } from "./registrations.js";
+import { OCCUPYING } from "./transitions.js";
 import { STATUSES, type Status } from "./transitions.js";
 
 const hhmm = (t: string): string => t.slice(0, 5);
+
+const reported = (wholeDay: boolean, windows: string | null): string | null => (wholeDay ? "Ganzer Tag" : windows);
 
 export interface EventRegistration {
   id: number; personId: number; name: string; team: string | null; dayId: number; day: string;
@@ -56,7 +59,7 @@ export async function eventRegistrations(db: TcwDb, eventId: number): Promise<Ev
     id: r.id, personId: r.person_id, name: r.name, team: r.gender && r.category ? buildTeamTitle(r.gender, r.category, r.liga ?? "") : null,
     dayId: r.day_id, day: r.day,
     shift: r.label && r.starts && r.ends ? `${r.label}, ${hhmm(r.starts)}–${hhmm(r.ends)}` : null, task: r.task,
-    availability: event.mode === "collect" ? (r.whole_day ? "Ganzer Tag" : r.windows) : null,
+    availability: event.mode === "collect" ? reported(r.whole_day, r.windows) : null,
     status: r.status as Status, verified: r.verified, note: r.note, waitlistPosition: r.position,
   }));
 }
@@ -111,4 +114,46 @@ export async function adminChangeStatus(db: TcwDb, input: AdminStatusInput): Pro
     }
   }
   return results;
+}
+
+/**
+ * Direct mode: an admin moves a registered helper to another shift of the same event. Locks: person, then
+ * both shifts in id order (a sign-up locks person, then its shift). The target must be free (or
+ * `overCapacity`) and must not clash with the helper's other shifts; the place left behind goes to the
+ * reserve of the old shift. The helper gets "Deine Einteilung" with the new shift.
+ */
+export function moveRegistration(
+  db: TcwDb, input: { registrationId: number; toShiftId: number; adminId: number; now: Date; overCapacity?: boolean },
+): Promise<{ promoted: number[] }> {
+  return db.transaction().execute(async (trx) => {
+    const owner = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
+    if (!owner) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+    await lockPerson(trx, owner.person_id);
+    const reg = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
+      .select(["registration.id", "registration.status", "registration.shift_id", "registration.task_id", "registration.event_id", "registration.person_id", "event.mode"])
+      .where("registration.id", "=", input.registrationId).executeTakeFirstOrThrow();
+    if (reg.mode !== "direct") throw new ValidationError("Bei Anlässen mit Verfügbarkeiten wird im Schichtplaner eingeteilt.");
+    if (reg.status !== "registered") throw new ValidationError("Nur eingetragene Helfer lassen sich verschieben.");
+    if (reg.shift_id === input.toShiftId) return { promoted: [] };
+    const target = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
+      .select(["shift.id", "shift.day_id", "shift.max", "shift.starts", "shift.ends", "event_day.event_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
+      .where("shift.id", "=", input.toShiftId).executeTakeFirst();
+    if (target?.event_id !== reg.event_id) throw new ValidationError("Diese Schicht gehört nicht zu diesem Anlass.");
+    for (const id of [reg.shift_id!, target.id].sort((a, b) => a - b)) await lockScope(trx, { kind: "shift", id });
+    const taken = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
+      .where("shift_id", "=", target.id).where("status", "in", OCCUPYING as string[]).executeTakeFirstOrThrow();
+    const waiting = await trx.selectFrom("registration").select("id").where("shift_id", "=", target.id).where("status", "=", "waitlisted").limit(1).executeTakeFirst();
+    // Like a sign-up: no place while the shift is full or others wait for it, unless the admin insists.
+    if ((Number(taken.n) >= target.max || waiting) && !input.overCapacity) throw new ConflictError("Diese Schicht ist voll.");
+    await assertNoClash(trx, reg.person_id, { day: target.day, starts: target.starts, ends: target.ends }, reg.id);
+    await trx.updateTable("registration").set({ shift_id: target.id, day_id: target.day_id, task_id: null, updated_at: input.now })
+      .where("id", "=", reg.id).execute();
+    await writeHistory(trx, {
+      registrationId: reg.id, now: input.now, actor: { kind: "admin", adminId: input.adminId }, from: "registered", to: "registered",
+      shiftId: target.id, detail: `verschoben von Schicht ${reg.shift_id}`,
+    });
+    await enqueueMail(trx, { kind: "assignment", registrationId: reg.id, now: input.now });
+    const promoted = await promoteInScope(trx, { kind: "shift", id: reg.shift_id! }, input.now);
+    return { promoted };
+  });
 }

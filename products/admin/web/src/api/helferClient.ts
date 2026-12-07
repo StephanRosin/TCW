@@ -57,6 +57,8 @@ export const helferApi = {
   saveWindow: (w: { id?: number; dayId: number; label: string; starts: string; ends: string; sort?: number }) => send<{ id: number }>("POST", "/api/helfer/windows", w),
   deleteWindow: (id: number) => request(`/api/helfer/windows/${id}`, { method: "DELETE" }),
   registrations: (eventId: number) => request<{ registrations: EventRegistration[] }>(`/api/helfer/events/${eventId}/registrations`).then((d) => d.registrations),
+  move: (registrationId: number, toShiftId: number, overCapacity = false) =>
+    send<{ promoted: number[] }>("POST", `/api/helfer/registrations/${registrationId}/move`, { toShiftId, overCapacity }),
   setStatus: (registrationIds: number[], to: string, overCapacity = false) =>
     send<{ results: StatusResult[] }>("POST", "/api/helfer/registrations/status", { registrationIds, to, overCapacity }).then((d) => d.results),
   copyNeeds: (dayId: number, fromDayId: number) => send<{ copied: number }>("POST", `/api/helfer/days/${dayId}/copy-needs`, { fromDayId }),

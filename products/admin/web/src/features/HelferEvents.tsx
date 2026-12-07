@@ -239,6 +239,9 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
       <StatusMessage status={status} />
       {registrations > 0 && (
         <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged}
+          moveTargets={event.mode === "direct" ? days.flatMap((d) => d.shifts.map((s) => ({
+            id: s.id, dayId: d.id, label: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends} (${shiftLoad(s)})`,
+          }))) : []}
           stamp={days.map((d) => `${d.taken}/${d.waitlist}`).join(",")} />
       )}
     </div>

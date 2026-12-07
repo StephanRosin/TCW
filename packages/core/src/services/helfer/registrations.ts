@@ -227,7 +227,7 @@ async function placeFree(trx: Trx, scope: Scope): Promise<boolean> {
 }
 
 /** Direct mode: no two live registrations of a person in overlapping shifts on the same date. */
-async function assertNoClash(trx: Trx, personId: number, shift: { day: string; starts: string; ends: string }, exceptId?: number): Promise<void> {
+export async function assertNoClash(trx: Trx, personId: number, shift: { day: string; starts: string; ends: string }, exceptId?: number): Promise<void> {
   // A reserve place counts: it may turn into a place.
   let q = trx
     .selectFrom("registration")
@@ -330,9 +330,12 @@ function planReset(mode: string, from: Status, to: Status) {
 
 export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promise<StatusChangeResult> {
   if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
-  const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
-  if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
-  await lockPerson(trx, ref.person_id);
+  const owner = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
+  if (!owner) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+  await lockPerson(trx, owner.person_id);
+  // Read the place only now: whoever moves a registration (planner, admin move) holds the person lock,
+  // so shift and day cannot change between this read and the scope lock below.
+  const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirstOrThrow();
   const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
   // Capacity lives on the shift in direct mode and on the day in collect mode.
   const scope: Scope = event.mode === "direct" && ref.shift_id !== null ? { kind: "shift", id: ref.shift_id } : { kind: "day", id: ref.day_id };
