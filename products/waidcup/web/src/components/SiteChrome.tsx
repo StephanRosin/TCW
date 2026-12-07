@@ -1,6 +1,6 @@
 /**
- * Header, Tab-Navigation und Footer der Waidcup-Seite im Classic-Look der
- * Spielbetriebsseite (gleiche CSS-Klassen aus @tcw/shared/styles/app.css).
+ * Header, Tab-Navigation und Footer der Waidcup-Seite im Look der Spielbetriebsseite (gleiche
+ * CSS-Klassen aus @tcw/shared/styles/app.css); die Link-Buttons sind die gemeinsamen .tcw-btn.
  */
 import type { JSX } from "react";
 import { LanguageSwitch, ThemeSwitch, useI18n } from "@tcw/tournament-ui";
@@ -25,22 +25,22 @@ export function SiteHeader(): JSX.Element {
           </div>
           <div className="site-header__controls">
             <a
-              className="header-partner"
+              className="tcw-btn header-partner"
               href="https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung.html"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Stadt Zürich – Sport und Erholung"
             >
-              <img className="header-partner__logo" src="/stadt-zuerich.png" alt="Stadt Zürich" />
+              <span className="wc-mask-icon header-partner__logo" aria-hidden="true" />
             </a>
             <a
-              className="header-cta header-cta--whatsapp"
+              className="tcw-btn header-contact"
               href={`https://wa.me/${DIRECTOR_PHONE}?text=${encodeURIComponent(t("app.contactMessage"))}`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <img className="header-cta__icon" src="/whatsapp.png" alt="" aria-hidden="true" />
-              <span className="header-cta__label">{t("app.contactDirector")}</span>
+              <span className="wc-mask-icon header-contact__icon" aria-hidden="true" />
+              <span>{t("app.contactDirector")}</span>
             </a>
             <div className="site-header__switches">
               <LanguageSwitch />

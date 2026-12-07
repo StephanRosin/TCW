@@ -79,7 +79,7 @@ function MatchesPanel({
             </button>
           ))}
         </div>
-        <a className="st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
+        <a className="tcw-btn st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
           {t("tournaments.swisstennisLink")} ↗
         </a>
       </div>

@@ -32,7 +32,7 @@ export function TourView(): JSX.Element {
       <section className="tour tour--intro">
         <h2 className="tour__title">{t("nav.tour")}</h2>
         <p className="tour__lead">{t("tour.startHint")}</p>
-        <button type="button" className="tour__start" onClick={() => setStarted(true)}>
+        <button type="button" className="tcw-btn tcw-btn--primary tour__start" onClick={() => setStarted(true)}>
           {t("tour.start")}
         </button>
       </section>
@@ -44,7 +44,7 @@ export function TourView(): JSX.Element {
       {failed ? (
         <div className="tour__error">
           <p>{t("tour.loadError")}</p>
-          <button type="button" className="tour__start" onClick={() => setFailed(false)}>
+          <button type="button" className="tcw-btn tcw-btn--primary tour__start" onClick={() => setFailed(false)}>
             {t("tour.start")}
           </button>
         </div>
