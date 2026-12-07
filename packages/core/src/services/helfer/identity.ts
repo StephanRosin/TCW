@@ -120,7 +120,7 @@ async function lockTokenPerson(trx: Trx, token: string): Promise<boolean> {
 }
 
 /** Single use: exactly one caller gets the row back, every later or parallel one gets null. */
-async function redeem(trx: Trx, token: string, purpose: Exclude<TokenPurpose, "manage">, now: Date) {
+function redeem(trx: Trx, token: string, purpose: Exclude<TokenPurpose, "manage">, now: Date) {
   return trx.updateTable("member_token").set({ used_at: now })
     .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose)
     .where("used_at", "is", null).where("expires_at", ">", now)
@@ -188,7 +188,7 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
 }
 
 /** "Das war ich nicht": cancels the registration (also after the cutoff) and logs it. POST only. */
-export async function notMe(db: TcwDb, input: { token: string; ip: string; now: Date }): Promise<{ promoted: number[] } | null> {
+export function notMe(db: TcwDb, input: { token: string; ip: string; now: Date }): Promise<{ promoted: number[] } | null> {
   return db.transaction().execute(async (trx) => {
     if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "not_me", input.now);
@@ -213,7 +213,7 @@ async function mayManage(trx: Trx, personId: number, input: { deviceToken?: stri
 }
 
 /** A member cancels: only from a device that knows the person, or with the person's management link. */
-export async function cancelAsMember(
+export function cancelAsMember(
   db: TcwDb,
   input: { registrationId: number; deviceToken?: string | null; manageToken?: string | null; now: Date },
 ): Promise<{ promoted: number[] }> {
@@ -239,7 +239,7 @@ export async function requestDeviceVerification(db: TcwDb, input: { personId: nu
  * POST of the verification page: marks the device (new cookie value when it has none or an expired one)
  * as knowing the person and the address as confirmed. Returns the cookie value to set, or null.
  */
-export async function verifyDevice(db: TcwDb, input: { token: string; deviceToken: string | null; ip: string; now: Date }):
+export function verifyDevice(db: TcwDb, input: { token: string; deviceToken: string | null; ip: string; now: Date }):
   Promise<{ deviceToken: string; personId: number } | null> {
   return db.transaction().execute(async (trx) => {
     if (!(await lockTokenPerson(trx, input.token))) return null;
