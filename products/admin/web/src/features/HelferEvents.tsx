@@ -1,0 +1,236 @@
+/**
+ * Helfer: Anlässe mit Tagen, Schichten und (bei Verfügbarkeiten) Zeitfenstern anlegen und ändern.
+ * Was angemeldete Helfer schon wissen (Zeit, Datum, Modus), lehnt der Server ab; die Meldung steht
+ * dann an der Zeile, die geändert werden sollte.
+ */
+import { useState, type FormEvent, type JSX } from "react";
+import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
+import { StatusMessage } from "../components/Status.js";
+import { useAsync } from "../useAsync.js";
+import { useMutation } from "../useMutation.js";
+
+const dayLabel = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** ISO instant ↔ value of <input type="datetime-local"> in the browser's zone. */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null);
+
+const blank = (season: number): EventInput => ({
+  season, name: "", description: "", location: "", points: 1, mode: "direct", visible: false, cancelCutoffHours: 48, signupsCloseAt: null,
+});
+
+function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
+  initial: EventInput; locked: boolean; onSaved: (id: number) => void; onDeleted?: () => void;
+}>): JSX.Element {
+  const [e, setE] = useState(initial);
+  const { status, busy, run } = useMutation();
+  const set = <K extends keyof EventInput>(key: K, value: EventInput[K]): void => setE((x) => ({ ...x, [key]: value }));
+  const submit = (ev: FormEvent): void => {
+    ev.preventDefault();
+    void run(async () => onSaved((await helferApi.saveEvent(e)).id), e.id ? "Anlass gespeichert." : "Anlass angelegt.");
+  };
+  const closed = e.signupsCloseAt !== null && new Date(e.signupsCloseAt) <= new Date();
+  return (
+    <form className="event-form" onSubmit={submit}>
+      <label>Name <input required maxLength={120} value={e.name} onChange={(x) => set("name", x.target.value)} /></label>
+      <label>Ort <input maxLength={120} value={e.location} onChange={(x) => set("location", x.target.value)} /></label>
+      <label className="event-form__wide">Beschreibung <textarea maxLength={2000} rows={3} value={e.description} onChange={(x) => set("description", x.target.value)} /></label>
+      <label>Punkte <input type="number" min={0} max={20} step={0.5} value={e.points} onChange={(x) => set("points", Number(x.target.value))} /></label>
+      <label>Modus
+        <select value={e.mode} disabled={locked} onChange={(x) => set("mode", x.target.value as EventInput["mode"])}
+          aria-describedby={locked ? "mode-locked" : undefined}>
+          <option value="direct">Schichten direkt wählen</option>
+          <option value="collect">Verfügbarkeit melden (Einteilung später)</option>
+        </select>
+      </label>
+      {locked && <p id="mode-locked" className="hint event-form__wide">Der Modus ist fest, weil es schon Anmeldungen gibt.</p>}
+      <label>Abmelden bis (Stunden vorher) <input type="number" min={0} max={720} value={e.cancelCutoffHours}
+        onChange={(x) => set("cancelCutoffHours", Number(x.target.value))} /></label>
+      <label>Anmeldeschluss <input type="datetime-local" value={toLocalInput(e.signupsCloseAt)}
+        onChange={(x) => set("signupsCloseAt", fromLocalInput(x.target.value))} /></label>
+      <label className="choice"><input type="checkbox" checked={e.visible} onChange={(x) => set("visible", x.target.checked)} /> <span>Für Mitglieder sichtbar</span></label>
+      <div className="toolbar event-form__wide">
+        <button type="submit" className="tcw-btn tcw-btn--primary" disabled={busy}>{e.id ? "Speichern" : "Anlegen"}</button>
+        {e.id && (closed
+          ? <button type="button" className="tcw-btn" disabled={busy} onClick={() => set("signupsCloseAt", null)}>Anmeldung wieder öffnen</button>
+          : <button type="button" className="tcw-btn" disabled={busy} onClick={() => set("signupsCloseAt", new Date().toISOString())}>Anmeldung jetzt schliessen</button>)}
+        {e.id && onDeleted && (
+          <button type="button" className="tcw-btn" disabled={busy}
+            onClick={() => void run(async () => { await helferApi.deleteEvent(e.id!); onDeleted(); }, "Anlass gelöscht.")}>Löschen</button>
+        )}
+      </div>
+      {e.id && <p className="hint event-form__wide">Schliessen und Öffnen wirken erst mit „Speichern“.</p>}
+      <StatusMessage status={status} />
+    </form>
+  );
+}
+
+type SlotDraft = { label: string; starts: string; ends: string; min: number; max: number };
+
+/** One shift or window as an editable table row; refusals show in the row below it. */
+function SlotRow({ slot, kind, dayId, editable, onChanged }: Readonly<{
+  slot: AdminShift | AdminWindow | null; kind: "shift" | "window"; dayId: number; editable: boolean; onChanged: () => void;
+}>): JSX.Element {
+  const shift = kind === "shift" ? (slot as AdminShift | null) : null;
+  const [d, setD] = useState<SlotDraft>({
+    label: slot?.label ?? "", starts: slot?.starts ?? "", ends: slot?.ends ?? "", min: shift?.min ?? 1, max: shift?.max ?? 1,
+  });
+  const { status, busy, run } = useMutation(onChanged);
+  const set = <K extends keyof SlotDraft>(key: K, value: SlotDraft[K]): void => setD((x) => ({ ...x, [key]: value }));
+  const name = slot?.label ?? (kind === "shift" ? "neue Schicht" : "neues Zeitfenster");
+  const save = (): void => void run(async () => {
+    if (kind === "shift") await helferApi.saveShift({ id: slot?.id, dayId, ...d, sort: shift?.sort });
+    else await helferApi.saveWindow({ id: slot?.id, dayId, label: d.label, starts: d.starts, ends: d.ends, sort: (slot as AdminWindow | null)?.sort });
+    if (!slot) setD({ label: "", starts: "", ends: "", min: 1, max: 1 });
+  }, slot ? "Gespeichert." : "Angelegt.");
+  const remove = (): void => void run(() => (kind === "shift" ? helferApi.deleteShift(slot!.id) : helferApi.deleteWindow(slot!.id)), "Gelöscht.");
+  const occupied = shift ? `${shift.taken}/${shift.max}${shift.waitlist ? `, ${shift.waitlist} Reserve` : ""}` : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
+  return (
+    <>
+      <tr>
+        <td><input aria-label={`Bezeichnung ${name}`} maxLength={60} value={d.label} disabled={!editable} onChange={(x) => set("label", x.target.value)} /></td>
+        <td><input aria-label={`Beginn ${name}`} type="time" value={d.starts} disabled={!editable} onChange={(x) => set("starts", x.target.value)} /></td>
+        <td><input aria-label={`Ende ${name}`} type="time" value={d.ends} disabled={!editable} onChange={(x) => set("ends", x.target.value)} /></td>
+        {kind === "shift" && <td><input aria-label={`Minimum ${name}`} type="number" min={0} max={99} value={d.min} disabled={!editable} onChange={(x) => set("min", Number(x.target.value))} /></td>}
+        {kind === "shift" && (
+          <td><input aria-label={`Maximum ${name}`} type="number" min={1} max={99} value={d.max} disabled={!editable || shift?.hasNeeds}
+            title={shift?.hasNeeds ? "Ergibt sich aus dem Bedarf pro Aufgabe (Schichtplaner)" : undefined} onChange={(x) => set("max", Number(x.target.value))} /></td>
+        )}
+        <td className="num">{slot ? occupied : ""}</td>
+        {editable && (
+          <td className="toolbar">
+            <button type="button" className="tcw-btn" disabled={busy || d.label.trim() === "" || !d.starts || !d.ends} onClick={save}>{slot ? "Speichern" : "Hinzufügen"}</button>
+            {slot && <button type="button" className="tcw-btn" disabled={busy} onClick={remove}>Löschen</button>}
+          </td>
+        )}
+      </tr>
+      {status && <tr><td colSpan={kind === "shift" ? 7 : 5}><StatusMessage status={status} /></td></tr>}
+    </>
+  );
+}
+
+function DayCard({ event, day, editable, onChanged }: Readonly<{ event: AdminEvent; day: AdminDay; editable: boolean; onChanged: () => void }>): JSX.Element {
+  const [date, setDate] = useState(day.day);
+  const [need, setNeed] = useState(day.need === null ? "" : String(day.need));
+  const { status, busy, run } = useMutation(onChanged);
+  const collect = event.mode === "collect";
+  const slots = (kind: "shift" | "window", list: (AdminShift | AdminWindow)[]): JSX.Element => (
+    <table className="grid">
+      <thead>
+        <tr>
+          <th>{kind === "shift" ? "Schicht" : "Zeitfenster"}</th><th>Beginn</th><th>Ende</th>
+          {kind === "shift" && <><th>Min.</th><th>Max.</th></>}
+          <th>{kind === "shift" ? "Belegt" : "Gemeldet"}</th>{editable && <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((s) => <SlotRow key={`${s.id}:${s.label}:${s.starts}`} slot={s} kind={kind} dayId={day.id} editable={editable} onChanged={onChanged} />)}
+        {editable && <SlotRow slot={null} kind={kind} dayId={day.id} editable onChanged={onChanged} />}
+      </tbody>
+    </table>
+  );
+  return (
+    <section className="day-card" aria-label={dayLabel(day.day)}>
+      <div className="toolbar">
+        <h3>{dayLabel(day.day)}</h3>
+        <span className="hint">{day.taken} eingetragen{day.waitlist ? `, ${day.waitlist} auf Reserve` : ""}</span>
+      </div>
+      {editable && (
+        <div className="toolbar">
+          <label>Datum <input type="date" value={date} onChange={(x) => setDate(x.target.value)} /></label>
+          {collect && <label>Bedarf an diesem Tag <input type="number" min={0} max={999} value={need} placeholder="Summe der Minima" onChange={(x) => setNeed(x.target.value)} /></label>}
+          <button type="button" className="tcw-btn" disabled={busy}
+            onClick={() => void run(() => helferApi.saveDay({ id: day.id, eventId: event.id, day: date, need: collect && need !== "" ? Number(need) : null }), "Tag gespeichert.")}>Tag speichern</button>
+          <button type="button" className="tcw-btn" disabled={busy} onClick={() => void run(() => helferApi.deleteDay(day.id), "Tag gelöscht.")}>Tag löschen</button>
+        </div>
+      )}
+      <StatusMessage status={status} />
+      {collect && slots("window", day.windows)}
+      {slots("shift", day.shifts)}
+    </section>
+  );
+}
+
+function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event: AdminEvent; editable: boolean; onChanged: () => void; onDeleted: () => void }>): JSX.Element {
+  const [newDay, setNewDay] = useState("");
+  const { status, busy, run } = useMutation(onChanged);
+  const { id, registrations, days, ...rest } = event;
+  return (
+    <div>
+      {editable
+        ? <EventForm key={`${id}:${event.signupsCloseAt}`} initial={{ id, ...rest }} locked={registrations > 0} onSaved={onChanged}
+            onDeleted={registrations === 0 ? onDeleted : undefined} />
+        : <p>{event.name} · {event.points} Punkte · {event.visible ? "sichtbar" : "verborgen"}</p>}
+      <h3>Tage</h3>
+      {days.map((d) => <DayCard key={`${d.id}:${d.day}:${d.need}`} event={event} day={d} editable={editable} onChanged={onChanged} />)}
+      {editable && (
+        <form className="toolbar" onSubmit={(x) => { x.preventDefault(); void run(async () => { await helferApi.saveDay({ eventId: id, day: newDay, need: null }); setNewDay(""); }, "Tag angelegt."); }}>
+          <label>Neuer Tag <input type="date" required value={newDay} onChange={(x) => setNewDay(x.target.value)} /></label>
+          <button type="submit" className="tcw-btn" disabled={busy || newDay === ""}>Tag hinzufügen</button>
+        </form>
+      )}
+      <StatusMessage status={status} />
+    </div>
+  );
+}
+
+export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
+  const [season, setSeason] = useState(new Date().getFullYear());
+  const [seasonText, setSeasonText] = useState(String(season));
+  const events = useAsync(() => helferApi.events(season));
+  const [selected, setSelected] = useState<number | "new" | null>(null);
+  const list = events.data ?? [];
+  const current = typeof selected === "number" ? list.find((e) => e.id === selected) : undefined;
+  // On Enter or leaving the field, not per keystroke ("20" is no season).
+  const changeSeason = (): void => {
+    const value = Number(seasonText);
+    if (!Number.isInteger(value) || value < 2000 || value > 2100 || value === season) return;
+    setSeason(value);
+    setSelected(null);
+    setTimeout(events.reload);
+  };
+  return (
+    <section>
+      <h2>Anlässe</h2>
+      <div className="toolbar">
+        <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(x) => setSeasonText(x.target.value)}
+          onBlur={changeSeason} onKeyDown={(x) => { if (x.key === "Enter") changeSeason(); }} /></label>
+        {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSelected("new")}>Neuer Anlass</button>}
+      </div>
+      {events.error && <div className="msg msg--err">{events.error}</div>}
+      <table className="grid">
+        <thead><tr><th>Anlass</th><th>Modus</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th><th /></tr></thead>
+        <tbody>
+          {list.map((e) => (
+            <tr key={e.id} aria-current={e.id === selected ? "true" : undefined}>
+              <td>{e.name}</td>
+              <td>{e.mode === "collect" ? "Verfügbarkeit" : "direkt"}</td>
+              <td className="num">{e.days.length}</td>
+              <td className="num">{e.registrations}</td>
+              <td>{e.visible ? "ja" : "nein"}</td>
+              <td><button type="button" className="tcw-btn" onClick={() => setSelected(e.id)}>{editable ? "Bearbeiten" : "Ansehen"}</button></td>
+            </tr>
+          ))}
+          {list.length === 0 && !events.loading && <tr><td colSpan={6} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
+        </tbody>
+      </table>
+      {selected === "new" && (
+        <>
+          <h3>Neuer Anlass</h3>
+          <EventForm initial={blank(season)} locked={false} onSaved={(id) => { setSelected(id); events.reload(); }} />
+        </>
+      )}
+      {current && (
+        <>
+          <h3>{current.name}</h3>
+          <EventDetail event={current} editable={editable} onChanged={events.reload} onDeleted={() => { setSelected(null); events.reload(); }} />
+        </>
+      )}
+    </section>
+  );
+}

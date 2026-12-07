@@ -431,3 +431,12 @@ button.btn--danger {
 .needs-editor summary { cursor: pointer; font-size: 0.9rem; color: var(--color-link); }
 .needs-editor input[type="number"] { width: 4.5rem; }
 .plan-row__note { grid-column: 1 / -1; margin: 0.3rem 0 0; }
+.event-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem 1rem; align-items: end; margin-bottom: 1rem; }
+.event-form label { display: grid; gap: 0.2rem; }
+.event-form__wide { grid-column: 1 / -1; }
+.day-card { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); padding: 0.8rem; margin-bottom: 1rem; }
+.day-card h3 { margin: 0; }
+.tcw-btn[aria-pressed="true"] { border-color: var(--color-accent, currentColor); font-weight: 700; }
+.event-form label.choice { display: flex; align-items: center; gap: 0.5rem; }
+.grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
+.day-card .grid + .grid { margin-top: 0.8rem; }

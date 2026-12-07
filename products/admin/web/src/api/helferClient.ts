@@ -18,6 +18,15 @@ export interface PlannerDay {
 }
 export interface Task { id: number; name: string; description: string; colour: string | null; active: boolean; sort: number }
 
+export interface AdminShift { id: number; label: string; starts: string; ends: string; min: number; max: number; sort: number; taken: number; waitlist: number; hasNeeds: boolean }
+export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
+export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
+export interface AdminEvent {
+  id: number; season: number; name: string; description: string; location: string; points: number; mode: "direct" | "collect";
+  visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
+}
+export type EventInput = Omit<AdminEvent, "id" | "registrations" | "days"> & { id?: number };
+
 /** Server text when a shift lies outside the reported time; the admin may then assign anyway. */
 export const OUTSIDE_AVAILABILITY = "Diese Schicht liegt ausserhalb der gemeldeten Zeit.";
 
@@ -31,5 +40,15 @@ export const helferApi = {
   tasks: () => request<{ tasks: Task[] }>("/api/helfer/tasks").then((d) => d.tasks),
   saveTask: (t: Partial<Task> & { name: string }) => send<{ id: number }>("POST", "/api/helfer/tasks", t),
   setNeeds: (shiftId: number, needs: { taskId: number; count: number }[]) => send("PUT", `/api/helfer/shifts/${shiftId}/needs`, { needs }),
+  events: (season: number) => request<{ events: AdminEvent[] }>(`/api/helfer/events?season=${season}`).then((d) => d.events),
+  saveEvent: (e: EventInput) => send<{ id: number }>("POST", "/api/helfer/events", e),
+  deleteEvent: (id: number) => request(`/api/helfer/events/${id}`, { method: "DELETE" }),
+  saveDay: (d: { id?: number; eventId: number; day: string; need: number | null }) => send<{ id: number }>("POST", "/api/helfer/days", d),
+  deleteDay: (id: number) => request(`/api/helfer/days/${id}`, { method: "DELETE" }),
+  saveShift: (s: { id?: number; dayId: number; label: string; starts: string; ends: string; min: number; max: number; sort?: number }) =>
+    send<{ id: number }>("POST", "/api/helfer/shifts", s),
+  deleteShift: (id: number) => request(`/api/helfer/shifts/${id}`, { method: "DELETE" }),
+  saveWindow: (w: { id?: number; dayId: number; label: string; starts: string; ends: string; sort?: number }) => send<{ id: number }>("POST", "/api/helfer/windows", w),
+  deleteWindow: (id: number) => request(`/api/helfer/windows/${id}`, { method: "DELETE" }),
   copyNeeds: (dayId: number, fromDayId: number) => send<{ copied: number }>("POST", `/api/helfer/days/${dayId}/copy-needs`, { fromDayId }),
 };

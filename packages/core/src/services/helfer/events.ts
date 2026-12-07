@@ -1,0 +1,258 @@
+/**
+ * Helfer admin (C7a): events, their days, shifts and availability windows.
+ *
+ * Edits that would change what registered helpers were told or hold are refused with a reason rather
+ * than silently rewritten: a shift's time, a day's date, an event's mode, a window someone reported,
+ * a limit below the helpers already in it. Raising a limit offers the free places to the reserve.
+ * Lock order as in registrations.ts: day, then shift; counts are taken after locking.
+ */
+import { sql } from "kysely";
+import type { TcwDb } from "../../db/kysely.js";
+import { ValidationError } from "../admin/errors.js";
+import { lockScope, promoteInScope, type Scope, type Trx } from "./registrations.js";
+import { OCCUPYING } from "./transitions.js";
+
+const hhmm = (t: string): string => t.slice(0, 5);
+const LIVE = ["registered", "waitlisted"] as const;
+
+export interface AdminShift { id: number; label: string; starts: string; ends: string; min: number; max: number; sort: number; taken: number; waitlist: number; hasNeeds: boolean }
+export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
+export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
+export interface AdminEvent {
+  id: number; season: number; name: string; description: string; location: string; points: number; mode: "direct" | "collect";
+  visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
+}
+
+/** All events of a season with days, shifts, windows and how many helpers each holds. */
+export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent[]> {
+  const events = await db.selectFrom("event")
+    .select(["id", "season", "name", "description", "location", "points", "mode", "visible", "cancel_cutoff_hours", "signups_close_at",
+      sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.event_id = event.id)::int`.as("registrations")])
+    .where("season", "=", season).orderBy("name").execute();
+  if (events.length === 0) return [];
+  const ids = events.map((e) => e.id);
+  const days = await db.selectFrom("event_day").select(["id", "event_id", sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day"), "need",
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'waitlisted')::int`.as("waitlist")])
+    .where("event_id", "in", ids).orderBy("day").execute();
+  const dayIds = days.map((d) => d.id);
+  const shifts = dayIds.length === 0 ? [] : await db.selectFrom("shift").select(["id", "day_id", "label", "starts", "ends", "min", "max", "sort",
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.shift_id = shift.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.shift_id = shift.id AND r.status = 'waitlisted')::int`.as("waitlist"),
+    sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
+    .where("day_id", "in", dayIds).orderBy("sort").orderBy("starts").execute();
+  const windows = dayIds.length === 0 ? [] : await db.selectFrom("availability_window").select(["id", "day_id", "label", "starts", "ends", "sort",
+    sql<number>`(SELECT count(*) FROM helfer.registration_window w WHERE w.window_id = availability_window.id)::int`.as("used")])
+    .where("day_id", "in", dayIds).orderBy("sort").orderBy("starts").execute();
+  return events.map((e) => ({
+    id: e.id, season: e.season, name: e.name, description: e.description, location: e.location, points: Number(e.points),
+    mode: e.mode as "direct" | "collect", visible: e.visible, cancelCutoffHours: e.cancel_cutoff_hours,
+    signupsCloseAt: e.signups_close_at ? new Date(e.signups_close_at).toISOString() : null, registrations: e.registrations,
+    days: days.filter((d) => d.event_id === e.id).map((d) => ({
+      id: d.id, day: d.day, need: d.need, taken: d.taken, waitlist: d.waitlist,
+      shifts: shifts.filter((s) => s.day_id === d.id).map((s) => ({
+        id: s.id, label: s.label, starts: hhmm(s.starts), ends: hhmm(s.ends), min: s.min, max: s.max, sort: s.sort, taken: s.taken, waitlist: s.waitlist, hasNeeds: s.hasNeeds,
+      })),
+      windows: windows.filter((w) => w.day_id === d.id).map((w) => ({ id: w.id, label: w.label, starts: hhmm(w.starts), ends: hhmm(w.ends), sort: w.sort, used: w.used })),
+    })),
+  }));
+}
+
+export interface EventInput {
+  id?: number; season: number; name: string; description?: string; location?: string; points: number; mode: "direct" | "collect";
+  visible: boolean; cancelCutoffHours: number; signupsCloseAt: Date | null;
+}
+
+function text(value: string | undefined, max: number, label: string, required = false): string {
+  const t = (value ?? "").trim();
+  if ((required && t === "") || t.length > max) throw new ValidationError(`${label}: höchstens ${max} Zeichen${required ? ", nicht leer" : ""}.`);
+  return t;
+}
+
+/** Creates (no id) or changes an event. The mode is fixed once anyone signed up. */
+export async function saveEvent(db: TcwDb, input: EventInput): Promise<number> {
+  if (!["direct", "collect"].includes(input.mode)) throw new ValidationError("Ungültiger Modus.");
+  if (!(input.points >= 0 && input.points <= 20 && Number.isInteger(input.points * 2))) throw new ValidationError("Punkte: 0 bis 20 in halben Schritten.");
+  if (!Number.isInteger(input.cancelCutoffHours) || input.cancelCutoffHours < 0 || input.cancelCutoffHours > 720) {
+    throw new ValidationError("Abmeldefrist: 0 bis 720 Stunden.");
+  }
+  const season = await sql<{ year: number }>`SELECT year FROM core.season WHERE year = ${input.season}`.execute(db);
+  if (season.rows.length === 0) throw new ValidationError("Diese Saison gibt es nicht.");
+  const values = {
+    season: input.season, name: text(input.name, 120, "Name", true), description: text(input.description, 2000, "Beschreibung"),
+    location: text(input.location, 120, "Ort"), points: input.points, mode: input.mode, visible: input.visible,
+    cancel_cutoff_hours: input.cancelCutoffHours, signups_close_at: input.signupsCloseAt,
+  };
+  if (input.id === undefined) return (await db.insertInto("event").values(values).returning("id").executeTakeFirstOrThrow()).id;
+  const id = input.id;
+  return db.transaction().execute(async (trx) => {
+    const current = await trx.selectFrom("event").select("mode").where("id", "=", id).forUpdate().executeTakeFirst();
+    if (!current) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    if (current.mode !== input.mode && (await hasRegistrations(trx, "event_id", id))) {
+      throw new ValidationError("Der Modus lässt sich nicht mehr ändern: Es gibt schon Anmeldungen.");
+    }
+    await trx.updateTable("event").set({ ...values, updated_at: new Date() }).where("id", "=", id).execute();
+    return id;
+  });
+}
+
+async function hasRegistrations(trx: Trx | TcwDb, column: "event_id" | "day_id", id: number): Promise<boolean> {
+  return (await trx.selectFrom("registration").select("id").where(column, "=", id).limit(1).executeTakeFirst()) !== undefined;
+}
+
+/** Only events nobody signed up for; otherwise hide them. */
+export function deleteEvent(db: TcwDb, id: number): Promise<void> {
+  return db.transaction().execute(async (trx) => {
+    await trx.selectFrom("event").select("id").where("id", "=", id).forUpdate().executeTakeFirst();
+    if (await hasRegistrations(trx, "event_id", id)) throw new ValidationError("Anlass mit Anmeldungen: bitte ausblenden statt löschen.");
+    const done = await trx.deleteFrom("event").where("id", "=", id).executeTakeFirst();
+    if (done.numDeletedRows === 0n) throw new ValidationError("Diesen Anlass gibt es nicht.");
+  });
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Creates or changes a day. The date is fixed once anyone signed up (mails and reminders name it).
+ * Collect mode: the need cannot drop below the helpers already in; raising it offers places to the reserve.
+ */
+export async function saveDay(db: TcwDb, input: { id?: number; eventId: number; day: string; need: number | null }, now: Date): Promise<number> {
+  if (!DATE.test(input.day) || Number.isNaN(Date.parse(input.day))) throw new ValidationError("Ungültiges Datum.");
+  if (input.need !== null && (!Number.isInteger(input.need) || input.need < 0 || input.need > 999)) throw new ValidationError("Bedarf: 0 bis 999.");
+  return db.transaction().execute(async (trx) => {
+    const event = await trx.selectFrom("event").select(["id", "mode"]).where("id", "=", input.eventId).executeTakeFirst();
+    if (!event) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    const clash = await trx.selectFrom("event_day").select("id").where("event_id", "=", input.eventId).where("day", "=", input.day).executeTakeFirst();
+    if (clash && clash.id !== input.id) throw new ValidationError("Diesen Tag gibt es beim Anlass schon.");
+    if (input.id === undefined) {
+      return (await trx.insertInto("event_day").values({ event_id: input.eventId, day: input.day, need: input.need }).returning("id").executeTakeFirstOrThrow()).id;
+    }
+    const id = input.id;
+    await lockScope(trx, { kind: "day", id });
+    const current = await trx.selectFrom("event_day").select([sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day"), "event_id"]).where("id", "=", id).executeTakeFirstOrThrow();
+    if (current.event_id !== input.eventId) throw new ValidationError("Dieser Tag gehört zu einem anderen Anlass.");
+    if (current.day !== input.day && (await hasRegistrations(trx, "day_id", id))) {
+      throw new ValidationError("Das Datum lässt sich nicht mehr ändern: Es gibt schon Anmeldungen. Bitte einen neuen Tag anlegen.");
+    }
+    if (event.mode === "collect" && input.need !== null) {
+      const taken = await count(trx, "day_id", id, OCCUPYING);
+      if (input.need < taken) throw new ValidationError(`An diesem Tag sind schon ${taken} Personen eingetragen; der Bedarf muss mindestens so gross sein.`);
+    }
+    await trx.updateTable("event_day").set({ day: input.day, need: input.need }).where("id", "=", id).execute();
+    if (event.mode === "collect") await promoteInScope(trx, { kind: "day", id }, now);
+    return id;
+  });
+}
+
+async function count(trx: Trx, column: "day_id" | "shift_id", id: number, statuses: readonly string[]): Promise<number> {
+  const { n } = await trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(column, "=", id).where("status", "in", statuses as string[]).executeTakeFirstOrThrow();
+  return Number(n);
+}
+
+/** Only days nobody signed up for. */
+export function deleteDay(db: TcwDb, id: number): Promise<void> {
+  return db.transaction().execute(async (trx) => {
+    await lockScope(trx, { kind: "day", id });
+    if (await hasRegistrations(trx, "day_id", id)) throw new ValidationError("Tag mit Anmeldungen kann nicht gelöscht werden.");
+    await trx.deleteFrom("event_day").where("id", "=", id).execute();
+  });
+}
+
+export interface ShiftInput { id?: number; dayId: number; label: string; starts: string; ends: string; min: number; max: number; sort?: number }
+
+function checkSlot(starts: string, ends: string): void {
+  if (!TIME.test(starts) || !TIME.test(ends)) throw new ValidationError("Zeiten als HH:MM angeben.");
+  if (ends <= starts) throw new ValidationError("Das Ende muss nach dem Anfang liegen (keine Schichten über Mitternacht).");
+}
+
+/**
+ * Creates or changes a shift. With helpers in it the time is fixed and the limit cannot drop below
+ * them; with task needs the limit comes from the needs (planner). Raising the limit promotes the reserve.
+ */
+export async function saveShift(db: TcwDb, input: ShiftInput, now: Date): Promise<number> {
+  checkSlot(input.starts, input.ends);
+  if (!Number.isInteger(input.min) || !Number.isInteger(input.max) || input.min < 0 || input.max < 1 || input.max > 99 || input.min > input.max) {
+    throw new ValidationError("Minimum 0 bis Maximum, Maximum 1 bis 99.");
+  }
+  const values = { label: text(input.label, 60, "Bezeichnung", true), starts: input.starts, ends: input.ends, min: input.min, max: input.max, sort: input.sort ?? 0 };
+  return db.transaction().execute(async (trx) => {
+    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select(["event_day.id", "event.mode"])
+      .where("event_day.id", "=", input.dayId).forUpdate("event_day").executeTakeFirst();
+    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    if (input.id === undefined) return (await trx.insertInto("shift").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id;
+    const id = input.id;
+    const current = await trx.selectFrom("shift").select(["day_id", "starts", "ends", "max",
+      sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
+      .where("id", "=", id).forUpdate().executeTakeFirst();
+    if (current?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gibt es an diesem Tag nicht.");
+    if (current.hasNeeds && current.max !== input.max) throw new ValidationError("Das Maximum ergibt sich aus dem Bedarf pro Aufgabe; bitte im Schichtplaner ändern.");
+    const held = await heldIn(trx, id);
+    if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && held.live > 0) {
+      throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Es sind schon Helfer eingetragen. Bitte eine neue Schicht anlegen.");
+    }
+    if (input.max < held.occupying) throw new ValidationError(`In dieser Schicht sind schon ${held.occupying} Personen; das Maximum muss mindestens so gross sein.`);
+    await trx.updateTable("shift").set(values).where("id", "=", id).execute();
+    // The capacity a raise frees lives on the shift in direct mode and on the day in collect mode.
+    const scope: Scope = day.mode === "direct" ? { kind: "shift", id } : { kind: "day", id: input.dayId };
+    await promoteInScope(trx, scope, now);
+    return id;
+  });
+}
+
+/** Registrations in a shift, published or planned: live ones (incl. reserve) and those holding a place. */
+async function heldIn(trx: Trx, shiftId: number): Promise<{ live: number; occupying: number; any: number }> {
+  const row = await trx.selectFrom("registration").select([
+    sql<number>`count(*) FILTER (WHERE status IN (${sql.join([...LIVE])}))::int`.as("live"),
+    sql<number>`count(*) FILTER (WHERE status IN (${sql.join(OCCUPYING)}))::int`.as("occupying"),
+    sql<number>`count(*)::int`.as("any"),
+  ]).where((eb) => eb.or([eb("shift_id", "=", shiftId), eb("planned_shift_id", "=", shiftId)])).executeTakeFirstOrThrow();
+  return row;
+}
+
+/** Only shifts nobody was ever in (history keeps the shift id). */
+export function deleteShift(db: TcwDb, id: number): Promise<void> {
+  return db.transaction().execute(async (trx) => {
+    const shift = await trx.selectFrom("shift").select("day_id").where("id", "=", id).executeTakeFirst();
+    if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
+    await lockScope(trx, { kind: "day", id: shift.day_id });
+    await lockScope(trx, { kind: "shift", id });
+    if ((await heldIn(trx, id)).any > 0) throw new ValidationError("Schicht mit Anmeldungen kann nicht gelöscht werden.");
+    await trx.deleteFrom("shift").where("id", "=", id).execute();
+  });
+}
+
+/** Creates or changes an availability window (collect mode); its time is fixed once someone reported it. */
+export async function saveWindow(db: TcwDb, input: { id?: number; dayId: number; label: string; starts: string; ends: string; sort?: number }): Promise<number> {
+  checkSlot(input.starts, input.ends);
+  const values = { label: text(input.label, 60, "Bezeichnung", true), starts: input.starts, ends: input.ends, sort: input.sort ?? 0 };
+  return db.transaction().execute(async (trx) => {
+    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select("event.mode")
+      .where("event_day.id", "=", input.dayId).forUpdate("event_day").executeTakeFirst();
+    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    if (day.mode !== "collect") throw new ValidationError("Zeitfenster gibt es nur bei Anlässen mit Verfügbarkeiten.");
+    if (input.id === undefined) return (await trx.insertInto("availability_window").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id;
+    const id = input.id;
+    const current = await trx.selectFrom("availability_window").select(["day_id", "starts", "ends",
+      sql<number>`(SELECT count(*) FROM helfer.registration_window w WHERE w.window_id = availability_window.id)::int`.as("used")])
+      .where("id", "=", id).executeTakeFirst();
+    if (current?.day_id !== input.dayId) throw new ValidationError("Dieses Zeitfenster gibt es an diesem Tag nicht.");
+    if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && current.used > 0) {
+      throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Helfer haben dieses Zeitfenster gemeldet.");
+    }
+    await trx.updateTable("availability_window").set(values).where("id", "=", id).execute();
+    return id;
+  });
+}
+
+export function deleteWindow(db: TcwDb, id: number): Promise<void> {
+  return db.transaction().execute(async (trx) => {
+    const w = await trx.selectFrom("availability_window").select("day_id").where("id", "=", id).executeTakeFirst();
+    if (!w) throw new ValidationError("Dieses Zeitfenster gibt es nicht.");
+    await lockScope(trx, { kind: "day", id: w.day_id });
+    const used = await trx.selectFrom("registration_window").select("window_id").where("window_id", "=", id).limit(1).executeTakeFirst();
+    if (used) throw new ValidationError("Helfer haben dieses Zeitfenster gemeldet; es kann nicht gelöscht werden.");
+    await trx.deleteFrom("availability_window").where("id", "=", id).execute();
+  });
+}
