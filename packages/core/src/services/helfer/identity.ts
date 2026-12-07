@@ -1,7 +1,8 @@
 /**
  * Identity without login for helpers (C3b): email lookup, sign-up with confirmation links, "Das war
- * ich nicht", verified devices, limits. Guests and name-match recovery (C3c) build on it in guests.ts. No mail is sent here: functions return mail intents for C4,
- * and no HTTP: routes, Turnstile and cookies come with the member app (C5).
+ * ich nicht", verified devices, limits. Guests and name-match recovery (C3c) build on it in guests.ts.
+ * Mails are queued in the outbox (outbox.ts) in the same transaction; the worker mints their links when it
+ * sends (C4a). No HTTP: routes, Turnstile and cookies come with the member app (C5).
  *
  * Rules the routes rely on:
  * - `inspectToken` never changes state (a GET may call it); only `redeem…`/`verifyDevice`/`notMe` do (POST).
@@ -12,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { sql, type RawBuilder } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ValidationError } from "../admin/errors.js";
+import { enqueueMail } from "./outbox.js";
 import {
   changeStatusIn, lockPerson, signUpCollectIn, signUpDirectIn, type CollectInput, type DirectInput, type SignUpResult, type Trx,
 } from "./registrations.js";
@@ -27,14 +29,6 @@ export const LIMITS = { signupPerEmail: 5, signupPerPerson: 5, signupPerIp: 20, 
 export const TOO_MANY = "Zu viele Versuche. Bitte später nochmals oder bei den Organisatoren melden.";
 
 export type TokenPurpose = "verify_device" | "manage" | "not_me" | "add_email" | "guest_verify" | "recovery";
-
-export type MailIntent =
-  | { kind: "signup_confirmation"; to: string; personId: number; registrationId: number; manageToken: string; notMeToken: string }
-  | { kind: "verify_device"; to: string; personId: number; token: string }
-  /** C3c: guest verification to the typed address; recovery to a member's stored address; extra address to the typed one. */
-  | { kind: "guest_verify"; to: string; token: string }
-  | { kind: "recovery"; to: string; personId: number; token: string }
-  | { kind: "add_email"; to: string; personId: number; token: string };
 
 export interface PersonChoice {
   id: number;
@@ -98,6 +92,12 @@ export async function inspectToken(db: TcwDb, token: string, purpose: Exclude<To
     .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose)
     .where("expires_at", ">", now).where("used_at", "is", null).$narrowType<{ person_id: number }>().executeTakeFirst();
   return row ? { personId: row.person_id, registrationId: row.registration_id, label: shortName(row.name) } : null;
+}
+
+/** Manage and "Das war ich nicht" links live until 30 days after the event's last day (Europe/Zurich midnight). */
+export function manageExpiry(registrationId: number): RawBuilder<Date> {
+  return sql<Date>`(SELECT (max(d.day) + 31)::timestamp AT TIME ZONE ${ZONE} FROM helfer.event_day d
+    WHERE d.event_id = (SELECT event_id FROM helfer.registration WHERE id = ${registrationId}))`;
 }
 
 export async function issue(
@@ -171,7 +171,7 @@ export type SignUpRequest =
  * Sign-up as a member: verified when this device knows the person, otherwise limited per address,
  * person and IP. Registration and its two links (manage, "Das war ich nicht") are created together.
  */
-export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ result: SignUpResult; mail: MailIntent | null }> {
+export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ result: SignUpResult }> {
   const verified = await deviceKnows(db, req.deviceToken, req.personId, req.now);
   const email = req.email ? normalEmail(req.email) : null;
   const owned = await holdsAddress(db, req.personId, email);
@@ -183,16 +183,9 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
   return db.transaction().execute(async (trx) => {
     const input = { ...req, email, verified };
     const result = req.mode === "direct" ? await signUpDirectIn(trx, input as DirectInput) : await signUpCollectIn(trx, input as CollectInput);
-    // Links live until 30 days after the event's last day (Europe/Zurich midnight).
-    const expires = sql<Date>`(SELECT (max(d.day) + 31)::timestamp AT TIME ZONE ${ZONE} FROM helfer.event_day d
-      WHERE d.event_id = (SELECT event_id FROM helfer.registration WHERE id = ${result.id}))`;
-    const manageToken = await issue(trx, { purpose: "manage", personId: req.personId, registrationId: result.id, now: req.now, expiresAt: expires });
-    const notMeToken = await issue(trx, { purpose: "not_me", personId: req.personId, registrationId: result.id, now: req.now, expiresAt: expires });
-    // Only to an address of this person; otherwise (verified device, other or no address) C4 sends to the person's own.
-    const mail: MailIntent | null = owned && email
-      ? { kind: "signup_confirmation", to: email, personId: req.personId, registrationId: result.id, manageToken, notMeToken }
-      : null;
-    return { result, mail };
+    // Links (manage, "Das war ich nicht") are minted when the mail goes out; the worker picks the address.
+    await enqueueMail(trx, { kind: "signup_confirmation", personId: req.personId, registrationId: result.id, now: req.now });
+    return { result };
   });
 }
 
@@ -230,18 +223,18 @@ export function cancelAsMember(
     const reg = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
     if (!reg || !(await mayManage(trx, reg.person_id, input))) throw new ValidationError("Diese Anmeldung gibt es nicht.");
     const change = await changeStatusIn(trx, { registrationId: input.registrationId, to: "cancelled", actor: { kind: "member" }, now: input.now });
+    await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
     return { promoted: change.promoted };
   });
 }
 
-/** Sends (as intent) a 24 h link that verifies this device for the person; only to an address the person holds. */
-export async function requestDeviceVerification(db: TcwDb, input: { personId: number; email: string; ip: string; now: Date }): Promise<MailIntent> {
+/** Queues a 24 h link that verifies this device for the person; only to an address the person holds. */
+export async function requestDeviceVerification(db: TcwDb, input: { personId: number; email: string; ip: string; now: Date }): Promise<void> {
   const email = normalEmail(input.email);
   const owned = await holdsAddress(db, input.personId, email);
   if (await overLimits(db, { kind: "verify", personId: input.personId, email, ip: input.ip, now: input.now, owned })) throw new ValidationError(TOO_MANY);
   if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
-  const token = await issue(db, { purpose: "verify_device", personId: input.personId, email, now: input.now, expiresAt: new Date(input.now.getTime() + LINK_MS) });
-  return { kind: "verify_device", to: email, personId: input.personId, token };
+  await enqueueMail(db, { kind: "verify_device", to: email, personId: input.personId, now: input.now });
 }
 
 /**

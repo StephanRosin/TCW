@@ -38,5 +38,8 @@ export * from "./services/admin/enrich.js";
 export * from "./services/admin/persons-admin.js";
 export { closeEndedWaitlists } from "./services/helfer/registrations.js";
 export { purgeIdentity } from "./services/helfer/identity.js";
+export { deliverDue, purgeOutbox } from "./services/helfer/mail-worker.js";
+export { adminMagicLink } from "./services/helfer/mail-texts.js";
+export { transportFor, type MailTransport } from "./mail/transport.js";
 export * from "./services/player-registry.js";
 export * from "./services/player-registry-backfill.js";

@@ -2,8 +2,9 @@
 
 Members and guests have no password. C3a (migration 0007) made addresses shareable (families) and added
 `person.kind` and `person.active`. C3b (migration 0008, `packages/core/src/services/helfer/identity.ts`)
-adds the links, devices and limits. Guest sign-up and name-match recovery (C3c) are in `guests.ts`, see below; mail sending in
-C4, routes, cookies and Turnstile in C5. Functions here return **mail intents**, they send nothing.
+adds the links, devices and limits. Guest sign-up and name-match recovery (C3c) are in `guests.ts`, see below.
+Routes, cookies and Turnstile come in C5. Functions here queue their mails in the outbox and send nothing;
+the links are minted when the mail goes out (`docs/platform/c4-mail.md`).
 
 ## Tables (schema `helfer`, only `tcw_admin` for now)
 
@@ -24,7 +25,7 @@ C4, routes, cookies and Turnstile in C5. Functions here return **mail intents**,
   day: 20 attempts per IP, counted always; 5 per address and 5 per person, counted only once the address
   is that person's, so wrong guesses cannot lock a person out. Registration and its two links are created
   in one transaction. The confirmation mail goes only to an address of that person (a verified device
-  with a foreign or no address: C4 uses the person's own).
+  with a foreign or no address: the person's own, see the C4 doc).
 - **Links**: `manage` (reusable) and `not_me` (single use) live until 30 days after the event's last day;
   `verify_device` 24 h, single use. `inspectToken` is read-only (for the GET page); redeeming is one
   conditional `UPDATE … RETURNING`, so two parallel POSTs cannot both win (tested).

@@ -64,7 +64,7 @@ with their day: the admin's background job (`closeEndedWaitlists`, daily) sets t
   checks overlap.
 - **Promotion:** a freed place (cancellation) or a raised `max`/need (`promoteWaitlisted`) goes to
   the oldest reserve entries of the same shift (direct) or day (collect). The functions return the
-  promoted ids; C4 sends the "nachgerückt" mail.
+  promoted ids and queue the "nachgerückt" mail in the same transaction (C4a).
 - **Overlap (direct):** a person cannot hold two overlapping shifts on the same date; back-to-back
   (09–13, 13–17) is fine. A reserve entry counts, since it may turn into a place. In practice the club
   plans no overlapping shifts, so this is a safety net.

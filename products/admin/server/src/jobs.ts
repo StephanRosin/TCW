@@ -12,7 +12,10 @@
 import {
   applyCmReservationDates,
   closeEndedWaitlists,
+  deliverDue,
   purgeIdentity,
+  purgeOutbox,
+  transportFor,
   createAgendaImporter,
   createMatchesImporter,
   createTournamentService,
@@ -33,6 +36,7 @@ const WEBCAM_INTERVAL_MS = 10_000;
 // Turniere alle 30 Minuten: hält Waidcup-Live-Board und Resultate aktuell.
 const TOURNAMENT_INTERVAL_MS = 30 * 60 * 1000;
 const INITIAL_DELAY_MS = 5_000;
+const MAIL_INTERVAL_MS = 30_000;
 const MATCHES_JITTER_MS = 5 * 60 * 1000;
 const TOURNAMENT_JITTER_MS = 10 * 60 * 1000;
 const AGENDA_JITTER_MS = 15 * 60 * 1000;
@@ -205,6 +209,8 @@ export function startBackgroundJobs(
         if (closed > 0) logger.info(`Helfer: ${closed} Reserve-Einträge nach dem Anlass geschlossen.`);
         const purged = await purgeIdentity(database, new Date());
         if (purged > 0) logger.info(`Helfer: ${purged} abgelaufene Links, Geräte und Zähler entfernt.`);
+        const mails = await purgeOutbox(database, new Date());
+        if (mails > 0) logger.info(`Helfer: ${mails} alte Mails aus dem Postausgang entfernt.`);
       } catch (error) {
         logger.error({ error }, "Helfer: Aufräumen (Reserve, Links, Geräte) fehlgeschlagen.");
       }
@@ -212,6 +218,23 @@ export function startBackgroundJobs(
     DAY_MS,
     0,
   );
+
+  // Helfer mails: the outbox every 30 s. Mail off: nothing goes out, the daily purge drops what expires.
+  const transport = transportFor(config.mail);
+  if (transport) {
+    scheduleRecurring(
+      async () => {
+        try {
+          const report = await deliverDue(database, { transport, origin: config.mail.helferOrigin, now: new Date(), log: (message) => logger.warn(message) });
+          if (report.sent + report.dropped + report.failed > 0) logger.info(`Helfer-Mails: ${report.sent} gesendet, ${report.dropped} verworfen, ${report.failed} fehlgeschlagen.`);
+        } catch (error) {
+          logger.error({ error }, "Helfer-Mails: Postausgang nicht lesbar.");
+        }
+      },
+      MAIL_INTERVAL_MS,
+      0,
+    );
+  }
 
   logger.info(
     "Hintergrund-Jobs gestartet (Spieltermine + Turniere + Spielermatches stündlich, Agenda täglich, " +

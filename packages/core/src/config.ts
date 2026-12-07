@@ -102,6 +102,38 @@ export interface AppConfig {
   cmPlatzDbPath: string;
   /** Wurzel der Waidcup-Fotogalerie (<jahr>/<tag>/{thumb,large}); fehlt sie, bleibt der Tab leer. */
   waidcupGalleryDir: string;
+  /** Mail (C4a): off | mailpit | brevo. off queues and drops after the deadline; never logs mail content. */
+  mail: MailConfig;
+}
+
+export interface MailConfig {
+  mode: "off" | "mailpit" | "brevo";
+  from: string;
+  fromName: string;
+  /** Origin of the Helfer app; the links in mails point there. Required unless mode is off. */
+  helferOrigin: string;
+  /** Brevo API key from the env only (never in a file in the repo). */
+  brevoApiKey: string;
+  mailpitUrl: string;
+}
+
+function readMailConfig(): MailConfig {
+  const raw = process.env.MAIL_MODE?.trim() || "off";
+  if (raw !== "off" && raw !== "mailpit" && raw !== "brevo") throw new Error(`MAIL_MODE: unbekannter Wert ${raw} (off, mailpit, brevo)`);
+  const origin = process.env.HELFER_ORIGIN?.trim() ?? "";
+  const config: MailConfig = {
+    mode: raw,
+    from: process.env.MAIL_FROM?.trim() ?? "",
+    fromName: process.env.MAIL_FROM_NAME?.trim() || "TC Waidberg",
+    // Only parsed when mail is on: a broken value must not stop a process that sends nothing.
+    helferOrigin: raw !== "off" && origin ? new URL(origin).origin : "",
+    brevoApiKey: process.env.BREVO_API_KEY?.trim() ?? "",
+    mailpitUrl: process.env.MAILPIT_URL?.trim() || "http://127.0.0.1:8025",
+  };
+  if (config.mode !== "off" && (!config.from || !config.helferOrigin)) throw new Error("MAIL_MODE verlangt MAIL_FROM und HELFER_ORIGIN.");
+  if (config.mode === "brevo" && !config.brevoApiKey) throw new Error("MAIL_MODE=brevo verlangt BREVO_API_KEY.");
+  if (config.mode === "brevo" && !config.helferOrigin.startsWith("https://")) throw new Error("MAIL_MODE=brevo verlangt HELFER_ORIGIN mit https.");
+  return config;
 }
 
 export function loadConfig(): AppConfig {
@@ -136,5 +168,6 @@ export function loadConfig(): AppConfig {
     waidcupAdminPassword: process.env.WAIDCUP_ADMIN_PASSWORD ?? "",
     cmPlatzDbPath: process.env.CM_PLATZ_DB_PATH?.trim() ?? "",
     waidcupGalleryDir: readPath("WAIDCUP_GALLERY_DIR", `${process.env.HOME ?? "."}/waidcup-gallery`),
+    mail: readMailConfig(),
   };
 }
