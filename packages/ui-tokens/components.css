@@ -51,9 +51,13 @@
   letter-spacing: 0.03em;
   text-decoration: none;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 .tcw-btn:hover { background: var(--color-btn-hover-bg); }
+.tcw-btn:active:not(:disabled) { transform: scale(0.98); }
+@media (max-width: 760px) {
+  .tcw-btn { min-height: 44px; }
+}
 .tcw-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .tcw-btn__icon, .tcw-btn::after { color: var(--color-btn-icon); }
 .tcw-btn--arrow::after { content: "→"; font-weight: 700; }
