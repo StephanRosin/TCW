@@ -7,6 +7,7 @@ export interface Person {
   emails: string[];
   teams: number;
   mergeable: boolean;
+  anonymisable: boolean;
 }
 
 export interface ImportRow {
@@ -36,4 +37,7 @@ export const personsApi = {
   preview: (file: string) => post<{ items: ImportRow[] }>("/api/persons/import/preview", { file }).then((d) => d.items),
   apply: (file: string, create: number[], link: number[]) => post<{ linked: number; created: number }>("/api/persons/import/apply", { file, create, link }),
   merge: (from: number, into: number) => post("/api/persons/merge", { from, into }),
+  /** revDSG Auskunft: everything stored about the person, as JSON. */
+  data: (id: number) => request<unknown>(`/api/persons/${id}/data`),
+  anonymise: (id: number) => post<{ cancelled: number }>(`/api/persons/${id}/anonymise`, {}),
 };

@@ -14,6 +14,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import { currentSeason } from "../roster.js";
 import { ValidationError } from "./errors.js";
 import { moveHelferData } from "../helfer/merge.js";
+import { ANONYMISED } from "../helfer/privacy.js";
 
 /** Serialises imports and merges, so two admins cannot create the same person twice. */
 const PERSONS_LOCK = 72_390_030;
@@ -65,6 +66,8 @@ export interface PersonRow {
   teams: number;
   /** Only a person created by the import, without any team (any season) and registry link, may be merged away. */
   mergeable: boolean;
+  /** No team ever and no registry link, not yet anonymised: Auskunft and anonymisation happen here. */
+  anonymisable: boolean;
 }
 
 /** Taken by the import, merges and createPlayer: a person created meanwhile is seen, not doubled. */
@@ -240,7 +243,7 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
   const season = await currentSeason(db);
   const rows = await db.selectFrom("person as p")
     .select((eb) => [
-      "p.id", "p.name", "p.registry_id", "p.imported_at", "p.kind",
+      "p.id", "p.name", "p.registry_id", "p.imported_at", "p.kind", "p.active",
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").where("a.season", "=", season).as("teams"),
       eb.selectFrom("team_assignment as a").select((e) => e.fn.countAll<number>().as("n")).whereRef("a.person_id", "=", "p.id").as("ever"),
     ])
@@ -256,6 +259,8 @@ export async function listPersons(db: TcwDb): Promise<PersonRow[]> {
     emails: emails.get(r.id) ?? [],
     teams: Number(r.teams ?? 0),
     mergeable: (r.imported_at !== null || r.kind === "guest") && r.registry_id === null && Number(r.ever ?? 0) === 0,
+    // Data protection: only persons whose data lives here alone (no team ever, no registry link).
+    anonymisable: r.registry_id === null && Number(r.ever ?? 0) === 0 && !(r.name === ANONYMISED && !r.active),
   }));
 }
 

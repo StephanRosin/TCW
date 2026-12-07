@@ -143,6 +143,24 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const needle = filter.trim().toLowerCase();
   const shown = needle === "" ? persons : persons.filter((p) => p.name.toLowerCase().includes(needle) || p.emails.some((e) => e.includes(needle)));
 
+  const exportData = (p: Person): void => {
+    void run(async () => {
+      const data = await personsApi.data(p.id);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      link.download = `auskunft-person-${p.id}.json`;
+      link.click();
+      // Firefox may still read the URL right after click().
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }, `Auskunft für ${p.name} heruntergeladen.`);
+  };
+
+  const anonymise = (p: Person): void => {
+    if (!window.confirm(`${p.name} anonymisieren? Name, E-Mail-Adressen, Notizen und Geräte werden gelöscht, offene Einsätze abgesagt. `
+      + "Geleistete Helferpunkte bleiben anonym erhalten. Das lässt sich nicht rückgängig machen.")) return;
+    void run(async () => { await personsApi.anonymise(p.id); }, "Anonymisiert.");
+  };
+
   const merge = (): void => {
     if (!from || into === "") return;
     const target = persons.find((p) => p.id === Number(into));
@@ -177,6 +195,12 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                       <button type="button" className="btn" disabled={busy} onClick={() => { setFrom(p); setInto(""); }}>
                         Zusammenführen…
                       </button>
+                    )}
+                    {p.anonymisable && from?.id !== p.id && (
+                      <>
+                        <button type="button" className="btn" disabled={busy} aria-label={`Auskunft für ${p.name}`} onClick={() => exportData(p)}>Auskunft</button>
+                        <button type="button" className="btn" disabled={busy} aria-label={`${p.name} anonymisieren`} onClick={() => anonymise(p)}>Anonymisieren…</button>
+                      </>
                     )}
                     {from?.id === p.id && (
                       <span className="toolbar">

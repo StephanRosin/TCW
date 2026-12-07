@@ -111,3 +111,23 @@ row locks and the persons lock:
   shifts, then collect days, in id order), then the registration rows, like shift and day edits.
 - Known limit: if the surviving person's reminder for a day was already sent, the other one's pending reminder
   for that day is dropped (one reminder per person and day).
+- Which persons may be merged away is unchanged (C1): imported, no team, no player-registry link.
+
+## C7e – data protection requests (revDSG)
+
+`helfer/privacy.ts`, persons tab ("Auskunft", "Anonymisieren…"), routes `GET /api/persons/:id/data` and
+`POST /api/persons/:id/anonymise` (module persons, write; both audited as `persons.export` / `persons.anonymise`).
+
+- **Auskunft:** everything the shared database holds about the person as JSON: person, addresses, teams,
+  registrations with points and notes, their history, number of devices, identity audit. The Helferpunkte app
+  has its own database and is not included.
+- **Anonymisieren** (decided by the club: anonymise, keep points): the person row and its registrations stay,
+  so earned points keep counting; name becomes "Anonymisiert", the person inactive. Registrations on days not
+  yet over are cancelled first (reserve moves up, without a mail to the person); then notes, addresses,
+  devices, links, queued mails, pending guest sign-ups, throttle counters and identity audit rows are deleted.
+- Persons with a team (any season) or a player-registry link are refused: their data comes from Fairgate and
+  Swiss Tennis and is erased there.
+- Migration 0015 grants `tcw_admin` DELETE on `helfer.identity_audit` (still no UPDATE).
+- Not built, by decision: an "Einsatz bestätigt" mail. Helpers learn their Waidcup shifts from
+  "Einteilung veröffentlichen" (C6b: "Deine Einteilung", later "Geänderte Einteilung"); delivery needs
+  `MAIL_MODE=brevo` live.
