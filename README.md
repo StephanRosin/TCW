@@ -177,6 +177,8 @@ Weitere Skripte: `refresh:tournaments` (Turniere von SwissTennis aktualisieren),
 | `IC_WAIDCUP_PORT` | `8096` | Port der Waidcup-API |
 | `IC_PUBLIC_HOST` | `0.0.0.0` | Bind-Adresse Public |
 | `IC_ADMIN_HOST` | `127.0.0.1` | Bind-Adresse Admin (LAN-intern) |
+| `ADMIN_ORIGIN` | `http://localhost:5174` | Adresse des Admins im Browser (Passkeys, CSRF), live `https://tcwadmin.sterostxc.ch` |
+| `TRUSTED_PROXY` | – | Adresse des Reverse-Proxys, dessen `X-Real-IP` gilt |
 | `IC_SWISSTENNIS_CACHE_TTL` | `7200` | Cache-Dauer für Turnier-Abrufe (Sek.) |
 | `IC_RESULTS_CACHE_TTL` | `86400` | Cache-Dauer der IC-Ergebnisse (Sek.) |
 

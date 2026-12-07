@@ -46,7 +46,14 @@ never in the repo.
 | `DATABASE_URL` | none (required) | PostgreSQL connection of the servers |
 | `IC_PUBLIC_PORT` / `IC_ADMIN_PORT` | `8090` / `8091` | API ports |
 | `IC_ENABLE_JOBS` | `true` | **Admin server polls live Swisstennis on a schedule.** Set `IC_ENABLE_JOBS=false` for an offline/clean local run. |
-| `IC_ADMIN_USER` / `IC_ADMIN_PASSWORD` | unset | When unset the admin API runs **without auth** (fine locally). |
+| `ADMIN_ORIGIN` | `http://localhost:5174` | Admin origin for passkeys and the CSRF check; the Vite dev URL by default. |
+
+**The admin needs a login** (passkeys, `docs/platform/b6-admin-auth.md`). Locally: apply the
+migrations (`npm run pg:migrate` as `tcw_migrator`), create an account with
+`npm -w @tcw/auth run cli -- user:add <email> <name> ic_teams=write users=write` (needs
+`DATABASE_URL` as `tcw_admin` and `ADMIN_ORIGIN`) and open the printed link. Headless: either a
+virtual authenticator over CDP (`WebAuthn.addVirtualAuthenticator`), or seed a session row like
+`tests/visual/fresh-db.ts` does and set the cookie `tcw_admin=<token>` (no `__Host-` prefix on http).
 
 ## Run (agent path)
 
@@ -88,10 +95,13 @@ console-errors
 EOF
 ```
 
-Admin site — wait for **data**, not just the shell (see Gotchas):
+Admin site — log in first (seeded session token, see Env vars), then wait for **data**, not just
+the shell (see Gotchas):
 
 ```bash
 node .claude/skills/run-ic-webseite-claude/driver.mjs <<'EOF'
+nav http://localhost:5174
+eval document.cookie = "tcw_admin=<seeded token>; path=/"
 nav http://localhost:5174
 wait-for text=NLC
 screenshot admin-home
