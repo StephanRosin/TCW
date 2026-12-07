@@ -13,13 +13,13 @@ const DATE_OID = 1082;
  * pg hands bigint (count, sum over integer) and numeric back as strings; the services expect
  * numbers. All values here stay far below 2^53. Set per pool, never globally.
  */
-const PG_TYPES = {
-  getTypeParser: ((oid: number, format?: "text" | "binary") =>
-    oid === INT8_OID || oid === NUMERIC_OID ? Number
-    // Wall-clock dates stay "YYYY-MM-DD" strings: pg's default makes a Date at local midnight.
-    : oid === DATE_OID ? String
-    : pg.types.getTypeParser(oid, format)) as typeof pg.types.getTypeParser,
-};
+function typeParser(oid: number, format?: "text" | "binary") {
+  if (oid === INT8_OID || oid === NUMERIC_OID) return Number;
+  // Wall-clock dates stay "YYYY-MM-DD" strings: pg's default makes a Date at local midnight.
+  if (oid === DATE_OID) return String;
+  return pg.types.getTypeParser(oid, format);
+}
+const PG_TYPES = { getTypeParser: typeParser as typeof pg.types.getTypeParser };
 
 export interface PgOptions {
   connectionString: string;

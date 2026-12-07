@@ -17,7 +17,7 @@ export interface EarnedPoints {
 }
 
 /** One row per person and event with earned points in the season. */
-export async function earnedPoints(db: TcwDb, season: number): Promise<EarnedPoints[]> {
+export function earnedPoints(db: TcwDb, season: number): Promise<EarnedPoints[]> {
   return db
     .selectFrom("registration")
     .innerJoin("event", "event.id", "registration.event_id")

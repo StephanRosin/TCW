@@ -77,7 +77,7 @@ async function writeHistory(
 }
 
 /** Direct mode: sign up for one shift; full shifts put the person on its reserve list. */
-export async function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Promise<SignUpResult> {
+export function signUpDirect(db: TcwDb, input: Common & { shiftId: number }): Promise<SignUpResult> {
   return db.transaction().execute(async (trx) => {
     await lockPerson(trx, input.personId);
     const shift = await trx
@@ -130,13 +130,13 @@ export async function signUpDirect(db: TcwDb, input: Common & { shiftId: number 
 }
 
 /** Collect mode: report availability for a day ("Ganzer Tag" or windows); beyond the day's need → reserve. */
-export async function signUpCollect(
+export function signUpCollect(
   db: TcwDb,
   input: Common & { dayId: number; wholeDay: boolean; windowIds: number[] },
 ): Promise<SignUpResult> {
   const windowIds = [...new Set(input.windowIds)];
-  if (input.wholeDay === windowIds.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
   return db.transaction().execute(async (trx) => {
+    if (input.wholeDay === windowIds.length > 0) throw new ValidationError("Bitte „Ganzer Tag“ oder mindestens ein Zeitfenster wählen, nicht beides.");
     await lockPerson(trx, input.personId);
     const day = await trx
       .selectFrom("event_day")
@@ -220,15 +220,18 @@ async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number
   const next = await trx.selectFrom("registration").select(["id", "shift_id"])
     .where(column, "=", scope.id).where("status", "=", "waitlisted")
     .orderBy("waitlisted_at").orderBy("id").limit(free).forUpdate().execute();
-  for (const r of next) {
-    await trx.updateTable("registration").set({ status: "registered", updated_at: now }).where("id", "=", r.id).execute();
-    await writeHistory(trx, { registrationId: r.id, now, actor: { kind: "system" }, from: "waitlisted", to: "registered", shiftId: r.shift_id, detail: "Von der Reserveliste nachgerückt" });
-  }
-  return next.map((r) => r.id);
+  const ids = next.map((r) => r.id);
+  if (ids.length === 0) return [];
+  await trx.updateTable("registration").set({ status: "registered", updated_at: now }).where("id", "in", ids).execute();
+  await trx.insertInto("registration_history").values(next.map((r) => ({
+    registration_id: r.id, at: now, actor_kind: "system", from_status: "waitlisted", to_status: "registered",
+    shift_id: r.shift_id, detail: "Von der Reserveliste nachgerückt",
+  }))).execute();
+  return ids;
 }
 
 /** Promotion after capacity grew (admin raised max or the need); same rules as after a cancellation. */
-export async function promoteWaitlisted(db: TcwDb, scope: Scope, now: Date): Promise<number[]> {
+export function promoteWaitlisted(db: TcwDb, scope: Scope, now: Date): Promise<number[]> {
   return db.transaction().execute(async (trx) => {
     await lockScope(trx, scope);
     return promoteInScope(trx, scope, now);
@@ -246,12 +249,12 @@ async function lockScope(trx: Trx, scope: Scope): Promise<void> {
  * cancellation cutoff and "only the admin who confirmed may revert". A cancelled place is offered
  * to the reserve list at once.
  */
-export async function changeStatus(
+export function changeStatus(
   db: TcwDb,
   input: { registrationId: number; to: Status; actor: Actor; now: Date; detail?: string },
 ): Promise<StatusChangeResult> {
-  if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
   return db.transaction().execute(async (trx) => {
+    if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
     const ref = await trx.selectFrom("registration").select(["shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
     if (!ref) throw new ValidationError("Diese Anmeldung gibt es nicht.");
     const event = await trx.selectFrom("event").select("mode").where("id", "=", ref.event_id).executeTakeFirstOrThrow();
