@@ -10,7 +10,14 @@ import type {
   SiteSettings,
 } from "@tcw/shared";
 
-async function request<TResponse>(url: string, init?: RequestInit): Promise<TResponse> {
+/** An API error with its status; `reauth` = the action needs a fresh login (step-up). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly reauth: boolean) {
+    super(message);
+  }
+}
+
+export async function request<TResponse>(url: string, init?: RequestInit): Promise<TResponse> {
   // Content-Type nur bei vorhandenem Body setzen: ein POST OHNE Body mit
   // "application/json" wird von Fastify als leerer JSON-Body mit 400 abgewiesen
   // (betraf die body-losen Aktions-Endpunkte wie /api/actions/*).
@@ -22,7 +29,8 @@ async function request<TResponse>(url: string, init?: RequestInit): Promise<TRes
   const text = await response.text();
   const data = text ? JSON.parse(text) : {};
   if (!response.ok) {
-    throw new Error((data as { error?: string }).error ?? `HTTP ${response.status}`);
+    const { error, reauth } = data as { error?: string; reauth?: boolean };
+    throw new ApiError(error ?? `HTTP ${response.status}`, response.status, reauth === true);
   }
   return data as TResponse;
 }

@@ -4,7 +4,7 @@
  * und beim Vergleich daraus abgespielt; so hängt das Bild nur am Code, nicht am Tag.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { PORTS } from "./playwright.config";
+import { PORTS, VISUAL_ADMIN_SESSION } from "./playwright.config";
 
 const RECORD = process.env.VISUAL_RECORD === "1";
 const LIVE_API = /\/api\/(ic|tc|courts|webcam|waidcup\/(live|order-of-play))(\/|\?|$)/;
@@ -121,6 +121,8 @@ for (const shot of SHOTS) {
   test(shot.name, async ({ page }, testInfo) => {
     if (shot.afterHelferSync) await waitForHelferSync(page);
     await prepare(page, shot, testInfo.project.name);
+    // The admin needs a login; the cookie of the seeded session (http origin: no __Host- prefix).
+    await page.context().addCookies([{ name: "tcw_admin", value: VISUAL_ADMIN_SESSION, url: `http://127.0.0.1:${PORTS.admin}` }]);
     // A 429, a 5xx or a HAR miss must fail the shot, not end up in the baseline.
     const failed: string[] = [];
     page.on("response", (response) => {

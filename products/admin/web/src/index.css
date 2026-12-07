@@ -245,3 +245,11 @@ button.btn:disabled {
     transition: none;
   }
 }
+
+.login {
+  max-width: 28rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  display: grid;
+  gap: 1rem;
+}
