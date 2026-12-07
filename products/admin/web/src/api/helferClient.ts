@@ -57,6 +57,9 @@ export const helferApi = {
   saveWindow: (w: { id?: number; dayId: number; label: string; starts: string; ends: string; sort?: number }) => send<{ id: number }>("POST", "/api/helfer/windows", w),
   deleteWindow: (id: number) => request(`/api/helfer/windows/${id}`, { method: "DELETE" }),
   registrations: (eventId: number) => request<{ registrations: EventRegistration[] }>(`/api/helfer/events/${eventId}/registrations`).then((d) => d.registrations),
+  findPersons: (q: string) => request<{ persons: { id: number; name: string; kind: string }[] }>(`/api/helfer/persons?q=${encodeURIComponent(q)}`).then((d) => d.persons),
+  add: (input: { personId: number; shiftId?: number; dayId?: number; status: "registered" | "completed"; overCapacity?: boolean }) =>
+    send<{ id: number }>("POST", "/api/helfer/registrations", input),
   move: (registrationId: number, toShiftId: number, overCapacity = false) =>
     send<{ promoted: number[] }>("POST", `/api/helfer/registrations/${registrationId}/move`, { toShiftId, overCapacity }),
   setStatus: (registrationIds: number[], to: string, overCapacity = false) =>

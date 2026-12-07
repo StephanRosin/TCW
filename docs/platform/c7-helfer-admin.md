@@ -148,3 +148,16 @@ audited as `helfer.export` because it holds addresses), link "Als CSV herunterla
   `@`, their full-width forms, or a tab/CR/LF get a leading apostrophe (OWASP CSV injection), so text typed by
   members never runs as a formula.
 - Read level is enough (helfer planners with read access contact helpers); the download is audited.
+
+## C7g – adding a helper by hand
+
+`adminAddRegistration` and `findPersons` in `manage.ts`; routes `GET /api/helfer/persons?q=` (helfer read, at
+least two characters, literal match, active persons, 20 at most) and `POST /api/helfer/registrations` (write,
+audited as `helfer.add`); form "Helfer eintragen" in the event detail.
+
+- For sign-ups by phone (`registered`) and for people who helped without signing up (`completed`), until the
+  member app is public and afterwards. Replaces ticking boxes in the old Helferpunkte admin (C8b).
+- Direct mode: a shift; collect mode: a day ("Ganzer Tag", assigned in the planner).
+- `registered` needs a free place with nobody waiting (or the confirmed override) and no clash; `completed`
+  skips both. A person already live on that shift or day is refused. No mail; history "vom Admin eingetragen".
+- Locks as a sign-up: person, then shift or day.

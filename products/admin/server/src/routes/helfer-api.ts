@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminChangeStatus, adminEvents, assign, eventRegistrations, moveRegistration, registrationsCsv, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -223,6 +223,23 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
       registrationId: id, toShiftId: idOf(b.toShiftId), adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
     });
     await record(request, "helfer.move", `registration:${id}`, `shift=${String(b.toShiftId)}`);
+    return result;
+  });
+
+  app.get("/api/helfer/persons", read, async (request) => {
+    const q = (request.query as { q?: unknown }).q;
+    return { persons: await findPersons(database, typeof q === "string" ? q.slice(0, 100) : "") };
+  });
+
+  app.post("/api/helfer/registrations", write, async (request) => {
+    const b = body(request);
+    const shiftId = optInt(b.shiftId, "Schicht") ?? undefined;
+    const dayId = optInt(b.dayId, "Tag") ?? undefined;
+    const personId = idOf(b.personId);
+    const result = await adminAddRegistration(database, {
+      personId, shiftId, dayId, status: String(b.status ?? ""), adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
+    });
+    await record(request, "helfer.add", `registration:${result.id}`, `person=${personId},status=${String(b.status)}`);
     return result;
   });
 }

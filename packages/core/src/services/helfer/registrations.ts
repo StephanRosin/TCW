@@ -222,7 +222,7 @@ export async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
 }
 
 /** A newcomer gets a place only if one is free and nobody is waiting for it (no queue jumping). */
-async function placeFree(trx: Trx, scope: Scope): Promise<boolean> {
+export async function placeFree(trx: Trx, scope: Scope): Promise<boolean> {
   return (await countIn(trx, scope, OCCUPYING)) < (await capacityOf(trx, scope)) && (await countIn(trx, scope, ["waitlisted"])) === 0;
 }
 
