@@ -1,0 +1,133 @@
+/* TCW design tokens: Coral palette (decided 06.12.2026), light "hell" (default) and dark "dunkel".
+   Apps use the semantic --color-* tokens, never the raw palette or literal colours.
+   Contrast (WCAG): navy on white 15:1, muted on white 6.6:1, coral-text on white 5.4:1,
+   coral on navy 5.0:1, soft blue on navy 7.0:1. Coral (#f26b4a) on white is only 3:1: accents,
+   icons, borders, large display text, never body text; white text on coral is not allowed.
+   See docs/design/DESIGN.md. */
+
+:root {
+  /* Palette */
+  --tcw-navy: #14254a;
+  --tcw-navy-deep: #0e1a36;
+  --tcw-navy-raised: #1b3160;
+  --tcw-blue: #8fb4e3;
+  --tcw-tint: #eef4fb;
+  --tcw-line: #c9daf1;
+  --tcw-coral: #f26b4a;
+  --tcw-coral-text: #b8432a;
+  --tcw-coral-light: #f58a6e;
+  --tcw-muted: #4a5d82;
+  --tcw-white: #ffffff;
+
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --color-bg: var(--tcw-white);
+  --color-surface: var(--tcw-white);
+  --color-surface-2: var(--tcw-tint);
+  --color-border: var(--tcw-line);
+  --color-text: var(--tcw-navy);
+  --color-text-muted: var(--tcw-muted);
+  --color-heading: var(--tcw-navy);
+  --color-link: var(--tcw-navy);
+
+  /* Brand and accent */
+  --color-brand: var(--tcw-navy);
+  --color-accent: var(--tcw-coral);
+  --color-accent-text: var(--tcw-coral-text);
+  --color-focus: var(--tcw-coral);
+  --color-own-row: rgba(143, 180, 227, 0.28);
+
+  /* Chrome: header, tabs, footer are white in light mode */
+  --color-header-bg: var(--tcw-white);
+  --color-header-text: var(--tcw-navy);
+  --color-tab-active: var(--tcw-coral);
+
+  /* Buttons: variant C (soft-blue surface, navy text, coral icon/arrow) */
+  --color-btn-bg: var(--tcw-tint);
+  --color-btn-border: var(--tcw-line);
+  --color-btn-text: var(--tcw-navy);
+  --color-btn-icon: var(--tcw-coral);
+  --color-btn-hover-bg: #e1ecf8;
+  --color-btn-primary-bg: var(--tcw-navy);
+  --color-btn-primary-text: var(--tcw-white);
+
+  /* Status */
+  --color-success: #2f7a3e;
+  --color-success-bg: #e6f3e8;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fbe9e7;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fff4dc;
+
+  /* The court photo stays, under a light veil */
+  --photo-overlay: linear-gradient(rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.92));
+
+  /* Type */
+  --font-title: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Alegreya", Georgia, serif;
+  --font-numeric: var(--font-title);
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(20, 37, 74, 0.08);
+  --shadow: 0 10px 24px rgba(20, 37, 74, 0.12);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+}
+
+html[data-theme="dunkel"] {
+  color-scheme: dark;
+
+  --color-bg: var(--tcw-navy-deep);
+  --color-surface: var(--tcw-navy);
+  --color-surface-2: var(--tcw-navy-raised);
+  --color-border: #2c4475;
+  --color-text: var(--tcw-tint);
+  --color-text-muted: #b3c5e0;
+  --color-heading: var(--tcw-white);
+  --color-link: var(--tcw-blue);
+
+  --color-brand: var(--tcw-blue);
+  --color-accent: var(--tcw-coral);
+  --color-accent-text: var(--tcw-coral-light);
+  --color-focus: var(--tcw-coral-light);
+  --color-own-row: rgba(143, 180, 227, 0.18);
+
+  --color-header-bg: var(--tcw-navy);
+  --color-header-text: var(--tcw-tint);
+  --color-tab-active: var(--tcw-coral);
+
+  --color-btn-bg: var(--tcw-navy-raised);
+  --color-btn-border: #2c4475;
+  --color-btn-text: var(--tcw-tint);
+  --color-btn-icon: var(--tcw-coral);
+  --color-btn-hover-bg: #23407a;
+  /* White on coral is too weak: the primary button is soft blue with navy text (7:1). */
+  --color-btn-primary-bg: var(--tcw-blue);
+  --color-btn-primary-text: var(--tcw-navy);
+
+  --color-success: #7ed38c;
+  --color-success-bg: rgba(126, 211, 140, 0.14);
+  --color-danger: #ff8a80;
+  --color-danger-bg: rgba(255, 138, 128, 0.14);
+  --color-warning: #ffd27a;
+  --color-warning-bg: rgba(255, 210, 122, 0.14);
+
+  --photo-overlay: linear-gradient(rgba(14, 26, 54, 0.86), rgba(14, 26, 54, 0.92));
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+  }
+}

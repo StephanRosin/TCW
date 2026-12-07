@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tcw/shared": "*",
+    "@tcw/ui-tokens": "*",
     "react": "^19.0.0"
   },
   "devDependencies": {

@@ -1,0 +1,17 @@
+{
+  "name": "@tcw/ui-tokens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared TCW design tokens (Coral palette, light/dark), self-hosted fonts and the theme switch logic",
+  "exports": {
+    ".": "./src/theme.ts",
+    "./tokens.css": "./tokens.css",
+    "./fonts.css": "./fonts.css",
+    "./components.css": "./components.css"
+  },
+  "types": "./src/theme.ts",
+  "scripts": {
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  }
+}
