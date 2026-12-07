@@ -30,7 +30,8 @@ export async function request<TResponse>(url: string, init?: RequestInit): Promi
   const data = text ? JSON.parse(text) : {};
   if (!response.ok) {
     // Session ended elsewhere (logout on another device, locked, expired): back to the login screen.
-    if (response.status === 401 && !url.startsWith("/api/auth/")) window.location.reload();
+    // Not for the login calls themselves (a failed login is a 401) and /me (the app shows the login screen).
+    if (response.status === 401 && !/^\/api\/auth\/(login|invite|magic-link|me)(\/|$)/.test(url)) window.location.reload();
     const { error, reauth } = data as { error?: string; reauth?: boolean };
     throw new ApiError(error ?? `HTTP ${response.status}`, response.status, reauth === true);
   }
