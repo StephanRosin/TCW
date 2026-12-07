@@ -4,12 +4,15 @@
  * Edits that would change what registered helpers were told or hold are refused with a reason rather
  * than silently rewritten: a shift's time, a day's date, an event's mode, a window someone reported,
  * a limit below the helpers already in it. Raising a limit offers the free places to the reserve.
- * Lock order as in registrations.ts: day, then shift; counts are taken after locking.
+ * Lock order follows the member paths, per mode. Direct: a sign-up locks the shift, then its insert takes a
+ * key-share lock on day and event; so the admin locks shifts first, then the day (no-key where it only
+ * updates it), the event last. Collect: sign-up and planner lock the day, then the shift; the admin does
+ * the same. Counts are taken after locking.
  */
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ValidationError } from "../admin/errors.js";
-import { lockScope, promoteInScope, type Scope, type Trx } from "./registrations.js";
+import { capacityOf, lockScope, promoteInScope, type Trx } from "./registrations.js";
 import { OCCUPYING } from "./transitions.js";
 
 const hhmm = (t: string): string => t.slice(0, 5);
@@ -65,13 +68,15 @@ export interface EventInput {
 
 function text(value: string | undefined, max: number, label: string, required = false): string {
   const t = (value ?? "").trim();
+  // PostgreSQL text cannot hold NUL; refuse it here instead of a 500 from the driver.
+  if (t.includes("\0")) throw new ValidationError(`${label}: ungültiges Zeichen.`);
   if ((required && t === "") || t.length > max) throw new ValidationError(`${label}: höchstens ${max} Zeichen${required ? ", nicht leer" : ""}.`);
   return t;
 }
 
 /** Creates (no id) or changes an event. The mode is fixed once anyone signed up. */
 export async function saveEvent(db: TcwDb, input: EventInput): Promise<number> {
-  if (!["direct", "collect"].includes(input.mode)) throw new ValidationError("Ungültiger Modus.");
+  if (input.mode !== "direct" && input.mode !== "collect") throw new ValidationError("Ungültiger Modus.");
   if (!(input.points >= 0 && input.points <= 20 && Number.isInteger(input.points * 2))) throw new ValidationError("Punkte: 0 bis 20 in halben Schritten.");
   if (!Number.isInteger(input.cancelCutoffHours) || input.cancelCutoffHours < 0 || input.cancelCutoffHours > 720) {
     throw new ValidationError("Abmeldefrist: 0 bis 720 Stunden.");
@@ -103,11 +108,37 @@ async function hasRegistrations(trx: Trx | TcwDb, column: "event_id" | "day_id",
 /** Only events nobody signed up for; otherwise hide them. */
 export function deleteEvent(db: TcwDb, id: number): Promise<void> {
   return db.transaction().execute(async (trx) => {
+    const event = await trx.selectFrom("event").select("mode").where("id", "=", id).executeTakeFirst();
+    if (!event) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    const days = await trx.selectFrom("event_day").select("id").where("event_id", "=", id).orderBy("id").execute();
+    await lockDaysForDelete(trx, event.mode, days.map((d) => d.id));
     await trx.selectFrom("event").select("id").where("id", "=", id).forUpdate().executeTakeFirst();
     if (await hasRegistrations(trx, "event_id", id)) throw new ValidationError("Anlass mit Anmeldungen: bitte ausblenden statt löschen.");
     const done = await trx.deleteFrom("event").where("id", "=", id).executeTakeFirst();
     if (done.numDeletedRows === 0n) throw new ValidationError("Diesen Anlass gibt es nicht.");
   });
+}
+
+/** Locks days and their shifts in the member order of the mode, before a delete cascades through them. */
+async function lockDaysForDelete(trx: Trx, mode: string, dayIds: number[]): Promise<void> {
+  if (dayIds.length === 0) return;
+  const lockDays = () => trx.selectFrom("event_day").select("id").where("id", "in", dayIds).orderBy("id").forUpdate().execute();
+  const lockShifts = () => trx.selectFrom("shift").select("id").where("day_id", "in", dayIds).orderBy("id").forUpdate().execute();
+  if (mode === "direct") {
+    await lockShifts();
+    await lockDays();
+  } else {
+    await lockDays();
+    await lockShifts();
+  }
+}
+
+/** Collect mode: the day's capacity (need, or the sum of shift minimums) must still hold its helpers. */
+async function assertDayHolds(trx: Trx, dayId: number): Promise<void> {
+  const taken = await count(trx, "day_id", dayId, OCCUPYING);
+  if (taken > (await capacityOf(trx, { kind: "day", id: dayId }))) {
+    throw new ValidationError(`An diesem Tag sind schon ${taken} Personen eingetragen; der Bedarf (oder die Summe der Minima) muss mindestens so gross sein.`);
+  }
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -117,12 +148,19 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
  * Creates or changes a day. The date is fixed once anyone signed up (mails and reminders name it).
  * Collect mode: the need cannot drop below the helpers already in; raising it offers places to the reserve.
  */
+function validDate(day: string): boolean {
+  if (!DATE.test(day)) return false;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day; // 2027-02-30 rolls over
+}
+
 export async function saveDay(db: TcwDb, input: { id?: number; eventId: number; day: string; need: number | null }, now: Date): Promise<number> {
-  if (!DATE.test(input.day) || Number.isNaN(Date.parse(input.day))) throw new ValidationError("Ungültiges Datum.");
+  if (!validDate(input.day)) throw new ValidationError("Ungültiges Datum.");
   if (input.need !== null && (!Number.isInteger(input.need) || input.need < 0 || input.need > 999)) throw new ValidationError("Bedarf: 0 bis 999.");
   return db.transaction().execute(async (trx) => {
-    const event = await trx.selectFrom("event").select(["id", "mode"]).where("id", "=", input.eventId).executeTakeFirst();
+    const event = await trx.selectFrom("event").select(["id", "mode", "season"]).where("id", "=", input.eventId).executeTakeFirst();
     if (!event) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    if (Number(input.day.slice(0, 4)) !== event.season) throw new ValidationError(`Der Tag muss in der Saison ${event.season} liegen.`);
     const clash = await trx.selectFrom("event_day").select("id").where("event_id", "=", input.eventId).where("day", "=", input.day).executeTakeFirst();
     if (clash && clash.id !== input.id) throw new ValidationError("Diesen Tag gibt es beim Anlass schon.");
     if (input.id === undefined) {
@@ -135,11 +173,8 @@ export async function saveDay(db: TcwDb, input: { id?: number; eventId: number; 
     if (current.day !== input.day && (await hasRegistrations(trx, "day_id", id))) {
       throw new ValidationError("Das Datum lässt sich nicht mehr ändern: Es gibt schon Anmeldungen. Bitte einen neuen Tag anlegen.");
     }
-    if (event.mode === "collect" && input.need !== null) {
-      const taken = await count(trx, "day_id", id, OCCUPYING);
-      if (input.need < taken) throw new ValidationError(`An diesem Tag sind schon ${taken} Personen eingetragen; der Bedarf muss mindestens so gross sein.`);
-    }
     await trx.updateTable("event_day").set({ day: input.day, need: input.need }).where("id", "=", id).execute();
+    if (event.mode === "collect") await assertDayHolds(trx, id);
     if (event.mode === "collect") await promoteInScope(trx, { kind: "day", id }, now);
     return id;
   });
@@ -154,7 +189,10 @@ async function count(trx: Trx, column: "day_id" | "shift_id", id: number, status
 /** Only days nobody signed up for. */
 export function deleteDay(db: TcwDb, id: number): Promise<void> {
   return db.transaction().execute(async (trx) => {
-    await lockScope(trx, { kind: "day", id });
+    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select("event.mode")
+      .where("event_day.id", "=", id).executeTakeFirst();
+    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    await lockDaysForDelete(trx, day.mode, [id]);
     if (await hasRegistrations(trx, "day_id", id)) throw new ValidationError("Tag mit Anmeldungen kann nicht gelöscht werden.");
     await trx.deleteFrom("event_day").where("id", "=", id).execute();
   });
@@ -179,24 +217,32 @@ export async function saveShift(db: TcwDb, input: ShiftInput, now: Date): Promis
   const values = { label: text(input.label, 60, "Bezeichnung", true), starts: input.starts, ends: input.ends, min: input.min, max: input.max, sort: input.sort ?? 0 };
   return db.transaction().execute(async (trx) => {
     const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select(["event_day.id", "event.mode"])
-      .where("event_day.id", "=", input.dayId).forUpdate("event_day").executeTakeFirst();
+      .where("event_day.id", "=", input.dayId).executeTakeFirst();
     if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
-    if (input.id === undefined) return (await trx.insertInto("shift").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id;
-    const id = input.id;
-    const current = await trx.selectFrom("shift").select(["day_id", "starts", "ends", "max",
-      sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
-      .where("id", "=", id).forUpdate().executeTakeFirst();
-    if (current?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gibt es an diesem Tag nicht.");
-    if (current.hasNeeds && current.max !== input.max) throw new ValidationError("Das Maximum ergibt sich aus dem Bedarf pro Aufgabe; bitte im Schichtplaner ändern.");
-    const held = await heldIn(trx, id);
-    if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && held.live > 0) {
-      throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Es sind schon Helfer eingetragen. Bitte eine neue Schicht anlegen.");
+    const collect = day.mode === "collect";
+    // Collect: day first (as sign-up and planner). Direct: the shift alone, as a sign-up does.
+    if (collect) await lockScope(trx, { kind: "day", id: input.dayId });
+    let id: number;
+    if (input.id === undefined) {
+      id = (await trx.insertInto("shift").values({ ...values, day_id: input.dayId }).returning("id").executeTakeFirstOrThrow()).id;
+    } else {
+      id = input.id;
+      const current = await trx.selectFrom("shift").select(["day_id", "starts", "ends", "max",
+        sql<boolean>`EXISTS (SELECT 1 FROM helfer.shift_task_need n WHERE n.shift_id = shift.id)`.as("hasNeeds")])
+        .where("id", "=", id).forUpdate().executeTakeFirst();
+      if (current?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gibt es an diesem Tag nicht.");
+      if (current.hasNeeds && current.max !== input.max) throw new ValidationError("Das Maximum ergibt sich aus dem Bedarf pro Aufgabe; bitte im Schichtplaner ändern.");
+      const held = await heldIn(trx, id);
+      if ((hhmm(current.starts) !== input.starts || hhmm(current.ends) !== input.ends) && held.live > 0) {
+        throw new ValidationError("Die Zeit lässt sich nicht mehr ändern: Es sind schon Helfer eingetragen. Bitte eine neue Schicht anlegen.");
+      }
+      if (input.max < held.occupying) throw new ValidationError(`In dieser Schicht sind schon ${held.occupying} Personen; das Maximum muss mindestens so gross sein.`);
+      await trx.updateTable("shift").set(values).where("id", "=", id).execute();
     }
-    if (input.max < held.occupying) throw new ValidationError(`In dieser Schicht sind schon ${held.occupying} Personen; das Maximum muss mindestens so gross sein.`);
-    await trx.updateTable("shift").set(values).where("id", "=", id).execute();
-    // The capacity a raise frees lives on the shift in direct mode and on the day in collect mode.
-    const scope: Scope = day.mode === "direct" ? { kind: "shift", id } : { kind: "day", id: input.dayId };
-    await promoteInScope(trx, scope, now);
+    // Collect: shift minimums make up the day's capacity while it has no need of its own.
+    if (collect) await assertDayHolds(trx, input.dayId);
+    // The capacity a change frees lives on the shift in direct mode and on the day in collect mode.
+    await promoteInScope(trx, collect ? { kind: "day", id: input.dayId } : { kind: "shift", id }, now);
     return id;
   });
 }
@@ -212,14 +258,20 @@ async function heldIn(trx: Trx, shiftId: number): Promise<{ live: number; occupy
 }
 
 /** Only shifts nobody was ever in (history keeps the shift id). */
-export function deleteShift(db: TcwDb, id: number): Promise<void> {
+export function deleteShift(db: TcwDb, id: number, now: Date): Promise<void> {
   return db.transaction().execute(async (trx) => {
-    const shift = await trx.selectFrom("shift").select("day_id").where("id", "=", id).executeTakeFirst();
+    const shift = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
+      .select(["shift.day_id", "event.mode"]).where("shift.id", "=", id).executeTakeFirst();
     if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
-    await lockScope(trx, { kind: "day", id: shift.day_id });
+    const collect = shift.mode === "collect";
+    if (collect) await lockScope(trx, { kind: "day", id: shift.day_id });
     await lockScope(trx, { kind: "shift", id });
     if ((await heldIn(trx, id)).any > 0) throw new ValidationError("Schicht mit Anmeldungen kann nicht gelöscht werden.");
     await trx.deleteFrom("shift").where("id", "=", id).execute();
+    if (collect) {
+      await assertDayHolds(trx, shift.day_id);
+      await promoteInScope(trx, { kind: "day", id: shift.day_id }, now);
+    }
   });
 }
 

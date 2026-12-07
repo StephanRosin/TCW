@@ -129,7 +129,8 @@ table.grid thead th:last-child {
 
 /* Forms */
 input,
-select {
+select,
+textarea {
   font: inherit;
   min-height: 2.25rem;
   padding: 0.35rem 0.5rem;
@@ -435,8 +436,9 @@ button.btn--danger {
 .event-form label { display: grid; gap: 0.2rem; }
 .event-form__wide { grid-column: 1 / -1; }
 .day-card { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); padding: 0.8rem; margin-bottom: 1rem; }
-.day-card h3 { margin: 0; }
+.day-card h4 { margin: 0; }
 .tcw-btn[aria-pressed="true"] { border-color: var(--color-accent, currentColor); font-weight: 700; }
 .event-form label.choice { display: flex; align-items: center; gap: 0.5rem; }
 .grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
 .day-card .grid + .grid { margin-top: 0.8rem; }
+.tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }

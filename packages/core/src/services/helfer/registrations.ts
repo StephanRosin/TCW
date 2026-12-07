@@ -209,7 +209,7 @@ async function countIn(trx: Trx, scope: Scope, statuses: readonly Status[]): Pro
  * Places in a shift (`max`) or on a day: the need, else the sum of its shifts' minimums; a day
  * without need and without shifts is not planned yet and takes everyone.
  */
-async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
+export async function capacityOf(trx: Trx, scope: Scope): Promise<number> {
   if (scope.kind === "shift") {
     return (await trx.selectFrom("shift").select("max").where("id", "=", scope.id).executeTakeFirstOrThrow()).max;
   }

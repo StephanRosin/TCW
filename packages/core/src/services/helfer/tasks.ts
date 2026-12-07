@@ -32,8 +32,11 @@ export function setShiftNeeds(db: TcwDb, shiftId: number, needs: { taskId: numbe
     throw new ValidationError("Jede Aufgabe einmal, mit 1 bis 99 Personen.");
   }
   return db.transaction().execute(async (trx) => {
-    const shift = await trx.selectFrom("shift").select(["id", "min"]).where("id", "=", shiftId).forUpdate().executeTakeFirst();
+    const shift = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
+      .select(["shift.id", "shift.min", "event.mode"]).where("shift.id", "=", shiftId).forUpdate("shift").executeTakeFirst();
     if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
+    // Needs belong to the planner (collect mode); a direct shift's max is set in "Anlässe" and promotes its reserve there.
+    if (shift.mode !== "collect") throw new ValidationError("Bedarf pro Aufgabe gibt es nur bei Anlässen mit Verfügbarkeiten.");
     // Per task too: a task with planned helpers cannot shrink below them or disappear.
     const planned = await trx.selectFrom("registration").select(["planned_task_id", (eb) => eb.fn.countAll<number>().as("n")])
       .where("status", "=", "registered").where("planned_shift_id", "=", shiftId).where("planned_task_id", "is not", null)

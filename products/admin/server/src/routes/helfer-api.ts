@@ -37,6 +37,15 @@ const int = (value: unknown, label: string): number => {
   return value as number;
 };
 const optInt = (value: unknown, label: string): number | null => (value === null || value === undefined ? null : int(value, label));
+const sortOf = (value: unknown): number => {
+  const n = optInt(value, "Reihenfolge") ?? 0;
+  if (n < 0 || n > 10_000) throw new ValidationError("Reihenfolge: 0 bis 10000.");
+  return n;
+};
+const bool = (value: unknown, label: string): boolean => {
+  if (typeof value !== "boolean") throw new ValidationError(`${label}: ja oder nein angeben.`);
+  return value;
+};
 
 function seasonOf(request: FastifyRequest): number {
   const season = Number((request.query as { season?: string }).season ?? new Date().getFullYear());
@@ -120,8 +129,8 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     if (typeof b.points !== "number") throw new ValidationError("Punkte fehlen.");
     const id = await saveEvent(database, {
       id: b.id === undefined ? undefined : idOf(b.id), season: int(b.season, "Saison"), name: str(b.name, "Name"),
-      description: optStr(b.description), location: optStr(b.location), points: b.points, mode: b.mode === "collect" ? "collect" : "direct",
-      visible: b.visible === true, cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
+      description: optStr(b.description), location: optStr(b.location), points: b.points, mode: b.mode as "direct" | "collect",
+      visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
     });
     await record(request, "helfer.event", `event:${id}`);
     return { id };
@@ -154,7 +163,7 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     const b = body(request);
     const id = await saveShift(database, {
       id: b.id === undefined ? undefined : idOf(b.id), dayId: idOf(b.dayId), label: str(b.label, "Bezeichnung"),
-      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), min: int(b.min, "Minimum"), max: int(b.max, "Maximum"), sort: optInt(b.sort, "Reihenfolge") ?? 0,
+      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), min: int(b.min, "Minimum"), max: int(b.max, "Maximum"), sort: sortOf(b.sort),
     }, new Date());
     await record(request, "helfer.shift", `shift:${id}`);
     return { id };
@@ -162,7 +171,7 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
 
   app.delete("/api/helfer/shifts/:id", write, async (request) => {
     const id = param(request, "id");
-    await deleteShift(database, id);
+    await deleteShift(database, id, new Date());
     await record(request, "helfer.shift.delete", `shift:${id}`);
     return { ok: true };
   });
@@ -171,7 +180,7 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     const b = body(request);
     const id = await saveWindow(database, {
       id: b.id === undefined ? undefined : idOf(b.id), dayId: idOf(b.dayId), label: str(b.label, "Bezeichnung"),
-      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), sort: optInt(b.sort, "Reihenfolge") ?? 0,
+      starts: str(b.starts, "Beginn"), ends: str(b.ends, "Ende"), sort: sortOf(b.sort),
     });
     await record(request, "helfer.window", `window:${id}`);
     return { id };

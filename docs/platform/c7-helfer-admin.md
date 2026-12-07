@@ -29,6 +29,23 @@ What helpers were told or hold is not rewritten; the server refuses with a reaso
 - **Deletes**: events, days and shifts only without any registration (history keeps shift ids);
   otherwise hide the event (`visible`) or close sign-up.
 
-Raising a shift max (direct mode) or a day need (collect mode) offers the free places to the reserve at
-once (`promoteInScope`, with its usual mail). Lock order: day, then shift, as in `registrations.ts`.
+- **Collect day capacity** (need, or the sum of shift minimums while there is none) must still hold the
+  registered helpers after any day or shift change.
+- **Task needs** exist only on collect shifts; a direct shift's max is set here.
+- Input is checked at the route (mode, visible, sort range) and in the service (real dates in the event's
+  season, no NUL in text), so bad input is a 400, not a 500.
+
+Any change that adds capacity (shift max or a new shift in direct mode; day need, shift minimum, new or
+deleted shift in collect mode) offers the free places to the reserve at once (`promoteInScope`, with its
+usual mail). As everywhere, promotion only happens while sign-up is open and the shift or day is more than
+24 hours away; reopening sign-up does not promote by itself (C7b brings manual promotion).
+
+Lock order follows the member paths per mode, so admin edits do not deadlock with sign-ups: direct mode
+locks the shift (a sign-up locks it, then key-shares day and event), and deletes lock shifts, then days,
+then the event; collect mode locks the day, then shifts (as sign-up and planner).
+`events.test.ts` races saves and a refused delete against parallel sign-ups; with the day locked first it
+deadlocks every run.
+
+Event points, label, cancel cutoff and season stay editable under live registrations. Points are read at
+display time, so a change applies retroactively to everyone who helped.
 "Anmeldung jetzt schliessen" sets `signups_close_at` to now; it takes effect with "Speichern".

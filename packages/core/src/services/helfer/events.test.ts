@@ -27,7 +27,7 @@ test("events: direct event under live registrations; limits, time, delete, mode,
     await assert.rejects(saveShift(db, { id: shift, dayId: day, label: "Früh", starts: "09:00", ends: "12:00", min: 0, max: 0 }, NOW), /Maximum/);
     await assert.rejects(saveDay(db, { id: day, eventId: event, day: "2027-06-21", need: null }, NOW), /Datum lässt sich nicht mehr ändern/);
     await assert.rejects(saveEvent(db, { ...base, id: event, name: "Clubturnier", mode: "collect" }), /Modus/);
-    await assert.rejects(deleteShift(db, shift), /mit Anmeldungen/);
+    await assert.rejects(deleteShift(db, shift, NOW), /mit Anmeldungen/);
     await assert.rejects(deleteDay(db, day), /mit Anmeldungen/);
     await assert.rejects(deleteEvent(db, event), /ausblenden/);
 
@@ -39,7 +39,7 @@ test("events: direct event under live registrations; limits, time, delete, mode,
     assert.equal(queued.length, 1, "promotion mail queued");
     await assert.rejects(saveShift(db, { id: shift, dayId: day, label: "Morgen", starts: "09:00", ends: "12:00", min: 1, max: 1 }, NOW), /schon 2 Personen/);
 
-    await deleteShift(db, spare);
+    await deleteShift(db, spare, NOW);
     const [listed] = await adminEvents(db, 2027);
     assert.deepEqual(listed!.days[0]!.shifts.map((s) => [s.label, s.taken, s.max]), [["Morgen", 2, 2]]);
     assert.equal(listed!.registrations, 2);
@@ -82,4 +82,60 @@ test("events: collect day need and windows under live reports; needs own the shi
     const directDay = await saveDay(db, { eventId: direct, day: "2027-07-04", need: null }, NOW);
     await assert.rejects(saveWindow(db, { dayId: directDay, label: "X", starts: "09:00", ends: "10:00" }), /nur bei Anlässen/);
   });
+});
+
+test("events: time is fixed for reserve-only and planned-only helpers; collect shift changes promote the day reserve", async () => {
+  await withDb(async (db) => {
+    // Direct: a shift whose only helper waits on the reserve.
+    const event = await saveEvent(db, { ...base, name: "Fest", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-20", need: null }, NOW);
+    const shift = await saveShift(db, { dayId: day, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    const ana = await personWithEmail(db, "Ana Beispiel", "ana@example.test");
+    const reg = await signUpDirect(db, { personId: ana, shiftId: shift, verified: true, now: NOW });
+    await db.updateTable("registration").set({ status: "waitlisted", waitlisted_at: NOW }).where("id", "=", reg.id).execute();
+    await assert.rejects(saveShift(db, { id: shift, dayId: day, label: "Bar", starts: "19:00", ends: "22:00", min: 0, max: 1 }, NOW), /Zeit lässt sich nicht/);
+
+    // Collect, no need on the day: capacity is the sum of shift minimums.
+    const cup = await saveEvent(db, { ...base, name: "Cup", mode: "collect" });
+    const cupDay = await saveDay(db, { eventId: cup, day: "2027-07-03", need: null }, NOW);
+    const early = await saveShift(db, { dayId: cupDay, label: "Früh", starts: "09:00", ends: "13:00", min: 1, max: 3 }, NOW);
+    const lea = await personWithEmail(db, "Lea Muster", "lea@example.test");
+    const tom = await personWithEmail(db, "Tom Muster", "tom@example.test");
+    const leaReg = await signUpCollect(db, { personId: lea, dayId: cupDay, wholeDay: true, windowIds: [], verified: true, now: NOW });
+    const tomReg = await signUpCollect(db, { personId: tom, dayId: cupDay, wholeDay: true, windowIds: [], verified: true, now: NOW });
+    assert.equal(tomReg.status, "waitlisted");
+    // A planned-only helper fixes the time too.
+    await db.updateTable("registration").set({ planned_shift_id: early }).where("id", "=", leaReg.id).execute();
+    await assert.rejects(saveShift(db, { id: early, dayId: cupDay, label: "Früh", starts: "08:00", ends: "13:00", min: 1, max: 3 }, NOW), /Zeit lässt sich nicht/);
+    await assert.rejects(saveShift(db, { id: early, dayId: cupDay, label: "Früh", starts: "09:00", ends: "13:00", min: 0, max: 3 }, NOW), /Summe der Minima/);
+    // A new shift raises the capacity: the reserve moves up at once.
+    await saveShift(db, { dayId: cupDay, label: "Spät", starts: "17:00", ends: "21:00", min: 1, max: 3 }, NOW);
+    assert.equal((await db.selectFrom("registration").select("status").where("id", "=", tomReg.id).executeTakeFirstOrThrow()).status, "registered");
+    await assert.rejects(saveDay(db, { eventId: cup, day: "2028-07-03", need: null }, NOW), /Saison 2027/);
+    await assert.rejects(saveDay(db, { eventId: cup, day: "2027-02-30", need: null }, NOW), /Ungültiges Datum/);
+    await assert.rejects(saveEvent(db, { ...base, name: "A\0B", mode: "direct" }), /ungültiges Zeichen/);
+    const direct = await saveShift(db, { dayId: day, label: "Kasse", starts: "10:00", ends: "12:00", min: 0, max: 2 }, NOW);
+    const bar = await saveTask(db, { name: "Bar" });
+    await assert.rejects(setShiftNeeds(db, direct, [{ taskId: bar, count: 1 }]), /nur bei Anlässen mit Verfügbarkeiten/);
+  });
+});
+
+test("events: saving a shift while members sign up does not deadlock", async () => {
+  await withDb(async (db) => {
+    const event = await saveEvent(db, { ...base, name: "Hammer", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-20", need: null }, NOW);
+    const shift = await saveShift(db, { dayId: day, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 99 }, NOW);
+    // One helper up front, so the delete in the race takes its locks and is always refused.
+    await signUpDirect(db, { personId: await personWithEmail(db, "Erst Test", "erst@example.test"), shiftId: shift, verified: true, now: NOW });
+    for (let round = 0; round < 10; round++) {
+      const people = await Promise.all([0, 1, 2, 3].map((i) => personWithEmail(db, `H${round}x${i} Test`, `h${round}x${i}@example.test`)));
+      const results = await Promise.allSettled([
+        saveShift(db, { id: shift, dayId: day, label: `Bar ${round}`, starts: "18:00", ends: "22:00", min: 0, max: 99 }, NOW),
+        deleteShift(db, shift, NOW).catch((e: Error) => { if (!/mit Anmeldungen/.test(e.message)) throw e; }),
+        ...people.map((personId) => signUpDirect(db, { personId, shiftId: shift, verified: true, now: NOW })),
+      ]);
+      const failed = results.filter((r) => r.status === "rejected").map((r) => String((r as PromiseRejectedResult).reason));
+      assert.deepEqual(failed, [], `round ${round}`);
+    }
+  }, 8);
 });
