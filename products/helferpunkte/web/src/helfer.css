@@ -286,7 +286,7 @@ input.schmal { width: 8rem; }
 
 /* Handy: Touch-Ziele mindestens 44 px; sehr schmal: Kopf bleibt einzeilig */
 @media (max-width: 640px) {
-  input, select { min-height: 44px; }
+  input:not([type="checkbox"]), select { min-height: 44px; }
   .knopf-icon { min-width: 44px; min-height: 44px; }
   .admin-link { display: inline-flex; align-items: center; min-height: 44px; }
   /* Reiter als eigene, seitlich scrollbare Zeile statt über den Rand */

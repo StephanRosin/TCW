@@ -70,8 +70,8 @@
   --color-scrim: rgba(14, 26, 54, 0.72);
   --color-scrim-strong: rgba(14, 26, 54, 0.9);
   --color-on-photo: var(--tcw-white);
-  /* Team photos with names on them: lighter in hell so the photo still shows; text keeps a shadow */
-  --photo-scrim-card: linear-gradient(rgba(14, 26, 54, 0.28), rgba(14, 26, 54, 0.55));
+  /* Team photos with names on them: lighter in hell than in dunkel, white names stay >= 4:1 */
+  --photo-scrim-card: linear-gradient(rgba(14, 26, 54, 0.5), rgba(14, 26, 54, 0.65));
   /* Media frames (lightbox, webcam, 3D tour) stay dark in both themes */
   --color-media-bg: var(--tcw-navy-deep);
   /* Search hits and marked cells */
