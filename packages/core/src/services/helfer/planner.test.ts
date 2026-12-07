@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TcwDb } from "../../db/kysely.js";
-import { assign, OUTSIDE_AVAILABILITY, plannerDay, publishDay } from "./planner.js";
+import { assign, covers, OUTSIDE_AVAILABILITY, plannerDay, publishDay } from "./planner.js";
 import { changeStatus, signUpCollect } from "./registrations.js";
 import { copyNeeds, saveTask, setShiftNeeds } from "./tasks.js";
 import { deliver, personWithEmail, withDb } from "./test-mail.js";
@@ -95,15 +95,15 @@ test("planner: only registered helpers; a cancelled helper frees the place; the 
   });
 });
 
-test("planner: two admins race for the last task place; exactly one wins", async () => {
+test("planner: eight admins race for the last task place; exactly one wins", async () => {
   await withDb(async (db) => {
     const c = await cupDay(db);
-    const a = await report(db, "Ana Beispiel", c.day, []);
-    const b = await report(db, "Ben Beispiel", c.day, []);
-    const results = await Promise.allSettled([a, b].map((id) => assign(db, { registrationId: id, shiftId: c.morning, taskId: c.grill, adminId: ADMIN, now: NOW })));
-    assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+    const ids = [];
+    for (let i = 0; i < 8; i++) ids.push(await report(db, `Helfer${i} Test`, c.day, []));
+    const results = await Promise.allSettled(ids.map((id) => assign(db, { registrationId: id, shiftId: c.morning, taskId: c.grill, adminId: ADMIN, now: NOW })));
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
     assert.equal((await plannerDay(db, c.day)).shifts[0]!.needs.find((n) => n.task === "Grill")!.planned, 1);
-  }, 4);
+  }, 8);
 });
 
 test("tasks: unique names, needs cannot drop below the planned helpers, copy needs to a matching day", async () => {
@@ -114,7 +114,7 @@ test("tasks: unique names, needs cannot drop below the planned helpers, copy nee
     const tom = await report(db, "Tom Muster", c.day, []);
     await assign(db, { registrationId: lea, shiftId: c.morning, taskId: c.bar, adminId: ADMIN, now: NOW });
     await assign(db, { registrationId: tom, shiftId: c.morning, taskId: c.bar, adminId: ADMIN, now: NOW });
-    await assert.rejects(setShiftNeeds(db, c.morning, [{ taskId: c.bar, count: 1 }]), /schon 2 Personen/);
+    await assert.rejects(setShiftNeeds(db, c.morning, [{ taskId: c.bar, count: 1 }]), /mehr Personen eingeteilt/);
     const other = await cupDay(db, "2027-07-04").catch(() => null);
     assert.equal(other, null, "task names are unique across the catalogue");
     const { id: day2 } = await db.insertInto("event_day").values({ event_id: c.event, day: "2027-07-04" }).returning("id").executeTakeFirstOrThrow();
@@ -123,5 +123,72 @@ test("tasks: unique names, needs cannot drop below the planned helpers, copy nee
     assert.equal(await copyNeeds(db, c.day, day2), 1);
     const needs = await db.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", morning2).orderBy("task_id").execute();
     assert.deepEqual(needs.map((n) => [n.task_id, n.count]), [[c.bar, 2], [c.grill, 1]]);
+  });
+});
+
+test("covers: windows together must cover the whole shift", () => {
+  const w = (starts: string, ends: string) => ({ starts: `${starts}:00`, ends: `${ends}:00` });
+  const shift = (starts: string, ends: string) => w(starts, ends);
+  assert.equal(covers([w("09:00", "13:00")], shift("09:00", "13:00")), true);
+  assert.equal(covers([w("09:00", "13:00")], shift("12:00", "18:00")), false, "overlap alone is not enough");
+  assert.equal(covers([w("13:00", "17:00"), w("09:00", "13:00")], shift("11:00", "15:00")), true, "adjacent windows join");
+  assert.equal(covers([w("09:00", "12:00"), w("13:00", "17:00")], shift("11:00", "14:00")), false, "a gap breaks it");
+  assert.equal(covers([], shift("09:00", "10:00")), false);
+});
+
+test("planner review: no publishing on direct days; stale plans reset; override recorded; task floor", async () => {
+  await withDb(async (db) => {
+    const c = await cupDay(db);
+    const { id: direct } = await db.insertInto("event").values({ season: 2027, name: "Opening", points: 1, visible: true }).returning("id").executeTakeFirstOrThrow();
+    const { id: directDay } = await db.insertInto("event_day").values({ event_id: direct, day: "2027-04-10" }).returning("id").executeTakeFirstOrThrow();
+    await assert.rejects(publishDay(db, { dayId: directDay, adminId: ADMIN, now: NOW }), /nur für Anlässe mit Verfügbarkeiten/);
+    await assert.rejects(publishDay(db, { dayId: 999_999, adminId: ADMIN, now: NOW }), /gibt es nicht/);
+
+    // Cancel an assigned helper, fill the place, restore: the restored row starts unassigned.
+    await db.updateTable("shift").set({ max: 1 }).where("id", "=", c.evening).execute();
+    const lea = await report(db, "Lea Muster", c.day, []);
+    const tom = await report(db, "Tom Muster", c.day, []);
+    await assign(db, { registrationId: lea, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    await changeStatus(db, { registrationId: lea, to: "cancelled", actor: { kind: "member" }, now: NOW });
+    await assign(db, { registrationId: tom, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
+    await changeStatus(db, { registrationId: lea, to: "registered", actor: { kind: "admin", adminId: ADMIN }, now: NOW });
+    const row = await db.selectFrom("registration").select(["shift_id", "planned_shift_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(row, { shift_id: null, planned_shift_id: null });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    const inEvening = await db.selectFrom("registration").select("id").where("shift_id", "=", c.evening).where("status", "=", "registered").execute();
+    assert.equal(inEvening.length, 1, "max 1 holds one");
+
+    // Override is recorded; a task with planned helpers cannot disappear.
+    const ana = await report(db, "Ana Beispiel", c.day, [c.eveningWin]);
+    await assign(db, { registrationId: ana, shiftId: c.morning, taskId: c.grill, override: true, adminId: ADMIN, now: NOW });
+    const history = await db.selectFrom("registration_history").select("detail").where("registration_id", "=", ana).orderBy("id", "desc").executeTakeFirstOrThrow();
+    assert.match(history.detail, /ausserhalb der gemeldeten Zeit/);
+    await assert.rejects(setShiftNeeds(db, c.morning, [{ taskId: c.bar, count: 3 }]), /mehr Personen eingeteilt/);
+    await assert.rejects(setShiftNeeds(db, c.morning, []), /mehr Personen eingeteilt/);
+  });
+});
+
+test("plan mails: changed again before sending gives one mail with the latest plan; taken back before anyone was told gives none", async () => {
+  await withDb(async (db) => {
+    const c = await cupDay(db);
+    const lea = await report(db, "Lea Muster", c.day, []);
+    const tom = await report(db, "Tom Muster", c.day, []);
+    await deliver(db, NOW); // confirmations
+    await assign(db, { registrationId: lea, shiftId: c.morning, taskId: c.bar, adminId: ADMIN, now: NOW });
+    await assign(db, { registrationId: tom, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    await assign(db, { registrationId: lea, shiftId: c.evening, taskId: null, adminId: ADMIN, now: NOW });
+    await assign(db, { registrationId: tom, shiftId: null, taskId: null, adminId: ADMIN, now: NOW });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    const mails = await deliver(db, NOW);
+    assert.deepEqual(mails.map((m) => m.to), ["lea@example.test"]);
+    assert.match(mails[0]!.subject, /^Deine Einteilung/);
+    assert.match(mails[0]!.text, /Spät, 17:00–21:00/);
+    // Told now: the next change is a change mail.
+    await assign(db, { registrationId: lea, shiftId: null, taskId: null, adminId: ADMIN, now: NOW });
+    await publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    const later = await deliver(db, NOW);
+    assert.match(later[0]!.text, /zurückgenommen/);
   });
 });

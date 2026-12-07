@@ -143,9 +143,14 @@ export function assign(db: TcwDb, input: AssignInput): Promise<void> {
       .where("id", "=", reg.id).execute();
     await writeHistory(trx, {
       registrationId: reg.id, now: input.now, actor: { kind: "admin", adminId: input.adminId }, from: "registered", to: "registered",
-      shiftId: input.shiftId, taskId: input.taskId, detail: input.shiftId === null ? "Planung: aus dem Plan genommen" : "Planung: eingeteilt",
+      shiftId: input.shiftId, taskId: input.taskId, detail: planDetail(input),
     });
   });
+}
+
+function planDetail(input: AssignInput): string {
+  if (input.shiftId === null) return "Planung: aus dem Plan genommen";
+  return input.override ? "Planung: eingeteilt, ausserhalb der gemeldeten Zeit" : "Planung: eingeteilt";
 }
 
 async function checkPlace(trx: Trx, input: AssignInput & { shiftId: number; dayId: number; wholeDay: boolean }): Promise<void> {
@@ -166,11 +171,19 @@ async function checkPlace(trx: Trx, input: AssignInput & { shiftId: number; dayI
     if (sameTask.n >= need.count) throw new ConflictError("Für diese Aufgabe sind schon alle eingeteilt.");
   }
   if (input.override || input.wholeDay) return;
-  // A reported window overlapping the shift is enough (helpers report rough windows, shifts may straddle them).
-  const fits = await trx.selectFrom("registration_window").innerJoin("availability_window", "availability_window.id", "registration_window.window_id")
-    .select("availability_window.id").where("registration_window.registration_id", "=", input.registrationId)
-    .where("availability_window.starts", "<", shift.ends).where("availability_window.ends", ">", shift.starts).executeTakeFirst();
-  if (!fits) throw new ConflictError(OUTSIDE_AVAILABILITY);
+  const windows = await trx.selectFrom("registration_window").innerJoin("availability_window", "availability_window.id", "registration_window.window_id")
+    .select(["availability_window.starts", "availability_window.ends"]).where("registration_window.registration_id", "=", input.registrationId).execute();
+  if (!covers(windows, shift)) throw new ConflictError(OUTSIDE_AVAILABILITY);
+}
+
+/** The reported windows together cover the whole shift (Vormittag + Nachmittag cover 11–15). Times are "HH:MM:SS". */
+export function covers(windows: { starts: string; ends: string }[], shift: { starts: string; ends: string }): boolean {
+  let reached = shift.starts;
+  for (const w of [...windows].sort((a, b) => a.starts.localeCompare(b.starts))) {
+    if (w.starts > reached) break;
+    if (w.ends > reached) reached = w.ends;
+  }
+  return reached >= shift.ends;
 }
 
 export interface PublishResult { assigned: number; changed: number }
@@ -184,7 +197,11 @@ export function publishDay(db: TcwDb, input: { dayId: number; adminId: number; n
     const persons = await trx.selectFrom("registration").select("person_id").distinct()
       .where("day_id", "=", input.dayId).where("status", "=", "registered").orderBy("person_id").execute();
     for (const p of persons) await lockPerson(trx, p.person_id);
-    await trx.selectFrom("event_day").select("id").where("id", "=", input.dayId).forUpdate().executeTakeFirstOrThrow();
+    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select("event.mode")
+      .where("event_day.id", "=", input.dayId).forUpdate("event_day").executeTakeFirst();
+    if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
+    // Direct mode has no draft: publishing would wipe every chosen shift.
+    if (day.mode !== "collect") throw new ValidationError("Der Planer ist nur für Anlässe mit Verfügbarkeiten.");
     const rows = await trx.selectFrom("registration").select(["id", "person_id", "shift_id", "planned_shift_id", "planned_task_id"])
       .where("day_id", "=", input.dayId).where("status", "=", "registered")
       .where(sql<boolean>`(planned_shift_id IS DISTINCT FROM shift_id OR planned_task_id IS DISTINCT FROM task_id)`)

@@ -310,6 +310,17 @@ export function changeStatus(db: TcwDb, input: StatusChangeInput): Promise<Statu
 }
 
 /** Same as changeStatus inside the caller's transaction. */
+/**
+ * Collect mode keeps a plan only on registered rows: leaving `registered` drops the draft (the place is
+ * free for the planner), and coming back starts unassigned, so an old place is never reused over the limit.
+ */
+function planReset(mode: string, from: Status, to: Status) {
+  if (mode !== "collect") return {};
+  if (to === "registered") return { shift_id: null, task_id: null, planned_shift_id: null, planned_task_id: null };
+  if (from === "registered") return { planned_shift_id: null, planned_task_id: null };
+  return {};
+}
+
 export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promise<StatusChangeResult> {
   if (input.actor.kind === "admin" && input.actor.adminId === undefined) throw new Error("admin actions need adminId");
   const ref = await trx.selectFrom("registration").select(["person_id", "shift_id", "day_id", "event_id"]).where("id", "=", input.registrationId).executeTakeFirst();
@@ -344,7 +355,7 @@ export async function changeStatusIn(trx: Trx, input: StatusChangeInput): Promis
     await assertPlaceFor(trx, { ...reg, from }, scope, input.actor.kind === "admin" && input.overCapacity === true);
   }
 
-  await trx.updateTable("registration").set({ status: input.to, updated_at: input.now }).where("id", "=", reg.id).execute();
+  await trx.updateTable("registration").set({ status: input.to, updated_at: input.now, ...planReset(event.mode, from, input.to) }).where("id", "=", reg.id).execute();
   await writeHistory(trx, { registrationId: reg.id, now: input.now, actor: input.actor, from, to: input.to, shiftId: reg.shift_id, taskId: reg.task_id, detail: input.detail });
   const freed = OCCUPYING.includes(from) && !OCCUPYING.includes(input.to);
   const promoted = freed ? await promoteInScope(trx, scope, input.now) : [];

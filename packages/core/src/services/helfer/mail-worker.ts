@@ -126,6 +126,19 @@ const WANTED_STATUS: Record<string, string[]> = {
   assignment: ["registered"], assignment_change: ["registered"],
 };
 
+/**
+ * Plan mails of one registration: only the newest one goes out (it renders the plan as it is then), the
+ * older ones are superseded. Whether a plan mail went out before decides "Deine Einteilung" vs. the change text.
+ */
+async function planMail(trx: Trx, id: number, registrationId: number): Promise<{ superseded: boolean; toldBefore: boolean }> {
+  const rows = await trx.selectFrom("mail_outbox").select(["id", "sent_at", "dropped_at"])
+    .where("registration_id", "=", registrationId).where("kind", "in", ["assignment", "assignment_change"]).where("id", "<>", id).execute();
+  return {
+    superseded: rows.some((r) => r.id > id && r.dropped_at === null),
+    toldBefore: rows.some((r) => r.sent_at !== null),
+  };
+}
+
 /** Confirmation, promotion, cancellation: only while the status still fits; address per the recipient rule. */
 async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<Prepared> {
   const reg = row.registration_id === null ? undefined : await trx.selectFrom("registration")
@@ -140,9 +153,13 @@ async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<
   if (row.kind === "cancelled") return texts.cancelled(to, name, a);
   const manage = await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   if (row.kind === "promoted") return texts.promoted(to, name, a, manage);
-  // The mail tells the plan as it is when sent; later changes come with their own mail.
-  if (row.kind === "assignment") return reg.shift_id === null ? { drop: "status" } : texts.assignment(to, name, a, manage);
-  if (row.kind === "assignment_change") return texts.assignmentChange(to, name, a, reg.shift_id !== null, manage);
+  if (row.kind === "assignment" || row.kind === "assignment_change") {
+    const plan = await planMail(trx, row.id, reg.id);
+    if (plan.superseded) return { drop: "superseded" };
+    // The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say.
+    if (reg.shift_id === null) return plan.toldBefore ? texts.assignmentChange(to, name, a, false, manage) : { drop: "status" };
+    return plan.toldBefore ? texts.assignmentChange(to, name, a, true, manage) : texts.assignment(to, name, a, manage);
+  }
   const notMe = await mint("not_me", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
   return texts.signupConfirmation(to, name, a, reg.status === "waitlisted", manage, notMe);
 }

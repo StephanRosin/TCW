@@ -34,6 +34,15 @@ export function setShiftNeeds(db: TcwDb, shiftId: number, needs: { taskId: numbe
   return db.transaction().execute(async (trx) => {
     const shift = await trx.selectFrom("shift").select(["id", "min"]).where("id", "=", shiftId).forUpdate().executeTakeFirst();
     if (!shift) throw new ValidationError("Diese Schicht gibt es nicht.");
+    // Per task too: a task with planned helpers cannot shrink below them or disappear.
+    const planned = await trx.selectFrom("registration").select(["planned_task_id", (eb) => eb.fn.countAll<number>().as("n")])
+      .where("status", "=", "registered").where("planned_shift_id", "=", shiftId).where("planned_task_id", "is not", null)
+      .groupBy("planned_task_id").execute();
+    for (const p of planned) {
+      if ((needs.find((x) => x.taskId === p.planned_task_id)?.count ?? 0) < p.n) {
+        throw new ValidationError("Für eine Aufgabe sind schon mehr Personen eingeteilt; bitte zuerst umplanen.");
+      }
+    }
     await trx.deleteFrom("shift_task_need").where("shift_id", "=", shiftId).execute();
     if (needs.length === 0) return;
     const tasks = await trx.selectFrom("task").select("id").where("id", "in", needs.map((n) => n.taskId)).where("active", "=", true).execute();
