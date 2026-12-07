@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { saveDay, saveEvent, saveShift } from "./events.js";
-import { adminChangeStatus, eventRegistrations } from "./manage.js";
-import { signUpDirect } from "./registrations.js";
-import { personWithEmail, withDb } from "./test-mail.js";
+import { adminChangeStatus, eventRegistrations, moveRegistration } from "./manage.js";
+import { signUpCollect, signUpDirect } from "./registrations.js";
+import { deliver, personWithEmail, withDb } from "./test-mail.js";
 
 const NOW = new Date("2027-06-01T08:00:00Z");
 const ADMIN = 7;
@@ -88,4 +88,64 @@ test("manage: no second mail from races, repeats or restores; no cancel mail aft
     assert.equal((await outbox()).length, 2);
     assert.ok(tom > 0);
   }, 4);
+});
+
+test("move: to a free shift of the event, reserve of the old shift moves up, one mail; full, clash and wrong targets refused", async () => {
+  await withDb(async (db) => {
+    const event = await saveEvent(db, { ...base, name: "Fest", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-20", need: null }, NOW);
+    const bar = await saveShift(db, { dayId: day, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    const grill = await saveShift(db, { dayId: day, label: "Grill", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    const early = await saveShift(db, { dayId: day, label: "Aufbau", starts: "15:00", ends: "17:00", min: 0, max: 5 }, NOW);
+    const other = await saveEvent(db, { ...base, name: "Anderer", mode: "direct" });
+    const otherDay = await saveDay(db, { eventId: other, day: "2027-06-21", need: null }, NOW);
+    const foreign = await saveShift(db, { dayId: otherDay, label: "X", starts: "10:00", ends: "11:00", min: 0, max: 5 }, NOW);
+    const sign = async (name: string, shiftId: number) =>
+      (await signUpDirect(db, { personId: await personWithEmail(db, name, `${name.split(" ")[0]!.toLowerCase()}@example.test`), shiftId, verified: true, now: NOW })).id;
+    const lea = await sign("Lea Muster", bar);
+    const tom = await sign("Tom Muster", bar); // reserve
+    const ana = await sign("Ana Beispiel", grill);
+    await deliver(db, NOW);
+
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: grill, adminId: ADMIN, now: NOW }), /voll/);
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: foreign, adminId: ADMIN, now: NOW }), /nicht zu diesem Anlass/);
+    await assert.rejects(moveRegistration(db, { registrationId: tom, toShiftId: early, adminId: ADMIN, now: NOW }), /Nur eingetragene/);
+    const { promoted } = await moveRegistration(db, { registrationId: lea, toShiftId: early, adminId: ADMIN, now: NOW });
+    assert.deepEqual(promoted, [tom]);
+    const row = await db.selectFrom("registration").select(["shift_id", "status"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(row, { shift_id: early, status: "registered" });
+    await moveRegistration(db, { registrationId: ana, toShiftId: early, adminId: ADMIN, now: NOW });
+    // Tom, promoted into Bar, is moved on to the free Grill: his own old shift is no clash.
+    await moveRegistration(db, { registrationId: tom, toShiftId: grill, adminId: ADMIN, now: NOW });
+    // Ana holds Aufbau 15–17; a second registration of hers cannot move to Kasse 16–18.
+    const kasse = await saveShift(db, { dayId: day, label: "Kasse", starts: "16:00", ends: "18:00", min: 0, max: 5 }, NOW);
+    const late = await saveShift(db, { dayId: day, label: "Abbau", starts: "22:00", ends: "23:00", min: 0, max: 5 }, NOW);
+    const anaPerson = (await db.selectFrom("registration").select("person_id").where("id", "=", ana).executeTakeFirstOrThrow()).person_id;
+    const anaLate = (await signUpDirect(db, { personId: anaPerson, shiftId: late, verified: true, now: NOW })).id;
+    await assert.rejects(moveRegistration(db, { registrationId: anaLate, toShiftId: kasse, adminId: ADMIN, now: NOW }), /schon|gleichzeitig|überschneid/i);
+    const mails = await deliver(db, NOW);
+    // Each mail shows the shift as it is when sent: Tom's promotion and move both name Grill.
+    assert.deepEqual(mails.filter((m) => m.subject.startsWith("Deine Einteilung")).map((m) => m.to).sort(), ["ana@example.test", "lea@example.test", "tom@example.test"]);
+    assert.ok(mails.filter((m) => m.to === "tom@example.test").every((m) => /Grill/.test(m.text)));
+    // Override: into the full Grill (Tom holds it, max 1); a clash stays refused even then.
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: grill, adminId: ADMIN, now: NOW }), /voll/);
+    await assert.rejects(moveRegistration(db, { registrationId: anaLate, toShiftId: kasse, adminId: ADMIN, now: NOW, overCapacity: true }), /schon/);
+    // A full target with a reserve is "full" too: the move would jump the queue.
+    const day2 = await saveDay(db, { eventId: event, day: "2027-06-21", need: null }, NOW);
+    const sunday = await saveShift(db, { dayId: day2, label: "Sonntag", starts: "10:00", ends: "12:00", min: 0, max: 3 }, NOW);
+    const max = await sign("Max Beispiel", sunday);
+    await db.updateTable("registration").set({ status: "waitlisted", waitlisted_at: NOW }).where("id", "=", max).execute();
+    await assert.rejects(moveRegistration(db, { registrationId: lea, toShiftId: sunday, adminId: ADMIN, now: NOW }), /voll/);
+    await moveRegistration(db, { registrationId: lea, toShiftId: sunday, adminId: ADMIN, now: NOW, overCapacity: true });
+    const moved = await db.selectFrom("registration").select(["shift_id", "day_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
+    assert.deepEqual(moved, { shift_id: sunday, day_id: day2 }, "the day follows the shift");
+    const history = await db.selectFrom("registration_history").select("detail").where("registration_id", "=", lea).orderBy("id", "desc").executeTakeFirstOrThrow();
+    assert.match(history.detail, /verschoben/);
+
+    const cup = await saveEvent(db, { ...base, name: "Cup", mode: "collect" });
+    const cupDay = await saveDay(db, { eventId: cup, day: "2027-07-03", need: null }, NOW);
+    const ben = await personWithEmail(db, "Ben Beispiel", "ben@example.test");
+    const benReg = await signUpCollect(db, { personId: ben, dayId: cupDay, wholeDay: true, windowIds: [], verified: true, now: NOW });
+    await assert.rejects(moveRegistration(db, { registrationId: benReg.id, toShiftId: early, adminId: ADMIN, now: NOW }), /Schichtplaner/);
+  });
 });

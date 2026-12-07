@@ -78,3 +78,17 @@ Code: `packages/core/src/services/helfer/manage.ts`; screen `products/admin/web/
 
 Not in C7b: moving a registration to another shift, merging persons with registrations, "Einsatz bestätigt"
 mails, exports and data protection requests.
+
+## C7c – moving a helper to another shift
+
+`moveRegistration` in `manage.ts`, route `POST /api/helfer/registrations/:id/move` `{ toShiftId, overCapacity? }`
+(write, audited); in the registrations list a "Verschieben nach …" select per registered helper (direct mode).
+
+- Direct mode only (collect: the planner) and only `registered` helpers; target must be a shift of the same event.
+- Locks: person, then both shifts in id order, like a sign-up. The target must have a free place and nobody
+  waiting for it, unless `overCapacity` (the screen asks "Trotzdem verschieben?"); a clash with another of the
+  helper's shifts is never overridden.
+- The task is cleared, history records "verschoben von <label> <time> (Schicht n)", the helper gets "Deine Einteilung" (newest
+  plan mail wins, as in C6), and the old shift's reserve moves up.
+- `changeStatusIn` now reads shift and day after the person lock (closes the C2 open point): every path that
+  moves a registration holds the person lock, so the capacity scope cannot change before it is locked.

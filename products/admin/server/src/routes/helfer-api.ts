@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminChangeStatus, adminEvents, assign, eventRegistrations, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminChangeStatus, adminEvents, assign, eventRegistrations, moveRegistration, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -205,5 +205,15 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     const done = results.filter((r) => r.ok).map((r) => r.id);
     if (done.length > 0) await record(request, "helfer.status", `registrations:${done.join(",")}`, `to=${String(b.to)}`);
     return { results };
+  });
+
+  app.post("/api/helfer/registrations/:id/move", write, async (request) => {
+    const id = param(request, "id");
+    const b = body(request);
+    const result = await moveRegistration(database, {
+      registrationId: id, toShiftId: idOf(b.toShiftId), adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
+    });
+    await record(request, "helfer.move", `registration:${id}`, `shift=${String(b.toShiftId)}`);
+    return result;
   });
 }

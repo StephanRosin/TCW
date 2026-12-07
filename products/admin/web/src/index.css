@@ -444,3 +444,5 @@ button.btn--danger {
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 output.msg { display: block; }
 .grid input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; }
+.bulk-bar { border: 0; padding: 0; margin: 0 0 0.5rem; } .bulk-bar legend { float: left; margin-right: 0.5rem; }
+.move-control { display: inline-flex; gap: 0.25rem; margin-left: 0.5rem; }
