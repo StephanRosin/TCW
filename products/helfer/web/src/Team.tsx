@@ -3,7 +3,7 @@ import type { MemberTeam, PersonChoice } from "./api.js";
 import { points } from "./format.js";
 
 /** "Mein Team": the Hauptteam's Helferpunkte progress, per person the device knows. */
-export function Team({ teams }: { teams: { person: PersonChoice; team: MemberTeam }[] }): JSX.Element {
+export function Team({ teams }: Readonly<{ teams: { person: PersonChoice; team: MemberTeam }[] }>): JSX.Element {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [teams.length]);
   const current = teams[index];

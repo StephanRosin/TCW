@@ -39,7 +39,24 @@ type State =
   | { kind: "done"; text: string; offer?: { personId: number; email: string } }
   | { kind: "error"; text: string };
 
-export function LinkPage({ purpose, token }: { purpose: string; token: string }): JSX.Element {
+/** Management link: the registration with "Austragen" while the cutoff allows it. */
+function Manage({ r, token, onDone }: Readonly<{ r: MemberRegistration | null; token: string; onDone: () => void }>): JSX.Element {
+  if (!r) return <Message kind="info">Diese Anmeldung gibt es nicht mehr.</Message>;
+  const live = r.status === "registered" || r.status === "waitlisted";
+  const action = r.cancellable && live
+    ? <ConfirmButton label={r.status === "waitlisted" ? "Von der Reserve nehmen" : "Austragen"} confirm="Ja, austragen" danger
+        onConfirm={async () => { await api.linkCancel(token, r.id); onDone(); }} />
+    : undefined;
+  return (
+    <section className="panel">
+      <h2 className="section-title">Deine Anmeldung</h2>
+      <ul className="regs"><Registration r={r} action={action} /></ul>
+      {!r.cancellable && r.status === "registered" && <p className="hint">Austragen ist nicht mehr möglich. Bitte beim Vorstand melden.</p>}
+    </section>
+  );
+}
+
+export function LinkPage({ purpose, token }: Readonly<{ purpose: string; token: string }>): JSX.Element {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const page = PAGES[purpose];
@@ -57,19 +74,9 @@ export function LinkPage({ purpose, token }: { purpose: string; token: string })
   if (state.kind === "error") return <Message kind="error">{state.text}</Message>;
 
   if (purpose === "manage") {
-    const r = state.kind === "ready" ? state.registration : null;
     if (state.kind === "done") return <Message kind="success">{state.text}</Message>;
-    if (!r) return <Message kind="info">Diese Anmeldung gibt es nicht mehr.</Message>;
-    return (
-      <section className="panel">
-        <h2 className="section-title">Deine Anmeldung</h2>
-        <ul className="regs"><Registration r={r} action={r.cancellable && (r.status === "registered" || r.status === "waitlisted")
-          ? <ConfirmButton label={r.status === "waitlisted" ? "Von der Reserve nehmen" : "Austragen"} confirm="Ja, austragen" danger
-              onConfirm={async () => { await api.linkCancel(token, r.id); setState({ kind: "done", text: "Du bist ausgetragen. Die Bestätigung kommt per Mail." }); }} />
-          : undefined} /></ul>
-        {!r.cancellable && r.status === "registered" && <p className="hint">Austragen ist nicht mehr möglich. Bitte beim Vorstand melden.</p>}
-      </section>
-    );
+    return <Manage r={state.kind === "ready" ? state.registration : null} token={token}
+      onDone={() => setState({ kind: "done", text: "Du bist ausgetragen. Die Bestätigung kommt per Mail." })} />;
   }
 
   const confirm = async (): Promise<void> => {

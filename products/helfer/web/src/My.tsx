@@ -6,9 +6,9 @@ import { ConfirmButton, Message } from "./ui.js";
 
 type Data = Awaited<ReturnType<typeof api.my>>;
 
-export function Registration({ r, who, action }: { r: MemberRegistration; who?: string; action?: JSX.Element }): JSX.Element {
+export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegistration; who?: string; action?: JSX.Element; index?: number }>): JSX.Element {
   return (
-    <li className={`reg reg--${r.status}`}>
+    <li className={`reg reg--${r.status}`} style={index === undefined ? undefined : { ["--i" as string]: index }}>
       <div className="reg__main">
         <span className="reg__event">{r.event}</span>
         <span className="reg__when">{dateText(r.day)}{r.shift ? ` · ${r.shift.label}, ${r.shift.starts}–${r.shift.ends}` : " · Einteilung folgt"}</span>
@@ -23,7 +23,7 @@ export function Registration({ r, who, action }: { r: MemberRegistration; who?: 
 }
 
 /** "Meine Einsätze": only on a device that knows the person. */
-export function My({ onForget }: { onForget: () => void }): JSX.Element {
+export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Element {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = (): void => void api.my().then(setData, () => setError("Die Einsätze konnten nicht geladen werden."));
@@ -51,12 +51,10 @@ export function My({ onForget }: { onForget: () => void }): JSX.Element {
         {upcoming.length === 0 ? <p className="empty">Keine. Schau bei den Events, wo es dich braucht.</p> : (
           <ul className="regs is-entering">
             {upcoming.map((r, i) => (
-              <div key={r.id} style={{ ["--i" as string]: i }}>
-                <Registration r={r} who={name(r.personId)} action={r.cancellable
+                <Registration key={r.id} index={i} r={r} who={name(r.personId)} action={r.cancellable
                   ? <ConfirmButton label={r.status === "waitlisted" ? "Von der Reserve nehmen" : "Austragen"} confirm="Ja, austragen" danger
-                      onConfirm={async () => { await api.cancel(r.id).catch(() => setError("Das Austragen hat nicht geklappt.")); load(); }} />
+                      onConfirm={async () => { await api.cancel(r.id); load(); }} />
                   : <span className="hint">Austragen nicht mehr möglich. Bitte beim Vorstand melden.</span>} />
-              </div>
             ))}
           </ul>
         )}

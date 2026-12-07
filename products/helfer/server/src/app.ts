@@ -73,7 +73,8 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   const deviceCookie = secure ? "__Host-helfer_device" : "helfer_device";
   const ipOf = (request: FastifyRequest): string => clientIp(request, config.trustedProxy);
 
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: ipOf });
+  // API only: the page's own files (a cold load is about a dozen) must not eat a shared IP's budget.
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: ipOf, allowList: (request) => !request.url.startsWith("/api/") });
 
   const readDevice = (request: FastifyRequest): string | null => {
     for (const part of (request.headers.cookie ?? "").split(";")) {

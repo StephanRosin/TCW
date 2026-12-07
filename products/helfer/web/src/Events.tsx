@@ -24,10 +24,10 @@ function badge(event: MemberEvent, ownIds: Set<number>): { text: string; kind: s
 
 function dates(event: MemberEvent): string {
   const days = event.days.map((d) => d.day);
-  return days.length === 1 ? dateText(days[0]!) : `${shortDate(days[0]!)} – ${shortDate(days[days.length - 1]!)}`;
+  return days.length === 1 ? dateText(days[0]!) : `${shortDate(days[0]!)} – ${shortDate(days.at(-1)!)}`;
 }
 
-export function Events({ events, persons, siteKey, reload }: Props): JSX.Element {
+export function Events({ events, persons, siteKey, reload }: Readonly<Props>): JSX.Element {
   const [open, setOpen] = useState<number | null>(null);
   const [signing, setSigning] = useState<{ event: MemberEvent; day: string; shift: MemberShift } | null>(null);
   const [pulse, setPulse] = useState<number | null>(null);
@@ -56,16 +56,21 @@ export function Events({ events, persons, siteKey, reload }: Props): JSX.Element
                 <h3>{dateText(day.day)}</h3>
                 {day.shifts.map((shift) => {
                   const mine = shift.mine.find((m) => ownIds.has(m.personId));
+                  const full = shift.taken >= shift.max || shift.waitlist > 0;
+                  let action: JSX.Element;
+                  if (mine) action = <span className="badge badge--own">{mine.status === "waitlisted" ? "Du bist auf Reserve" : "Du bist dabei"}</span>;
+                  else if (shift.open) {
+                    action = (
+                      <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
+                        {full ? "Auf die Reserve" : "Schild aufhängen"}
+                      </button>
+                    );
+                  } else action = <span className="badge badge--closed">Anmeldung geschlossen</span>;
                   return (
                     <div key={shift.id} className="shift">
                       <div className="shift__what"><strong>{shift.label}</strong> <span className="num">{shift.starts}–{shift.ends}</span></div>
                       <TagRow shift={shift} ownIds={ownIds} />
-                      {mine ? <span className="badge badge--own">{mine.status === "waitlisted" ? "Du bist auf Reserve" : "Du bist dabei"}</span>
-                        : shift.open ? (
-                          <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
-                            {shift.taken >= shift.max || shift.waitlist > 0 ? "Auf die Reserve" : "Schild aufhängen"}
-                          </button>
-                        ) : <span className="badge badge--closed">Anmeldung geschlossen</span>}
+                      {action}
                     </div>
                   );
                 })}

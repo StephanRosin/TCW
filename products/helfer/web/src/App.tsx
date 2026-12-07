@@ -8,7 +8,7 @@ import { Message } from "./ui.js";
 
 type Tab = "events" | "einsaetze" | "team";
 const PATHS: Record<Tab, string> = { events: "/", einsaetze: "/einsaetze", team: "/team" };
-const tabOf = (path: string): Tab => (path === "/einsaetze" ? "einsaetze" : path === "/team" ? "team" : "events");
+const tabOf = (path: string): Tab => (Object.keys(PATHS) as Tab[]).find((t) => PATHS[t] === path) ?? "events";
 
 /** A link from a mail: /link/<purpose>#<token>. The token leaves the address bar at once (history, screenshots). */
 function readLink(): { purpose: string; token: string } | null {
@@ -56,23 +56,26 @@ export function App(): JSX.Element {
     ...(teams.length > 0 ? [{ id: "team" as const, label: "Mein Team" }] : []),
   ];
 
+  const content = (): JSX.Element | null => {
+    if (link) return <LinkPage purpose={link.purpose} token={link.token} />;
+    if (tab === "einsaetze") return <My onForget={() => { setTeams([]); load(); go("events"); }} />;
+    if (tab === "team" && teams.length > 0) return <Team teams={teams} />;
+    if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
+    return error ? null : <div className="skeleton" aria-busy="true" />;
+  };
   return (
     <>
       <div id="main">
         <header className="header">
           <img src="/logo-tcw.png" alt="" className="header__logo" width="40" height="40" />
           <div>
-            <h1 className="header__title">{first ? `Hallo ${first}` : "TCW Helfer"}</h1>
+            <h1 className="header__title" tabIndex={-1}>{first ? `Hallo ${first}` : "TCW Helfer"}</h1>
             {persons.length > 0 && !link && <p className="header__sub">Dieses Gerät kennt dich als {persons.map((p) => p.label).join(", ")}</p>}
           </div>
         </header>
         <main className="content">
           {error && <Message kind="error">{error}</Message>}
-          {link ? <LinkPage purpose={link.purpose} token={link.token} />
-            : tab === "einsaetze" ? <My onForget={() => { setTeams([]); load(); go("events"); }} />
-              : tab === "team" && teams.length > 0 ? <Team teams={teams} />
-                : data ? <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />
-                  : !error && <div className="skeleton" aria-busy="true" />}
+          {content()}
         </main>
       </div>
       <nav className="bottom-nav" aria-label="Hauptnavigation">

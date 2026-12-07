@@ -162,7 +162,7 @@ a { color: var(--color-link); }
 
 /* Sheet (rule 5, 7, 8): dims and blocks the page, enters with ease-out, leaves faster with ease-in. */
 .sheet-layer { position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; }
-.sheet-backdrop { position: absolute; inset: 0; background: var(--color-scrim); animation: fade-in var(--dur-enter) var(--ease-out) both; }
+.sheet-backdrop { position: absolute; inset: 0; border: 0; padding: 0; cursor: default; background: var(--color-scrim); animation: fade-in var(--dur-enter) var(--ease-out) both; }
 .sheet {
   position: relative;
   max-height: 92vh;
