@@ -125,12 +125,16 @@ test("auth schema: only the admin login reaches it, and the audit is append-only
 
 test("helfer schema: only the admin login reaches it, and the history is append-only", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
-    await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM helfer.registration"), /permission denied/, role));
+    for (const table of ["registration", "member_token", "device", "device_person"]) {
+      await asRole(role, () => assert.rejects(client.query(`SELECT 1 FROM helfer.${table}`), /permission denied/, `${role} ${table}`));
+    }
   }
   await asRole("tcw_admin", async () => {
     await client.query("SELECT 1 FROM helfer.registration_history");
     await assert.rejects(client.query("UPDATE helfer.registration_history SET detail = 'x'"), /permission denied/);
     await assert.rejects(client.query("DELETE FROM helfer.registration_history"), /permission denied/);
+    await assert.rejects(client.query("UPDATE helfer.identity_audit SET detail = 'x'"), /permission denied/);
+    await assert.rejects(client.query("DELETE FROM helfer.identity_audit"), /permission denied/);
   });
 });
 
