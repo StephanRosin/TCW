@@ -121,3 +121,35 @@ test("headers: strict CSP with Turnstile, no referrer, no caching of API answers
     assert.match(String(res.headers["content-security-policy"]), /frame-src https:\/\/challenges\.cloudflare\.com/);
   });
 });
+
+test("review: next season's sign-up in Meine Einsätze; inactive members leave the team; no guest sign-up for a collect-mode shift", async () => {
+  await withApp(async ({ app, admin, shiftId, leaId }) => {
+    await admin.insertInto("season").values({ year: 2028 }).execute();
+    const { id: next } = await admin.insertInto("event").values({ season: 2028, name: "Opening 2028", points: 1, visible: true }).returning("id").executeTakeFirstOrThrow();
+    const { id: nextDay } = await admin.insertInto("event_day").values({ event_id: next, day: "2028-04-08" }).returning("id").executeTakeFirstOrThrow();
+    const { id: nextShift } = await admin.insertInto("shift").values({ day_id: nextDay, label: "Bar", starts: "10:00", ends: "14:00", min: 1, max: 2 }).returning("id").executeTakeFirstOrThrow();
+    await post(app, "/api/signup", { personId: leaId, shiftId: nextShift, email: "lea@example.test", remember: true });
+    const mails = await deliver(admin, NOW);
+    const cookie = cookieOf(await post(app, "/api/link/redeem", { purpose: "verify_device", token: tokenIn(mails, "verify_device") }));
+    assert.deepEqual((await get(app, "/api/my", cookie)).json().registrations.map((r: { event: string }) => r.event), ["Opening 2028"]);
+    assert.ok((await post(app, "/api/link/inspect", { purpose: "manage", token: tokenIn(mails, "manage") })).json().registration);
+
+    // A teammate with a done event goes inactive: neither player nor points any more.
+    const { id: ana } = await admin.insertInto("person").values({ name: "Ana Beispiel" }).returning("id").executeTakeFirstOrThrow();
+    const team = await admin.selectFrom("team_assignment").select("team_id").where("person_id", "=", leaId).executeTakeFirstOrThrow();
+    await admin.insertInto("team_assignment").values({ person_id: ana, team_id: team.team_id, season: 2027, is_primary: true }).execute();
+    const day = await admin.selectFrom("shift").select("day_id").where("id", "=", shiftId).executeTakeFirstOrThrow();
+    const ev = await admin.selectFrom("event_day").select("event_id").where("id", "=", day.day_id).executeTakeFirstOrThrow();
+    await admin.insertInto("registration").values({ person_id: ana, event_id: ev.event_id, day_id: day.day_id, shift_id: shiftId, status: "completed", verified: true }).execute();
+    assert.equal((await get(app, `/api/team/${leaId}`, cookie)).json().team.points, 1);
+    await admin.updateTable("person").set({ active: false }).where("id", "=", ana).execute();
+    const team2 = (await get(app, `/api/team/${leaId}`, cookie)).json().team;
+    assert.deepEqual([team2.points, team2.involved, team2.players], [0, 0, 1]);
+
+    const { id: cup } = await admin.insertInto("event").values({ season: 2027, name: "Waidcup", points: 2, visible: true, mode: "collect" }).returning("id").executeTakeFirstOrThrow();
+    const { id: cupDay } = await admin.insertInto("event_day").values({ event_id: cup, day: "2027-07-03" }).returning("id").executeTakeFirstOrThrow();
+    const { id: cupShift } = await admin.insertInto("shift").values({ day_id: cupDay, label: "Bar", starts: "10:00", ends: "14:00", min: 1, max: 2 }).returning("id").executeTakeFirstOrThrow();
+    const guest = await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina@example.test", shiftId: cupShift });
+    assert.equal(guest.statusCode, 400);
+  });
+});

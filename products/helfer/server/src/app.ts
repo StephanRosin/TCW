@@ -66,6 +66,7 @@ function id(body: unknown, key: string): number {
 
 export async function buildHelferApp(config: HelferConfig, database: TcwDb = openTcwDb(config.databaseUrl)): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS }, bodyLimit: 16 * 1024 });
+  if (config.origin.startsWith("https://") && !config.turnstileSecret) app.log.warn("Turnstile ist aus (TURNSTILE_SECRET fehlt).");
   const now = config.now ?? (() => new Date());
   const secure = config.origin.startsWith("https://");
   // __Host- needs Secure; plain http (local development) uses the name without the prefix.
@@ -184,6 +185,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     if (purpose === "manage") {
       const t = await inspectToken(database, token, "manage", now());
       if (!t?.registrationId) return { valid: false };
+      // Any season: a link for next year's event works too.
       const regs = await memberRegistrations(database, { personIds: [t.personId], season: await currentSeason(database), now: now() });
       return { valid: true, label: t.label, registration: regs.find((r) => r.id === t.registrationId) ?? null };
     }

@@ -6,11 +6,14 @@ collect mode (Waidcup) follows in C6.
 
 ## Login and grants
 
-The app connects as **`tcw_member`** (migration 0012), not as `tcw_admin`:
+The app connects as **`tcw_member`** (migration 0012), not as `tcw_admin`. The login comes from
+`packages/db/sql/roles.sql`, which runs only on a new cluster: on the existing box run it once before
+migration 0012 (it is idempotent).
 
 - it reads the plan (events, days, shifts, tasks, windows) and persons, teams, seasons;
-- it writes registrations, their windows and history, tokens, devices, counters, pending guests and the
-  identity audit (insert only), and creates guests and confirms or adds addresses;
+- it writes registrations and their windows, tokens, devices, counters and pending guests, inserts into
+  the history and the identity audit (no reading back), and creates guests and confirms or adds addresses;
+  it deletes only its own device ("vergessen"); cleaning up tokens, counters and guests is the admin's job;
 - it may only insert into the mail outbox, because the admin process sends;
 - row locks need `UPDATE` on one column, so it has `UPDATE (id)` on `person`, `event_day` and `shift`
   (foreign keys reference `id`, so a change fails);

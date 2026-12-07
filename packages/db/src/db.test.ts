@@ -148,6 +148,7 @@ test("tcw_member (Helfer member app): reads the plan, writes only a member's own
       "UPDATE helfer.event SET visible = true", "UPDATE helfer.shift SET max = 99", "DELETE FROM helfer.registration",
       "UPDATE core.person SET name = 'x'", "DELETE FROM core.person", "DELETE FROM core.person_email",
       "UPDATE helfer.registration_history SET detail = 'x'", "DELETE FROM helfer.identity_audit", "TRUNCATE helfer.throttle",
+      "SELECT 1 FROM helfer.identity_audit", "SELECT 1 FROM helfer.registration_history", "DELETE FROM helfer.member_token", "DELETE FROM helfer.pending_guest",
     ]) {
       await assert.rejects(client.query(statement), /permission denied/, statement);
     }

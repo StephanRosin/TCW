@@ -97,7 +97,7 @@ export interface MemberRegistration {
   cancellable: boolean;
 }
 
-/** The persons' registrations of the season, upcoming first, then the past ones newest first. */
+/** Upcoming registrations (any season), then the past ones of the season, newest first. */
 export async function memberRegistrations(db: TcwDb, input: { personIds: number[]; season: number; now: Date }): Promise<MemberRegistration[]> {
   if (input.personIds.length === 0) return [];
   const start = sql`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}`;
@@ -119,7 +119,7 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
         )::int + 1 END`.as("position"),
     ])
     .where("registration.person_id", "in", input.personIds)
-    .where("event.season", "=", input.season)
+    .where((eb) => eb.or([eb("event.season", "=", input.season), sql<boolean>`${start} > ${input.now}`]))
     .where("registration.status", "!=", "cancelled")
     .orderBy("event_day.day").orderBy("shift.starts").orderBy("registration.id")
     .execute();
@@ -169,7 +169,9 @@ export async function memberTeam(db: TcwDb, personId: number, season: number): P
   const players = await db.selectFrom("team_assignment").innerJoin("person", "person.id", "team_assignment.person_id")
     .select("person.id").where("team_assignment.team_id", "=", team.id).where("team_assignment.season", "=", season)
     .where("team_assignment.is_primary", "=", true).where("person.kind", "=", "member").where("person.active", "=", true).execute();
-  const earned = (await earnedPoints(db, season)).filter((e) => e.teamId === team.id);
+  // Same persons as `players`: an inactive member's points no longer count for the team.
+  const active = new Set(players.map((p) => p.id));
+  const earned = (await earnedPoints(db, season)).filter((e) => e.teamId === team.id && active.has(e.personId));
   return {
     name: buildTeamTitle(team.gender, team.category, team.liga),
     points: teamTotals(earned).get(team.id) ?? 0,

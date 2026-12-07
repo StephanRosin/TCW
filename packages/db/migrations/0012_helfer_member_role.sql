@@ -18,10 +18,12 @@ GRANT UPDATE (id) ON helfer.event_day, helfer.shift TO tcw_member;
 
 -- A member's own actions.
 GRANT SELECT, INSERT, UPDATE ON helfer.registration TO tcw_member;
-GRANT SELECT, INSERT ON helfer.registration_window, helfer.registration_history TO tcw_member;
-GRANT SELECT, INSERT, UPDATE, DELETE ON helfer.member_token, helfer.device, helfer.device_person, helfer.throttle, helfer.pending_guest TO tcw_member;
-GRANT SELECT, INSERT ON helfer.identity_audit TO tcw_member;
+GRANT SELECT, INSERT ON helfer.registration_window TO tcw_member;
+GRANT INSERT ON helfer.registration_history, helfer.identity_audit TO tcw_member;
+GRANT SELECT, INSERT, UPDATE ON helfer.member_token, helfer.device_person, helfer.throttle, helfer.pending_guest TO tcw_member;
+-- DELETE only for "Dieses Gerät vergessen" (its person links go by CASCADE); cleanup runs in the admin.
+GRANT SELECT, INSERT, UPDATE, DELETE ON helfer.device TO tcw_member;
 -- Mails are only queued here; the admin process sends them.
 GRANT INSERT ON helfer.mail_outbox TO tcw_member;
 
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA core, helfer TO tcw_member;
+-- Identity columns need no sequence grant; the cleanup of tokens, counters and pending guests is the admin's.
