@@ -45,11 +45,10 @@ export async function resolveSession(db: AuthDb, now: Date, token: string): Prom
     .where("s.token_hash", "=", tokenHash)
     .where("s.revoked_at", "is", null)
     .where("s.expires_at", ">", now)
-    .where("s.last_seen_at", ">", new Date(now.getTime() - LIFETIMES.sessionIdleMs))
     .where("u.disabled_at", "is", null)
     .executeTakeFirst();
   if (!row) return null;
-  // Touch at most once a minute: the idle timeout needs no finer grain.
+  // last_seen_at is informational (shown to managers later); once a minute is enough.
   if (now.getTime() - row.last_seen_at.getTime() > 60_000) {
     await db.updateTable("admin_session").set({ last_seen_at: now }).where("token_hash", "=", tokenHash).execute();
   }
@@ -76,9 +75,8 @@ export async function revokeUserSessions(db: AuthDb, now: Date, userId: number):
 /** Deletes what can never be used again: expired sessions, tokens, challenges and old counters. */
 export async function purgeExpired(db: AuthDb, now: Date): Promise<number> {
   const day = new Date(now.getTime() - 24 * 3_600_000);
-  const idle = new Date(now.getTime() - LIFETIMES.sessionIdleMs);
   const results = await Promise.all([
-    db.deleteFrom("admin_session").where((eb) => eb.or([eb("expires_at", "<=", now), eb("last_seen_at", "<=", idle), eb("revoked_at", "is not", null)])).executeTakeFirst(),
+    db.deleteFrom("admin_session").where((eb) => eb.or([eb("expires_at", "<=", now), eb("revoked_at", "is not", null)])).executeTakeFirst(),
     db.deleteFrom("admin_token").where((eb) => eb.or([eb("expires_at", "<=", now), eb("used_at", "<=", day)])).executeTakeFirst(),
     db.deleteFrom("webauthn_challenge").where("expires_at", "<=", now).executeTakeFirst(),
     db.deleteFrom("throttle").where("window_start", "<=", day).executeTakeFirst(),

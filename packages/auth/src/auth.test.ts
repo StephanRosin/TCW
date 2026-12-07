@@ -132,7 +132,7 @@ test("Rechte-Matrix: Modul und Stufe je Route, write schliesst read ein", async 
   }
 });
 
-test("Sitzung: Untätigkeit, Höchstdauer, Abmelden, Sperren und Rechteentzug wirken sofort", async () => {
+test("Sitzung: ein Jahr gültig; Abmelden, Sperren und Rechteentzug wirken sofort", async () => {
   const h = await setup();
   try {
     const user = await userWithSession(h, "a@example.test", { ic_teams: "write", users: "write" });
@@ -140,18 +140,13 @@ test("Sitzung: Untätigkeit, Höchstdauer, Abmelden, Sperren und Rechteentzug wi
     assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 200);
     assert.equal((await call(h, "GET", "/api/ic", { cookie: `${SESSION}=garbage` })).statusCode, 401);
 
-    // Active every 11 h: idle never hits, the 7-day cap does.
-    for (let i = 0; i < 15; i++) {
-      h.advance(11 * 3600_000);
-      assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 200, `after ${(i + 1) * 11} h`);
-    }
-    h.advance(11 * 3600_000);
-    assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 401, "after 176 h > 7 days");
-
-    // Idle: 12 h without a request.
-    const fresh = `${SESSION}=${await createSession(h.db, h.clock.t, user.id, { ip: null, userAgent: null })}`;
-    h.advance(LIFETIMES.sessionIdleMs + 1);
-    assert.equal((await call(h, "GET", "/api/ic", { cookie: fresh })).statusCode, 401);
+    // One login lasts a year, also with long breaks; then it ends.
+    h.advance(200 * 24 * 3_600_000);
+    assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 200, "after 200 days without a request");
+    h.advance(164 * 24 * 3_600_000);
+    assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 200, "after 364 days");
+    h.advance(2 * 24 * 3_600_000);
+    assert.equal((await call(h, "GET", "/api/ic", { cookie: user.cookie })).statusCode, 401, "after 366 days");
 
     // Logout ends exactly this session.
     const s1 = `${SESSION}=${await createSession(h.db, h.clock.t, user.id, { ip: null, userAgent: null })}`;
@@ -392,10 +387,10 @@ test("purgeExpired löscht Abgelaufenes und lässt Gültiges stehen", async () =
   try {
     const { id, cookie } = await userWithSession(h, "a@example.test", { ic_teams: "read" });
     await issueToken(h.db, h.clock.t, id, "magic_link", LIFETIMES.magicLinkMs);
-    h.advance(LIFETIMES.sessionIdleMs - 60_000);
+    h.advance(LIFETIMES.sessionMaxMs - 60_000);
     const live = `${SESSION}=${await createSession(h.db, h.clock.t, id, { ip: null, userAgent: null })}`;
     h.advance(120_000);
-    assert.equal(await purgeExpired(h.db, h.clock.t), 2, "the idle session and the expired token");
+    assert.equal(await purgeExpired(h.db, h.clock.t), 3, "the old session, the magic link and the invite");
     assert.equal((await call(h, "GET", "/api/ic", { cookie: live })).statusCode, 200);
     assert.equal((await call(h, "GET", "/api/ic", { cookie })).statusCode, 401);
   } finally {

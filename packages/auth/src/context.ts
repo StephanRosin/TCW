@@ -26,10 +26,8 @@ export interface AuthConfig {
 }
 
 export const LIFETIMES = {
-  /** Session ends after this long without a request… */
-  sessionIdleMs: 12 * 3_600_000,
-  /** …and after this long in any case. */
-  sessionMaxMs: 7 * 24 * 3_600_000,
+  /** A session ends this long after login, used or not (decided 07.12.2026: log in as rarely as possible). */
+  sessionMaxMs: 365 * 24 * 3_600_000,
   magicLinkMs: 15 * 60_000,
   inviteMs: 72 * 3_600_000,
   challengeMs: 5 * 60_000,
