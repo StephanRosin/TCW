@@ -31,15 +31,22 @@ export function Auswertung() {
     <div className="oeffentlich">
       <header className="kopf">
         <div className="kopf-innen">
-          <img src="/logo-tcw.png" alt="TC Waidberg" className="kopf-logo" />
-          <div className="kopf-text">
-            <p className="kopf-zeile">Interclub · TC Waidberg</p>
-            <h1>Helferpunkte {daten?.saison}</h1>
-            <p className="kopf-lead">
-              Jeder Helfereinsatz bringt deinem Team Punkte. Liegt der Ball hinter dem Netz, ist das Ziel geschafft.
-            </p>
+          <div className="kopf-marke">
+            <img src="/logo-tcw.png" alt="" className="kopf-logo" />
+            <div>
+              <p className="kopf-zeile">TC Waidberg</p>
+              <h1>Helferpunkte {daten?.saison}</h1>
+            </div>
           </div>
           <ThemaSchalter />
+        </div>
+      </header>
+
+      <main className="inhalt">
+        <div className="intro">
+          <p className="intro-lead">
+            Jeder Helfereinsatz bringt deinem Team Punkte. Liegt der Ball hinter dem Netz, ist das Ziel geschafft.
+          </p>
           {daten && daten.teams.length > 0 && (
             <p className="kopf-zahl">
               <b>
@@ -49,9 +56,6 @@ export function Auswertung() {
             </p>
           )}
         </div>
-      </header>
-
-      <main className="inhalt">
         {fehler && <p className="hinweis hinweis-fehler">Die Auswertung konnte nicht geladen werden: {fehler}</p>}
         {!daten && !fehler && <p className="laden">Auswertung wird geladen …</p>}
         {daten?.teams.length === 0 && <p className="hinweis">Für diese Saison sind noch keine Teams erfasst.</p>}
