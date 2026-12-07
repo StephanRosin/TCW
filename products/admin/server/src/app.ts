@@ -11,6 +11,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
+  adminMagicLink,
   assertSwitchedToPostgres,
   databaseHealth,
   ADMIN_SECURITY_HEADERS,
@@ -21,6 +22,7 @@ import {
   loadConfig,
   openTcwDb,
   SERVER_LOGGER_OPTIONS,
+  transportFor,
   ValidationError,
   type AppConfig,
 } from "@tcw/core";
@@ -43,13 +45,15 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
 
   // Per real client: behind NPM every request comes from the proxy, one shared bucket would let anyone lock out all admins.
   await app.register(rateLimit, { max: 200, timeWindow: "1 minute", keyGenerator: (request) => clientIp(request, config.trustedProxy) });
+  const mailTransport = transportFor(config.mail);
   const authDb = openAuthDb(config.databaseUrl);
   installAuth(app, authDb, {
     origin: config.adminOrigin,
     rpId: new URL(config.adminOrigin).hostname,
     rpName: "TCW Admin",
     trustedProxy: config.trustedProxy,
-    mailer: null, // magic links come with the mailer (C4)
+    // Sent directly (auth mints its own 15-minute token); without a transport the route answers 503.
+    mailer: mailTransport ? { sendMagicLink: (to, link) => mailTransport.send(adminMagicLink(to, link)) } : null,
   });
   // Expired sessions, used links and old counters: nothing in them can log in any more.
   const purgeNow = (): void => {

@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { openTestDb } from "../../db/test-db.js";
 import type { TcwDb } from "../../db/kysely.js";
 import {
-  confirmAddEmail, GUEST_LIMITS, maskEmail, recover, requestAddEmail, requestRecovery, sendGuestLink, startGuest, verifyGuest,
+  confirmAddEmail, GUEST_LIMITS, maskEmail, recover, requestAddEmail as queueAddEmail, requestRecovery as queueRecovery,
+  sendGuestLink as queueGuestLink, startGuest, verifyGuest,
   type GuestSignup,
 } from "./guests.js";
 import { mergePersons } from "../admin/persons-admin.js";
-import { devicePersons, lookupByEmail, purgeIdentity, type MailIntent } from "./identity.js";
+import { devicePersons, lookupByEmail, purgeIdentity, requestDeviceVerification, signUpMember, type TokenPurpose } from "./identity.js";
+import { deliver, tokenIn } from "./test-mail.js";
 
 const NOW = new Date("2027-05-01T08:00:00Z");
 const IP = "198.51.100.7";
@@ -29,18 +31,50 @@ async function member(db: TcwDb, name: string, ...emails: string[]): Promise<num
 }
 
 /** A visible direct-mode event with one shift on 2027-06-12 09:00–13:00. */
-async function shift(db: TcwDb, max = 5): Promise<number> {
+async function shift(db: TcwDb, max = 5, date = "2027-06-12"): Promise<number> {
   const { id: event } = await db.insertInto("event").values({ season: 2027, name: "Testanlass", points: 1, visible: true }).returning("id").executeTakeFirstOrThrow();
-  const { id: day } = await db.insertInto("event_day").values({ event_id: event, day: "2027-06-12" }).returning("id").executeTakeFirstOrThrow();
+  const { id: day } = await db.insertInto("event_day").values({ event_id: event, day: date }).returning("id").executeTakeFirstOrThrow();
   return (await db.insertInto("shift").values({ day_id: day, label: "Bar", starts: "09:00", ends: "13:00", max }).returning("id").executeTakeFirstOrThrow()).id;
 }
 
-const start = (db: TcwDb, signup: GuestSignup, extra: { first?: string; last?: string; email?: string; ip?: string; now?: Date } = {}) =>
-  startGuest(db, { firstName: extra.first ?? "Gina", lastName: extra.last ?? "Gast", email: extra.email ?? "gina@example.test", signup, ip: extra.ip ?? IP, now: extra.now ?? NOW });
+interface Link { to: string; token: string }
 
-function tokenOf(mail: MailIntent | null): string {
-  if (!mail || !("token" in mail)) throw new Error("no link mail");
-  return mail.token;
+/** Sends what is queued and returns the link of that purpose, or null when no such mail went out. */
+async function sentLink(db: TcwDb, purpose: TokenPurpose, now: Date): Promise<Link | null> {
+  const mails = await deliver(db, now);
+  const mail = mails.find((m) => m.text.includes(`/link/${purpose}/`));
+  return mail ? { to: mail.to, token: tokenIn([mail], purpose) } : null;
+}
+
+async function start(db: TcwDb, signup: GuestSignup, extra: { first?: string; last?: string; email?: string; ip?: string; now?: Date } = {}) {
+  const now = extra.now ?? NOW;
+  const started = await startGuest(db, { firstName: extra.first ?? "Gina", lastName: extra.last ?? "Gast", email: extra.email ?? "gina@example.test", signup, ip: extra.ip ?? IP, now });
+  return { ...started, mail: await sentLink(db, "guest_verify", now) };
+}
+
+async function sendGuestLink(db: TcwDb, input: { handle: string; now: Date }): Promise<Link> {
+  await queueGuestLink(db, input);
+  return (await sentLink(db, "guest_verify", input.now))!;
+}
+
+async function requestRecovery(db: TcwDb, input: { handle: string; choice: number; ip: string; now: Date }): Promise<Link> {
+  await queueRecovery(db, input);
+  return (await sentLink(db, "recovery", input.now))!;
+}
+
+async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; now: Date }): Promise<Link> {
+  await queueAddEmail(db, input);
+  return (await sentLink(db, "add_email", input.now))!;
+}
+
+function tokenOf(link: Link | null): string {
+  if (!link) throw new Error("no link mail");
+  return link.token;
+}
+
+/** Recipients of the confirmations sent now. */
+async function confirmations(db: TcwDb, now = NOW): Promise<string[]> {
+  return (await deliver(db, now)).filter((m) => m.subject.startsWith("Angemeldet") || m.subject.startsWith("Reserveliste")).map((m) => m.to);
 }
 
 const registrations = (db: TcwDb, shiftId: number) =>
@@ -56,7 +90,6 @@ test("guest: no capacity while pending; the link creates the guest, verifies the
     const s = await shift(db, 1);
     const { handle, choices, mail } = await start(db, { mode: "direct", shiftId: s, note: "bringe Kuchen" });
     assert.deepEqual(choices, []);
-    assert.equal(mail?.kind, "guest_verify");
     assert.equal(mail?.to, "gina@example.test");
     assert.deepEqual(await registrations(db, s), [], "a pending guest holds no place");
     assert.equal(await verifyGuest(db, { token: handle, deviceToken: null, ip: IP, now: NOW }), null, "the browser handle verifies nothing");
@@ -67,7 +100,7 @@ test("guest: no capacity while pending; the link creates the guest, verifies the
     const guest = await db.selectFrom("person").select(["kind", "name"]).where("id", "=", done.personId).executeTakeFirstOrThrow();
     assert.deepEqual(guest, { kind: "guest", name: "Gina Gast" });
     assert.deepEqual(await registrations(db, s), [{ person_id: done.personId, status: "registered", verified: true }]);
-    assert.equal(done.signup.mail?.to, "gina@example.test");
+    assert.deepEqual(await confirmations(db), ["gina@example.test"]);
     assert.deepEqual((await devicePersons(db, done.deviceToken, NOW)).map((p) => p.id), [done.personId]);
     // The address is known now: the normal sign-up finds the guest, the guest form refuses it.
     assert.deepEqual((await lookupByEmail(db, { email: "gina@example.test", ip: IP, now: NOW })).map((p) => p.id), [done.personId]);
@@ -121,12 +154,12 @@ test("recovery: same name after normalisation shows masked addresses only; the l
 
     await assert.rejects(requestRecovery(db, { handle, choice: 5, ip: IP, now: NOW }), /angezeigten/);
     const link = await requestRecovery(db, { handle, choice: 1, ip: IP, now: NOW });
-    assert.deepEqual([link.kind, link.to], ["recovery", "franzi@example.ch"]);
+    assert.equal(link.to, "franzi@example.ch");
 
     const done = await recover(db, { token: tokenOf(link), deviceToken: null, ip: IP, now: NOW });
     assert.ok(done && "result" in done.signup);
     assert.equal(done.personId, franzi);
-    assert.equal(done.signup.mail?.to, "franzi@example.ch", "confirmation to the stored address, not the typed one");
+    assert.deepEqual(await confirmations(db), ["franzi@example.ch"], "confirmation to the stored address, not the typed one");
     assert.equal(done.typedEmail, "neu@example.test");
     assert.deepEqual(await registrations(db, s), [{ person_id: franzi, status: "registered", verified: true }]);
     assert.equal((await db.selectFrom("person").select("id").where("kind", "=", "guest").execute()).length, 0);
@@ -194,5 +227,33 @@ test("guest form: implausible addresses and missing names are refused", async ()
       await assert.rejects(start(db, { mode: "direct", shiftId: s }, { email }), /gültige/, email);
     }
     await assert.rejects(start(db, { mode: "direct", shiftId: s }, { last: "  " }), /Vor- und Nachname/);
+  });
+});
+
+test("review gaps: a done sign-up closes every link; burnt recovery caps leave sign-up open; the handle expires; inactive members never match", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db);
+    const franzi = await member(db, "Franziska Müller", "franzi@example.ch");
+    const { handle } = await start(db, { mode: "direct", shiftId: s }, { first: "Franziska", last: "Müller", email: "neu@example.test" });
+    const guestLink = await sendGuestLink(db, { handle, now: NOW });
+    const recoveryLink = await requestRecovery(db, { handle, choice: 0, ip: IP, now: NOW });
+    assert.ok(await recover(db, { token: recoveryLink.token, deviceToken: null, ip: IP, now: NOW }));
+    assert.equal(await verifyGuest(db, { token: guestLink.token, deviceToken: null, ip: IP, now: NOW }), null, "the guest link of a done sign-up");
+
+    // Burn the recovery cap for Franziska; her normal sign-up and device verification still work.
+    for (let i = 0; i < GUEST_LIMITS.recoveryPerPerson + 1; i++) {
+      const next = await start(db, { mode: "direct", shiftId: s }, { first: "Franziska", last: "Müller", email: `f${i}@example.test`, ip: `203.0.113.${i}` });
+      await queueRecovery(db, { handle: next.handle, choice: 0, ip: `203.0.113.${i}`, now: NOW }).catch(() => undefined);
+    }
+    const other = await shift(db, 5, "2027-06-13");
+    assert.equal((await signUpMember(db, { mode: "direct", personId: franzi, shiftId: other, email: "franzi@example.ch", ip: "198.51.100.200", now: NOW })).result.status, "registered");
+    await requestDeviceVerification(db, { personId: franzi, email: "franzi@example.ch", ip: "198.51.100.200", now: NOW });
+
+    const late = await start(db, { mode: "direct", shiftId: s }, { email: "spaet@example.test" });
+    await assert.rejects(queueGuestLink(db, { handle: late.handle, now: new Date(NOW.getTime() + 25 * 3_600_000) }), /abgelaufen/);
+
+    await db.updateTable("person").set({ active: false }).where("id", "=", franzi).execute();
+    const after = await start(db, { mode: "direct", shiftId: s }, { first: "Franziska", last: "Mueller", email: "noch@example.test" });
+    assert.deepEqual(after.choices, [], "an inactive member is no match");
   });
 });

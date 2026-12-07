@@ -90,6 +90,22 @@ export interface ImportStateTable {
   last_error: Generated<string>;
 }
 
+export interface MailOutboxTable {
+  id: Generated<number>;
+  kind: string;
+  to_email: string | null;
+  person_id: number | null;
+  registration_id: number | null;
+  pending_id: number | null;
+  created_at: Date;
+  send_by: Date;
+  next_attempt_at: Date;
+  attempts: Generated<number>;
+  last_status: string | null;
+  sent_at: Date | null;
+  dropped_at: Date | null;
+}
+
 export interface MatchesTable {
   id: Generated<number>;
   year: string;
@@ -416,6 +432,7 @@ export interface TcwSchema {
   event_day: EventDayTable;
   identity_audit: IdentityAuditTable;
   import_state: ImportStateTable;
+  mail_outbox: MailOutboxTable;
   matches: MatchesTable;
   member_token: MemberTokenTable;
   pending_guest: PendingGuestTable;

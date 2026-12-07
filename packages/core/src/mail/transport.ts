@@ -1,0 +1,80 @@
+/**
+ * Mail transports behind one interface (C4a): Brevo (transactional API), Mailpit (dev catcher, HTTP send
+ * API) and a capture transport for tests. Errors carry only a status code, never the provider's answer
+ * or the mail content (no personal data in logs).
+ */
+import type { MailConfig } from "../config.js";
+
+export interface OutgoingMail {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export interface MailTransport {
+  send(mail: OutgoingMail): Promise<void>;
+}
+
+export class MailSendError extends Error {
+  constructor(readonly status: string) {
+    super(`Mailversand fehlgeschlagen (${status})`);
+    this.name = "MailSendError";
+  }
+}
+
+const TIMEOUT_MS = 10_000;
+
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch {
+    throw new MailSendError("network");
+  }
+  await response.body?.cancel();
+  if (!response.ok) throw new MailSendError(String(response.status));
+}
+
+/**
+ * Brevo transactional API. Click and open tracking cannot be switched off per message (checked
+ * 07.12.2026): it must be off in the Brevo account, or links with tokens get rewritten. Go-live step.
+ */
+export function brevoTransport(config: Pick<MailConfig, "brevoApiKey" | "from" | "fromName">): MailTransport {
+  return {
+    send: (mail) => post("https://api.brevo.com/v3/smtp/email", { "api-key": config.brevoApiKey, accept: "application/json" }, {
+      sender: { email: config.from, name: config.fromName }, to: [{ email: mail.to }],
+      subject: mail.subject, textContent: mail.text, htmlContent: mail.html,
+    }),
+  };
+}
+
+/** Mailpit (dev): POST /api/v1/send. */
+export function mailpitTransport(config: Pick<MailConfig, "mailpitUrl" | "from" | "fromName">): MailTransport {
+  return {
+    send: (mail) => post(`${config.mailpitUrl}/api/v1/send`, {}, {
+      From: { Email: config.from, Name: config.fromName }, To: [{ Email: mail.to }], Subject: mail.subject, Text: mail.text, HTML: mail.html,
+    }),
+  };
+}
+
+/** Tests: keeps the mails in memory; `fail` makes the next sends throw. */
+export function captureTransport(): MailTransport & { sent: OutgoingMail[]; fail: string | null } {
+  const transport = {
+    sent: [] as OutgoingMail[],
+    fail: null as string | null,
+    send(mail: OutgoingMail): Promise<void> {
+      if (transport.fail) return Promise.reject(new MailSendError(transport.fail));
+      transport.sent.push(mail);
+      return Promise.resolve();
+    },
+  };
+  return transport;
+}
+
+/** The transport for the configured mode; null when mail is off. */
+export function transportFor(config: MailConfig): MailTransport | null {
+  if (config.mode === "brevo") return brevoTransport(config);
+  if (config.mode === "mailpit") return mailpitTransport(config);
+  return null;
+}

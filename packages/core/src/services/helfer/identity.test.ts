@@ -8,6 +8,7 @@ import {
   cancelAsMember, devicePersons, forgetDevice, inspectToken, LIMITS, lookupByEmail, notMe, purgeIdentity,
   requestDeviceVerification, shortName, signUpMember, verifyDevice,
 } from "./identity.js";
+import { deliver, tokenIn } from "./test-mail.js";
 
 const NOW = new Date("2027-05-01T08:00:00Z");
 const IP = "198.51.100.7";
@@ -39,9 +40,8 @@ const signUp = (db: TcwDb, personId: number, shiftId: number, extra: { email?: s
   signUpMember(db, { mode: "direct", personId, shiftId, email: extra.email ?? null, deviceToken: extra.deviceToken ?? null, ip: extra.ip ?? IP, now: extra.now ?? NOW });
 
 async function verifiedDevice(db: TcwDb, personId: number, email: string, deviceToken: string | null = null): Promise<string> {
-  const mail = await requestDeviceVerification(db, { personId, email, ip: IP, now: NOW });
-  assert.equal(mail.kind, "verify_device");
-  const result = await verifyDevice(db, { token: mail.token, deviceToken, ip: IP, now: NOW });
+  await requestDeviceVerification(db, { personId, email, ip: IP, now: NOW });
+  const result = await verifyDevice(db, { token: tokenIn(await deliver(db, NOW), "verify_device", email), deviceToken, ip: IP, now: NOW });
   return result!.deviceToken;
 }
 
@@ -72,13 +72,13 @@ test("unverified sign-up needs an address the chosen person holds; it returns th
     await person(db, "Rita Fremd", "rita@example.test");
     await assert.rejects(signUp(db, lea, s, { email: "rita@example.test" }), /gibt es nicht/);
     await assert.rejects(signUp(db, lea, s), /gibt es nicht/);
-    const { result, mail } = await signUp(db, lea, s, { email: "LEA@example.test" });
+    const { result } = await signUp(db, lea, s, { email: "LEA@example.test" });
     assert.equal(result.status, "registered");
     const reg = await db.selectFrom("registration").select(["verified", "signup_email"]).where("id", "=", result.id).executeTakeFirstOrThrow();
     assert.deepEqual(reg, { verified: false, signup_email: "lea@example.test" });
-    assert.equal(mail?.kind, "signup_confirmation");
-    if (mail?.kind !== "signup_confirmation") return;
-    assert.equal(mail.to, "lea@example.test");
+    const mails = await deliver(db, NOW);
+    assert.deepEqual(mails.map((m) => m.to), ["lea@example.test"]);
+    const mail = { notMeToken: tokenIn(mails, "not_me"), manageToken: tokenIn(mails, "manage") };
     // Inspecting is read-only and repeatable; the link lives until 30 days after the event (2027-07-13 00:00 CEST).
     assert.equal((await inspectToken(db, mail.notMeToken, "not_me", NOW))?.label, "Lea M.");
     assert.equal((await inspectToken(db, mail.notMeToken, "not_me", NOW))?.registrationId, result.id);
@@ -94,9 +94,9 @@ test("'Das war ich nicht': two parallel clicks cancel once, also after the membe
   await withDb(async (db) => {
     const s = await shift(db, 1);
     const lea = await person(db, "Lea Muster", "lea@example.test");
-    const { mail } = await signUp(db, lea, s, { email: "lea@example.test" });
+    await signUp(db, lea, s, { email: "lea@example.test" });
     const waiting = await signUp(db, await person(db, "Beat Reserve", "beat@example.test"), s, { email: "beat@example.test" });
-    if (mail?.kind !== "signup_confirmation") throw new Error("no mail");
+    const mail = { notMeToken: tokenIn(await deliver(db, NOW), "not_me", "lea@example.test") };
     const late = new Date("2027-06-11T08:00:00Z"); // inside the 48 h cutoff
     const results = await Promise.all([notMe(db, { token: mail.notMeToken, ip: IP, now: late }), notMe(db, { token: mail.notMeToken, ip: IP, now: late })]);
     assert.equal(results.filter((r) => r !== null).length, 1);
@@ -113,10 +113,10 @@ test("verified device: one device knows a family, signs up without address, canc
     const s = await shift(db);
     const hans = await person(db, "Hans Muster", "familie@example.test");
     const lea = await person(db, "Lea Muster", "familie@example.test");
-    const mail = await requestDeviceVerification(db, { personId: hans, email: "familie@example.test", ip: IP, now: NOW });
-    if (mail.kind !== "verify_device") throw new Error("no mail");
-    const first = await verifyDevice(db, { token: mail.token, deviceToken: null, ip: IP, now: NOW });
-    assert.equal(await verifyDevice(db, { token: mail.token, deviceToken: null, ip: IP, now: NOW }), null, "single use");
+    await requestDeviceVerification(db, { personId: hans, email: "familie@example.test", ip: IP, now: NOW });
+    const token = tokenIn(await deliver(db, NOW), "verify_device");
+    const first = await verifyDevice(db, { token, deviceToken: null, ip: IP, now: NOW });
+    assert.equal(await verifyDevice(db, { token, deviceToken: null, ip: IP, now: NOW }), null, "single use");
     const device = await verifiedDevice(db, lea, "familie@example.test", first!.deviceToken);
     assert.equal(device, first!.deviceToken, "the same device learns the second person");
     assert.deepEqual((await devicePersons(db, device, NOW)).map((p) => p.label), ["Hans M.", "Lea M."]);
@@ -124,11 +124,12 @@ test("verified device: one device knows a family, signs up without address, canc
     assert.deepEqual(email.verified_at, NOW);
     await assert.rejects(requestDeviceVerification(db, { personId: hans, email: "other@example.test", ip: IP, now: NOW }), /gibt es nicht/);
 
-    const { result, mail: confirmation } = await signUp(db, lea, s, { deviceToken: device });
-    assert.equal(confirmation, null, "no typed address: C4 mails the person's own addresses");
+    const { result } = await signUp(db, lea, s, { deviceToken: device });
+    assert.deepEqual((await deliver(db, NOW)).map((m) => m.to), ["familie@example.test"], "no typed address: the person's own address");
     assert.equal((await db.selectFrom("registration").select("verified").where("id", "=", result.id).executeTakeFirstOrThrow()).verified, true);
     await assert.rejects(cancelAsMember(db, { registrationId: result.id, now: NOW }), /gibt es nicht/);
     await cancelAsMember(db, { registrationId: result.id, deviceToken: device, now: NOW });
+    assert.deepEqual((await deliver(db, NOW)).map((m) => m.subject), ["Abgemeldet: Testanlass, Samstag, 12. Juni 2027"]);
 
     await forgetDevice(db, device);
     assert.deepEqual(await devicePersons(db, device, NOW), []);
@@ -142,11 +143,11 @@ test("management link: cancels the person's own registrations only", async () =>
     const rita = await person(db, "Rita Fremd", "rita@example.test");
     const own = await signUp(db, lea, s, { email: "lea@example.test" });
     const other = await signUp(db, rita, s, { email: "rita@example.test" });
-    if (own.mail?.kind !== "signup_confirmation") throw new Error("no mail");
-    await assert.rejects(cancelAsMember(db, { registrationId: other.result.id, manageToken: own.mail.manageToken, now: NOW }), /gibt es nicht/);
-    await cancelAsMember(db, { registrationId: own.result.id, manageToken: own.mail.manageToken, now: NOW });
+    const ownMail = { manageToken: tokenIn(await deliver(db, NOW), "manage", "lea@example.test") };
+    await assert.rejects(cancelAsMember(db, { registrationId: other.result.id, manageToken: ownMail.manageToken, now: NOW }), /gibt es nicht/);
+    await cancelAsMember(db, { registrationId: own.result.id, manageToken: ownMail.manageToken, now: NOW });
     // Reusable until it expires (not single use).
-    assert.ok(await inspectToken(db, own.mail.manageToken, "manage", NOW));
+    assert.ok(await inspectToken(db, ownMail.manageToken, "manage", NOW));
   });
 });
 
@@ -195,22 +196,21 @@ test("links: purpose and expiry are checked when redeeming; a verified device ma
   await withDb(async (db) => {
     const lea = await person(db, "Lea Muster", "lea@example.test");
     const device = await verifiedDevice(db, lea, "lea@example.test");
-    const { mail } = await signUp(db, lea, await shift(db), { email: "lea@example.test" });
-    if (mail?.kind !== "signup_confirmation") throw new Error("no mail");
-    assert.equal(await verifyDevice(db, { token: mail.notMeToken, deviceToken: null, ip: IP, now: NOW }), null, "a not_me link verifies nothing");
-    const request = await requestDeviceVerification(db, { personId: lea, email: "lea@example.test", ip: IP, now: NOW });
-    if (request.kind !== "verify_device") throw new Error("no mail");
-    assert.equal(await verifyDevice(db, { token: request.token, deviceToken: null, ip: IP, now: new Date(NOW.getTime() + 25 * 3_600_000) }), null, "expired after 24 h");
-    const other = await signUp(db, lea, await shift(db, 5, "2027-06-13"), { email: "fremd@example.test", deviceToken: device });
-    assert.equal(other.mail, null, "never to an address that is not the person's");
+    await signUp(db, lea, await shift(db), { email: "lea@example.test" });
+    assert.equal(await verifyDevice(db, { token: tokenIn(await deliver(db, NOW), "not_me"), deviceToken: null, ip: IP, now: NOW }), null, "a not_me link verifies nothing");
+    await requestDeviceVerification(db, { personId: lea, email: "lea@example.test", ip: IP, now: NOW });
+    const request = tokenIn(await deliver(db, NOW), "verify_device");
+    assert.equal(await verifyDevice(db, { token: request, deviceToken: null, ip: IP, now: new Date(NOW.getTime() + 25 * 3_600_000) }), null, "expired after 24 h");
+    await signUp(db, lea, await shift(db, 5, "2027-06-13"), { email: "fremd@example.test", deviceToken: device });
+    assert.deepEqual((await deliver(db, NOW)).map((m) => m.to), ["lea@example.test"], "never to an address that is not the person's");
   });
 });
 
 test("'Das war ich nicht' after the shift started only logs", async () => {
   await withDb(async (db) => {
     const lea = await person(db, "Lea Muster", "lea@example.test");
-    const { result, mail } = await signUp(db, lea, await shift(db), { email: "lea@example.test" });
-    if (mail?.kind !== "signup_confirmation") throw new Error("no mail");
+    const { result } = await signUp(db, lea, await shift(db), { email: "lea@example.test" });
+    const mail = { notMeToken: tokenIn(await deliver(db, NOW), "not_me") };
     assert.deepEqual(await notMe(db, { token: mail.notMeToken, ip: IP, now: new Date("2027-06-12T08:00:00Z") }), { promoted: [] });
     const reg = await db.selectFrom("registration").select("status").where("id", "=", result.id).executeTakeFirstOrThrow();
     assert.equal(reg.status, "registered");
@@ -224,10 +224,10 @@ test("no deadlock: verifying a device while the same person is merged away", asy
     const member = await person(db, "Lea Muster", "lea@example.test");
     for (let i = 0; i < 15; i++) {
       const guest = await person(db, `Gast ${i}`, `gast${i}@example.test`, { imported: true });
-      const request = await requestDeviceVerification(db, { personId: guest, email: `gast${i}@example.test`, ip: `198.51.100.${i}`, now: NOW });
-      if (request.kind !== "verify_device") throw new Error("no mail");
+      await requestDeviceVerification(db, { personId: guest, email: `gast${i}@example.test`, ip: `198.51.100.${i}`, now: NOW });
+      const token = tokenIn(await deliver(db, NOW), "verify_device");
       const results = await Promise.allSettled([
-        verifyDevice(db, { token: request.token, deviceToken: null, ip: IP, now: NOW }),
+        verifyDevice(db, { token, deviceToken: null, ip: IP, now: NOW }),
         mergePersons(db, guest, member),
       ]);
       for (const r of results) if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i);

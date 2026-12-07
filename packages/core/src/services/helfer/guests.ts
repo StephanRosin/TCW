@@ -1,6 +1,6 @@
 /**
  * Guests and "wrong address" recovery for the Helfer app (C3c), on top of identity.ts. No mail and no
- * HTTP here: functions return mail intents for C4; routes, Turnstile and cookies come with C5.
+ * HTTP here: mails are queued in the outbox (the worker mints the links); routes, Turnstile and cookies come with C5.
  *
  * Flow: an unknown address opens the guest form → `startGuest` stores the sign-up as a pending guest
  * (holds no capacity, 24 h) and answers with masked addresses of members with the same name, if any.
@@ -19,9 +19,10 @@ import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import {
-  countHit, DAY_MS, deviceKnows, hashOf, holdsAddress, issue, LINK_MS, linkDevice, lockTokenPerson, newToken, normalEmail,
-  redeem, signUpMember, TOO_MANY, type MailIntent, type SignUpRequest,
+  countHit, DAY_MS, deviceKnows, hashOf, holdsAddress, LINK_MS, linkDevice, lockTokenPerson, newToken, normalEmail,
+  redeem, signUpMember, TOO_MANY, type SignUpRequest,
 } from "./identity.js";
+import { enqueueMail } from "./outbox.js";
 import { lockPerson, type SignUpResult, type Trx } from "./registrations.js";
 
 /** Daily caps; recovery has its own counters so burning them blocks no normal sign-up. */
@@ -46,7 +47,7 @@ export interface Completed {
   deviceToken: string;
   personId: number;
   /** The sign-up, or why it failed after the person was verified (started, closed, overlap). */
-  signup: { result: SignUpResult; mail: MailIntent | null } | { error: string };
+  signup: { result: SignUpResult } | { error: string };
 }
 
 /** Fixed-length mask: first character, `•••@•••`, top-level domain ("f•••@•••.ch"). */
@@ -79,7 +80,7 @@ async function recoveryChoices(db: TcwDb | Trx, name: string): Promise<{ email: 
  * A known address is refused: it belongs to the normal sign-up (lookupByEmail).
  */
 export async function startGuest(db: TcwDb, input: { firstName: string; lastName: string; email: string; signup: GuestSignup; ip: string; now: Date }):
-  Promise<{ handle: string; choices: string[]; mail: MailIntent | null }> {
+  Promise<{ handle: string; choices: string[] }> {
   if ((await countHit(db, `guest:ip:${input.ip}`, input.now, DAY_MS)) > GUEST_LIMITS.startPerIp) throw new ValidationError(TOO_MANY);
   const name = `${input.firstName.trim()} ${input.lastName.trim()}`.replace(/\s+/g, " ");
   const email = normalEmail(input.email);
@@ -100,8 +101,8 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
     created_at: input.now, expires_at: new Date(input.now.getTime() + LINK_MS),
   }).returning("id").executeTakeFirstOrThrow();
   const choices = (await recoveryChoices(db, name)).map((c) => maskEmail(c.email));
-  const mail = choices.length === 0 ? await guestLink(db, pending.id, email, input.now) : null;
-  return { handle, choices, mail };
+  if (choices.length === 0) await guestLink(db, pending.id, email, input.now);
+  return { handle, choices };
 }
 
 async function openPending(db: TcwDb | Trx, handle: string, now: Date) {
@@ -111,20 +112,19 @@ async function openPending(db: TcwDb | Trx, handle: string, now: Date) {
   return row;
 }
 
-async function guestLink(db: TcwDb, pendingId: number, email: string, now: Date): Promise<MailIntent> {
+async function guestLink(db: TcwDb, pendingId: number, email: string, now: Date): Promise<void> {
   if ((await countHit(db, `guestmail:email:${email}`, now, DAY_MS)) > GUEST_LIMITS.guestMailsPerEmail) throw new ValidationError(TOO_MANY);
-  const token = await issue(db, { purpose: "guest_verify", personId: null, pendingId, email, now, expiresAt: new Date(now.getTime() + LINK_MS) });
-  return { kind: "guest_verify", to: email, token };
+  await enqueueMail(db, { kind: "guest_verify", to: email, pendingId, now });
 }
 
 /** "Nein, ich bin Gast" (or "nochmals senden"): verification link to the typed address. */
-export async function sendGuestLink(db: TcwDb, input: { handle: string; now: Date }): Promise<MailIntent> {
+export async function sendGuestLink(db: TcwDb, input: { handle: string; now: Date }): Promise<void> {
   const pending = await openPending(db, input.handle, input.now);
   return guestLink(db, pending.id, pending.email, input.now);
 }
 
 /** "Ja, Link an diese Adresse": recovery link to the chosen member address, never to the typed one. */
-export async function requestRecovery(db: TcwDb, input: { handle: string; choice: number; ip: string; now: Date }): Promise<MailIntent> {
+export async function requestRecovery(db: TcwDb, input: { handle: string; choice: number; ip: string; now: Date }): Promise<void> {
   const pending = await openPending(db, input.handle, input.now);
   const target = (await recoveryChoices(db, pending.name))[input.choice];
   if (!target) throw new ValidationError("Bitte eine der angezeigten Adressen wählen.");
@@ -132,11 +132,8 @@ export async function requestRecovery(db: TcwDb, input: { handle: string; choice
     || (await countHit(db, `recovery:person:${target.personId}`, input.now, DAY_MS)) > GUEST_LIMITS.recoveryPerPerson
     || (await countHit(db, "recovery:global", input.now, DAY_MS)) > GUEST_LIMITS.recoveryGlobal;
   if (over) throw new ValidationError(TOO_MANY);
-  const token = await issue(db, {
-    purpose: "recovery", personId: target.personId, pendingId: pending.id, email: target.email, now: input.now, expiresAt: new Date(input.now.getTime() + LINK_MS),
-  });
+  await enqueueMail(db, { kind: "recovery", to: target.email, personId: target.personId, pendingId: pending.id, now: input.now });
   await db.insertInto("identity_audit").values({ at: input.now, action: "recovery_requested", person_id: target.personId, ip: input.ip, detail: `pending ${pending.id}` }).execute();
-  return { kind: "recovery", to: target.email, personId: target.personId, token };
 }
 
 /** Locks the pending sign-up behind a token (lock order: person, pending, token) and checks it is still open. */
@@ -217,13 +214,12 @@ export async function recover(db: TcwDb, input: { token: string; deviceToken: st
 }
 
 /** "Diese Adresse künftig auch erkennen?": only from a device verified for the person; link to that address. */
-export async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; now: Date }): Promise<MailIntent> {
+export async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; now: Date }): Promise<void> {
   if (!(await deviceKnows(db, input.deviceToken, input.personId, input.now))) throw new ValidationError("Diese Person gibt es nicht.");
   const email = normalEmail(input.email);
   if (!plausibleEmail(email)) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
   if ((await countHit(db, `addemail:person:${input.personId}`, input.now, DAY_MS)) > GUEST_LIMITS.addEmailPerPerson) throw new ValidationError(TOO_MANY);
-  const token = await issue(db, { purpose: "add_email", personId: input.personId, email, now: input.now, expiresAt: new Date(input.now.getTime() + LINK_MS) });
-  return { kind: "add_email", to: email, personId: input.personId, token };
+  await enqueueMail(db, { kind: "add_email", to: email, personId: input.personId, now: input.now });
 }
 
 /** Extra address confirmed (POST): stored as `user_added` and confirmed. Null when the link is not valid. */

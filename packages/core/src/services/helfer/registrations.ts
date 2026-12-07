@@ -17,6 +17,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import type { TcwSchema } from "../../db/types.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
+import { enqueueMail } from "./outbox.js";
 import { canTransition, OCCUPYING, type ActorKind, type Status } from "./transitions.js";
 
 export type Trx = Transaction<TcwSchema>;
@@ -275,6 +276,7 @@ async function promoteInScope(trx: Trx, scope: Scope, now: Date): Promise<number
     registration_id: r.id, at: now, actor_kind: "system", from_status: "waitlisted", to_status: "registered",
     shift_id: r.shift_id, detail: "Von der Reserveliste nachgerückt",
   }))).execute();
+  for (const id of ids) await enqueueMail(trx, { kind: "promoted", registrationId: id, now });
   return ids;
 }
 
