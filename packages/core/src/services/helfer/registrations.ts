@@ -71,7 +71,8 @@ async function lockSigningPerson(trx: Trx, input: Common): Promise<void> {
   if (!holds) throw new ValidationError("Diese Person gibt es nicht.");
 }
 
-async function lockPerson(trx: Trx, personId: number): Promise<void> {
+/** Lock order step 1+2 (see top). Exported for identity.ts, which must lock the person before a token row. */
+export async function lockPerson(trx: Trx, personId: number): Promise<void> {
   await lockPersonsShared(trx);
   const person = await trx.selectFrom("person").select("id").where("id", "=", personId).forUpdate().executeTakeFirst();
   if (!person) throw new ValidationError("Diese Person gibt es nicht.");

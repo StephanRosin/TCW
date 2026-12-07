@@ -13,7 +13,7 @@ import { sql, type RawBuilder } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ValidationError } from "../admin/errors.js";
 import {
-  changeStatusIn, signUpCollectIn, signUpDirectIn, type CollectInput, type DirectInput, type SignUpResult, type Trx,
+  changeStatusIn, lockPerson, signUpCollectIn, signUpDirectIn, type CollectInput, type DirectInput, type SignUpResult, type Trx,
 } from "./registrations.js";
 
 const ZONE = "Europe/Zurich";
@@ -47,6 +47,25 @@ export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
   if (words.length < 2) return words[0] ?? "";
   return `${words[0]} ${[...words.at(-1)!][0]!.toUpperCase()}.`;
+}
+
+/** Active person holding this (normalised) address. */
+async function holdsAddress(db: TcwDb | Trx, personId: number, email: string | null): Promise<boolean> {
+  if (!email) return false;
+  const row = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id").select("person.id")
+    .where("person_email.person_id", "=", personId).where("person_email.email", "=", email).where("person.active", "=", true).executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * Limits: every attempt counts per IP; per address and person only once the address is proven to be
+ * that person's, so a stranger cannot lock someone out by guessing wrong addresses.
+ */
+async function overLimits(db: TcwDb, input: { kind: string; personId: number; email: string | null; ip: string; now: Date; owned: boolean }): Promise<boolean> {
+  if ((await countHit(db, `${input.kind}:ip:${input.ip}`, input.now, DAY_MS)) > LIMITS.signupPerIp) return true;
+  if (!input.owned) return false;
+  return (await countHit(db, `${input.kind}:email:${input.email}`, input.now, DAY_MS)) > LIMITS.signupPerEmail
+    || (await countHit(db, `${input.kind}:person:${input.personId}`, input.now, DAY_MS)) > LIMITS.signupPerPerson;
 }
 
 /** Fixed-window counter, atomic upsert; returns the hits including this one. */
@@ -87,6 +106,17 @@ async function issue(
     email: t.email ?? null, created_at: t.now, expires_at: t.expiresAt,
   }).execute();
   return token;
+}
+
+/**
+ * Lock order (registrations.ts): the token's person before the token row, as a merge locks persons
+ * before it deletes their tokens. False when the token is unknown.
+ */
+async function lockTokenPerson(trx: Trx, token: string): Promise<boolean> {
+  const row = await trx.selectFrom("member_token").select("person_id").where("token_hash", "=", hashOf(token)).executeTakeFirst();
+  if (!row) return false;
+  await lockPerson(trx, row.person_id);
+  return true;
 }
 
 /** Single use: exactly one caller gets the row back, every later or parallel one gets null. */
@@ -135,12 +165,11 @@ export type SignUpRequest =
 export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ result: SignUpResult; mail: MailIntent | null }> {
   const verified = await deviceKnows(db, req.deviceToken, req.personId, req.now);
   const email = req.email ? normalEmail(req.email) : null;
+  const owned = await holdsAddress(db, req.personId, email);
   if (!verified) {
-    // Counted before the attempt, outside its transaction: failed attempts count too.
-    const over = (await countHit(db, `signup:email:${email ?? ""}`, req.now, DAY_MS)) > LIMITS.signupPerEmail
-      || (await countHit(db, `signup:person:${req.personId}`, req.now, DAY_MS)) > LIMITS.signupPerPerson
-      || (await countHit(db, `signup:ip:${req.ip}`, req.now, DAY_MS)) > LIMITS.signupPerIp;
-    if (over) throw new ValidationError(TOO_MANY);
+    // Counted outside the sign-up transaction, so failed attempts count too (per IP).
+    if (await overLimits(db, { kind: "signup", personId: req.personId, email, ip: req.ip, now: req.now, owned })) throw new ValidationError(TOO_MANY);
+    if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
   return db.transaction().execute(async (trx) => {
     const input = { ...req, email, verified };
@@ -150,8 +179,8 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
       WHERE d.event_id = (SELECT event_id FROM helfer.registration WHERE id = ${result.id}))`;
     const manageToken = await issue(trx, { purpose: "manage", personId: req.personId, registrationId: result.id, now: req.now, expiresAt: expires });
     const notMeToken = await issue(trx, { purpose: "not_me", personId: req.personId, registrationId: result.id, now: req.now, expiresAt: expires });
-    // A verified device without a typed address: C4 sends to the person's addresses.
-    const mail: MailIntent | null = email
+    // Only to an address of this person; otherwise (verified device, other or no address) C4 sends to the person's own.
+    const mail: MailIntent | null = owned && email
       ? { kind: "signup_confirmation", to: email, personId: req.personId, registrationId: result.id, manageToken, notMeToken }
       : null;
     return { result, mail };
@@ -161,14 +190,19 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
 /** "Das war ich nicht": cancels the registration (also after the cutoff) and logs it. POST only. */
 export async function notMe(db: TcwDb, input: { token: string; ip: string; now: Date }): Promise<{ promoted: number[] } | null> {
   return db.transaction().execute(async (trx) => {
+    if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "not_me", input.now);
     if (!t?.registration_id) return null;
-    const reg = await trx.selectFrom("registration").select("status").where("id", "=", t.registration_id).executeTakeFirstOrThrow();
-    const live = reg.status === "registered" || reg.status === "waitlisted";
+    const reg = await trx.selectFrom("registration").innerJoin("event_day", "event_day.id", "registration.day_id")
+      .leftJoin("shift", "shift.id", "registration.shift_id")
+      .select(["registration.status", sql<boolean>`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE} > ${input.now}`.as("ahead")])
+      .where("registration.id", "=", t.registration_id).executeTakeFirstOrThrow();
+    // Once the shift has started the link only logs: the admin confirms what really happened.
+    const live = reg.ahead && (reg.status === "registered" || reg.status === "waitlisted");
     const change = live
       ? await changeStatusIn(trx, { registrationId: t.registration_id, to: "cancelled", actor: { kind: "system" }, now: input.now, detail: "Das war ich nicht" })
       : { promoted: [] };
-    await trx.insertInto("identity_audit").values({ at: input.now, action: "not_me", person_id: t.person_id, registration_id: t.registration_id, ip: input.ip, detail: live ? "" : `Status ${reg.status} blieb` }).execute();
+    await trx.insertInto("identity_audit").values({ at: input.now, action: "not_me", person_id: t.person_id, registration_id: t.registration_id, ip: input.ip, detail: live ? "" : `Status ${reg.status} blieb (begonnen oder schon beendet)` }).execute();
     return { promoted: change.promoted };
   });
 }
@@ -194,10 +228,9 @@ export async function cancelAsMember(
 /** Sends (as intent) a 24 h link that verifies this device for the person; only to an address the person holds. */
 export async function requestDeviceVerification(db: TcwDb, input: { personId: number; email: string; ip: string; now: Date }): Promise<MailIntent> {
   const email = normalEmail(input.email);
-  if ((await countHit(db, `verify:person:${input.personId}`, input.now, DAY_MS)) > LIMITS.signupPerPerson) throw new ValidationError(TOO_MANY);
-  const holds = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id").select("person.id")
-    .where("person_email.person_id", "=", input.personId).where("person_email.email", "=", email).where("person.active", "=", true).executeTakeFirst();
-  if (!holds) throw new ValidationError("Diese Person gibt es nicht.");
+  const owned = await holdsAddress(db, input.personId, email);
+  if (await overLimits(db, { kind: "verify", personId: input.personId, email, ip: input.ip, now: input.now, owned })) throw new ValidationError(TOO_MANY);
+  if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   const token = await issue(db, { purpose: "verify_device", personId: input.personId, email, now: input.now, expiresAt: new Date(input.now.getTime() + LINK_MS) });
   return { kind: "verify_device", to: email, personId: input.personId, token };
 }
@@ -209,6 +242,7 @@ export async function requestDeviceVerification(db: TcwDb, input: { personId: nu
 export async function verifyDevice(db: TcwDb, input: { token: string; deviceToken: string | null; ip: string; now: Date }):
   Promise<{ deviceToken: string; personId: number } | null> {
   return db.transaction().execute(async (trx) => {
+    if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "verify_device", input.now);
     if (!t) return null;
     let deviceToken = input.deviceToken;

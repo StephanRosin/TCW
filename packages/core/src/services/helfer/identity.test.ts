@@ -173,3 +173,64 @@ test("merge moves verified devices; purge removes expired links and devices", as
     assert.deepEqual(await devicePersons(db, device, NOW), []);
   });
 });
+
+test("limits: wrong addresses count only per IP, so a stranger cannot lock someone out; the IP cap holds", async () => {
+  await withDb(async (db) => {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    const s = await shift(db);
+    for (let i = 0; i < LIMITS.signupPerPerson + 2; i++) {
+      await assert.rejects(signUp(db, lea, s, { email: `wrong${i}@example.test`, ip: "203.0.113.9" }), /gibt es nicht/);
+      await assert.rejects(requestDeviceVerification(db, { personId: lea, email: `wrong${i}@example.test`, ip: "203.0.113.9", now: NOW }), /gibt es nicht/);
+    }
+    // Lea herself, from another IP, is not blocked.
+    assert.equal((await signUp(db, lea, s, { email: "lea@example.test", ip: "198.51.100.1" })).result.status, "registered");
+    await requestDeviceVerification(db, { personId: lea, email: "lea@example.test", ip: "198.51.100.1", now: NOW });
+    // The stranger's IP runs into its own cap.
+    for (let i = LIMITS.signupPerPerson + 2; i < LIMITS.signupPerIp; i++) await assert.rejects(signUp(db, lea, s, { email: `x${i}@example.test`, ip: "203.0.113.9" }), /gibt es nicht/);
+    await assert.rejects(signUp(db, lea, s, { email: "lea@example.test", ip: "203.0.113.9" }), /Zu viele/);
+  });
+});
+
+test("links: purpose and expiry are checked when redeeming; a verified device mails only to the person's own address", async () => {
+  await withDb(async (db) => {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    const device = await verifiedDevice(db, lea, "lea@example.test");
+    const { mail } = await signUp(db, lea, await shift(db), { email: "lea@example.test" });
+    if (mail?.kind !== "signup_confirmation") throw new Error("no mail");
+    assert.equal(await verifyDevice(db, { token: mail.notMeToken, deviceToken: null, ip: IP, now: NOW }), null, "a not_me link verifies nothing");
+    const request = await requestDeviceVerification(db, { personId: lea, email: "lea@example.test", ip: IP, now: NOW });
+    if (request.kind !== "verify_device") throw new Error("no mail");
+    assert.equal(await verifyDevice(db, { token: request.token, deviceToken: null, ip: IP, now: new Date(NOW.getTime() + 25 * 3_600_000) }), null, "expired after 24 h");
+    const other = await signUp(db, lea, await shift(db, 5, "2027-06-13"), { email: "fremd@example.test", deviceToken: device });
+    assert.equal(other.mail, null, "never to an address that is not the person's");
+  });
+});
+
+test("'Das war ich nicht' after the shift started only logs", async () => {
+  await withDb(async (db) => {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    const { result, mail } = await signUp(db, lea, await shift(db), { email: "lea@example.test" });
+    if (mail?.kind !== "signup_confirmation") throw new Error("no mail");
+    assert.deepEqual(await notMe(db, { token: mail.notMeToken, ip: IP, now: new Date("2027-06-12T08:00:00Z") }), { promoted: [] });
+    const reg = await db.selectFrom("registration").select("status").where("id", "=", result.id).executeTakeFirstOrThrow();
+    assert.equal(reg.status, "registered");
+    const audit = await db.selectFrom("identity_audit").select("detail").executeTakeFirstOrThrow();
+    assert.match(audit.detail, /begonnen/);
+  });
+});
+
+test("no deadlock: verifying a device while the same person is merged away", async () => {
+  await withDb(async (db) => {
+    const member = await person(db, "Lea Muster", "lea@example.test");
+    for (let i = 0; i < 15; i++) {
+      const guest = await person(db, `Gast ${i}`, `gast${i}@example.test`, { imported: true });
+      const request = await requestDeviceVerification(db, { personId: guest, email: `gast${i}@example.test`, ip: `198.51.100.${i}`, now: NOW });
+      if (request.kind !== "verify_device") throw new Error("no mail");
+      const results = await Promise.allSettled([
+        verifyDevice(db, { token: request.token, deviceToken: null, ip: IP, now: NOW }),
+        mergePersons(db, guest, member),
+      ]);
+      for (const r of results) if (r.status === "rejected") assert.doesNotMatch(String(r.reason), /deadlock/i);
+    }
+  }, 4);
+});

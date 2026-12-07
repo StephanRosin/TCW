@@ -20,17 +20,22 @@ C4, routes, cookies and Turnstile in C5. Functions here return **mail intents**,
   "Vorname N." (names are stored "Vorname Nachname", checked on live data 07.12.2026). 30 lookups per IP
   and hour. Accepted risk from the brief: the answer shows whether an address is known.
 - **Sign-up** (`signUpMember`): verified when the device knows the chosen person; otherwise the person
-  must hold the typed address (checked on the server, the chosen id is never trusted alone), and at most
-  5 unverified sign-ups per address, 5 per person and 20 per IP and day (counted before the attempt).
-  Registration and its two links are created in one transaction.
+  must hold the typed address (checked on the server, the chosen id is never trusted alone). Limits per
+  day: 20 attempts per IP, counted always; 5 per address and 5 per person, counted only once the address
+  is that person's, so wrong guesses cannot lock a person out. Registration and its two links are created
+  in one transaction. The confirmation mail goes only to an address of that person (a verified device
+  with a foreign or no address: C4 uses the person's own).
 - **Links**: `manage` (reusable) and `not_me` (single use) live until 30 days after the event's last day;
   `verify_device` 24 h, single use. `inspectToken` is read-only (for the GET page); redeeming is one
   conditional `UPDATE … RETURNING`, so two parallel POSTs cannot both win (tested).
 - **"Das war ich nicht"** (`notMe`): cancels as `system`, also after the member cutoff (transition
-  `registered → cancelled` for `system`, C3b), and writes an audit row.
+  `registered → cancelled` for `system`, C3b), until the shift starts; later it only writes the audit
+  row and the admin settles the outcome.
+- **Lock order**: `notMe` and `verifyDevice` lock the token's person before the token row, as a merge
+  does (otherwise deadlock, tested).
 - **Cancelling** (`cancelAsMember`): only from a device that knows the person, or with that person's
   management link.
-- **Devices**: `requestDeviceVerification` only to an address the person holds; `verifyDevice` links the
+- **Devices**: `requestDeviceVerification` only to an address the person holds (same limits as sign-up); `verifyDevice` links the
   person to the device (new cookie value when there is none) and marks the address as confirmed.
   "Dieses Gerät vergessen" deletes the device. A merge moves device links.
 - **Cleanup**: the admin's daily job (`purgeIdentity`) removes expired links and devices and counters older
