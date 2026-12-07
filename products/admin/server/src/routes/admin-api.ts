@@ -169,7 +169,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
 
   // ----- Aktionen -----
-  app.post("/api/actions/update-klassierung", write, async () => {
+  app.post("/api/actions/update-klassierung", write, () => {
     if (klassierungJob.running) {
       return { started: false, alreadyRunning: true };
     }
@@ -206,7 +206,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
       });
     return { started: true };
   });
-  app.get("/api/actions/update-klassierung/status", read, async () => klassierungJob);
+  app.get("/api/actions/update-klassierung/status", read, () => klassierungJob);
   app.post("/api/actions/import-matches", write, async () => {
     try {
       const count = await deps.matchesImporter.importMatches();
@@ -222,8 +222,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
 
   // ----- Seiten-Einstellungen (Sichtbarkeit) -----
-  app.get("/api/settings", read, async () => getSiteSettings(database));
-  app.put("/api/settings", write, async (request) => {
+  app.get("/api/settings", read, () => getSiteSettings(database));
+  app.put("/api/settings", write, (request) => {
     const body = (request.body ?? {}) as { showTraining?: unknown; showMatches?: unknown };
     return updateSiteSettings(database, {
       showTraining: typeof body.showTraining === "boolean" ? body.showTraining : undefined,
