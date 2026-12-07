@@ -16,6 +16,15 @@ const dayLabel = (iso: string): string =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
 
 /** Select value of a place in the plan: "shift:task", "shift:" or "" for not assigned. */
+/** "Früh · Bar" for a place key, so a refusal names what was refused. */
+function placeName(day: PlannerDay, value: string): string {
+  const { shiftId, taskId } = parsePlace(value);
+  const shift = day.shifts.find((x) => x.id === shiftId);
+  if (!shift) return "nicht eingeteilt";
+  const task = shift.needs.find((n) => n.taskId === taskId)?.task;
+  return task ? `${shift.label} · ${task}` : shift.label;
+}
+
 const placeKey = (shiftId: number | null, taskId: number | null): string => (shiftId === null ? "" : `${shiftId}:${taskId ?? ""}`);
 function parsePlace(value: string): { shiftId: number | null; taskId: number | null } {
   if (value === "") return { shiftId: null, taskId: null };
@@ -102,10 +111,14 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
   const focusReg = useRef<number | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  // "Abbrechen" in the publish prompt hands focus back to the publish button when it mounts again.
+  const publishRef = useRef(false);
   // The row moves between lists and its select is new: give it the focus back once the plan reloaded.
   useEffect(() => {
     if (focusReg.current === null || !day) return;
-    document.querySelector<HTMLSelectElement>(`select[data-reg="${focusReg.current}"]`)?.focus();
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    // Only when the remount dropped it: if the admin already moved on, leave focus where it is.
+    if (lost) document.querySelector<HTMLSelectElement>(`select[data-reg="${focusReg.current}"]`)?.focus();
     focusReg.current = null;
   }, [day]);
   const [windowFilter, setWindowFilter] = useState("");
@@ -122,7 +135,8 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
         await helferApi.assign({ registrationId: r.id, ...parsePlace(value), override });
       } catch (e) {
         const text = e instanceof Error ? e.message : String(e);
-        note(r.id, e instanceof ApiError && text === OUTSIDE_AVAILABILITY ? { text, override: value } : { text });
+        const named = `${placeName(day, value)}: ${text}`;
+        note(r.id, e instanceof ApiError && text === OUTSIDE_AVAILABILITY ? { text: named, override: value } : { text: named });
       }
       focusReg.current = r.id;
       refresh();
@@ -169,10 +183,11 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
                   setConfirmPublish(false);
                   top.current?.querySelector<HTMLElement>(".planner__title")?.focus();
                 }, "Einteilung veröffentlicht. Die Mails sind unterwegs.")}>Jetzt veröffentlichen</button>
-              <button type="button" className="tcw-btn" onClick={() => setConfirmPublish(false)}>Abbrechen</button>
+              <button type="button" className="tcw-btn" onClick={() => { setConfirmPublish(false); publishRef.current = true; }}>Abbrechen</button>
             </span>
           ) : (
-            <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0} onClick={() => setConfirmPublish(true)}>
+            <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0} onClick={() => setConfirmPublish(true)}
+              ref={(el) => { if (el && publishRef.current) { publishRef.current = false; el.focus(); } }}>
               {day.unpublished === 0 ? "Alles veröffentlicht" : `Einteilung veröffentlichen (${day.unpublished})`}
             </button>
           )
