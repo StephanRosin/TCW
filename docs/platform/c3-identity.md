@@ -2,7 +2,7 @@
 
 Members and guests have no password. C3a (migration 0007) made addresses shareable (families) and added
 `person.kind` and `person.active`. C3b (migration 0008, `packages/core/src/services/helfer/identity.ts`)
-adds the links, devices and limits. Guest sign-up and name-match recovery follow in C3c; mail sending in
+adds the links, devices and limits. Guest sign-up and name-match recovery (C3c) are in `guests.ts`, see below; mail sending in
 C4, routes, cookies and Turnstile in C5. Functions here return **mail intents**, they send nothing.
 
 ## Tables (schema `helfer`, only `tcw_admin` for now)
@@ -42,3 +42,38 @@ C4, routes, cookies and Turnstile in C5. Functions here return **mail intents**,
   than two days.
 
 Rollback: `ops/postgres/rollback/0008_helfer_identity.down.sql` (all links and devices go).
+
+## Guests and recovery (C3c, migration 0009)
+
+`packages/core/src/services/helfer/guests.ts`. Table `pending_guest`: the sign-up intent of the guest
+form (name, typed address, shift or day as JSON). It holds **no capacity**, lives 24 h and is removed by
+the daily job. `member_token` gains the purposes `guest_verify` (no person yet) and `recovery`, both
+pointing to the pending row.
+
+- **Guest form** (`startGuest`): only for unknown addresses (a known address belongs to the normal
+  sign-up). 20 per IP and day. The browser gets a random handle; the mail gets a different token, so
+  neither replaces the other.
+- **Name match**: `personNameKey` (shared/names): case, spaces, hyphens and accents do not count,
+  ä/ö/ü/ß = ae/oe/ue/ss, word order counts, no fuzzy matching. Matches only active members with an
+  address. The answer lists the addresses masked (`f•••@•••.ch`, sorted; the choice is the index),
+  never how many persons. Without a match the guest link goes out at once.
+- **"Nein, ich bin Gast"** (`sendGuestLink`): link to the typed address, 3 per address and day.
+  `verifyGuest` creates the guest (`kind = guest`, address `guest`, confirmed), verifies the device and
+  signs up. Two pending rows with the same name and address make one guest (lock per address).
+- **"Ja, Link an diese Adresse"** (`requestRecovery`): link to the **stored** address only; 3 per target
+  person, 10 per IP and 50 in total per day, own counters (burning them blocks no normal sign-up); audit row.
+  `recover` verifies the device for the member, confirms the stored address, signs up and returns the
+  typed address for "Diese Adresse künftig auch erkennen?".
+- **Extra address** (`requestAddEmail`, `confirmAddEmail`): only from a device verified for the person,
+  link to the new address, stored as `user_added`; 3 per person and day.
+- **Two transactions**: person and device first, then the sign-up (as `signUpMember`). A full shift puts
+  the person on the reserve list; started, closed or overlapping returns `{ error }` and person and device
+  stay.
+- Lock order: persons (shared), address lock, pending row, token; recovery: person, pending, token. A
+  person merged away meanwhile gives null.
+
+Open: `mergePersons` still refuses persons with registrations, so a guest who later appears in Fairgate
+is merged by hand in C7.
+
+Rollback: `ops/postgres/rollback/0009_helfer_guests.down.sql` (pending sign-ups and their links go,
+created guests stay).

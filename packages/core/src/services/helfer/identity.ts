@@ -1,6 +1,6 @@
 /**
  * Identity without login for helpers (C3b): email lookup, sign-up with confirmation links, "Das war
- * ich nicht", verified devices, limits. No mail is sent here: functions return mail intents for C4,
+ * ich nicht", verified devices, limits. Guests and name-match recovery (C3c) build on it in guests.ts. No mail is sent here: functions return mail intents for C4,
  * and no HTTP: routes, Turnstile and cookies come with the member app (C5).
  *
  * Rules the routes rely on:
@@ -16,21 +16,25 @@ import {
   changeStatusIn, lockPerson, signUpCollectIn, signUpDirectIn, type CollectInput, type DirectInput, type SignUpResult, type Trx,
 } from "./registrations.js";
 
-const ZONE = "Europe/Zurich";
+export const ZONE = "Europe/Zurich";
 const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
-/** Verification links (device, extra address) live 24 h; device cookies 12 months. */
-const LINK_MS = DAY_MS;
+export const DAY_MS = 24 * HOUR_MS;
+/** Verification links (device, extra address, guest, recovery) live 24 h; device cookies 12 months. */
+export const LINK_MS = DAY_MS;
 export const DEVICE_MS = 365 * DAY_MS;
 /** Daily caps for sign-ups from unverified devices, and an hourly cap on lookups per IP. */
 export const LIMITS = { signupPerEmail: 5, signupPerPerson: 5, signupPerIp: 20, lookupPerIpHour: 30 } as const;
-const TOO_MANY = "Zu viele Versuche. Bitte später nochmals oder bei den Organisatoren melden.";
+export const TOO_MANY = "Zu viele Versuche. Bitte später nochmals oder bei den Organisatoren melden.";
 
-export type TokenPurpose = "verify_device" | "manage" | "not_me" | "add_email";
+export type TokenPurpose = "verify_device" | "manage" | "not_me" | "add_email" | "guest_verify" | "recovery";
 
 export type MailIntent =
   | { kind: "signup_confirmation"; to: string; personId: number; registrationId: number; manageToken: string; notMeToken: string }
-  | { kind: "verify_device"; to: string; personId: number; token: string };
+  | { kind: "verify_device"; to: string; personId: number; token: string }
+  /** C3c: guest verification to the typed address; recovery to a member's stored address; extra address to the typed one. */
+  | { kind: "guest_verify"; to: string; token: string }
+  | { kind: "recovery"; to: string; personId: number; token: string }
+  | { kind: "add_email"; to: string; personId: number; token: string };
 
 export interface PersonChoice {
   id: number;
@@ -38,9 +42,9 @@ export interface PersonChoice {
   label: string;
 }
 
-const newToken = (): string => randomBytes(32).toString("base64url");
-const hashOf = (token: string): Buffer => createHash("sha256").update(token).digest();
-const normalEmail = (email: string): string => email.trim().toLowerCase();
+export const newToken = (): string => randomBytes(32).toString("base64url");
+export const hashOf = (token: string): Buffer => createHash("sha256").update(token).digest();
+export const normalEmail = (email: string): string => email.trim().toLowerCase();
 
 /** Names are stored "Vorname Nachname" (checked on live data 07.12.2026). */
 export function shortName(name: string): string {
@@ -50,7 +54,7 @@ export function shortName(name: string): string {
 }
 
 /** Active person holding this (normalised) address. */
-async function holdsAddress(db: TcwDb | Trx, personId: number, email: string | null): Promise<boolean> {
+export async function holdsAddress(db: TcwDb | Trx, personId: number, email: string | null): Promise<boolean> {
   if (!email) return false;
   const row = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id").select("person.id")
     .where("person_email.person_id", "=", personId).where("person_email.email", "=", email).where("person.active", "=", true).executeTakeFirst();
@@ -87,44 +91,49 @@ export async function lookupByEmail(db: TcwDb, input: { email: string; ip: strin
 }
 
 /** Read-only: what a link is for, or null when unknown, used or expired. Safe on GET. */
-export async function inspectToken(db: TcwDb, token: string, purpose: TokenPurpose, now: Date):
+export async function inspectToken(db: TcwDb, token: string, purpose: Exclude<TokenPurpose, "guest_verify">, now: Date):
   Promise<{ personId: number; registrationId: number | null; label: string } | null> {
   const row = await db.selectFrom("member_token").innerJoin("person", "person.id", "member_token.person_id")
     .select(["member_token.person_id", "member_token.registration_id", "person.name"])
     .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose)
-    .where("expires_at", ">", now).where("used_at", "is", null).executeTakeFirst();
+    .where("expires_at", ">", now).where("used_at", "is", null).$narrowType<{ person_id: number }>().executeTakeFirst();
   return row ? { personId: row.person_id, registrationId: row.registration_id, label: shortName(row.name) } : null;
 }
 
-async function issue(
+export async function issue(
   trx: TcwDb | Trx,
-  t: { purpose: TokenPurpose; personId: number; registrationId?: number; email?: string; now: Date; expiresAt: Date | RawBuilder<Date> },
+  t: { purpose: TokenPurpose; personId: number | null; registrationId?: number; pendingId?: number; email?: string; now: Date; expiresAt: Date | RawBuilder<Date> },
 ): Promise<string> {
   const token = newToken();
   await trx.insertInto("member_token").values({
     token_hash: hashOf(token), purpose: t.purpose, person_id: t.personId, registration_id: t.registrationId ?? null,
-    email: t.email ?? null, created_at: t.now, expires_at: t.expiresAt,
+    pending_id: t.pendingId ?? null, email: t.email ?? null, created_at: t.now, expires_at: t.expiresAt,
   }).execute();
   return token;
 }
 
 /**
  * Lock order (registrations.ts): the token's person before the token row, as a merge locks persons
- * before it deletes their tokens. False when the token is unknown.
+ * before it deletes their tokens. False when the token is unknown or its person is gone (merged away).
  */
-async function lockTokenPerson(trx: Trx, token: string): Promise<boolean> {
+export async function lockTokenPerson(trx: Trx, token: string): Promise<boolean> {
   const row = await trx.selectFrom("member_token").select("person_id").where("token_hash", "=", hashOf(token)).executeTakeFirst();
-  if (!row) return false;
-  await lockPerson(trx, row.person_id);
+  if (!row?.person_id) return false;
+  try {
+    await lockPerson(trx, row.person_id);
+  } catch (error) {
+    if (error instanceof ValidationError) return false;
+    throw error;
+  }
   return true;
 }
 
 /** Single use: exactly one caller gets the row back, every later or parallel one gets null. */
-function redeem(trx: Trx, token: string, purpose: Exclude<TokenPurpose, "manage">, now: Date) {
+export function redeem(trx: Trx, token: string, purpose: Exclude<TokenPurpose, "manage">, now: Date) {
   return trx.updateTable("member_token").set({ used_at: now })
     .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose)
     .where("used_at", "is", null).where("expires_at", ">", now)
-    .returning(["person_id", "registration_id", "email"]).executeTakeFirst();
+    .returning(["person_id", "registration_id", "pending_id", "email"]).executeTakeFirst();
 }
 
 /** The person a valid management link stands for (reusable until 30 days after its event). */
@@ -146,7 +155,7 @@ export async function devicePersons(db: TcwDb, deviceToken: string | null, now: 
   return rows.map((r) => ({ id: r.id, label: shortName(r.name) }));
 }
 
-async function deviceKnows(db: TcwDb | Trx, deviceToken: string | null | undefined, personId: number, now: Date): Promise<boolean> {
+export async function deviceKnows(db: TcwDb | Trx, deviceToken: string | null | undefined, personId: number, now: Date): Promise<boolean> {
   if (!deviceToken) return false;
   const row = await db.selectFrom("device_person").innerJoin("device", "device.id", "device_person.device_id").select("device.id")
     .where("device.token_hash", "=", hashOf(deviceToken)).where("device.expires_at", ">", now)
@@ -244,26 +253,35 @@ export function verifyDevice(db: TcwDb, input: { token: string; deviceToken: str
   return db.transaction().execute(async (trx) => {
     if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "verify_device", input.now);
-    if (!t) return null;
-    let deviceToken = input.deviceToken;
-    let device = deviceToken
-      ? await trx.selectFrom("device").select("id").where("token_hash", "=", hashOf(deviceToken)).where("expires_at", ">", input.now).executeTakeFirst()
-      : undefined;
-    if (!device) {
-      deviceToken = newToken();
-      device = await trx.insertInto("device").values({
-        token_hash: hashOf(deviceToken), created_at: input.now, last_seen_at: input.now, expires_at: new Date(input.now.getTime() + DEVICE_MS),
-      }).returning("id").executeTakeFirstOrThrow();
-    }
-    await trx.insertInto("device_person").values({ device_id: device.id, person_id: t.person_id, verified_at: input.now })
-      .onConflict((oc) => oc.columns(["device_id", "person_id"]).doUpdateSet({ verified_at: input.now })).execute();
-    if (t.email) {
-      await trx.updateTable("person_email").set({ verified_at: input.now })
-        .where("person_id", "=", t.person_id).where("email", "=", t.email).where("verified_at", "is", null).execute();
-    }
+    if (!t?.person_id) return null;
+    const deviceToken = await linkDevice(trx, { deviceToken: input.deviceToken, personId: t.person_id, email: t.email, now: input.now });
     await trx.insertInto("identity_audit").values({ at: input.now, action: "device_verified", person_id: t.person_id, ip: input.ip }).execute();
-    return { deviceToken: deviceToken!, personId: t.person_id };
+    return { deviceToken, personId: t.person_id };
   });
+}
+
+/**
+ * The device (the given cookie, or a new one) now knows the person; the address the link went to counts
+ * as confirmed. Returns the cookie value to set. The caller holds the person's lock.
+ */
+export async function linkDevice(trx: Trx, input: { deviceToken: string | null; personId: number; email: string | null; now: Date }): Promise<string> {
+  let deviceToken = input.deviceToken;
+  let device = deviceToken
+    ? await trx.selectFrom("device").select("id").where("token_hash", "=", hashOf(deviceToken)).where("expires_at", ">", input.now).executeTakeFirst()
+    : undefined;
+  if (!deviceToken || !device) {
+    deviceToken = newToken();
+    device = await trx.insertInto("device").values({
+      token_hash: hashOf(deviceToken), created_at: input.now, last_seen_at: input.now, expires_at: new Date(input.now.getTime() + DEVICE_MS),
+    }).returning("id").executeTakeFirstOrThrow();
+  }
+  await trx.insertInto("device_person").values({ device_id: device.id, person_id: input.personId, verified_at: input.now })
+    .onConflict((oc) => oc.columns(["device_id", "person_id"]).doUpdateSet({ verified_at: input.now })).execute();
+  if (input.email) {
+    await trx.updateTable("person_email").set({ verified_at: input.now })
+      .where("person_id", "=", input.personId).where("email", "=", input.email).where("verified_at", "is", null).execute();
+  }
+  return deviceToken;
 }
 
 /** "Dieses Gerät vergessen": the device and all its person links go. */
@@ -275,7 +293,9 @@ export async function forgetDevice(db: TcwDb, deviceToken: string): Promise<void
 export async function purgeIdentity(db: TcwDb, now: Date): Promise<number> {
   const twoDaysAgo = new Date(now.getTime() - 2 * DAY_MS);
   const tokens = await db.deleteFrom("member_token").where("expires_at", "<=", now).executeTakeFirst();
+  // Their guest and recovery links go with them (CASCADE).
+  const pending = await db.deleteFrom("pending_guest").where("expires_at", "<=", now).executeTakeFirst();
   const devices = await db.deleteFrom("device").where("expires_at", "<=", now).executeTakeFirst();
   const counters = await db.deleteFrom("throttle").where("window_start", "<", twoDaysAgo).executeTakeFirst();
-  return Number(tokens.numDeletedRows) + Number(devices.numDeletedRows) + Number(counters.numDeletedRows);
+  return Number(tokens.numDeletedRows) + Number(pending.numDeletedRows) + Number(devices.numDeletedRows) + Number(counters.numDeletedRows);
 }

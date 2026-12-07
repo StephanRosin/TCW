@@ -54,3 +54,19 @@ export function playerNameKey(rawName: string): string {
 export function waidcupPersonKey(rawName: string): string {
   return `name:${playerNameKey(rawName)}`;
 }
+
+/**
+ * Exact-match key for a person's name in the Helfer app's name-match recovery: case, whitespace,
+ * hyphens and diacritics do not count, and German umlauts equal their spelled-out form
+ * ("Müller" = "Mueller", but not "Muller"). Word order counts.
+ */
+export function personNameKey(name: string): string {
+  return name
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
