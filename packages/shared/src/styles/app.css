@@ -8,28 +8,6 @@
 :root {
   --maxw: 74rem;
 
-  /* Übergang: alte Variablennamen, die waidcup.css noch verwendet. Zeigen nur auf die
-     semantischen Tokens; entfernen, sobald waidcup.css keine mehr davon nutzt. */
-  --text: var(--color-text);
-  --text-muted: var(--color-text-muted);
-  --on-image: var(--color-text);
-  --surface: var(--color-surface);
-  --surface-2: var(--color-surface-2);
-  --border: var(--color-border);
-  --accent: var(--color-link);
-  --own: var(--color-brand);
-  --own-row: var(--color-own-row);
-  --font-display: var(--font-title);
-  --blue-600: var(--color-brand);
-  --blue-700: var(--color-brand);
-  --blue-800: var(--color-brand);
-  --blue-900: var(--color-brand);
-  --green-600: var(--color-success);
-  --green-700: var(--color-success);
-  --red-600: var(--color-danger);
-  --ink-400: var(--color-text-muted);
-  --ball: var(--color-accent);
-
   /* Foto-Abdunkelung: Schrift direkt auf Teamfotos und Webcam-Bild, in beiden Themes gleich. */
   --scrim: var(--color-scrim);
   --scrim-strong: var(--color-scrim-strong);

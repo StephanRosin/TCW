@@ -68,6 +68,8 @@
   --color-scrim: rgba(14, 26, 54, 0.72);
   --color-scrim-strong: rgba(14, 26, 54, 0.9);
   --color-on-photo: var(--tcw-white);
+  /* Media frames (lightbox, webcam, 3D tour) stay dark in both themes */
+  --color-media-bg: var(--tcw-navy-deep);
   /* Search hits and marked cells */
   --color-highlight-bg: #fff1c2;
 

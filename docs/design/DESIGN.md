@@ -76,6 +76,7 @@ keep an app's class names and copy their declarations exactly; both must render 
 - **Messages:** success/error/warning boxes with the `-bg` token and a 3 px left border in the status colour.
 - **Text on photos** (team cards, webcam): `--photo-scrim` (gradient) or `--color-scrim` / `--color-scrim-strong` (solid) under the text, `--color-on-photo` for the text,
   in both themes. Never put text straight on the light `--photo-overlay`.
+- **Media frames** (lightbox, webcam, 3D tour): `--color-media-bg`, dark in both themes.
 - **Highlights** (search hits, marked cells): `--color-highlight-bg`.
 - **Forms:** inputs `--color-surface`, 1 px `--color-border`, `--radius-sm`, focus ring `--color-focus`.
 

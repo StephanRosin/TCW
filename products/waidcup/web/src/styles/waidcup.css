@@ -4,22 +4,6 @@
    (docs/design/DESIGN.md). Link-Buttons sind die gemeinsamen .tcw-btn.
    ========================================================================== */
 
-/* Text auf Fotos nutzt --photo-scrim und --color-on-photo (in beiden Themes gleich). Die
-   Fallbacks gelten nur, bis der Branch mit diesen Tokens gemergt ist; danach entfernen.
-   Medienflächen (Lightbox, Webcam, 3D-Tour-Rahmen) sind immer dunkel.
-   shortcut: --wc-media-bg kommt aus der Palette; Vorschlag --color-media-bg für ui-tokens. */
-:root {
-  --wc-on-photo: var(--color-on-photo, var(--tcw-white));
-  --wc-photo-scrim: var(--photo-scrim, linear-gradient(rgba(14, 26, 54, 0.55), rgba(14, 26, 54, 0.8)));
-  --wc-media-bg: var(--tcw-navy-deep);
-}
-
-/* Anker als Button: app.css unterstreicht a:hover, das schlägt .tcw-btn.
-   Vorschlag für components.css, dann hier löschen. */
-.tcw-btn:hover {
-  text-decoration: none;
-}
-
 /* ==========================================================================
    Standort-/Willkommensseite
    ========================================================================== */
@@ -59,7 +43,7 @@
   margin-top: auto;
   width: 100%;
   padding: 3rem 1.8rem 1.6rem;
-  color: var(--wc-on-photo);
+  color: var(--color-on-photo);
   isolation: isolate;
 }
 /* Abdunklung nur hinter dem Text unten, oben weich ausgeblendet: die Plätze bleiben hell. */
@@ -68,12 +52,12 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--wc-photo-scrim);
+  background: var(--photo-scrim);
   mask-image: linear-gradient(transparent, black 3rem);
 }
 .loc__title {
   margin: 0 0 0.5rem;
-  color: var(--wc-on-photo);
+  color: var(--color-on-photo);
   font-family: var(--font-title);
   font-size: clamp(1.6rem, 4vw, 2.5rem);
   font-weight: 700;
@@ -489,7 +473,7 @@
   display: block;
   width: 100%;
   height: auto;
-  background: var(--wc-media-bg);
+  background: var(--color-media-bg);
 }
 .webcam__error {
   aspect-ratio: 16 / 9;
@@ -1006,7 +990,7 @@
   height: min(78vh, 820px);
   border: 0;
   border-radius: var(--radius);
-  background: var(--wc-media-bg);
+  background: var(--color-media-bg);
 }
 .tour__error {
   padding: 3rem 1rem;
@@ -1290,7 +1274,7 @@
   font-weight: 400;
 }
 .helpers-line--hit {
-  background: var(--color-highlight-bg, color-mix(in srgb, var(--color-accent) 16%, transparent));
+  background: var(--color-highlight-bg);
   outline: 1px solid var(--color-accent);
 }
 .helpers-line--hit .helpers-line__names {
@@ -1660,12 +1644,12 @@
   justify-content: center;
   padding: 1rem;
   border: 0;
-  background: color-mix(in srgb, var(--wc-media-bg) 94%, transparent);
+  background: color-mix(in srgb, var(--color-media-bg) 94%, transparent);
   overflow: hidden;
   animation: lightbox-in var(--dur) var(--ease) both;
 }
 .lightbox::backdrop {
-  background: color-mix(in srgb, var(--wc-media-bg) 94%, transparent);
+  background: color-mix(in srgb, var(--color-media-bg) 94%, transparent);
 }
 /* Klickflaeche hinter dem Bild; schliesst den Dialog. */
 .lightbox__backdrop {
@@ -1692,13 +1676,13 @@
   height: auto;
   object-fit: contain;
   border-radius: var(--radius-sm);
-  background: var(--wc-media-bg);
+  background: var(--color-media-bg);
 }
 .lightbox__caption {
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: var(--wc-on-photo);
+  color: var(--color-on-photo);
   font-size: 0.9rem;
 }
 .lightbox__counter {
@@ -1711,8 +1695,8 @@
   z-index: 1;
   border: 0;
   border-radius: 999px;
-  background: var(--wc-photo-scrim);
-  color: var(--wc-on-photo);
+  background: var(--photo-scrim);
+  color: var(--color-on-photo);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1721,8 +1705,8 @@
 .lightbox__close:hover,
 .lightbox__download:hover,
 .lightbox__nav:hover {
-  background: var(--wc-media-bg);
-  color: var(--wc-on-photo);
+  background: var(--color-media-bg);
+  color: var(--color-on-photo);
 }
 .lightbox__close {
   top: 0.9rem;

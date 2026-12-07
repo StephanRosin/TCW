@@ -53,7 +53,7 @@
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
-.tcw-btn:hover { background: var(--color-btn-hover-bg); }
+.tcw-btn:hover { background: var(--color-btn-hover-bg); text-decoration: none; }
 .tcw-btn:active:not(:disabled) { transform: scale(0.98); }
 @media (max-width: 760px) {
   .tcw-btn { min-height: 44px; }
