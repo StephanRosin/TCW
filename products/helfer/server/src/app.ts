@@ -44,7 +44,7 @@ export function readHelferConfig(env: NodeJS.ProcessEnv = process.env): HelferCo
   };
 }
 
-const TOO_MANY = /^Zu viele Versuche/;
+const TOO_MANY = "Zu viele Versuche";
 const PURPOSES = ["verify_device", "not_me", "guest_verify", "recovery", "add_email"] as const;
 type Purpose = (typeof PURPOSES)[number];
 
@@ -96,11 +96,13 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     if (!persons.some((p) => p.id === personId)) throw new ValidationError("Dieses Gerät kennt diese Person nicht.");
   };
 
-  app.addHook("onRequest", async (request, reply) => {
+  app.addHook("onRequest", (request, reply, done) => {
     // CSRF: every state change comes from our own pages.
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.origin !== config.origin) {
-      return reply.code(403).send({ error: "Ungültige Anfrage." });
+      void reply.code(403).send({ error: "Ungültige Anfrage." });
+      return;
     }
+    done();
   });
   app.addHook("onSend", (request, reply, payload, done) => {
     for (const [header, value] of Object.entries(HELFER_SECURITY_HEADERS)) reply.header(header, value);
@@ -111,7 +113,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     await database.destroy();
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
-    if (error instanceof ValidationError) return reply.code(TOO_MANY.test(error.message) ? 429 : 400).send({ error: error.message });
+    if (error instanceof ValidationError) return reply.code(error.message.startsWith(TOO_MANY) ? 429 : 400).send({ error: error.message });
     if (error instanceof ConflictError) return reply.code(409).send({ error: error.message });
     const status = error.statusCode ?? 500;
     if (status >= 400 && status < 500) return reply.code(status).send({ error: status === 429 ? "Zu viele Anfragen." : "Ungültige Anfrage." });
