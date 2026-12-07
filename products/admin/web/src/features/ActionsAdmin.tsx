@@ -96,7 +96,7 @@ export function ActionsAdmin(): JSX.Element {
             aria-valuemin={0}
             aria-valuemax={klJob.total}
           >
-            <div className="progress__bar" style={{ width: `${progressPercent}%` }} />
+            <div className="progress__bar" style={{ transform: `scaleX(${progressPercent / 100})` }} />
           </div>
           <p className="hint">
             {klJob.processed}/{klJob.total} ({progressPercent}%)
