@@ -30,11 +30,12 @@
   --ink-400: var(--color-text-muted);
   --ball: var(--color-accent);
 
-  /* Ausnahme Foto: Schrift direkt auf Teamfotos und Webcam-Bild braucht unabhängig vom Theme
-     eine dunkle Abdunkelung mit heller Schrift (Vorschlag: eigene Tokens in ui-tokens). */
-  --scrim: rgba(14, 26, 54, 0.72);
-  --scrim-strong: rgba(14, 26, 54, 0.9);
-  --on-scrim: #ffffff;
+  /* Foto-Abdunkelung: Schrift direkt auf Teamfotos und Webcam-Bild braucht unabhängig vom Theme
+     eine dunkle Fläche mit heller Schrift. Abweichung: direkt aus der Palette, weil es dafür noch
+     keine semantischen Tokens gibt (Vorschlag --photo-scrim / --color-on-photo in ui-tokens). */
+  --scrim: color-mix(in srgb, var(--tcw-navy-deep) 72%, transparent);
+  --scrim-strong: color-mix(in srgb, var(--tcw-navy-deep) 90%, transparent);
+  --on-scrim: var(--tcw-white);
 }
 
 * {
@@ -82,6 +83,26 @@ a {
 }
 a:hover {
   text-decoration: underline;
+}
+/* Links im Inhalt: Linkfarbe = Textfarbe (hell), deshalb Unterstreichung in Coral als Hinweis */
+main a:not([class]),
+a.pm-name {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+main a:not([class]):hover,
+a.pm-name:hover {
+  text-decoration-thickness: 2px;
+}
+/* Fokusring nach innen, wo der Rahmen (overflow) ihn sonst abschneidet */
+.lang-switch__btn:focus-visible,
+.tcw-theme-switch button:focus-visible,
+.tabbar__btn:focus-visible,
+.sidenav__item:focus-visible,
+.scroll-row .chip:focus-visible {
+  outline-offset: -3px;
 }
 button {
   font: inherit;
@@ -1581,10 +1602,6 @@ table.board .player-row td {
 }
 a.pm-name {
   color: var(--color-link);
-  text-decoration: none;
-}
-a.pm-name:hover {
-  text-decoration: underline;
 }
 .pm-outcome {
   font-family: var(--font-title);
@@ -1877,6 +1894,14 @@ a.pm-name:hover {
   }
   .site-header__switches {
     width: 100%;
+  }
+  /* Touch-Ziele mindestens 44 px */
+  .lang-switch__btn,
+  .tcw-theme-switch button,
+  .chip,
+  .subtabs__btn,
+  .link-btn {
+    min-height: 44px;
   }
 }
 

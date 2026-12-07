@@ -48,7 +48,7 @@ export function ImpressumPage(): JSX.Element {
 
       <div style={{ marginTop: "3rem", paddingTop: "2rem", borderTop: "1px solid var(--color-border)" }}>
         <p>
-          <a href="/" style={{ textDecoration: "none" }}>← Zurück zur Startseite</a>
+          <a href="/">← Zurück zur Startseite</a>
         </p>
       </div>
     </div>

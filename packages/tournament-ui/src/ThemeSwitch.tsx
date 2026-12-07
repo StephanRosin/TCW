@@ -15,7 +15,8 @@ export function ThemeSwitch(): JSX.Element {
   };
 
   return (
-    <div className="tcw-theme-switch" role="group" aria-label={t("theme.label")}>
+    // theme-switch: waidcup.css setzt den Schalter im Handy-Header über diese Klasse ins Raster.
+    <div className="tcw-theme-switch theme-switch" role="group" aria-label={t("theme.label")}>
       {THEMES.map((theme) => (
         <button key={theme} type="button" aria-pressed={theme === active} onClick={() => choose(theme)}>
           {t(`theme.${theme}`)}
