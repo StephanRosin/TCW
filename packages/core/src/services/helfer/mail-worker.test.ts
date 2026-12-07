@@ -147,7 +147,10 @@ test("worker: rows that cannot be prepared back off and never block the queue; b
   await withDb(async (db) => {
     const s = await shift(db);
     const { id: dayId } = await db.selectFrom("shift").select("day_id as id").where("id", "=", s).executeTakeFirstOrThrow();
+    // Collect mode for this check only; the queue below uses the direct shift.
+    await db.updateTable("event").set({ mode: "collect" }).execute();
     await assert.rejects(startGuest(db, { firstName: "Gina", lastName: "Gast", email: "g@example.test", signup: { mode: "collect", dayId, wholeDay: false, windowIds: [1.5] }, ip: IP, now: NOW }), /Zeitfenster/);
+    await db.updateTable("event").set({ mode: "direct" }).execute();
     // Rows that throw while preparing (a corrupt pending sign-up), queued ahead of a member's confirmation.
     for (let i = 0; i < 60; i++) {
       const { id } = await db.insertInto("pending_guest").values({ handle_hash: Buffer.alloc(32, i), name: "X", email: `x${i}@example.test`, signup: '{"mode":"collect","dayId":' + dayId + ',"windowIds":[1.5]}', created_at: NOW, expires_at: new Date(NOW.getTime() + 60 * MIN) }).returning("id").executeTakeFirstOrThrow();

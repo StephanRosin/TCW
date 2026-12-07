@@ -15,6 +15,8 @@ export const TEST_TEMPLATE_DB = "tcw_test_template";
 
 export interface TestDb<S> {
   db: Kysely<S>;
+  /** Superuser URL of this throwaway database: tests open it again as another role. */
+  url: string;
   close(): Promise<void>;
 }
 
@@ -36,6 +38,7 @@ export async function openPgTestDb<S>(searchPath: readonly string[], role: strin
   const db = openPgKysely<S>({ connectionString: url.toString(), searchPath, max, role });
   return {
     db,
+    url: url.toString(),
     async close() {
       await db.destroy();
       const cleanup = new pg.Client({ connectionString: adminUrl });

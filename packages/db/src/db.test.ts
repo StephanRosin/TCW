@@ -138,6 +138,23 @@ test("helfer schema: only the admin login reaches it, and the history is append-
   });
 });
 
+test("tcw_member (Helfer member app): reads the plan, writes only a member's own actions, no admin data", async () => {
+  await asRole("tcw_member", async () => {
+    await client.query("SELECT 1 FROM helfer.event, helfer.shift, core.person, core.person_email LIMIT 1");
+    for (const table of ["auth.admin_user", "auth.admin_session", "helfer.mail_outbox", "spielbetrieb.settings", "core.player_registry"]) {
+      await assert.rejects(client.query(`SELECT 1 FROM ${table}`), /permission denied/, table);
+    }
+    for (const statement of [
+      "UPDATE helfer.event SET visible = true", "UPDATE helfer.shift SET max = 99", "DELETE FROM helfer.registration",
+      "UPDATE core.person SET name = 'x'", "DELETE FROM core.person", "DELETE FROM core.person_email",
+      "UPDATE helfer.registration_history SET detail = 'x'", "DELETE FROM helfer.identity_audit", "TRUNCATE helfer.throttle",
+      "SELECT 1 FROM helfer.identity_audit", "SELECT 1 FROM helfer.registration_history", "DELETE FROM helfer.member_token", "DELETE FROM helfer.pending_guest",
+    ]) {
+      await assert.rejects(client.query(statement), /permission denied/, statement);
+    }
+  });
+});
+
 test("person_email: only the admin login reaches the addresses", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
     await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM core.person_email"), /permission denied/, role));

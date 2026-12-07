@@ -91,9 +91,9 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
   if (known) throw new ValidationError("Diese Adresse kennen wir schon. Bitte damit anmelden.");
   const target = input.signup.mode === "direct"
     ? await db.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
-      .select("shift.id").where("shift.id", "=", input.signup.shiftId).where("event.visible", "=", true).executeTakeFirst()
+      .select("shift.id").where("shift.id", "=", input.signup.shiftId).where("event.visible", "=", true).where("event.mode", "=", "direct").executeTakeFirst()
     : await db.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
-      .select("event_day.id").where("event_day.id", "=", input.signup.dayId).where("event.visible", "=", true).executeTakeFirst();
+      .select("event_day.id").where("event_day.id", "=", input.signup.dayId).where("event.visible", "=", true).where("event.mode", "=", "collect").executeTakeFirst();
   if (!target) throw new ValidationError("Diesen Einsatz gibt es nicht.");
   if (input.signup.mode === "collect") {
     const ids = input.signup.windowIds;
