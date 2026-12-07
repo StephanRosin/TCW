@@ -46,6 +46,11 @@ a { color: var(--color-link); }
 
 /* ---------- Inhalt ---------- */
 .inhalt { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+/* Rangliste auf einer Karte: Text nie direkt auf dem Foto-Schleier (DESIGN.md) */
+.oeffentlich .inhalt {
+  margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
 .leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1.5rem 0 1rem; }
 .stand { margin: 0; color: var(--color-text-muted); font-size: .95rem; }
 /* Filter: gleiche Gestalt wie der Themen-Umschalter, nur grösser */
@@ -166,12 +171,13 @@ a { color: var(--color-link); }
 
 /* ---------- Handy ---------- */
 @media (max-width: 760px) {
-  .kopf-innen { padding: .8rem 1rem; }
+  .kopf-innen { padding: .8rem 1rem; gap: .5rem; }
   .intro { padding-top: 1rem; }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
   .kopf-zahl b { display: inline; font-size: 2rem; }
   .inhalt { padding: 0 1.1rem; }
-  .leiste { position: sticky; top: 0; z-index: 5; background: var(--color-bg); padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
+  .oeffentlich .inhalt { margin: .75rem .5rem; padding: 0 1rem 1rem; }
+  .leiste { position: sticky; top: 0; z-index: 5; background: var(--color-surface); padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
   .umschalter button { min-height: 44px; }
   .stand { font-size: .85rem; }
   .achse { display: none; }
@@ -191,7 +197,7 @@ a { color: var(--color-link); }
    ========================================================================== */
 .admin { font-size: 16px; }
 .admin-kopf {
-  display: flex; align-items: center; gap: 1rem; padding: 0 1.25rem; min-height: 56px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 1rem; padding: .5rem 1.25rem; min-height: 56px; flex-wrap: wrap;
   background: var(--color-header-bg); color: var(--color-header-text); border-bottom: 1px solid var(--color-border); box-shadow: var(--shadow-sm);
 }
 .admin-logo { width: 46px; height: 46px; }
