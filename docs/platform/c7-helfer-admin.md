@@ -135,3 +135,13 @@ row locks and the persons lock:
 - Not built, by decision: an "Einsatz bestätigt" mail. Helpers learn their Waidcup shifts from
   "Einteilung veröffentlichen" (C6b: "Deine Einteilung", later "Geänderte Einteilung"); delivery needs
   `MAIL_MODE=brevo` live.
+
+## C7f – CSV export of an event's registrations
+
+`registrationsCsv` in `helfer/export.ts`, route `GET /api/helfer/events/:id/registrations.csv` (helfer read,
+audited as `helfer.export` because it holds addresses), link "Als CSV herunterladen" above the registrations.
+
+- Columns: Name, E-Mail (a confirmed address first), Team, Tag, Schicht, Aufgabe, Verfügbarkeit, Status,
+  Reserveplatz, Notiz; every status, in the list's order.
+- Semicolons, CRLF and a UTF-8 BOM for Excel in de-CH. Cells starting with `=`, `+`, `-`, `@`, tab or CR get a
+  leading apostrophe, so text typed by members never runs as a formula.

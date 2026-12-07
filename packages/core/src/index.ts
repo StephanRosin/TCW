@@ -46,6 +46,7 @@ export * from "./services/helfer/tasks.js";
 export * from "./services/helfer/events.js";
 export * from "./services/helfer/manage.js";
 export * from "./services/helfer/privacy.js";
+export * from "./services/helfer/export.js";
 export { adminMagicLink } from "./services/helfer/mail-texts.js";
 export { transportFor, type MailTransport } from "./mail/transport.js";
 export * from "./services/player-registry.js";

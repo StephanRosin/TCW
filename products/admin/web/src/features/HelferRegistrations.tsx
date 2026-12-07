@@ -119,6 +119,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
   return (
     <section aria-labelledby="helfer-regs-title">
       <h4 id="helfer-regs-title">Anmeldungen ({rows.length})</h4>
+      <p><a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Als CSV herunterladen</a></p>
       <div className="toolbar">
         <label><span>Tag</span>
           <select value={day} onChange={(e) => setDay(e.target.value)}>
