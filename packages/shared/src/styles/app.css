@@ -1,257 +1,40 @@
 /* ==========================================================================
-   TCW Spielbetrieb – Design-System
-   Clubblau (TCW), Court-Foto als Hintergrund, weiße Karten, kompakte Tabellen.
+   TCW Spielbetrieb – Basis-Stylesheet (auch für den Waidcup)
+   Farben, Schriften, Radien und Schatten kommen aus @tcw/ui-tokens (tokens.css),
+   Themes "hell" und "dunkel" über data-theme am <html>. Siehe docs/design/DESIGN.md.
+   Die Apps importieren fonts.css, tokens.css und components.css vor dieser Datei.
    ========================================================================== */
 
-@font-face {
-  font-family: "Manrope";
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/manrope-400.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 500;
-  font-display: swap;
-  src: url("/fonts/manrope-500.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/manrope-700.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Manrope";
-  font-weight: 800;
-  font-display: swap;
-  src: url("/fonts/manrope-800.ttf") format("truetype");
-}
-/* Display-Schriften für Überschriften (variabel, selbst gehostet) */
-@font-face {
-  font-family: "Space Grotesk";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/spacegrotesk.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Sora";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/sora.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Bitter";
-  font-weight: 400 800;
-  font-display: swap;
-  src: url("/fonts/bitter.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Nunito Sans";
-  font-weight: 400 800;
-  font-display: swap;
-  src: url("/fonts/nunitosans.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Inter";
-  font-weight: 400 700;
-  font-display: swap;
-  src: url("/fonts/inter.woff2") format("woff2");
-}
-@font-face {
-  font-family: "JetBrains Mono";
-  font-weight: 500 700;
-  font-display: swap;
-  src: url("/fonts/jetbrainsmono.woff2") format("woff2");
-}
-
 :root {
-  color-scheme: light;
-
-  /* TCW-Clubblau + Grün/Rot als semantische Akzente */
-  --blue-900: #172b7b;
-  --blue-800: #25348b;
-  --blue-700: #2f43a0;
-  --blue-600: #3a52b0;
-  --green-600: #4f9a32;
-  --green-700: #3d7a27;
-  --red-600: #c24132;
-
-  --ink-900: #172033;
-  --ink-700: #2c3650;
-  --ink-500: #57627b;
-  --ink-400: #8791a7;
-
-  --surface: #ffffff;
-  --surface-2: #f5f8ff;
-  --border: #dbe2f3;
-  --line: rgba(255, 255, 255, 0.65);
-
-  --text: var(--ink-900);
-  --text-muted: var(--ink-500);
-  --on-image: #eaf0fb;
-  --accent: var(--blue-700);
-  --own: var(--blue-800);
-  /* Deutliche Tönung der eigenen Club-Zeilen in Tabellen (pro Theme). */
-  --own-row: rgba(37, 52, 139, 0.16);
-
-  --radius-sm: 8px;
-  --radius: 14px;
-  --radius-lg: 20px;
-  --shadow-sm: 0 1px 2px rgba(23, 43, 123, 0.08);
-  --shadow: 0 14px 30px rgba(23, 43, 123, 0.16);
   --maxw: 74rem;
 
-  /* Tönung über dem Court-Hintergrundbild (pro Theme überschreibbar) */
-  --bg-overlay-top: rgba(15, 26, 74, 0.6);
-  --bg-overlay-bottom: rgba(15, 26, 74, 0.65);
+  /* Übergang: alte Variablennamen, die waidcup.css noch verwendet. Zeigen nur auf die
+     semantischen Tokens; entfernen, sobald waidcup.css keine mehr davon nutzt. */
+  --text: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --on-image: var(--color-text);
+  --surface: var(--color-surface);
+  --surface-2: var(--color-surface-2);
+  --border: var(--color-border);
+  --accent: var(--color-link);
+  --own: var(--color-brand);
+  --own-row: var(--color-own-row);
+  --font-display: var(--font-title);
+  --blue-600: var(--color-brand);
+  --blue-700: var(--color-brand);
+  --blue-800: var(--color-brand);
+  --blue-900: var(--color-brand);
+  --green-600: var(--color-success);
+  --green-700: var(--color-success);
+  --red-600: var(--color-danger);
+  --ink-400: var(--color-text-muted);
+  --ball: var(--color-accent);
 
-  /* Schriften: Fliesstext vs. Überschriften (pro Theme überschreibbar) */
-  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Space Grotesk", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
-
-  font-family: var(--font-body);
-  color: var(--text);
-}
-
-/* ---------- Theme „Nacht" (dunkel, invertiert) ---------- */
-html[data-theme="nacht"] {
-  color-scheme: dark;
-  --blue-900: #1c2a6e;
-  --blue-800: #2a3a96;
-  --blue-700: #3f54c0;
-  --blue-600: #4f63c8;
-  --green-600: #56b23a;
-  --green-700: #469a2e;
-  --red-600: #e35a4c;
-  --ink-900: #eef1fb;
-  --ink-700: #d3d9ee;
-  --ink-500: #a7b0cf;
-  --ink-400: #828cae;
-  --surface: #161b2d;
-  --surface-2: #1f2742;
-  --border: #2d3760;
-  --line: rgba(255, 255, 255, 0.14);
-  --text: #eef1fb;
-  --text-muted: #a7b0cf;
-  --on-image: #eaf0fb;
-  --accent: #8499ff;
-  --own: #8499ff;
-  --own-row: rgba(132, 153, 255, 0.18);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 16px 34px rgba(0, 0, 0, 0.55);
-  --bg-overlay-top: rgba(7, 10, 24, 0.82);
-  --bg-overlay-bottom: rgba(7, 10, 24, 0.88);
-  --font-body: "Sora", system-ui, -apple-system, sans-serif;
-  --font-display: "Sora", system-ui, -apple-system, sans-serif;
-}
-
-/* ---------- Theme „Sand" (warmer Sandplatz, komplementär) ---------- */
-html[data-theme="sand"] {
-  color-scheme: light;
-  --blue-900: #964326;
-  --blue-800: #b35d34;
-  --blue-700: #a3502c;
-  --blue-600: #c06b40;
-  --green-600: #6f9a3a;
-  --green-700: #587d2c;
-  --red-600: #bf432f;
-  --ink-900: #2f2516;
-  --ink-700: #4a3c28;
-  --ink-500: #7d6c50;
-  --ink-400: #a2906f;
-  --surface: #fffdf7;
-  --surface-2: #f6edda;
-  --border: #e7dabf;
-  --line: rgba(255, 255, 255, 0.6);
-  --text: #2f2516;
-  --text-muted: #7d6c50;
-  --on-image: #fdf3e0;
-  --accent: #a3502c;
-  --own-row: rgba(179, 93, 52, 0.16);
-  --own: #b35d34;
-  --shadow-sm: 0 1px 2px rgba(120, 70, 40, 0.1);
-  --shadow: 0 14px 30px rgba(120, 70, 40, 0.18);
-  --bg-overlay-top: rgba(58, 36, 18, 0.5);
-  --bg-overlay-bottom: rgba(58, 36, 18, 0.58);
-  /* warme Slab-Serife für das Sandplatz-Theme */
-  --font-body: "Bitter", Georgia, serif;
-  --font-display: "Bitter", Georgia, serif;
-}
-
-/* ---------- Theme „Wald" (grün, mit Gold-Akzent) ---------- */
-html[data-theme="wald"] {
-  color-scheme: light;
-  --blue-900: #1b5e2a;
-  --blue-800: #2a7d3a;
-  --blue-700: #2f8a40;
-  --blue-600: #3a9b4c;
-  --green-600: #c2902f;
-  --green-700: #a2761f;
-  --red-600: #c24132;
-  --ink-900: #16241a;
-  --ink-700: #2c402f;
-  --ink-500: #51664f;
-  --ink-400: #84a081;
-  --surface: #ffffff;
-  --surface-2: #eef6ee;
-  --border: #cfe3d0;
-  --line: rgba(255, 255, 255, 0.6);
-  --text: #16241a;
-  --text-muted: #51664f;
-  --on-image: #eafbe9;
-  --accent: #1f7a4a;
-  --own-row: rgba(42, 125, 58, 0.17);
-  --own: #2a7d3a;
-  --shadow-sm: 0 1px 2px rgba(20, 70, 30, 0.1);
-  --shadow: 0 14px 30px rgba(20, 70, 30, 0.16);
-  --bg-overlay-top: rgba(10, 40, 20, 0.58);
-  --bg-overlay-bottom: rgba(10, 40, 20, 0.64);
-  /* runde, organische Schrift fürs Wald-Theme */
-  --font-body: "Nunito Sans", system-ui, -apple-system, sans-serif;
-  --font-display: "Nunito Sans", system-ui, -apple-system, sans-serif;
-}
-
-/* ---------- Theme „Schiefer" (neutral/slate, ruhig) ---------- */
-html[data-theme="schiefer"] {
-  color-scheme: light;
-  --blue-900: #2a313c;
-  --blue-800: #3a4350;
-  --blue-700: #4a5566;
-  --blue-600: #59647a;
-  --green-600: #5e9c8a;
-  --green-700: #4a7e6f;
-  --red-600: #c0584a;
-  --ink-900: #232831;
-  --ink-700: #3a414e;
-  --ink-500: #646c7a;
-  --ink-400: #97a0b0;
-  --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --border: #dde2ea;
-  --line: rgba(255, 255, 255, 0.6);
-  --text: #232831;
-  --text-muted: #646c7a;
-  --on-image: #eef1f6;
-  --accent: #43618f;
-  --own-row: rgba(67, 97, 143, 0.18);
-  --own: #3a4350;
-  --shadow-sm: 0 1px 2px rgba(30, 40, 55, 0.1);
-  --shadow: 0 14px 30px rgba(30, 40, 55, 0.16);
-  --bg-overlay-top: rgba(22, 26, 33, 0.62);
-  --bg-overlay-bottom: rgba(22, 26, 33, 0.68);
-  /* technisch: neutrale Grotesk + Monospace-Überschriften */
-  --font-body: "Inter", system-ui, -apple-system, sans-serif;
-  --font-display: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
-}
-
-/* Schriften mit kleinerer x-Höhe (Bitter/Nunito) auf die übrigen Themes
-   angleichen – skaliert die Glyphen, ohne rem/Layout zu verändern. Der Wert
-   entspricht der x-Höhe des Club-Themes (Manrope/Space Grotesk ≈ 0.536), damit
-   Sand und Wald exakt gleich gross rendern wie alle anderen Themes. */
-html[data-theme="sand"],
-html[data-theme="wald"] {
-  font-size-adjust: 0.536;
+  /* Ausnahme Foto: Schrift direkt auf Teamfotos und Webcam-Bild braucht unabhängig vom Theme
+     eine dunkle Abdunkelung mit heller Schrift (Vorschlag: eigene Tokens in ui-tokens). */
+  --scrim: rgba(14, 26, 54, 0.72);
+  --scrim-strong: rgba(14, 26, 54, 0.9);
+  --on-scrim: #ffffff;
 }
 
 * {
@@ -264,13 +47,14 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  color: var(--text);
-  line-height: 1.45;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-text);
   -webkit-font-smoothing: antialiased;
-  /* Court-Foto als atmosphärischer, fixierter Hintergrund (Tönung pro Theme) */
-  background:
-    linear-gradient(var(--bg-overlay-top), var(--bg-overlay-bottom)),
-    url("/bg-home.jpg") center / cover fixed no-repeat;
+  /* Court-Foto als fixierter Hintergrund unter dem Schleier des Themes */
+  background: var(--photo-overlay), url("/bg-home.jpg") center / cover fixed no-repeat;
+  background-color: var(--color-bg);
 }
 
 h1,
@@ -278,8 +62,9 @@ h2,
 h3 {
   line-height: 1.15;
   margin: 0;
+  color: var(--color-heading);
 }
-/* Überschriften in der Display-Schrift (pro Theme via --font-display) */
+/* Überschriften und Titel in Barlow Condensed */
 h1,
 h2,
 h3,
@@ -288,10 +73,11 @@ h3,
 .card__title--photo,
 .pm-heading,
 .pm-group__title {
-  font-family: var(--font-display);
+  font-family: var(--font-title);
+  font-weight: 700;
 }
 a {
-  color: var(--accent);
+  color: var(--color-link);
   text-decoration: none;
 }
 a:hover {
@@ -316,17 +102,16 @@ button {
 }
 main.container {
   flex: 1;
-  /* Kleinerer Abstand zwischen Tableiste und ersten Toggles (oben halbiert) */
-  padding-top: clamp(0.65rem, 1.75vw, 1.1rem);
+  padding-top: clamp(0.9rem, 2vw, 1.4rem);
   padding-bottom: clamp(1.25rem, 3.5vw, 2.25rem);
-  color: var(--on-image);
+  color: var(--color-text);
 }
 
-/* ---------- Header (solid Clubblau) ---------- */
+/* ---------- Header (weiss, Linie darunter) ---------- */
 .site-header {
-  background: linear-gradient(120deg, var(--blue-900), var(--blue-800));
-  color: #fff;
-  box-shadow: 0 2px 18px rgba(15, 26, 74, 0.45);
+  background: var(--color-header-bg);
+  color: var(--color-header-text);
+  border-bottom: 1px solid var(--color-border);
   position: relative;
   z-index: 10;
 }
@@ -335,7 +120,7 @@ main.container {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding-block: 0.8rem 0.25rem;
+  padding-block: 0.8rem;
   flex-wrap: wrap;
 }
 .brand {
@@ -347,18 +132,19 @@ main.container {
   width: 46px;
   height: 46px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
 }
 .brand__title {
-  font-size: clamp(1.2rem, 3vw, 1.65rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  letter-spacing: 0.01em;
+  color: var(--color-header-text);
 }
 .brand__eyebrow {
-  font-size: 0.7rem;
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 0.78rem;
   text-transform: uppercase;
-  letter-spacing: 0.28em;
-  color: #aebbe6;
+  letter-spacing: 0.2em;
+  color: var(--color-text-muted);
 }
 .site-header__meta {
   display: flex;
@@ -372,48 +158,55 @@ main.container {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.85rem;
-  color: #c9d4f2;
+  color: var(--color-text-muted);
 }
 .stand-badge::before {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--green-600);
-  box-shadow: 0 0 0 4px rgba(79, 154, 50, 0.25);
+  background: var(--color-success);
+  box-shadow: 0 0 0 4px var(--color-success-bg);
 }
 
-/* ---------- Language switch ---------- */
+/* ---------- Sprachwahl (gleiche Optik wie .tcw-theme-switch) ---------- */
 .lang-switch {
   display: inline-flex;
-  gap: 0.25rem;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 0.25rem;
-  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-surface);
 }
 .lang-switch__btn {
   border: 0;
   background: transparent;
-  color: #e7ecfb;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
+  color: var(--color-text-muted);
+  min-height: 32px;
+  padding: 0.2rem 0.7rem;
+  font-family: var(--font-title);
+  font-weight: 600;
   font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  transition: background 0.15s ease;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.lang-switch__btn:hover {
+  color: var(--color-text);
 }
 .lang-switch__btn[aria-pressed="true"] {
-  background: #fff;
-  color: var(--blue-900);
-  font-weight: 700;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  box-shadow: inset 0 -3px 0 var(--color-accent);
 }
 .lang-switch__flag {
   font-size: 1rem;
   line-height: 1;
 }
 
-/* Rechts im Header: Helfereinsatz-Aktion neben der gestapelten Sprach-/Themenwahl */
+/* Rechts im Header: Aktionen neben der gestapelten Sprach-/Themenwahl */
 .site-header__controls {
   display: flex;
   align-items: stretch;
@@ -425,77 +218,43 @@ main.container {
   align-items: stretch;
   gap: 0.35rem;
 }
-/* Helfereinsatz: volle Hoehe beider Switches zusammen */
+/* Aktions-Links im Header: Knopf Variante C (wie .tcw-btn), Pfeil in Coral */
 .header-cta {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
   padding-inline: 1.1rem;
-  border-radius: 14px;
-  background: var(--green-600);
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.95rem;
+  min-height: 44px;
+  border: 1px solid var(--color-btn-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
   text-decoration: none;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
-  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background var(--dur-fast) var(--ease);
 }
 .header-cta:hover {
-  background: var(--green-700);
-  color: #fff;
+  background: var(--color-btn-hover-bg);
+  color: var(--color-btn-text);
   text-decoration: none;
-  transform: translateY(-1px);
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
 }
 .header-cta span {
-  margin-left: 0.35rem;
-  font-size: 0.85em;
-  opacity: 0.9;
+  margin-left: 0.4rem;
+  color: var(--color-btn-icon);
+  font-weight: 700;
 }
 
-/* ---------- Theme switch (unter der Sprachwahl, Farbpunkte) ---------- */
-.theme-switch {
-  display: flex;
-  width: 100%;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 0.25rem;
-  border-radius: 999px;
-}
-.theme-switch__btn {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  padding: 0.3rem 0;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.theme-switch__btn[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.22);
-}
-.theme-switch__dot {
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.theme-switch__btn[aria-pressed="true"] .theme-switch__dot {
-  transform: scale(1.15);
-  box-shadow: 0 0 0 2px #fff;
-}
-
-
-/* ---------- Main navigation tabs (solid blau, sticky) ---------- */
+/* ---------- Haupt-Tabs (weiss, sticky, Coral-Balken am aktiven Tab) ---------- */
 .tabbar {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--blue-900);
-  box-shadow: 0 2px 14px rgba(15, 26, 74, 0.4);
+  background: var(--color-header-bg);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
 }
 .tabbar__inner {
   display: flex;
@@ -510,14 +269,16 @@ main.container {
   position: relative;
   border: 0;
   background: transparent;
-  color: #b9c4ea;
-  padding: 0.8rem 1.05rem calc(0.8rem + 3px);
-  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  padding: 0.75rem 1rem calc(0.75rem + 3px);
+  font-family: var(--font-title);
+  font-size: 1.05rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
-  transition: color 0.18s ease;
+  transition: color var(--dur-fast) var(--ease);
 }
-/* animierter Unterstrich (wächst aus der Mitte) */
 .tabbar__btn::after {
   content: "";
   position: absolute;
@@ -526,28 +287,19 @@ main.container {
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--green-600);
+  background: var(--color-tab-active);
   transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 0.2s ease;
+  transition: transform var(--dur) var(--ease);
 }
-.tabbar__btn:hover {
-  color: #fff;
-}
-.tabbar__btn:hover::after {
-  transform: scaleX(0.5);
-  opacity: 0.5;
-}
+.tabbar__btn:hover,
 .tabbar__btn[aria-selected="true"] {
-  color: #fff;
+  color: var(--color-text);
 }
 .tabbar__btn[aria-selected="true"]::after {
   transform: scaleX(1);
-  opacity: 1;
 }
 
-
-/* ---------- Pills / chips / sub-tabs (einheitlich, blau aktiv) ---------- */
+/* ---------- Pills / Chips / Sub-Tabs (aktiv = Primärfarbe) ---------- */
 .subtabs {
   display: flex;
   gap: 0.5rem;
@@ -556,23 +308,31 @@ main.container {
 }
 .chip,
 .subtabs__btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink-700);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
   border-radius: 999px;
-  padding: 0.42rem 1rem;
+  min-height: 36px;
+  padding: 0.3rem 1rem;
+  font-family: var(--font-title);
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.chip:hover,
+.subtabs__btn:hover {
+  border-color: var(--color-brand);
 }
 .chip[aria-pressed="true"],
 .chip[aria-selected="true"],
 .chip.is-active,
 .subtabs__btn[aria-selected="true"] {
-  background: var(--blue-800);
-  border-color: var(--blue-800);
-  color: #fff;
+  background: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
 }
 .scroll-row {
   display: flex;
@@ -583,7 +343,7 @@ main.container {
   margin-bottom: 1.1rem;
 }
 
-/* ---------- Section heading (auf Bild → hell) ---------- */
+/* ---------- Abschnittstitel ---------- */
 .section-head {
   display: flex;
   align-items: flex-end;
@@ -593,20 +353,19 @@ main.container {
   flex-wrap: wrap;
 }
 .section-head__title {
-  font-size: clamp(1.35rem, 3.2vw, 1.9rem);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: #fff;
-  text-shadow: 0 1px 10px rgba(15, 26, 74, 0.55);
+  font-family: var(--font-title);
+  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .section-head__title::before {
   content: "";
   display: inline-block;
-  width: 0.5rem;
+  width: 0.35rem;
   height: 1.3rem;
-  margin-right: 0.65rem;
-  border-radius: 3px;
-  background: var(--green-600);
+  margin-right: 0.6rem;
+  border-radius: 2px;
+  background: var(--color-accent);
   vertical-align: -0.13rem;
 }
 
@@ -627,70 +386,65 @@ main.container {
   flex-shrink: 0;
 }
 
-/* ---------- Cards ---------- */
+/* ---------- Karten ---------- */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   gap: 0.85rem;
 }
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: var(--text);
+  color: var(--color-text);
 }
 .card__head {
   padding: 0.6rem 1.1rem;
-  background: linear-gradient(120deg, var(--blue-900), var(--blue-800));
-  color: #fff;
-  border-bottom: 3px solid var(--green-600);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
 }
 
-/* ---------- Test: Teamfoto als abgedunkelter Hintergrund der Spielerliste ----------
-   Nur der Body (Spielerliste) bekommt das Foto; das Banner bleibt unverändert.
-   --team-photo-y  = vertikaler Bildausschnitt (Köpfe sichtbar).
-   --team-photo-zoom = Bildgröße; Default cover. Höher = stärker reingezoomt
-   (Höhe füllt das Panel, seitlich darf abgeschnitten werden). */
+/* Teamfoto als abgedunkelter Hintergrund der Spielerliste. Nur der Body bekommt das Foto.
+   --team-photo-y = vertikaler Bildausschnitt, --team-photo-zoom = Bildgrösse (Default cover). */
 .card--photo .card__body {
   position: relative;
-  /* füllt die ggf. im Grid gestreckte Kartenhöhe, sonst weisser Rest darunter */
+  /* füllt die ggf. im Grid gestreckte Kartenhöhe, sonst leerer Rest darunter */
   flex: 1 1 auto;
-  background-image: linear-gradient(rgba(8, 15, 40, 0.58), rgba(8, 15, 40, 0.72)), var(--team-photo);
+  background-image: linear-gradient(var(--scrim), var(--scrim)), var(--team-photo);
   background-size: var(--team-photo-zoom, cover);
   background-position: center var(--team-photo-y, 35%);
   background-repeat: no-repeat;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  color: var(--on-scrim);
+  text-shadow: 0 1px 3px var(--scrim);
 }
 .card--photo table.board {
-  color: #fff;
+  color: var(--on-scrim);
 }
 .card--photo table.board tbody tr.is-own td {
   background: transparent;
 }
-.card--photo .player-row td {
-  border-top-color: rgba(255, 255, 255, 0.18);
-}
 .card--photo .player-name a {
-  color: #fff;
+  color: var(--on-scrim);
   text-decoration: underline;
 }
 .card--photo .captain-tag {
-  color: #dfe6fb;
+  color: var(--on-scrim);
+  opacity: 0.85;
 }
 /* Klassierungs-Chip auf hellem Grund, damit er auf dem Foto lesbar bleibt */
 .card--photo .player-rank {
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--blue-900);
+  background: var(--color-surface);
+  color: var(--color-text);
   text-shadow: none;
 }
 .card__title {
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 1.25rem;
+  color: var(--color-heading);
 }
 .card__title--photo {
   display: inline-flex;
@@ -700,10 +454,8 @@ main.container {
   border: 0;
   padding: 0;
   margin: 0;
-  color: #fff;
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 800;
+  color: var(--color-heading);
+  font-size: 1.25rem;
   cursor: pointer;
   text-align: left;
 }
@@ -712,7 +464,7 @@ main.container {
 }
 .card__title-icon {
   display: inline-flex;
-  opacity: 0.75;
+  color: var(--color-accent);
 }
 .card__title-icon svg {
   width: 1.05em;
@@ -724,30 +476,31 @@ main.container {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(15, 26, 74, 0.88);
+  background: var(--scrim-strong);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 2vh 2vw;
-  animation: fade 0.2s ease;
+  animation: fade var(--dur) var(--ease);
 }
 .photo-modal__close {
   position: absolute;
   top: 1rem;
   right: 1.2rem;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
-  border: 0;
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
+  border: 1px solid var(--color-btn-border);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
   font-size: 1.2rem;
   line-height: 1;
   cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
 }
 .photo-modal__close:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--color-btn-hover-bg);
 }
 .photo-modal__figure {
   margin: 0;
@@ -765,21 +518,23 @@ main.container {
   width: auto;
   height: auto;
   object-fit: contain;
-  border-radius: 10px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .photo-modal__caption {
-  color: #eaf0fb;
-  font-weight: 700;
-  font-size: 0.95rem;
+  color: var(--on-scrim);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: 0.03em;
 }
 .card__meta {
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
-  color: #c4cfee;
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
   display: flex;
   flex-direction: column;
-  gap: 0.18rem;
+  gap: 0.1rem;
 }
 .card__body {
   padding: 0.3rem 0.4rem 0.5rem;
@@ -801,21 +556,22 @@ main.container {
 .plaetze__cam,
 .plaetze__occupancy {
   margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 .plaetze__caption {
   padding: 0.7rem 1rem;
-  background: linear-gradient(120deg, var(--blue-900), var(--blue-800));
-  color: #fff;
-  border-bottom: 3px solid var(--green-600);
-  font-weight: 800;
-  font-size: 1rem;
+  background: var(--color-surface-2);
+  color: var(--color-heading);
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.2rem;
 }
 .plaetze__cam-btn {
   position: relative;
@@ -823,7 +579,7 @@ main.container {
   width: 100%;
   padding: 0;
   border: 0;
-  background: #000;
+  background: var(--color-surface-2);
   cursor: zoom-in;
 }
 .plaetze__cam-img {
@@ -838,12 +594,14 @@ main.container {
   position: absolute;
   right: 0.6rem;
   bottom: 0.6rem;
-  padding: 0.25rem 0.6rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: rgba(15, 26, 74, 0.72);
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
+  background: var(--scrim);
+  color: var(--on-scrim);
+  font-family: var(--font-title);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   pointer-events: none;
 }
 .plaetze__cam-error {
@@ -866,21 +624,26 @@ main.container {
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.35rem 0.1rem 0.45rem;
-  border-bottom: 2px solid var(--border);
+  border-bottom: 2px solid var(--color-border);
   margin-bottom: 0.4rem;
 }
 .courts-block__label {
-  font-weight: 800;
-  font-size: 0.95rem;
-  color: var(--text);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text);
 }
 .courts-block--live .courts-block__label {
-  color: var(--green-600);
+  color: var(--color-success);
 }
 .courts-block__time {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--muted, #6b7794);
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
 }
 .courts-list {
   list-style: none;
@@ -899,29 +662,30 @@ main.container {
   border-radius: var(--radius-sm);
 }
 .courts-row + .courts-row {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
 }
 .courts-row__court {
-  font-weight: 800;
-  color: var(--text);
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--color-text);
 }
 .courts-row__who {
-  color: var(--text);
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 .courts-empty {
   padding: 0.6rem 0.25rem;
-  color: var(--muted, #6b7794);
+  color: var(--color-text-muted);
 }
 
-/* ---------- Tables (kompaktes Scoreboard) ---------- */
+/* ---------- Tabellen ---------- */
 .table-wrap {
   overflow-x: auto;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: var(--text);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
 }
 /* „Mehr"-Schaltfläche unter dem Ticker (client-seitiges Nachladen in 30er-Schritten). */
 .ticker-more {
@@ -930,31 +694,37 @@ main.container {
   margin-top: 0.9rem;
 }
 .ticker-more button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--accent);
-  font-weight: 700;
-  padding: 0.55rem 1.6rem;
-  border-radius: 999px;
-  box-shadow: var(--shadow);
-  transition: background 0.15s ease, color 0.15s ease;
+  min-height: 44px;
+  border: 1px solid var(--color-btn-border);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  padding: 0.45rem 1.6rem;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-fast) var(--ease);
 }
 .ticker-more button:hover {
-  background: var(--accent);
-  color: #fff;
+  background: var(--color-btn-hover-bg);
 }
 table.board {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
-  color: var(--text);
+  font-size: 0.95rem;
+  /* Alegreya setzt sonst Mediävalziffern; in Tabellen gleich hohe Ziffern */
+  font-variant-numeric: lining-nums;
+  color: var(--color-text);
 }
 table.board thead th {
-  background: var(--blue-900);
-  color: #fff;
+  background: var(--color-surface-2);
+  color: var(--color-heading);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 700;
   padding: 0.5rem 0.8rem;
@@ -962,23 +732,24 @@ table.board thead th {
 }
 table.board tbody td {
   padding: 0.38rem 0.8rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   vertical-align: top;
 }
 table.board tbody tr.is-own td {
-  background: var(--own-row);
+  background: var(--color-own-row);
 }
 .numeric {
   text-align: right;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* Spaltentitel über Zahlen-Spalten ebenfalls rechtsbündig (unter dem Header). */
+/* Spaltentitel über Zahlen-Spalten ebenfalls rechtsbündig. */
 table.board thead th.numeric {
   text-align: right;
 }
 
-/* Test: keine horizontalen Trennlinien in der Teams-Spielerliste
+/* Keine horizontalen Trennlinien in der Teams-Spielerliste
    (überschreibt die allgemeinere Regel table.board tbody td) */
 table.board .player-row td {
   border-top: 0;
@@ -988,12 +759,13 @@ table.board .player-row td {
   display: inline-block;
   min-width: 2.1rem;
   text-align: center;
+  font-family: var(--font-title);
   font-weight: 700;
-  font-size: 0.76rem;
-  color: var(--own);
-  background: var(--own-row);
-  border-radius: 6px;
-  padding: 0.08rem 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.04rem 0.35rem;
 }
 .player-name {
   font-weight: 600;
@@ -1002,69 +774,78 @@ table.board .player-row td {
   font-weight: 800;
 }
 .captain-tag {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
 }
 
 /* Hervorhebung des eigenen Clubs */
 .club-own {
-  color: var(--own);
+  color: var(--color-brand);
   font-weight: 800;
 }
 
 /* ---------- Badges ---------- */
 .badge {
   display: inline-block;
-  padding: 0.12rem 0.5rem;
+  padding: 0.08rem 0.5rem;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-family: var(--font-title);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .badge--promotion {
-  background: rgba(79, 154, 50, 0.16);
-  color: var(--green-700);
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 .badge--relegation {
-  background: rgba(194, 65, 50, 0.16);
-  color: var(--red-600);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 .badge--neutral {
-  background: #e6ecfa;
-  color: var(--ink-700);
+  background: var(--color-surface-2);
+  color: var(--color-text);
 }
 
-/* ---------- Buttons / Links ---------- */
+/* ---------- Link-Knöpfe: Variante C (wie .tcw-btn) ---------- */
 .link-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--accent);
+  min-height: 40px;
+  border: 1px solid var(--color-btn-border);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
   border-radius: var(--radius-sm);
-  padding: 0.35rem 0.75rem;
+  padding: 0.35rem 0.9rem;
+  font-family: var(--font-title);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  transition: background var(--dur-fast) var(--ease);
 }
 .link-btn:hover {
-  background: var(--surface-2);
+  background: var(--color-btn-hover-bg);
   text-decoration: none;
 }
+.link-btn [aria-hidden="true"] {
+  color: var(--color-btn-icon);
+  font-weight: 700;
+}
 
-/* ---------- Legend ---------- */
+/* ---------- Legende ---------- */
 .legend {
   margin-top: 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 1rem 1.2rem;
-  box-shadow: var(--shadow);
-  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
 }
 .legend h3 {
-  font-size: 0.92rem;
+  font-size: 1.1rem;
   margin-bottom: 0.55rem;
 }
 .legend ul {
@@ -1072,28 +853,24 @@ table.board .player-row td {
   padding-left: 1.1rem;
   display: grid;
   gap: 0.3rem;
-  font-size: 0.86rem;
-  color: var(--text-muted);
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
 }
 
-/* ---------- States (auf Bild → hell) ---------- */
+/* ---------- Zustände ---------- */
 .state {
   padding: 2rem 1rem;
   text-align: center;
-  color: var(--on-image);
-}
-.table-wrap .state,
-.card .state {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .state--error {
-  color: #ffd2cb;
+  color: var(--color-danger);
 }
 .spinner {
   width: 26px;
   height: 26px;
-  border: 3px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #fff;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
   border-radius: 50%;
   margin: 0 auto 0.7rem;
   animation: spin 0.8s linear infinite;
@@ -1104,7 +881,7 @@ table.board .player-row td {
   }
 }
 .fade-in {
-  animation: fade 0.25s ease;
+  animation: fade var(--dur) var(--ease);
 }
 @keyframes fade {
   from {
@@ -1122,17 +899,16 @@ table.board .player-row td {
   right: 0;
   bottom: 0;
   z-index: 40;
-  background: var(--blue-900);
-  color: #aebbe6;
-  padding-block: 0.55rem;
-  font-size: 0.85rem;
-  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.25);
+  background: var(--color-header-bg);
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
+  padding-block: 0.45rem;
+  font-size: 0.9rem;
 }
 .site-footer__inner {
   display: flex;
   align-items: center;
-  /* Impressum links, Schalter mittig, Stand rechts. Die Leiste ist fixiert,
-     dadurch bleibt der Schalter beim Layout-Wechsel exakt an derselben Stelle. */
+  /* Impressum links, Schalter mittig, Stand rechts. */
   justify-content: space-between;
   gap: 1rem;
   padding-inline: 1.5rem;
@@ -1156,14 +932,14 @@ table.board .player-row td {
   font-weight: 600;
 }
 .training-cell-empty {
-  color: var(--ink-400);
+  color: var(--color-text-muted);
 }
 
 /* ---------- Klassierungsvergleich ---------- */
 .compare-bar {
   height: 0.65rem;
   border-radius: 999px;
-  background: #e6ecfa;
+  background: var(--color-surface-2);
   overflow: hidden;
   min-width: 6rem;
 }
@@ -1176,8 +952,8 @@ table.board .player-row td {
   flex-wrap: wrap;
   gap: 0.5rem 0.9rem;
   margin-top: 0.9rem;
-  font-size: 0.8rem;
-  color: var(--on-image);
+  font-size: 0.9rem;
+  color: var(--color-text);
 }
 .compare-dot {
   display: inline-block;
@@ -1192,24 +968,19 @@ table.board .player-row td {
   margin-right: 0.3rem;
 }
 .change-arrow--up {
-  color: var(--green-700);
+  color: var(--color-success);
 }
 .change-arrow--down {
-  color: var(--red-600);
+  color: var(--color-danger);
 }
 .change-arrow--flat {
-  color: var(--ink-400);
+  color: var(--color-text-muted);
 }
 .note {
   margin-top: 0.9rem;
-  font-size: 0.8rem;
-  color: var(--on-image);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
   font-style: italic;
-}
-.table-wrap + .note,
-.legend .note,
-.bracket-wrap .note {
-  color: var(--text-muted);
 }
 
 /* ---------- Ergebnisse ---------- */
@@ -1230,19 +1001,20 @@ table.board .player-row td {
   padding-bottom: 0;
 }
 .team-picker__label {
-  font-size: 0.76rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--on-image);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 .results-subtitle {
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  font-weight: 700;
   margin: 0.4rem 0 0.9rem;
-  color: #fff;
-  text-shadow: 0 1px 8px rgba(15, 26, 74, 0.5);
+  color: var(--color-heading);
 }
 /* Gruppentitel + Gruppenphase/Auf-Abstieg-Schalter in einer Zeile */
 .results-head {
@@ -1261,9 +1033,10 @@ table.board .player-row td {
   flex-shrink: 0;
 }
 .results-subhead {
-  font-size: 0.92rem;
+  font-family: var(--font-title);
+  font-size: 1.15rem;
   margin: 0 0 0.55rem;
-  color: var(--on-image);
+  color: var(--color-heading);
 }
 .results-columns {
   display: grid;
@@ -1283,47 +1056,48 @@ table.board .player-row td {
 
 /* ---------- Begegnungsdetail ---------- */
 .encount-header {
-  background: linear-gradient(120deg, var(--blue-900), var(--blue-800));
-  color: #fff;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--color-accent);
   border-radius: var(--radius);
   padding: 1rem 1.2rem;
   margin: 0.9rem 0 1.3rem;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
 }
 .encount-header__teams {
   display: flex;
   align-items: center;
   gap: 0.9rem;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--color-heading);
   flex-wrap: wrap;
 }
 .encount-header__score {
-  background: var(--green-600);
-  color: #fff;
-  border-radius: 8px;
-  padding: 0.08rem 0.65rem;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+  border-radius: var(--radius-sm);
+  padding: 0.02rem 0.65rem;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
 .encount-header__meta {
   margin-top: 0.45rem;
-  font-size: 0.85rem;
-  color: #c4cfee;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
 }
 .encount-header .link-btn {
   margin-top: 0.85rem;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #fff;
 }
 .encount-block {
   margin-top: 1.3rem;
 }
 .encount-block__title {
-  font-size: 1rem;
+  font-size: 1.2rem;
   margin-bottom: 0.55rem;
-  color: #fff;
-  text-shadow: 0 1px 8px rgba(15, 26, 74, 0.5);
+  color: var(--color-heading);
 }
 .encount-side {
   display: grid;
@@ -1333,26 +1107,26 @@ table.board .player-row td {
   font-weight: 800;
 }
 .encount-player--loser {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .encount-walkover {
   font-style: italic;
-  color: var(--red-600);
+  color: var(--color-danger);
 }
 
-/* ---------- Bracket ---------- */
+/* ---------- Tableau (Interclub) ---------- */
 .bracket-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--color-surface);
   padding: 0.5rem;
-  box-shadow: var(--shadow);
-  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
 }
 .bracket-table {
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 .bracket-cell {
   padding: 0.12rem 0.5rem;
@@ -1361,33 +1135,35 @@ table.board .player-row td {
   vertical-align: middle;
 }
 .bracket-cell--bottom {
-  border-bottom: 2px solid var(--blue-700);
+  border-bottom: 2px solid var(--color-brand);
 }
 .bracket-cell--right {
-  border-right: 2px solid var(--blue-700);
+  border-right: 2px solid var(--color-brand);
 }
 .bracket-team--own {
-  color: var(--own);
+  color: var(--color-brand);
   font-weight: 800;
 }
 .bracket-team--pending {
-  color: var(--ink-400);
+  color: var(--color-text-muted);
   font-style: italic;
 }
 .bracket-score {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  border-radius: 6px;
-  padding: 0.08rem 0.5rem;
+  border: 1px solid var(--color-btn-border);
+  background: var(--color-btn-bg);
+  border-radius: var(--radius-sm);
+  padding: 0.04rem 0.5rem;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--color-btn-text);
+  transition: background var(--dur-fast) var(--ease);
 }
 .bracket-score:hover {
-  background: var(--surface);
+  background: var(--color-btn-hover-bg);
 }
 .bracket-score-static {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 
 /* ---------- Turniere ---------- */
@@ -1410,13 +1186,14 @@ table.board .player-row td {
 .player-search {
   width: 100%;
   max-width: 22rem;
+  min-height: 44px;
   padding: 0.5rem 0.85rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   margin-bottom: 1.1rem;
   font: inherit;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 .tournament-filterbar {
   display: flex;
@@ -1430,20 +1207,12 @@ table.board .player-row td {
   flex: 1 1 16rem;
   max-width: 26rem;
 }
-.player-search:focus {
-  outline: 2px solid var(--blue-600);
-  outline-offset: 1px;
-}
 .board thead .sort-header {
   background: none;
   border: 0;
   padding: 0;
   font: inherit;
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #fff;
+  color: inherit;
   cursor: pointer;
 }
 .registration-table .col-rank {
@@ -1469,18 +1238,21 @@ table.board .player-row td {
 .agenda-category {
   display: inline-block;
   margin-left: 0.55rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--own);
-  background: var(--own-row);
+  font-family: var(--font-title);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background: var(--color-surface-2);
   border-radius: 999px;
-  padding: 0.05rem 0.55rem;
+  padding: 0.02rem 0.55rem;
   vertical-align: 0.05rem;
 }
 .agenda-registration {
   white-space: nowrap;
-  font-size: 0.85rem;
-  color: var(--green-700);
+  font-size: 0.9rem;
+  color: var(--color-success);
 }
 
 @media (max-width: 640px) {
@@ -1515,17 +1287,18 @@ table.board .player-row td {
   min-width: 150px;
 }
 .tbracket-round__title {
-  font-size: 0.72rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #fff;
-  background: var(--blue-900);
-  padding: 0.3rem 0.5rem;
-  border-radius: 6px;
+  letter-spacing: 0.06em;
+  color: var(--color-heading);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
   text-align: center;
   margin-bottom: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 .tbracket-round__matches {
   display: flex;
@@ -1535,59 +1308,61 @@ table.board .player-row td {
   gap: 0.5rem;
 }
 .tbracket-match {
-  background: #fff;
-  color: #1c2333;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 .tbracket-slot {
   display: flex;
   flex-direction: column;
   padding: 0.28rem 0.55rem;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   line-height: 1.25;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid var(--color-border);
 }
 .tbracket-slot:last-child {
   border-bottom: none;
 }
 .tbracket-slot--winner {
   font-weight: 700;
-  background: var(--own-row);
+  background: var(--color-own-row);
 }
+/* Treffer der Spielersuche */
 .tbracket-slot--match {
-  background: #ffe08a;
-  color: #172033;
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+  box-shadow: inset 3px 0 0 var(--color-warning);
 }
 .tbracket-open {
-  color: #9aa0b3;
+  color: var(--color-text-muted);
   font-style: italic;
 }
 .tbracket-result {
   padding: 0.22rem 0.55rem;
-  font-size: 0.72rem;
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
   text-align: right;
-  color: var(--own);
-  background: rgba(0, 0, 0, 0.035);
+  color: var(--color-brand);
+  background: var(--color-surface-2);
 }
 /* Terminierung offener Partien (Datum · Zeit · Platz) unter den beiden Seiten. */
 .tbracket-schedule {
   padding: 0.22rem 0.55rem;
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   text-align: right;
-  color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.02);
+  color: var(--color-text-muted);
+  background: var(--color-surface-2);
   font-variant-numeric: tabular-nums;
 }
 .tbracket-round--champion .tbracket-slot--winner {
-  background: var(--own-row);
+  background: var(--color-own-row);
 }
-/* Sieger über dem Baum: breite Tableaus und schmale Viewports scrollen
-   horizontal, die Sieger-Spalte liegt dann ausserhalb des Sichtbereichs. */
-/* Deckende Fläche: der Banner steht bei Round-robin-Konkurrenzen direkt auf dem
-   Hintergrundbild, halbtransparent wären die Namen dort nicht lesbar. */
+/* Sieger über dem Baum (breite Tableaus scrollen, die Sieger-Spalte läge sonst
+   ausserhalb). Deckende Fläche, weil der Banner bei Round-robin auf dem Hintergrund steht. */
 .tbracket-champion-banner {
   display: flex;
   align-items: center;
@@ -1595,43 +1370,43 @@ table.board .player-row td {
   flex-wrap: wrap;
   margin: 0 0 0.75rem;
   padding: 0.55rem 0.9rem;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--green-600);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
   box-shadow: var(--shadow-sm);
-  color: var(--text);
+  color: var(--color-text);
 }
 .tbracket-champion-banner__label {
-  font-size: 0.72rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #fff;
-  background: var(--green-600);
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
+  letter-spacing: 0.08em;
+  color: var(--color-accent-text);
 }
 .tbracket-champion-banner__names {
   display: flex;
   gap: 0.8rem;
   flex-wrap: wrap;
-  font-weight: 800;
-  font-size: 1.05rem;
-  color: var(--text);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--color-heading);
 }
 .tbracket-champion-banner__names a {
-  color: var(--own);
+  color: var(--color-link);
 }
 
 /* ---------- Spielermatches ---------- */
 .pm-heading {
-  font-size: 1.2rem;
-  font-weight: 800;
+  font-size: 1.5rem;
   margin: 0 0 0.2rem;
+  color: var(--color-heading);
 }
 .pm-intro {
   margin: 0 0 1rem;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .pm-search {
   position: relative;
@@ -1640,16 +1415,13 @@ table.board .player-row td {
 .pm-input {
   width: 100%;
   box-sizing: border-box;
+  min-height: 44px;
   padding: 0.6rem 0.85rem;
   font: inherit;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-}
-.pm-input:focus {
-  outline: 2px solid var(--blue-800);
-  outline-offset: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 .pm-suggest {
   position: absolute;
@@ -1660,8 +1432,8 @@ table.board .player-row td {
   margin: 0;
   padding: 0.25rem;
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   max-height: 18rem;
@@ -1673,41 +1445,41 @@ table.board .player-row td {
   align-items: center;
   gap: 0.6rem;
   width: 100%;
+  min-height: 44px;
   padding: 0.45rem 0.6rem;
   border: 0;
   background: none;
   font: inherit;
-  color: var(--text);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .pm-suggest__item:hover {
-  background: var(--surface-2);
+  background: var(--color-surface-2);
 }
 .pm-suggest__rank {
-  font-size: 0.78rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
-  /* Theme-Variablen statt Fixfarbe: auch auf dunklen Themes (Nacht/Night) lesbar. */
-  color: var(--own);
-  background: var(--own-row);
-  border-radius: 6px;
-  padding: 0.08rem 0.4rem;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  padding: 0.04rem 0.4rem;
 }
 .pm-empty {
   margin: 1rem 0;
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .pm-group {
   margin-top: 1.3rem;
 }
 .pm-group__title {
   margin: 0 0 0.5rem;
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: #fff;
+  font-size: 1.2rem;
+  color: var(--color-heading);
   padding-bottom: 0.3rem;
-  border-bottom: 2px solid var(--green-600);
+  border-bottom: 2px solid var(--color-accent);
 }
 .pm-list {
   display: flex;
@@ -1719,10 +1491,10 @@ table.board .player-row td {
   align-items: flex-start;
   gap: 0.8rem;
   padding: 0.6rem 0.85rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
 }
 .pm-match__meta {
   flex: 0 0 auto;
@@ -1732,27 +1504,37 @@ table.board .player-row td {
   gap: 0.25rem;
   width: 7rem;
 }
+/* Wettbewerbs-Badges: je Quelle eine eigene Fläche aus den Status-/Primär-Tokens */
 .pm-badge {
   display: block;
   width: 100%;
   box-sizing: border-box;
   text-align: center;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: #fff;
-  background: var(--blue-800);
-  border-radius: 7px;
-  padding: 0.28rem 0.5rem;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-btn-primary-text);
+  background: var(--color-btn-primary-bg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.2rem 0.5rem;
 }
 .pm-badge--waidcup {
-  background: var(--green-600);
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
 }
 .pm-badge--cm {
-  background: #8a5a00;
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
 }
 .pm-badge--tc {
-  background: #5a3a8a;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
 }
 .pm-match__body {
   flex: 1 1 auto;
@@ -1768,385 +1550,73 @@ table.board .player-row td {
 }
 .pm-score-line {
   margin-top: 0.15rem;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--color-text);
 }
 .pm-date {
   flex: 0 0 auto;
   align-self: flex-start;
   padding-top: 0.1rem;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 .pm-side {
-  color: var(--text);
+  color: var(--color-text);
 }
 .pm-side--winner {
   font-weight: 800;
 }
 .pm-vs {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
   font-size: 0.9rem;
 }
 .pm-amp {
-  color: var(--text-muted);
+  color: var(--color-text-muted);
 }
 .pm-name {
-  color: var(--text);
+  color: var(--color-text);
 }
 a.pm-name {
-  color: var(--accent);
+  color: var(--color-link);
   text-decoration: none;
 }
 a.pm-name:hover {
   text-decoration: underline;
 }
 .pm-outcome {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-size: 0.85rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-align: center;
 }
 .pm-outcome--won {
-  color: var(--green-600);
+  color: var(--color-success);
 }
 .pm-outcome--lost {
-  color: #b23b3b;
+  color: var(--color-danger);
 }
 .pm-outcome--open {
-  color: var(--text-muted);
-}
-
-/* ---------- Micro-Interactions ---------- */
-.card,
-.pm-match {
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-}
-.card:hover,
-.pm-match:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
-}
-.chip:hover,
-.subtabs__btn:hover {
-  border-color: var(--blue-600);
-  color: var(--blue-800);
-}
-.chip[aria-pressed="true"]:hover,
-.subtabs__btn[aria-selected="true"]:hover {
-  color: #fff;
-}
-.lang-switch__btn,
-.theme-switch__btn {
-  transition: background 0.15s ease, transform 0.12s ease;
-}
-.lang-switch__btn:active,
-.theme-switch__btn:active {
-  transform: scale(0.94);
+  color: var(--color-text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  /* tokens.css setzt --dur/--dur-fast auf 0; hier die festen Animationen */
+  .fade-in,
+  .photo-modal {
+    animation: none;
   }
-  .card:hover,
-  .pm-match:hover {
-    transform: none;
+  .spinner {
+    animation-duration: 2.4s;
   }
 }
 
 /* ==========================================================================
-   Theme „Night Court" – Redesign-Prototyp (dunkel & premium)
-   Tiefes Anthrazit-Navy, Glas-Panels, leuchtendes Ballgrün, Mono-Resultate.
-   ========================================================================== */
-html[data-theme="night"] {
-  color-scheme: dark;
-
-  /* Grundfarben: fast schwarz mit kaltem Blaustich */
-  --blue-900: #10141d;
-  --blue-800: #151a26;
-  --blue-700: #1c2333;
-  --blue-600: #232c40;
-
-  /* Ballgrün als einziger leuchtender Akzent */
-  --ball: #c8f135;
-  --ball-dim: rgba(200, 241, 53, 0.14);
-  --green-600: #a8d426;
-  --green-700: #8fb81f;
-  --red-600: #ff6b5e;
-
-  --ink-900: #e9edf5;
-  --ink-700: #c6cddc;
-  --ink-500: #8b94ad;
-  --ink-400: #6b7590;
-
-  /* Panels als "Glas": halbtransparent + feiner heller Rand */
-  --surface: rgba(21, 26, 38, 0.72);
-  --surface-2: rgba(255, 255, 255, 0.035);
-  --border: rgba(255, 255, 255, 0.09);
-  --line: rgba(255, 255, 255, 0.1);
-
-  --text: var(--ink-900);
-  --text-muted: var(--ink-500);
-  --on-image: #e9edf5;
-  --accent: var(--ball);
-  --own: var(--ball);
-  --own-row: rgba(200, 241, 53, 0.1);
-
-  --ice: #7dd3fc;
-
-  --radius-sm: 10px;
-  --radius: 16px;
-  --radius-lg: 22px;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
-
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-}
-
-/* --- Hintergrund: dunkler Verlauf + dezente Court-Linien statt Foto --- */
-html[data-theme="night"] body {
-  background:
-    radial-gradient(1100px 480px at 18% -12%, rgba(200, 241, 53, 0.07), transparent 60%),
-    radial-gradient(900px 520px at 92% 8%, rgba(125, 211, 252, 0.05), transparent 55%),
-    repeating-linear-gradient(0deg, transparent 0 219px, rgba(255, 255, 255, 0.025) 219px 221px),
-    repeating-linear-gradient(90deg, transparent 0 259px, rgba(255, 255, 255, 0.02) 259px 261px),
-    linear-gradient(180deg, #0d1119 0%, #0b0e14 55%, #090b10 100%);
-  background-attachment: fixed;
-}
-
-/* --- Header: Glas, Brand mit Glow-Unterstreichung --- */
-[data-theme="night"] .site-header {
-  background: rgba(13, 17, 25, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
-  box-shadow: none;
-}
-[data-theme="night"] .brand__eyebrow {
-  color: var(--ice);
-  letter-spacing: 0.34em;
-}
-[data-theme="night"] .brand__title {
-  letter-spacing: -0.02em;
-  position: relative;
-  text-shadow: 0 0 26px rgba(200, 241, 53, 0.18);
-}
-[data-theme="night"] .brand__title::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -0.3rem;
-  width: 2.6rem;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--ball);
-  box-shadow: 0 0 14px rgba(200, 241, 53, 0.75);
-}
-[data-theme="night"] .stand-badge {
-  color: var(--ink-500);
-}
-[data-theme="night"] .stand-badge::before {
-  background: var(--ball);
-  box-shadow: 0 0 0 4px var(--ball-dim), 0 0 12px rgba(200, 241, 53, 0.6);
-}
-[data-theme="night"] .lang-switch,
-[data-theme="night"] .theme-switch {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-}
-[data-theme="night"] .lang-switch__btn {
-  color: var(--ink-700);
-}
-[data-theme="night"] .lang-switch__btn[aria-pressed="true"] {
-  background: var(--ball);
-  color: #10141d;
-}
-
-/* --- Tab-Navigation: Glasleiste, aktiver Tab als gefüllte Ballgrün-Pill --- */
-[data-theme="night"] .tabbar {
-  background: rgba(11, 14, 20, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
-  box-shadow: none;
-}
-[data-theme="night"] .tabbar__inner {
-  padding-block: 0.5rem;
-  gap: 0.35rem;
-}
-[data-theme="night"] .tabbar__btn {
-  color: var(--ink-500);
-  padding: 0.5rem 1.05rem;
-  border-radius: 999px;
-  font-weight: 600;
-}
-[data-theme="night"] .tabbar__btn::after {
-  display: none;
-}
-[data-theme="night"] .tabbar__btn:hover {
-  color: var(--ink-900);
-  background: rgba(255, 255, 255, 0.06);
-}
-[data-theme="night"] .tabbar__btn[aria-selected="true"] {
-  background: var(--ball);
-  color: #10141d;
-  font-weight: 700;
-  box-shadow: 0 0 20px rgba(200, 241, 53, 0.35);
-}
-[data-theme="night"] .header-cta {
-  background: transparent;
-  color: var(--ball);
-  border: 1px solid rgba(200, 241, 53, 0.55);
-  box-shadow: none;
-}
-[data-theme="night"] .header-cta:hover {
-  background: var(--ball-dim);
-  color: var(--ball);
-  box-shadow: 0 0 18px rgba(200, 241, 53, 0.25);
-  transform: none;
-}
-
-/* --- Sub-Tabs / Chips --- */
-[data-theme="night"] .chip,
-[data-theme="night"] .subtabs__btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  color: var(--ink-700);
-}
-[data-theme="night"] .chip[aria-pressed="true"],
-[data-theme="night"] .chip.is-active,
-[data-theme="night"] .subtabs__btn[aria-selected="true"] {
-  background: var(--ball);
-  border-color: var(--ball);
-  color: #10141d;
-  box-shadow: 0 0 16px rgba(200, 241, 53, 0.3);
-}
-
-/* --- Karten: Glas-Panels --- */
-[data-theme="night"] .card {
-  background: var(--surface);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
-}
-[data-theme="night"] .card__head {
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid var(--border);
-  color: var(--ink-900);
-}
-[data-theme="night"] .card__meta {
-  color: var(--ink-500);
-}
-[data-theme="night"] .card--photo .card__body {
-  background-image: linear-gradient(rgba(9, 11, 16, 0.62), rgba(9, 11, 16, 0.8)), var(--team-photo);
-}
-[data-theme="night"] .card--photo .player-rank {
-  background: rgba(9, 11, 16, 0.62);
-  color: var(--ball);
-  box-shadow: inset 0 0 0 1px rgba(200, 241, 53, 0.35);
-}
-
-/* --- Tabellen: Scoreboard-Look, Mono-Zahlen, Hover-Glow --- */
-[data-theme="night"] .table-wrap {
-  background: var(--surface);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-[data-theme="night"] table.board thead th {
-  background: transparent;
-  color: var(--ice);
-  border-bottom: 1px solid var(--border);
-  letter-spacing: 0.12em;
-}
-[data-theme="night"] table.board tbody td {
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
-}
-[data-theme="night"] table.board tbody tr:hover td {
-  background: rgba(200, 241, 53, 0.045);
-}
-[data-theme="night"] .numeric,
-[data-theme="night"] .match-result,
-[data-theme="night"] .pm-result {
-  font-family: var(--font-mono);
-  font-size: 0.84em;
-}
-[data-theme="night"] .player-rank {
-  background: rgba(125, 211, 252, 0.14);
-  color: var(--ice);
-}
-[data-theme="night"] .club-own {
-  color: var(--ball);
-}
-[data-theme="night"] .match-side--winner {
-  color: var(--ball);
-}
-
-/* --- Badges --- */
-[data-theme="night"] .badge--promotion {
-  background: var(--ball-dim);
-  color: var(--ball);
-}
-[data-theme="night"] .badge--relegation {
-  background: rgba(255, 107, 94, 0.15);
-  color: var(--red-600);
-}
-[data-theme="night"] .badge--neutral {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--ink-700);
-}
-
-/* --- Plätze-Tab: Panels + Live-Block --- */
-[data-theme="night"] .plaetze__cam,
-[data-theme="night"] .plaetze__occupancy {
-  background: var(--surface);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border);
-}
-[data-theme="night"] .plaetze__caption {
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid var(--border);
-  color: var(--ink-900);
-}
-[data-theme="night"] .courts-block--live .courts-block__label {
-  color: var(--ball);
-  text-shadow: 0 0 16px rgba(200, 241, 53, 0.5);
-}
-[data-theme="night"] .courts-block__time {
-  color: var(--ice);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-}
-
-/* --- Zustände, Legende, Footer --- */
-[data-theme="night"] .state {
-  color: var(--ink-500);
-}
-[data-theme="night"] .site-footer {
-  background: rgba(11, 14, 20, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid var(--border);
-  color: var(--ink-400);
-}
-
-/* --- Modal --- */
-[data-theme="night"] .photo-modal {
-  background: rgba(7, 9, 13, 0.9);
-  backdrop-filter: blur(8px);
-}
-
-/* ==========================================================================
-   Redesign-Prototyp: App-Shell mit Seitennavigation + editorialem Seitenkopf
+   Studio-Layout: App-Shell mit Seitennavigation + Seitenkopf
    ========================================================================== */
 .shell {
   display: flex;
@@ -2162,13 +1632,11 @@ html[data-theme="night"] body {
   flex: 1;
   width: 100%;
   padding: 0 clamp(1.2rem, 3.5vw, 3rem) clamp(1.5rem, 3.5vw, 2.5rem);
-  color: var(--on-image);
+  color: var(--color-text);
 }
 
 /* --- Seitennavigation --- */
 .sidenav {
-  /* Themenunabhängig: immer dunkles Glas mit heller Schrift, damit die
-     Navigation in allen Farbthemes lesbar bleibt. */
   width: 250px;
   flex-shrink: 0;
   position: sticky;
@@ -2178,10 +1646,9 @@ html[data-theme="night"] body {
   flex-direction: column;
   gap: 1.4rem;
   padding: 1.4rem 1rem 1.2rem;
-  background: rgba(13, 17, 25, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--color-header-bg);
+  color: var(--color-header-text);
+  border-right: 1px solid var(--color-border);
 }
 .sidenav__brand {
   display: flex;
@@ -2193,21 +1660,20 @@ html[data-theme="night"] body {
   width: 42px;
   height: 42px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
 }
 .sidenav__eyebrow {
+  font-family: var(--font-title);
   font-size: 0.78rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.24em;
-  color: var(--ice, #7dd3fc);
+  letter-spacing: 0.2em;
+  color: var(--color-text-muted);
 }
 .sidenav__title {
-  font-family: var(--font-display);
+  font-family: var(--font-title);
   font-weight: 700;
-  font-size: 0.98rem;
-  letter-spacing: -0.01em;
-  color: #eef1f8;
+  font-size: 1.15rem;
+  color: var(--color-header-text);
 }
 .sidenav__nav {
   display: flex;
@@ -2220,23 +1686,26 @@ html[data-theme="night"] body {
   display: flex;
   align-items: center;
   gap: 0.7rem;
+  min-height: 44px;
   border: 0;
   background: transparent;
-  color: #98a2bb;
-  font-size: 0.92rem;
+  color: var(--color-text-muted);
+  font-family: var(--font-title);
+  font-size: 1.05rem;
   font-weight: 600;
-  padding: 0.58rem 0.75rem;
-  border-radius: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
   text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color var(--dur-fast) var(--ease);
 }
 .sidenav__item:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: #ffffff;
+  color: var(--color-text);
 }
 .sidenav__item[aria-selected="true"] {
-  background: rgba(200, 241, 53, 0.09);
-  color: var(--ball, #c8f135);
+  background: var(--color-surface-2);
+  color: var(--color-text);
 }
 .sidenav__item[aria-selected="true"]::before {
   content: "";
@@ -2246,14 +1715,15 @@ html[data-theme="night"] body {
   bottom: 22%;
   width: 3px;
   border-radius: 3px;
-  background: var(--ball, #c8f135);
-  box-shadow: 0 0 12px rgba(200, 241, 53, 0.7);
+  background: var(--color-tab-active);
 }
 .sidenav__icon {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  opacity: 0.9;
+}
+.sidenav__item[aria-selected="true"] .sidenav__icon {
+  color: var(--color-accent);
 }
 .sidenav__foot {
   margin-top: auto;
@@ -2262,58 +1732,67 @@ html[data-theme="night"] body {
   gap: 0.55rem;
 }
 .sidenav__cta {
-  display: block;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   white-space: nowrap;
-  padding: 0.5rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid rgba(200, 241, 53, 0.55);
-  color: var(--ball, #c8f135);
-  font-weight: 700;
-  font-size: 0.88rem;
+  min-height: 40px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--color-btn-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  transition: background var(--dur-fast) var(--ease);
 }
 .sidenav__cta:hover {
-  background: rgba(200, 241, 53, 0.14);
+  background: var(--color-btn-hover-bg);
   text-decoration: none;
-  box-shadow: 0 0 18px rgba(200, 241, 53, 0.25);
+}
+.sidenav__cta span {
+  margin-left: 0.4rem;
+  color: var(--color-btn-icon);
+  font-weight: 700;
 }
 .sidenav .lang-switch,
-.sidenav .theme-switch,
+.sidenav .tcw-theme-switch,
 .sidenav .layout-switch {
   width: 100%;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.sidenav .lang-switch__btn {
-  color: #c6cddc;
+.sidenav .lang-switch__btn,
+.sidenav .tcw-theme-switch button {
+  flex: 1;
+  justify-content: center;
 }
 /* Platzsparend: in der Sidebar nur die Flaggen zeigen */
 .sidenav .lang-switch__label {
   display: none;
 }
 
-/* --- Editorialer Seitenkopf --- */
+/* --- Seitenkopf --- */
 .pagehead {
-  padding: clamp(0.5rem, 1.2vw, 0.8rem) clamp(1.2rem, 3.5vw, 3rem) 0.55rem;
+  padding: clamp(0.9rem, 1.6vw, 1.2rem) clamp(1.2rem, 3.5vw, 3rem) 0.7rem;
 }
 .pagehead__eyebrow {
-  font-size: 0.68rem;
+  font-family: var(--font-title);
+  font-size: 0.78rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.32em;
-  color: var(--ice, #a8c4ee);
+  letter-spacing: 0.2em;
+  color: var(--color-text-muted);
   margin-bottom: 0.45rem;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
 }
 .pagehead__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.6vw, 2.3rem);
+  font-family: var(--font-title);
+  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--on-image);
+  color: var(--color-heading);
   position: relative;
   display: inline-block;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
 }
 
 /* Footer im Content-Strom */
@@ -2336,7 +1815,8 @@ html[data-theme="night"] body {
     gap: 0.7rem;
     padding: 0.75rem 1rem;
     border-right: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-sm);
   }
   .sidenav__nav {
     flex-direction: row;
@@ -2352,7 +1832,12 @@ html[data-theme="night"] body {
     padding: 0.45rem 0.8rem;
   }
   .sidenav__item[aria-selected="true"]::before {
-    display: none;
+    top: auto;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0;
+    width: auto;
+    height: 3px;
   }
   .sidenav__foot {
     display: none;
@@ -2368,15 +1853,34 @@ html[data-theme="night"] body {
   width: 218px;
 }
 .site-header__controls .lang-switch,
-.site-header__controls .theme-switch {
+.site-header__controls .tcw-theme-switch {
   width: 100%;
+  justify-content: center;
+}
+.site-header__controls .lang-switch__btn,
+.site-header__controls .tcw-theme-switch button {
+  flex: 1;
   justify-content: center;
 }
 .site-header__controls .lang-switch__label {
   display: none;
 }
+/* Handy: Aktionen und Schalter umbrechen statt über den Rand zu laufen */
+@media (max-width: 640px) {
+  .site-header__controls {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .site-header__controls .header-cta {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .site-header__switches {
+    width: 100%;
+  }
+}
 
-/* --- Footer: linksbündig, feste Abstände; Schalter mit fester Breite --- */
+/* --- Footer: Layout-Schalter mit fester Breite --- */
 .site-footer .layout-switch {
   width: 218px;
   flex-shrink: 0;
@@ -2385,18 +1889,6 @@ html[data-theme="night"] body {
 .site-footer .layout-switch .lang-switch__btn {
   flex: 1;
   justify-content: center;
-}
-/* Auf dunklem Footer (Classic: Clubblau) bleibt die Pill wie im Header lesbar */
-.site-footer .lang-switch__btn {
-  color: #e7ecfb;
-}
-.site-footer .lang-switch__btn[aria-pressed="true"] {
-  background: #fff;
-  color: var(--blue-900);
-}
-[data-theme="night"] .site-footer .lang-switch__btn[aria-pressed="true"] {
-  background: var(--ball);
-  color: #10141d;
 }
 
 /* --- Freiraum für die fixierte Footer-Leiste --- */
@@ -2414,7 +1906,6 @@ html[data-theme="night"] body {
 @media (max-width: 940px) {
   .site-footer {
     position: static;
-    box-shadow: none;
     padding-block: 0.9rem;
   }
   .site-footer__inner {
@@ -2432,9 +1923,8 @@ html[data-theme="night"] body {
 }
 
 /* --- Spieler-Link auf das Swisstennis-Profil -------------------------------
-   Anzeige unverändert (erbt Farbe/Font vom umgebenden Text, keine
-   Unterstreichung). Erst beim Hover erscheint die Unterstreichung als Hinweis,
-   dass der Name ein Link ist. */
+   Erbt Farbe/Schrift vom umgebenden Text; erst beim Hover erscheint die
+   Unterstreichung als Hinweis, dass der Name ein Link ist. */
 a.player-link {
   color: inherit;
   text-decoration: none;
@@ -2451,39 +1941,43 @@ a.player-link:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
-  color: var(--text);
+  color: var(--color-text);
 }
 .wc-pool__name {
   margin: 0 0 0.5rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--accent);
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--color-heading);
 }
 .wc-pool__scroll {
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
-  background: var(--surface);
+  background: var(--color-surface);
 }
 .wc-pool__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 .wc-pool__table th,
 .wc-pool__table td {
   padding: 0.55rem 0.7rem;
   text-align: center;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--color-border);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .wc-pool__table thead th {
   border-top: 0;
-  background: var(--surface-2);
+  background: var(--color-surface-2);
+  font-family: var(--font-title);
+  font-size: 0.85rem;
   font-weight: 700;
-  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-heading);
 }
 .wc-pool__rank {
   width: 3rem;
@@ -2497,6 +1991,6 @@ a.player-link:focus-visible {
 }
 /* Treffer-Hervorhebung in der Round-robin-Pooltabelle (analog Tableau). */
 .wc-pool__row--match td {
-  background: #ffe08a;
-  color: #172033;
+  background: var(--color-warning-bg);
+  color: var(--color-text);
 }

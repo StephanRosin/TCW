@@ -60,7 +60,7 @@ export const COMPARE_LEVELS = [
 export function levelColor(level: string): string {
   const index = COMPARE_LEVELS.indexOf(level as (typeof COMPARE_LEVELS)[number]);
   if (index < 0) {
-    return "var(--ink-400)";
+    return "var(--color-text-muted)";
   }
   const ratio = index / (COMPARE_LEVELS.length - 1);
   const hue = Math.round(150 - ratio * 132); // 150° Grün → 18° Clay
