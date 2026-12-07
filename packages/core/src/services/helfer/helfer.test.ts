@@ -333,6 +333,9 @@ test("urgent, collect mode: a day below its need counts without any shifts; a me
     const cup = await event(db, { mode: "collect" });
     const d = await day(db, cup, "2027-05-20", 1);
     assert.deepEqual(await urgentEventIds(db, EARLY), [cup]);
+    await db.updateTable("event").set({ signups_close_at: EARLY }).where("id", "=", cup).execute();
+    assert.deepEqual(await urgentEventIds(db, EARLY), [], "sign-up closed: not urgent any more");
+    await db.updateTable("event").set({ signups_close_at: null }).where("id", "=", cup).execute();
     await signUpCollect(db, { personId: await person(db, "Helfer Test"), dayId: d, wholeDay: true, windowIds: [], verified: true, now: EARLY });
     assert.deepEqual(await urgentEventIds(db, EARLY), []);
   });

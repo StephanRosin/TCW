@@ -1,6 +1,7 @@
 /**
  * "Dringend": an event is urgent if a shift (direct mode) or a day (collect mode, against its need)
- * is still below its minimum and starts within the next `weeks` (default 6). Urgent events are listed first.
+ * is still below its minimum and starts within the next `weeks` (default 6), and sign-up is still open.
+ * Urgent events are listed first.
  */
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
@@ -14,14 +15,14 @@ export async function urgentEventIds(db: TcwDb, now: Date, weeks = 6): Promise<n
     SELECT e.id FROM helfer.event e
       JOIN helfer.event_day d ON d.event_id = e.id
       JOIN helfer.shift s ON s.day_id = d.id
-     WHERE e.mode = 'direct'
+     WHERE e.mode = 'direct' AND (e.signups_close_at IS NULL OR e.signups_close_at > ${now})
        AND (d.day + s.starts) AT TIME ZONE 'Europe/Zurich' > ${now}
        AND (d.day + s.starts) AT TIME ZONE 'Europe/Zurich' <= ${until}
        AND (SELECT count(*) FROM helfer.registration r WHERE r.shift_id = s.id AND r.status IN (${occupying})) < s.min
     UNION
     SELECT e.id FROM helfer.event e
       JOIN helfer.event_day d ON d.event_id = e.id
-     WHERE e.mode = 'collect'
+     WHERE e.mode = 'collect' AND (e.signups_close_at IS NULL OR e.signups_close_at > ${now})
        AND d.day::timestamp AT TIME ZONE 'Europe/Zurich' > ${now}
        AND d.day::timestamp AT TIME ZONE 'Europe/Zurich' <= ${until}
        AND (SELECT count(*) FROM helfer.registration r WHERE r.day_id = d.id AND r.status IN (${occupying}))

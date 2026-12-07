@@ -9,7 +9,9 @@ type Day = MemberEvent["days"][number] & { collect: MemberCollectDay };
 /** The day as a tag strip: registered against the need (no need yet: only the registered). */
 export function DayStrip({ c, ownIds }: Readonly<{ c: MemberCollectDay; ownIds: Set<number> }>): JSX.Element {
   const need = c.need ?? c.taken;
-  return <TagRow shift={{ taken: c.taken, max: need, min: need, waitlist: c.waitlist, mine: c.mine }} ownIds={ownIds} />;
+  // No need yet: the day takes everyone, so not "voll".
+  const label = c.need === null ? `${c.taken} gemeldet, Bedarf folgt${c.waitlist > 0 ? `, ${c.waitlist} auf Reserve` : ""}` : undefined;
+  return <TagRow shift={{ taken: c.taken, max: need, min: need, waitlist: c.waitlist, mine: c.mine }} ownIds={ownIds} label={label} />;
 }
 
 export function dayState(c: MemberCollectDay): string {
@@ -74,9 +76,15 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
 
   return (
     <div className="collect">
-      <div className="day-tabs" role="tablist" aria-label="Tage">
+      <div className="day-tabs" role="tablist" aria-label="Tage" onKeyDown={(e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = days.findIndex((d) => d.id === day.id) + (e.key === "ArrowRight" ? 1 : -1);
+        const next = days[(i + days.length) % days.length]!;
+        setActive(next.id);
+        e.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")[days.indexOf(next)]?.focus();
+      }}>
         {days.map((d) => (
-          <button key={d.id} type="button" role="tab" aria-selected={d.id === day.id} className="tcw-tab" onClick={() => setActive(d.id)}>
+          <button key={d.id} type="button" role="tab" aria-selected={d.id === day.id} tabIndex={d.id === day.id ? 0 : -1} className="tcw-tab" onClick={() => setActive(d.id)}>
             {shortDate(d.day)}
             {(picked.has(d.id) || d.collect.mine.some((m) => ownIds.has(m.personId))) && <span className="dot" aria-label="gemeldet" />}
           </button>

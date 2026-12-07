@@ -63,12 +63,13 @@ function dayReport(value: unknown): { dayId: number; wholeDay: boolean; windowId
   const v = value as { dayId?: unknown; wholeDay?: unknown; windowIds?: unknown } | null;
   const windowIds = Array.isArray(v?.windowIds) ? v.windowIds : null;
   if (!v || typeof v.wholeDay !== "boolean" || !windowIds || windowIds.length > 20
-    || !windowIds.every((w) => typeof w === "number" && Number.isSafeInteger(w) && w > 0)) throw new ValidationError("Ungültige Anfrage.");
+    || !windowIds.every((w) => typeof w === "number" && Number.isInteger(w) && w > 0 && w <= 2_147_483_647)) throw new ValidationError("Ungültige Anfrage.");
   return { dayId: id(v, "dayId"), wholeDay: v.wholeDay, windowIds: windowIds as number[] };
 }
 function id(body: unknown, key: string): number {
   const value = (body as Record<string, unknown> | null)?.[key];
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw new ValidationError("Ungültige Anfrage.");
+  // ids are int4: larger values would reach PostgreSQL as an error (500).
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 2_147_483_647) throw new ValidationError("Ungültige Anfrage.");
   return value;
 }
 

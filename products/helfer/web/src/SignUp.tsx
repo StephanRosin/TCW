@@ -68,11 +68,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   );
 
   const root = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; } // the sheet focuses the first step itself
-    focusFirst(root.current);
-  }, [step.kind]);
+  useEffect(() => focusFirst(root.current), [step.kind]);
   return (
     <div className="signup" ref={root}>
       <div className="signup__what">{summary}</div>

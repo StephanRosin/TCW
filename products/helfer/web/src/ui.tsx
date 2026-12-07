@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ApiError, type MemberShift } from "./api.js";
 
 /** Schilder-Reihe: one tag per place. Taken = filled (never a name), own = "Du", free below the minimum = dashed accent. */
-export function TagRow({ shift, ownIds }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number> }>): JSX.Element {
+export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string }>): JSX.Element {
   const own = shift.mine.filter((m) => m.status === "registered" && ownIds.has(m.personId)).length;
   const others = Math.max(0, shift.taken - own);
   const tags: { kind: "own" | "taken" | "need" | "free" }[] = [
@@ -15,7 +15,7 @@ export function TagRow({ shift, ownIds }: Readonly<{ shift: Pick<MemberShift, "t
   const label = [`${shift.taken} von ${shift.max} Plätzen besetzt`, free > 0 ? `${free} frei` : "voll"];
   if (shift.waitlist > 0) label.push(`${shift.waitlist} auf Reserve`);
   return (
-    <div className="tags" role="img" aria-label={label.join(", ")}>
+    <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
       {tags.map((t, i) => <span key={i} className={`tag tag--${t.kind}`}>{t.kind === "own" ? "Du" : ""}</span>)}
       {shift.waitlist > 0 && <span className="tags__reserve">+{shift.waitlist} Reserve</span>}
     </div>
@@ -44,8 +44,8 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
     return () => {
       for (const el of behind) el.removeAttribute("inert");
       document.removeEventListener("keydown", onKey);
-      // The opener may be gone (signed up: the button became a badge); then the page heading.
-      (opener?.isConnected ? opener : document.querySelector<HTMLElement>("h1"))?.focus();
+      // After the re-render the closing caused: the opener may be gone (signed up: it became a badge).
+      setTimeout(() => (opener?.isConnected ? opener : document.querySelector<HTMLElement>("h1"))?.focus());
     };
   }, []);
   // A portal next to the page, which is inert while the sheet is open.
@@ -103,18 +103,20 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const back = (): void => { setAsking(false); setTimeout(() => trigger.current?.focus()); };
   const act = (): void => {
     setBusy(true);
     setFailed(null);
     void onConfirm().catch((e: unknown) => {
       setFailed(e instanceof ApiError ? e.message : "Das hat nicht geklappt. Bitte nochmals versuchen.");
-      setAsking(false);
+      back();
     }).finally(() => setBusy(false));
   };
   if (!asking) {
     return (
       <span className="confirm">
-        <button type="button" className={`tcw-btn${danger ? " tcw-btn--danger" : ""}`} onClick={() => setAsking(true)}>{label}</button>
+        <button ref={trigger} type="button" className={`tcw-btn${danger ? " tcw-btn--danger" : ""}`} onClick={() => setAsking(true)}>{label}</button>
         {failed && <Message kind="error">{failed}</Message>}
       </span>
     );
@@ -122,7 +124,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
   return (
     <span className="confirm">
       <button type="button" className="tcw-btn tcw-btn--danger" disabled={busy} onClick={act}>{confirm}</button>
-      <button type="button" className="tcw-btn" onClick={() => setAsking(false)}>Abbrechen</button>
+      <button type="button" className="tcw-btn" onClick={back}>Abbrechen</button>
     </span>
   );
 }
