@@ -118,13 +118,17 @@ row locks and the persons lock:
 `helfer/privacy.ts`, persons tab ("Auskunft", "Anonymisieren…"), routes `GET /api/persons/:id/data` and
 `POST /api/persons/:id/anonymise` (module persons, write; both audited as `persons.export` / `persons.anonymise`).
 
-- **Auskunft:** everything the shared database holds about the person as JSON: person, addresses, teams,
-  registrations with points and notes, their history, number of devices, identity audit. The Helferpunkte app
-  has its own database and is not included.
+- **Auskunft** (any person): everything the shared database holds about the person as JSON: person,
+  addresses, teams, registrations with notes, typed sign-up address and points (once per event, `completed` or
+  `not_needed`, as on the points page), their history, number of devices, identity audit, mails (kind and
+  times; content is not stored). The Helferpunkte app has its own tables and is not included.
 - **Anonymisieren** (decided by the club: anonymise, keep points): the person row and its registrations stay,
   so earned points keep counting; name becomes "Anonymisiert", the person inactive. Registrations on days not
-  yet over are cancelled first (reserve moves up, without a mail to the person); then notes, addresses,
-  devices, links, queued mails, pending guest sign-ups, throttle counters and identity audit rows are deleted.
+  yet over are cancelled first (reserve moves up, without a mail to the person); then notes, typed sign-up
+  addresses, addresses, devices, links, queued mails, pending guest sign-ups (by address), throttle counters
+  and identity audit rows are deleted. Locks as in a merge: persons lock, then the person's shifts and days.
+- Not covered: a pending guest sign-up typed with an address the person never confirmed (expires within
+  24 h); identity audit rows of a person merged away earlier keep that old id.
 - Persons with a team (any season) or a player-registry link are refused: their data comes from Fairgate and
   Swiss Tennis and is erased there.
 - Migration 0015 grants `tcw_admin` DELETE on `helfer.identity_audit` (still no UPDATE).

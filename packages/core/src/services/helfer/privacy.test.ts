@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { saveDay, saveEvent, saveShift } from "./events.js";
 import { adminChangeStatus } from "./manage.js";
+import { enqueueMail } from "./outbox.js";
 import { anonymisePerson, personData } from "./privacy.js";
 import { signUpDirect } from "./registrations.js";
 import { deliver, personWithEmail, withDb } from "./test-mail.js";
@@ -24,14 +25,23 @@ test("privacy: Auskunft lists everything; anonymising keeps the points, cancels 
     const coming = (await signUpDirect(db, { personId: lea, shiftId: open, verified: true, now: early })).id;
     const reserve = (await signUpDirect(db, { personId: tom, shiftId: open, verified: true, now: early })).id;
     await adminChangeStatus(db, { registrationIds: [worked], to: "completed", adminId: 7, now: NOW });
+    await db.updateTable("registration").set({ signup_email: "lea.tippte@example.test" }).where("person_id", "=", lea).execute();
+    // A second completed shift at the same event earns nothing more (points once per event).
+    const late = await saveShift(db, { dayId: past, label: "Abbau", starts: "22:00", ends: "23:00", min: 0, max: 5 }, NOW);
+    const second = (await signUpDirect(db, { personId: lea, shiftId: late, verified: true, now: early })).id;
+    await adminChangeStatus(db, { registrationIds: [second], to: "not_needed", adminId: 7, now: NOW });
     await db.insertInto("identity_audit").values({ at: NOW, action: "lookup", person_id: lea, ip: "203.0.113.5", detail: "" }).execute();
     await db.insertInto("throttle").values({ key: "signup:email:lea@example.test", window_start: NOW, hits: 1 }).execute();
     await deliver(db, NOW);
+    await enqueueMail(db, { kind: "promoted", registrationId: coming, now: NOW });
 
     const data = await personData(db, lea);
     assert.equal(data.person.name, "Lea Muster");
     assert.deepEqual(data.emails.map((e) => e.email), ["lea@example.test"]);
-    assert.deepEqual(data.registrations.map((r) => [r.id, r.status, r.points, r.note]), [[worked, "completed", 2, "Bringe Kuchen"], [coming, "registered", 0, ""]]);
+    assert.deepEqual(data.registrations.map((r) => [r.id, r.status, r.points, r.note]),
+      [[worked, "completed", 2, "Bringe Kuchen"], [second, "not_needed", 0, ""], [coming, "registered", 0, ""]]);
+    assert.equal(data.registrations[0]?.signupEmail, "lea.tippte@example.test");
+    assert.deepEqual(data.mails.map((m) => [m.kind, m.sentAt]), [["promoted", null]]);
     assert.ok(data.history.length >= 3);
     assert.equal(data.identityAudit[0]?.ip, "203.0.113.5");
 
@@ -40,7 +50,9 @@ test("privacy: Auskunft lists everything; anonymising keeps the points, cancels 
     assert.deepEqual(after.person, { id: lea, name: "Anonymisiert", kind: "member", active: false, importedAt: null });
     assert.deepEqual(after.emails, []);
     assert.deepEqual(after.identityAudit, []);
-    assert.deepEqual(after.registrations.map((r) => [r.status, r.points, r.note]), [["completed", 2, ""], ["cancelled", 0, ""]], "the point stays");
+    assert.deepEqual(after.registrations.map((r) => [r.status, r.points, r.note, r.signupEmail]),
+      [["completed", 2, "", null], ["not_needed", 0, "", null], ["cancelled", 0, "", null]], "the point stays, the typed address goes");
+    assert.deepEqual(after.mails, []);
     const tomNow = await db.selectFrom("registration").select("status").where("id", "=", reserve).executeTakeFirstOrThrow();
     assert.equal(tomNow.status, "registered", "the freed place went to the reserve");
     const mails = await deliver(db, NOW);

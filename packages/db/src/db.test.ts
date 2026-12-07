@@ -137,7 +137,8 @@ test("helfer schema: only the admin login reaches it, and the history is append-
     await assert.rejects(client.query("UPDATE helfer.registration_history SET detail = 'x'"), /permission denied/);
     await assert.rejects(client.query("DELETE FROM helfer.registration_history"), /permission denied/);
     await assert.rejects(client.query("UPDATE helfer.identity_audit SET detail = 'x'"), /permission denied/);
-    await assert.rejects(client.query("DELETE FROM helfer.identity_audit"), /permission denied/);
+    // Anonymisation (C7e, migration 0015) may delete a person's rows; nothing may rewrite them.
+    await client.query("DELETE FROM helfer.identity_audit WHERE false");
   });
 });
 

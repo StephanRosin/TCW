@@ -3,7 +3,7 @@
  * Kontakt-Import aus Fairgate (Vorschau, dann Übernehmen). Unklare Zeilen werden nur übernommen,
  * wenn sie ausgewählt sind; der Import löscht und ändert nie bestehende Namen.
  */
-import { useState, type JSX } from "react";
+import { useRef, useState, type JSX } from "react";
 import { personsApi, readAsBase64, type ImportRow, type Person } from "../api/personsClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
@@ -134,6 +134,7 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const [filter, setFilter] = useState("");
   const [from, setFrom] = useState<Person | null>(null);
   const [into, setInto] = useState("");
+  const search = useRef<HTMLInputElement>(null);
 
   // Only the first load replaces the page: a reload after the import must keep its message.
   if (loading && !data) return <p className="muted">Lädt…</p>;
@@ -144,6 +145,7 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const shown = needle === "" ? persons : persons.filter((p) => p.name.toLowerCase().includes(needle) || p.emails.some((e) => e.includes(needle)));
 
   const exportData = (p: Person): void => {
+    if (busy) return;
     void run(async () => {
       const data = await personsApi.data(p.id);
       const link = document.createElement("a");
@@ -156,9 +158,18 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   };
 
   const anonymise = (p: Person): void => {
+    if (busy) return;
     if (!window.confirm(`${p.name} anonymisieren? Name, E-Mail-Adressen, Notizen und Geräte werden gelöscht, offene Einsätze abgesagt. `
       + "Geleistete Helferpunkte bleiben anonym erhalten. Das lässt sich nicht rückgängig machen.")) return;
-    void run(async () => { await personsApi.anonymise(p.id); }, "Anonymisiert.");
+    let cancelled = 0;
+    void run(async () => {
+      cancelled = (await personsApi.anonymise(p.id)).cancelled;
+      // The row's buttons are gone after the reload: keep the keyboard in the list.
+      search.current?.focus();
+    }, () => {
+      if (cancelled === 0) return "Anonymisiert.";
+      return cancelled === 1 ? "Anonymisiert, 1 offener Einsatz abgesagt." : `Anonymisiert, ${cancelled} offene Einsätze abgesagt.`;
+    });
   };
 
   const merge = (): void => {
@@ -177,7 +188,7 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
       {editable && <FairgateImport onDone={reload} />}
       <h2>Personen ({persons.length})</h2>
       <div className="toolbar">
-        <input type="search" placeholder="Name oder E-Mail suchen" aria-label="Personen suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input ref={search} type="search" placeholder="Name oder E-Mail suchen" aria-label="Personen suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <StatusMessage status={status} />
       <div className="table-scroll">
@@ -196,11 +207,11 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                         Zusammenführen…
                       </button>
                     )}
+                    {from?.id !== p.id && (
+                      <button type="button" className="btn" aria-disabled={busy} aria-label={`Auskunft für ${p.name}`} onClick={() => exportData(p)}>Auskunft</button>
+                    )}
                     {p.anonymisable && from?.id !== p.id && (
-                      <>
-                        <button type="button" className="btn" disabled={busy} aria-label={`Auskunft für ${p.name}`} onClick={() => exportData(p)}>Auskunft</button>
-                        <button type="button" className="btn" disabled={busy} aria-label={`${p.name} anonymisieren`} onClick={() => anonymise(p)}>Anonymisieren…</button>
-                      </>
+                      <button type="button" className="btn" aria-disabled={busy} aria-label={`${p.name} anonymisieren`} onClick={() => anonymise(p)}>Anonymisieren…</button>
                     )}
                     {from?.id === p.id && (
                       <span className="toolbar">
