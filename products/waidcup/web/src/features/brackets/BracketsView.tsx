@@ -103,7 +103,7 @@ function BracketsPanel({
             onChange={(event) => setSearch(event.target.value)}
             aria-label={t("tournaments.playerSearchPlaceholder")}
           />
-          <a className="st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
+          <a className="tcw-btn st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
             {t("tournaments.swisstennisLink")} ↗
           </a>
         </div>

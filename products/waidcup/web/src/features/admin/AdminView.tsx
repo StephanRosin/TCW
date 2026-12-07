@@ -61,7 +61,7 @@ function LoginForm({ onSuccess }: Readonly<{ onSuccess: () => void }>): JSX.Elem
           onChange={(event) => setPassword(event.target.value)}
         />
         {error ? <div className="wc-admin__error">{error}</div> : null}
-        <button className="wc-admin__primary" type="submit" disabled={busy || password === ""}>
+        <button className="tcw-btn tcw-btn--primary wc-admin__primary" type="submit" disabled={busy || password === ""}>
           {busy ? "Anmelden …" : "Anmelden"}
         </button>
       </div>
@@ -95,7 +95,7 @@ function RefreshTab(): JSX.Element {
           Holt alles frisch von Swisstennis (Termine, Ergebnisse und Tableaux) – ohne auf den
           regulären Import zu warten.
         </p>
-        <button className="wc-admin__primary" type="button" onClick={() => void refresh()} disabled={busy}>
+        <button className="tcw-btn tcw-btn--primary wc-admin__primary" type="button" onClick={() => void refresh()} disabled={busy}>
           {busy ? "Aktualisiere …" : "Order of Play & Tableau aktualisieren"}
         </button>
         {info ? (
