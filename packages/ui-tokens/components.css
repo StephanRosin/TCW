@@ -73,3 +73,45 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Tabs: text tabs, the active one with a 3px coral bar; hover changes the text colour only.
+   Active = aria-selected (role="tab") or aria-pressed (toggle buttons). */
+.tcw-tab {
+  position: relative;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  padding: 0.75rem 1rem calc(0.75rem + 3px);
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease);
+}
+.tcw-tab::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--color-tab-active);
+  transform: scaleX(0);
+  transition: transform var(--dur) var(--ease);
+}
+.tcw-tab:hover,
+.tcw-tab[aria-selected="true"],
+.tcw-tab[aria-pressed="true"] {
+  color: var(--color-text);
+}
+.tcw-tab[aria-selected="true"]::after,
+.tcw-tab[aria-pressed="true"]::after {
+  transform: scaleX(1);
+}
+.tcw-tab:focus-visible { outline-offset: -3px; }

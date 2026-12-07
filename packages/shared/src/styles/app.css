@@ -75,7 +75,6 @@ a.pm-name:hover {
 /* Fokusring nach innen, wo der Rahmen (overflow) ihn sonst abschneidet */
 .lang-switch__btn:focus-visible,
 .tcw-theme-switch button:focus-visible,
-.tabbar__btn:focus-visible,
 .sidenav__item:focus-visible,
 .scroll-row .chip:focus-visible {
   outline-offset: -3px;
@@ -234,40 +233,6 @@ main.container {
 .tabbar__inner::-webkit-scrollbar {
   display: none;
 }
-.tabbar__btn {
-  position: relative;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  padding: 0.75rem 1rem calc(0.75rem + 3px);
-  font-family: var(--font-title);
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition: color var(--dur-fast) var(--ease);
-}
-.tabbar__btn::after {
-  content: "";
-  position: absolute;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--color-tab-active);
-  transform: scaleX(0);
-  transition: transform var(--dur) var(--ease);
-}
-.tabbar__btn:hover,
-.tabbar__btn[aria-selected="true"] {
-  color: var(--color-text);
-}
-.tabbar__btn[aria-selected="true"]::after {
-  transform: scaleX(1);
-}
-
 /* ---------- Pills / Chips / Sub-Tabs (aktiv = Primärfarbe) ---------- */
 .subtabs {
   display: flex;
@@ -384,12 +349,12 @@ main.container {
   position: relative;
   /* füllt die ggf. im Grid gestreckte Kartenhöhe, sonst leerer Rest darunter */
   flex: 1 1 auto;
-  background-image: linear-gradient(var(--scrim), var(--scrim)), var(--team-photo);
+  background-image: var(--photo-scrim-card), var(--team-photo);
   background-size: var(--team-photo-zoom, cover);
   background-position: center var(--team-photo-y, 35%);
   background-repeat: no-repeat;
   color: var(--on-scrim);
-  text-shadow: 0 1px 3px var(--scrim);
+  text-shadow: 0 1px 2px var(--scrim-strong), 0 0 8px var(--scrim);
 }
 .card--photo table.board {
   color: var(--on-scrim);
@@ -1866,6 +1831,21 @@ a.pm-name {
   .subtabs__btn,
   .link-btn {
     min-height: 44px;
+  }
+}
+
+/* Sehr schmale Handys (320–380 px): beide Rasterspalten sind nur ~140 px breit */
+@media (max-width: 380px) {
+  .site-header__controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .site-header__controls > .tcw-btn {
+    padding-inline: 0.4rem;
+    font-size: 0.9rem;
+    gap: 0.3rem;
+  }
+  .site-header__controls .lang-switch__btn {
+    padding-inline: 0.3rem;
   }
 }
 

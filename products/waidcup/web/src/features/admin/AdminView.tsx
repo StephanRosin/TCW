@@ -162,7 +162,7 @@ export function AdminView(): JSX.Element {
             <button
               type="button"
               role="tab"
-              className="tabbar__btn"
+              className="tcw-tab tabbar__btn"
               aria-selected={tab === "desk"}
               onClick={() => setTab("desk")}
             >
@@ -171,7 +171,7 @@ export function AdminView(): JSX.Element {
             <button
               type="button"
               role="tab"
-              className="tabbar__btn"
+              className="tcw-tab tabbar__btn"
               aria-selected={tab === "refresh"}
               onClick={() => setTab("refresh")}
             >
