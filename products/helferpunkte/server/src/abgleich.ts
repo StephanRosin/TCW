@@ -84,10 +84,17 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<Abg
 
     const externIds = teams.map((t) => t.id);
     // An empty NOT IN list is invalid SQL in PostgreSQL; without external ids every team goes.
-    await trx
-      .deleteFrom("teams")
+    const weg = await trx
+      .selectFrom("teams")
+      .select("id")
       .$if(externIds.length > 0, (qb) => qb.where((eb) => eb.or([eb("extern_id", "is", null), eb("extern_id", "not in", externIds)])))
       .execute();
+    if (weg.length > 0) {
+      const ids = weg.map((t) => t.id);
+      // The archive rows (personen, read by nobody since C8b) still point at teams.
+      await trx.updateTable("personen").set({ team_id: null }).where("team_id", "in", ids).execute();
+      await trx.deleteFrom("teams").where("id", "in", ids).execute();
+    }
     await setzeEinstellung(trx, "abgleich", JSON.stringify(bericht));
     return bericht;
   });

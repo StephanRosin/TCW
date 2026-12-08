@@ -25,6 +25,7 @@ test("daysOf: the date formats Helferpunkte uses", () => {
   for (const bad of ["", "Juli", "31.2.", "26.–17.7.", "1.1.2026"]) assert.throws(() => daysOf(bad, 2026), /Unbekanntes Datum/, bad);
   for (const datum of ["13.6.", "11./12.7.", "17.–26.7.", "31.10."]) assert.equal(datumOf(daysOf(datum, 2026)), datum, "round trip");
   assert.equal(datumOf(["2027-06-30", "2027-07-01", "2027-07-02"]), "30.6.–2.7.");
+  for (const bad of ["31./1.8.", "12./12.7.", "26.–17.7."]) assert.throws(() => daysOf(bad, 2026), /Unbekanntes Datum/, bad);
 });
 
 async function seed(db: TcwDb) {
@@ -62,8 +63,10 @@ test("import: same team totals as Helferpunkte, persons by id, name or new; a se
     assert.deepEqual([report.events, report.days, report.registrations, report.teamAssignments], [2, 11, 5, 3]);
     assert.deepEqual([report.personsById, report.personsByName, report.personsCreated], [3, 1, 1]);
     assert.deepEqual(report.parity.map((p) => [p.name, p.new]), [["Herren 1", [5, 2, 2]], ["Herren 2", [0, 1, 0]]]);
-    const regs = await db.selectFrom("registration").select(["person_id", "status", "shift_id"]).where("person_id", "in", [anna, fairgate]).orderBy("id").execute();
-    assert.deepEqual(regs.map((r) => [r.person_id, r.status, r.shift_id]), [[anna, "completed", null], [anna, "completed", null], [fairgate, "completed", null]]);
+    const regs = await db.selectFrom("registration").select(["person_id", "status", "shift_id", "whole_day"]).where("person_id", "in", [anna, fairgate]).orderBy("id").execute();
+    assert.deepEqual(regs.map((r) => [r.person_id, r.status, r.shift_id, r.whole_day]), [[anna, "completed", null, true], [anna, "completed", null, true], [fairgate, "completed", null, true]]);
+    const modes = await db.selectFrom("event").select(["mode", "visible"]).where("season", "=", 2026).execute();
+    assert.deepEqual([...new Set(modes.map((m) => `${m.mode}/${m.visible}`))], ["collect/false"], "collect: Helfer eintragen works by day, no shifts needed");
     const current = await db.selectFrom("season").select("year").where("is_current", "=", true).execute();
     assert.deepEqual(current.map((s) => s.year), [2027], "the new season row is not current");
     const assigned = await db.selectFrom("team_assignment").select("team_id").where("person_id", "=", anna).where("season", "=", 2026).executeTakeFirstOrThrow();
@@ -80,5 +83,17 @@ test("import: a name that fits two persons stops the import before anything is w
     assert.equal(report.ok, false);
     assert.equal(report.ambiguous.length, 1);
     assert.equal(report.registrations, 0);
+  });
+});
+
+test("import: one person entered twice in Helferpunkte is no crash; the double count shows as a parity mismatch", async () => {
+  await withDb(async (db) => {
+    const { anna } = await seed(db);
+    const h1 = (await sql<{ team_id: number; id: number }>`SELECT team_id, id FROM helferpunkte.personen WHERE spieler_id = ${anna}`.execute(db)).rows[0]!;
+    const twin = (await sql<{ id: number }>`INSERT INTO helferpunkte.personen (vorname, nachname, team_id) VALUES ('Anna', 'Muster', ${h1.team_id}) RETURNING id`.execute(db)).rows[0]!.id;
+    await sql`INSERT INTO helferpunkte.einsaetze SELECT ${twin}, event_id FROM helferpunkte.einsaetze WHERE person_id = ${h1.id}`.execute(db);
+    const report = await db.transaction().execute((trx) => importHelferpunkte(trx, { season: 2026, now: new Date("2026-12-07T10:00:00Z") }));
+    assert.equal(report.ok, false, "the old page counted her twice, the new data once");
+    assert.ok(report.parity.some((p) => p.old.join() !== p.new.join()));
   });
 });

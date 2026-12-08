@@ -151,7 +151,7 @@ audited as `helfer.export` because it holds addresses), link "Als CSV herunterla
 
 ## C7g – adding a helper by hand
 
-`adminAddRegistration` and `findPersons` in `manage.ts`; routes `GET /api/helfer/persons?q=` (helfer read, at
+`adminAddRegistration` and `findPersons` in `manage.ts`; routes `GET /api/helfer/persons?q=` (helfer write, as only the form uses it; at
 least two characters, literal match, active persons, 20 at most) and `POST /api/helfer/registrations` (write,
 audited as `helfer.add`); form "Helfer eintragen" in the event detail.
 
@@ -159,5 +159,5 @@ audited as `helfer.add`); form "Helfer eintragen" in the event detail.
   member app is public and afterwards. Replaces ticking boxes in the old Helferpunkte admin (C8b).
 - Direct mode: a shift; collect mode: a day ("Ganzer Tag", assigned in the planner).
 - `registered` needs a free place with nobody waiting (or the confirmed override) and no clash; `completed`
-  skips both. A person already live on that shift or day is refused. No mail; history "vom Admin eingetragen".
+  skips both. A person already live on that shift or day is refused, an inactive (anonymised) person too. No mail; history "vom Admin eingetragen".
 - Locks as a sign-up: person, then shift or day.

@@ -49,6 +49,10 @@ test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID, Einzel blei
     await uebernimmTeams(db, [team(7, "Herren Aktiv 1. Liga", [[1, "Anna Muster"]]), team(8, "Herren Aktiv 1. Liga", [[2, "Beat Weg"]])]);
     const nachher = await ladeDaten(db);
     assert.equal(nachher.teams.length, 2);
+    // A team leaves the list while archive rows still point at it (live: every old person has a team).
+    await db.insertInto("personen").values({ nachname: "Archiv", vorname: "Alt", team_id: nlcId }).execute();
+    const bericht = await uebernimmTeams(db, [team(8, "Herren Aktiv 1. Liga", [[2, "Beat Weg"]])]);
+    assert.deepEqual([bericht.teams, (await ladeDaten(db)).teams.length], [1, 1]);
     assert.deepEqual(nachher.teams.find((t) => t.id === nlcId), { id: nlcId, name: "Herren Aktiv 1. Liga", einzel: 5, captain: "Anna Muster" });
   } finally {
     await close();
@@ -60,12 +64,18 @@ async function seedHelferdaten(url: string) {
   const core: TcwDb = openPgKysely<TcwSchema>({ connectionString: url, searchPath: [...TCW_SEARCH_PATH] });
   try {
     const now = new Date("2027-03-01T08:00:00Z");
-    const coreTeam = (await core.insertInto("team").values({ gender: "Damen", category: "Aktive", liga: "2. Liga" }).returning("id").executeTakeFirstOrThrow()).id;
+    const team = async (liga: string) => (await core.insertInto("team").values({ gender: "Damen", category: "Aktive", liga }).returning("id").executeTakeFirstOrThrow()).id;
+    const [coreTeam, ohneHp] = [await team("2. Liga"), await team("3. Liga")];
     const person = async (name: string, kind = "member") => (await core.insertInto("person").values({ name, kind }).returning("id").executeTakeFirstOrThrow()).id;
     const [anna, ben, gast, weg] = [await person("Anna Muster"), await person("Ben Kader"), await person("Gina Gast", "guest"), await person("Rolf Abgemeldet")];
-    for (const p of [anna, ben]) {
-      await core.insertInto("team_assignment").values({ person_id: p, team_id: coreTeam, season: 2027, captain_status: 0, is_primary: true }).execute();
-    }
+    const [gustav, nora, otto] = [await person("Gustav Gastspieler", "guest"), await person("Nora Dritt"), await person("Otto Vorjahr")];
+    await core.insertInto("season").values({ year: 2026, is_current: false }).onConflict((oc) => oc.column("year").doNothing()).execute();
+    const assign = (person_id: number, team_id: number, is_primary = true, season = 2027) =>
+      core.insertInto("team_assignment").values({ person_id, team_id, season, captain_status: 0, is_primary }).execute();
+    for (const p of [anna, ben, gustav]) await assign(p, coreTeam);
+    await assign(ben, ohneHp, false); // secondary team: ignored
+    await assign(nora, ohneHp); // core team without a Helferpunkte team: listed, no team
+    await assign(otto, coreTeam, true, 2026); // other season: not in the 2027 squad
     const base = { season: 2027, visible: true, cancelCutoffHours: 48, signupsCloseAt: null, mode: "collect" } as const;
     const opening = await saveEvent(core, { ...base, name: "Opening", points: 1 });
     const openingDay = await saveDay(core, { eventId: opening, day: "2027-04-04", need: null }, now);
@@ -78,7 +88,11 @@ async function seedHelferdaten(url: string) {
     await reg(anna, cup, cupDay, "completed");
     await reg(gast, cup, cupDay, "completed");
     await reg(weg, cup, cupDay, "cancelled");
-    return { coreTeam, anna, ben, gast, opening, cup };
+    const entwurf = await saveEvent(core, { ...base, visible: false, name: "Entwurf", points: 5 });
+    await saveDay(core, { eventId: entwurf, day: "2027-09-01", need: null }, now);
+    const vorjahr = await saveEvent(core, { ...base, season: 2026, visible: false, name: "Vorjahr", points: 1 });
+    await reg(otto, vorjahr, await saveDay(core, { eventId: vorjahr, day: "2026-06-01", need: null }, now), "completed");
+    return { coreTeam, anna, ben, gast, gustav, nora, opening, cup };
   } finally {
     await core.destroy();
   }
@@ -96,18 +110,21 @@ test("Auswertung zählt aus den Helferdaten (als tcw_helfer), öffentlich nur Su
     const von = (id: number) => daten.personen.find((p) => p.id === id);
     assert.deepEqual([von(ids.anna)?.teamId, von(ids.anna)?.eventIds.sort()], [teamId, [ids.opening, ids.cup].sort()]);
     assert.deepEqual([von(ids.ben)?.teamId, von(ids.ben)?.eventIds], [teamId, []], "Kader ohne Einsatz");
-    assert.deepEqual([von(ids.gast)?.teamId, von(ids.gast)?.eventIds], [null, [ids.cup]], "Gast zählt für kein Team");
-    assert.equal(daten.personen.length, 3, "abgesagte Anmeldung zählt nicht");
+    assert.deepEqual([von(ids.gast)?.teamId, von(ids.gast)?.eventIds], [null, [ids.cup]], "Helfer ohne Hauptteam zählt für kein Team");
+    assert.equal(von(ids.gustav)?.teamId, teamId, "Hauptteam zählt, egal ob Mitglied oder Gast (wie bisher)");
+    assert.equal(von(ids.nora)?.teamId, null, "Team ohne Helferpunkte-Team: gelistet, für kein Team");
+    assert.equal(daten.personen.length, 5, "abgesagte Anmeldung, Zweitteam und Vorjahr zählen nicht");
     assert.ok(daten.abgleich?.teams === 1, "Bericht des Abgleichs bleibt");
 
     const oeffentlich = await buildPublicApp(db);
     const antwort = await oeffentlich.inject({ url: "/api/auswertung" });
     assert.ok(antwort.headers["x-ratelimit-limit"], "öffentliche API ist rate-limitiert");
     const auswertung = antwort.json<HelferAuswertung>();
-    assert.deepEqual([auswertung.teams[0]!.punkte, auswertung.teams[0]!.captain], [3, "Anna Muster"]);
+    assert.deepEqual([auswertung.teams[0]!.punkte, auswertung.teams[0]!.spieler, auswertung.teams[0]!.captain], [3, 3, "Anna Muster"]);
+    assert.ok(!JSON.stringify(auswertung).includes("Entwurf"), "verborgener Anlass ohne Einsatz bleibt unsichtbar");
     const { captain: _, ...ohneCaptain } = auswertung.teams[0]!;
     const text = JSON.stringify({ ...auswertung, teams: [ohneCaptain] });
-    for (const name of ["Muster", "Kader", "Gast"]) assert.ok(!text.includes(name), `öffentlich kein ${name}`);
+    for (const name of ["Muster", "Kader", "Gast", "Dritt"]) assert.ok(!text.includes(name), `öffentlich kein ${name}`);
     assert.equal((await oeffentlich.inject({ url: "/api/admin/daten" })).statusCode, 404);
 
     // Saison ohne Jahreszahl: keine Helferdaten, kein Fehler.

@@ -82,10 +82,10 @@ test("Helferpunkte and the TCW apps cannot reach each other's tables", async () 
       await assert.rejects(client.query(`SELECT count(*) FROM ${table}`), /permission denied/);
     }
     // C8b (0016): only the columns the evaluation needs.
-    await client.query("SELECT id, name, kind FROM core.person");
+    await client.query("SELECT id, name FROM core.person");
     await client.query("SELECT person_id, team_id, season, is_primary FROM core.team_assignment");
-    await client.query("SELECT e.id, e.season, e.name, e.points, d.day, r.person_id, r.status FROM helfer.event e JOIN helfer.event_day d ON d.event_id = e.id JOIN helfer.registration r ON r.event_id = e.id");
-    for (const column of ["core.person.registry_id", "core.person.active", "helfer.registration.note", "helfer.registration.signup_email", "helfer.event.description"]) {
+    await client.query("SELECT e.id, e.season, e.name, e.points, e.visible, d.day, r.person_id, r.status FROM helfer.event e JOIN helfer.event_day d ON d.event_id = e.id JOIN helfer.registration r ON r.event_id = e.id");
+    for (const column of ["core.person.registry_id", "core.person.active", "core.person.kind", "helfer.registration.note", "helfer.registration.signup_email", "helfer.event.description"]) {
       const [schema, table, name] = column.split(".");
       await assert.rejects(client.query(`SELECT ${name} FROM ${schema}.${table}`), /permission denied/, column);
     }
