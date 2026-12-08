@@ -338,11 +338,15 @@ export function copyEvent(db: TcwDb, input: { fromEventId: number; season: numbe
     }).returning("id").executeTakeFirstOrThrow();
     const days = await trx.selectFrom("event_day").select(["id", "need", sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day")])
       .where("event_id", "=", from.id).orderBy("day").execute();
+    const taken = new Set<string>();
     for (const d of days) {
       const day = sameWeekdayIn(d.day, input.season);
       if (!day.startsWith(`${input.season}-`)) {
-        throw new ValidationError(`Der Tag ${d.day} fiele auf ${day}, ausserhalb der Saison ${input.season}. Bitte leer beginnen.`);
+        throw new ValidationError(`Der Tag ${swissDate(d.day)} fiele auf ${swissDate(day)}, ausserhalb der Saison ${input.season}. Bitte leer beginnen.`);
       }
+      // Across 29 February two weekly days can meet on one date.
+      if (taken.has(day)) throw new ValidationError(`Zwei Tage fielen auf ${swissDate(day)}. Bitte leer beginnen.`);
+      taken.add(day);
       const { id: dayId } = await trx.insertInto("event_day").values({ event_id: id, day, need: d.need }).returning("id").executeTakeFirstOrThrow();
       const windows = await trx.selectFrom("availability_window").select(["label", "starts", "ends", "sort"]).where("day_id", "=", d.id).execute();
       if (windows.length > 0) await trx.insertInto("availability_window").values(windows.map((w) => ({ ...w, day_id: dayId }))).execute();
@@ -366,3 +370,6 @@ export function sameWeekdayIn(iso: string, year: number): string {
   to.setUTCDate(to.getUTCDate() + shift);
   return to.toISOString().slice(0, 10);
 }
+
+const swissDate = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });

@@ -352,7 +352,7 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
   const box = useRef<HTMLDivElement>(null);
   const step = (next: "blank" | "copy" | null): void => {
     setSource(next);
-    setTimeout(() => box.current?.querySelector<HTMLElement>("button, select, input")?.focus());
+    setTimeout(() => box.current?.querySelector<HTMLElement>("button:not(:disabled), select, input")?.focus());
   };
   const pick = (id: string): void => { setFrom(id); setName(list.find((x) => String(x.id) === id)?.name ?? ""); };
   const copy = (x: FormEvent): void => {

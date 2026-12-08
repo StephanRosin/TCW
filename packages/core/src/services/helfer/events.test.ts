@@ -163,7 +163,7 @@ test("events: season fixed once days exist; deleting a collect shift promotes th
   });
 });
 
-test("events: copy into the next season moves dates by 52 weeks and leaves people, visibility and closing behind", async () => {
+test("events: copy into the next season keeps the weekday and leaves people, visibility and closing behind", async () => {
   await withDb(async (db) => {
     await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false) ON CONFLICT DO NOTHING`.execute(db);
     const event = await saveEvent(db, { ...base, name: "Waidcup", mode: "collect", signupsCloseAt: new Date("2027-07-01T00:00:00Z") });
@@ -191,10 +191,24 @@ test("events: copy into the next season moves dates by 52 weeks and leaves peopl
   });
 });
 
-test("events: copied dates keep the weekday and stay within 3 days, also across several seasons", () => {
+test("events: copy refuses a day leaving the season and two days meeting across 29 February", async () => {
+  await withDb(async (db) => {
+    await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false), (2031, false) ON CONFLICT DO NOTHING`.execute(db);
+    const edge = await saveEvent(db, { ...base, name: "Neujahr", mode: "direct" });
+    await saveDay(db, { eventId: edge, day: "2027-01-01", need: null }, NOW);
+    await assert.rejects(copyEvent(db, { fromEventId: edge, season: 2028, name: "Neujahr" }), /Fr\., 1\.1\.2027 fiele auf Fr\., 31\.12\.2027/);
+    await sql`UPDATE helfer.event SET season = 2028 WHERE id = ${edge}`.execute(db);
+    await sql`DELETE FROM helfer.event_day WHERE event_id = ${edge}`.execute(db);
+    await sql`INSERT INTO helfer.event_day (event_id, day) VALUES (${edge}, '2028-02-26'), (${edge}, '2028-03-04')`.execute(db);
+    await assert.rejects(copyEvent(db, { fromEventId: edge, season: 2031, name: "Neujahr" }), /Zwei Tage fielen auf/);
+    assert.equal((await adminEvents(db, 2031)).length, 0, "nothing left behind");
+  });
+});
+
+test("events: copied dates keep the weekday and stay within 3 days of the same date", () => {
   assert.equal(sameWeekdayIn("2027-04-03", 2028), "2028-04-01");
   assert.equal(sameWeekdayIn("2027-04-03", 2026), "2026-04-04");
-  assert.equal(sameWeekdayIn("2021-04-03", 2027), "2027-04-03"); // no drift over six seasons
+  assert.equal(sameWeekdayIn("2021-04-03", 2027), "2027-04-03"); // a direct jump does not drift; year-by-year copies still can
   assert.equal(sameWeekdayIn("2027-01-01", 2028), "2027-12-31"); // leaves the season: copyEvent refuses it
   assert.equal(sameWeekdayIn("2024-02-29", 2025), "2025-02-27"); // Thursday nearest to 1.3.2025
   for (const [iso, year] of [["2027-07-17", 2031], ["2027-12-30", 2026]] as const) {
