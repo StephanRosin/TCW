@@ -9,6 +9,12 @@ export const KNOWN_TEXT_REPLACEMENTS: ReadonlyArray<{ pattern: RegExp; key: stri
   { pattern: /\bNLA\b/g, key: "leagues.nla" },
   { pattern: /\bNLB\b/g, key: "leagues.nlb" },
   { pattern: /\bNLC\b/g, key: "leagues.nlc" },
+  // Category before gender: French and Italian inflect "aktiv" by gender.
+  { pattern: /\bDamen Aktiv\b/g, key: "teams.womenActive" },
+  { pattern: /\bHerren Aktiv\b/g, key: "teams.menActive" },
+  { pattern: /\b1\. Liga\b/g, key: "leagues.first" },
+  { pattern: /\b2\. Liga\b/g, key: "leagues.second" },
+  { pattern: /\b3\. Liga\b/g, key: "leagues.third" },
   { pattern: /\bDamen\b/g, key: "gender.women" },
   { pattern: /\bHerren\b/g, key: "gender.men" },
   { pattern: /\bAufstieg\b/g, key: "results.promotion" },

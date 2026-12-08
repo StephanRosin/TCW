@@ -51,7 +51,7 @@ export function TickerView(): JSX.Element {
           ) : (
             <>
               <div className="table-wrap">
-                <table className="board">
+                <table className="board board--stack">
                   <thead>
                     <tr>
                       <th>{t("matches.date")}</th>
@@ -64,15 +64,15 @@ export function TickerView(): JSX.Element {
                   <tbody>
                     {data.matches.slice(0, visible).map((match, index) => (
                       <tr key={`${match.date}-${index}`}>
-                        <td>{match.date || t("common.none")}</td>
-                        <td>{match.competition}</td>
+                        <td className="stack-meta">{match.date || t("common.none")}</td>
+                        <td className="stack-meta">{match.competition}</td>
                         <td>
                           <SideCell players={match.side1} isWinner={match.winnerSide === 1} />
                         </td>
                         <td>
                           <SideCell players={match.side2} isWinner={match.winnerSide === 2} />
                         </td>
-                        <td className="numeric">{match.result || t("common.none")}</td>
+                        <td className="numeric stack-end">{match.result || t("common.none")}</td>
                       </tr>
                     ))}
                   </tbody>

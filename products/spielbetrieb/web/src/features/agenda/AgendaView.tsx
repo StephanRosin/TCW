@@ -21,7 +21,7 @@ export function AgendaView(): JSX.Element {
             <div className="state">{t("agenda.empty")}</div>
           ) : (
             <div className="table-wrap">
-              <table className="board">
+              <table className="board board--stack">
                 <thead>
                   <tr>
                     <th className="agenda-col-date">{t("agenda.date")}</th>
@@ -32,7 +32,7 @@ export function AgendaView(): JSX.Element {
                 <tbody>
                   {data.events.map((event, index) => (
                     <tr key={`${event.detailUrl}-${index}`}>
-                      <td className="agenda-col-date">{event.dateLabel}</td>
+                      <td className="agenda-col-date stack-meta">{event.dateLabel}</td>
                       <td>
                         {event.detailUrl ? (
                           <a href={event.detailUrl} target="_blank" rel="noopener noreferrer">

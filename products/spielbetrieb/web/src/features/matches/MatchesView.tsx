@@ -112,7 +112,7 @@ function MatchesTable({
       </div>
 
       <div className="table-wrap">
-        <table className="board">
+        <table className="board board--stack">
           <thead>
             <tr>
               <th>{translate("matches.date")}</th>
@@ -126,9 +126,9 @@ function MatchesTable({
           <tbody>
             {visibleMatches.map((match, index) => (
               <tr key={`${match.encountId}-${index}`} className={match.isHomeOwn ? "is-own" : ""}>
-                <td>{match.date || translate("common.none")}</td>
-                <td className="numeric">{match.time}</td>
-                <td>
+                <td className="stack-meta">{match.date || translate("common.none")}</td>
+                <td className="numeric stack-meta">{match.time}</td>
+                <td className="stack-meta">
                   {translateKnown(match.liga)}
                   <PlayoffBadge match={match} />
                 </td>
@@ -138,7 +138,7 @@ function MatchesTable({
                 <td>
                   <ClubName name={match.away} />
                 </td>
-                <td className="numeric">
+                <td className="numeric stack-end">
                   <ResultCell match={match} onOpenEncount={onOpenEncount} />
                 </td>
               </tr>

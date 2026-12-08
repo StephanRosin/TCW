@@ -8,6 +8,7 @@ import { type MainView, type NavItem } from "../app/navigation.js";
 import { useI18n } from "../i18n/I18nProvider.js";
 import { LanguageSwitch } from "./LanguageSwitch.js";
 import { ThemeSwitch } from "./ThemeSwitch.js";
+import { useSelectedInView } from "./useSelectedInView.js";
 
 interface SideNavProps {
   items: ReadonlyArray<NavItem>;
@@ -80,7 +81,8 @@ const ICONS: Record<string, JSX.Element> = {
 };
 
 export function SideNav({ items, activeView, onSelect }: Readonly<SideNavProps>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const stripRef = useSelectedInView<HTMLElement>(`${activeView}:${items.length}:${language}`);
   return (
     <aside className="sidenav">
       <div className="sidenav__brand">
@@ -91,7 +93,7 @@ export function SideNav({ items, activeView, onSelect }: Readonly<SideNavProps>)
         </div>
       </div>
 
-      <nav className="sidenav__nav" role="tablist" aria-label={t("nav.sections")}>
+      <nav ref={stripRef} className="sidenav__nav" role="tablist" aria-label={t("nav.sections")}>
         {items.map((item) => (
           <button
             key={item.view}

@@ -50,5 +50,10 @@
   "explain.involvementText": "L’obiettivo non deve dipendere da due o tre persone. Per questo ogni squadra mostra quanti giocatori hanno aiutato almeno una volta. Obiettivo: {pct} della rosa, arrotondato per eccesso.",
   "explain.whoTitle": "Chi conta",
   "explain.whoText": "Contano i giocatori iscritti a una squadra interclub su tcw.sterostxc.ch. Chi aiuta senza squadra IC è altrettanto benvenuto, ma non compare in nessuna classifica di squadra.",
-  "footer.back": "← TC Waidberg · tcw.sterostxc.ch"
+  "footer.back": "← TC Waidberg · tcw.sterostxc.ch",
+  "teams.womenActive": "Donne attive",
+  "teams.menActive": "Uomini attivi",
+  "leagues.first": "1a lega",
+  "leagues.second": "2a lega",
+  "leagues.third": "3a lega"
 }

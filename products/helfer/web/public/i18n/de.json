@@ -199,5 +199,10 @@
   "badge.missing.one": "{n} fehlt",
   "badge.missing.other": "{n} fehlen",
   "tags.taken.one": "{n} von {max} Plätzen besetzt",
-  "tags.taken.other": "{n} von {max} Plätzen besetzt"
+  "tags.taken.other": "{n} von {max} Plätzen besetzt",
+  "teams.womenActive": "Damen Aktiv",
+  "teams.menActive": "Herren Aktiv",
+  "leagues.first": "1. Liga",
+  "leagues.second": "2. Liga",
+  "leagues.third": "3. Liga"
 }

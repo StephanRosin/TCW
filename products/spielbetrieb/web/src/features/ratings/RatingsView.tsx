@@ -21,7 +21,7 @@ function ChangesTable({ items }: Readonly<{ items: RankingChange[] }>): JSX.Elem
   }
   return (
     <div className="table-wrap">
-      <table className="board">
+      <table className="board board--stack">
         <thead>
           <tr>
             <th>{t("ratings.player")}</th>
@@ -35,7 +35,7 @@ function ChangesTable({ items }: Readonly<{ items: RankingChange[] }>): JSX.Elem
             const trend = rankingTrend(item.oldKlassierung, item.newKlassierung);
             return (
               <tr key={item.id}>
-                <td>
+                <td className="stack-lead">
                   {item.myTennisUrl ? (
                     <a href={item.myTennisUrl} target="_blank" rel="noopener noreferrer">
                       {item.playerName}
@@ -44,14 +44,14 @@ function ChangesTable({ items }: Readonly<{ items: RankingChange[] }>): JSX.Elem
                     item.playerName
                   )}
                 </td>
-                <td>
+                <td className="stack-end">
                   <span className={`change-arrow change-arrow--${trend}`} aria-hidden="true">
                     {TREND_ARROW[trend]}
                   </span>
                   {item.newKlassierung}
                 </td>
-                <td>{item.oldKlassierung}</td>
-                <td>{formatDateOnly(item.changedAt)}</td>
+                <td data-label={t("ratings.before")}>{item.oldKlassierung}</td>
+                <td data-label={t("ratings.date")}>{formatDateOnly(item.changedAt)}</td>
               </tr>
             );
           })}

@@ -50,5 +50,10 @@
   "explain.involvementText": "Das Ziel soll nicht an zwei, drei Personen hängen. Deshalb steht bei jedem Team, wie viele Spieler mindestens einmal geholfen haben. Soll: {pct} des Kaders, aufgerundet.",
   "explain.whoTitle": "Wer zählt",
   "explain.whoText": "Gezählt werden die Spieler, die auf tcw.sterostxc.ch in einem Interclub-Team stehen. Helferinnen und Helfer ohne IC-Team sind genauso willkommen, erscheinen aber in keiner Teamwertung.",
-  "footer.back": "← TC Waidberg · tcw.sterostxc.ch"
+  "footer.back": "← TC Waidberg · tcw.sterostxc.ch",
+  "teams.womenActive": "Damen Aktiv",
+  "teams.menActive": "Herren Aktiv",
+  "leagues.first": "1. Liga",
+  "leagues.second": "2. Liga",
+  "leagues.third": "3. Liga"
 }

@@ -50,5 +50,10 @@
   "explain.involvementText": "The target should not depend on two or three people. That is why each team shows how many players have helped at least once. Target: {pct} of the squad, rounded up.",
   "explain.whoTitle": "Who counts",
   "explain.whoText": "Players listed in an Interclub team on tcw.sterostxc.ch count. Helpers without an IC team are just as welcome but do not appear in any team's total.",
-  "footer.back": "← TC Waidberg · tcw.sterostxc.ch"
+  "footer.back": "← TC Waidberg · tcw.sterostxc.ch",
+  "teams.womenActive": "Women Active",
+  "teams.menActive": "Men Active",
+  "leagues.first": "1st League",
+  "leagues.second": "2nd League",
+  "leagues.third": "3rd League"
 }
