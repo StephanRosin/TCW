@@ -167,7 +167,7 @@ export async function findPersons(db: TcwDb, text: string): Promise<{ id: number
   const needle = text.trim();
   if (needle.length < 2) return [];
   // The text is matched literally: escape LIKE's wildcards.
-  const pattern = `%${needle.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+  const pattern = `%${needle.replaceAll("\\", String.raw`\\`).replaceAll("%", String.raw`\%`).replaceAll("_", String.raw`\_`)}%`;
   return db.selectFrom("person").select(["id", "name", "kind"]).where("active", "=", true)
     .where("name", "ilike", pattern).orderBy("name").orderBy("id").limit(20).execute();
 }
@@ -185,6 +185,9 @@ export async function adminAddRegistration(db: TcwDb, input: {
   if ((input.shiftId === undefined) === (input.dayId === undefined)) throw new ValidationError("Bitte eine Schicht oder einen Tag wählen.");
   return db.transaction().execute(async (trx) => {
     await lockPerson(trx, input.personId);
+    // The search lists active persons only; an anonymised one stays out by id too.
+    const active = await trx.selectFrom("person").select("active").where("id", "=", input.personId).executeTakeFirstOrThrow();
+    if (!active.active) throw new ValidationError("Diese Person ist nicht mehr aktiv.");
     const place = input.shiftId === undefined
       ? await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
         .select(["event_day.id as dayId", "event.id as eventId", "event.mode", sql<number | null>`null`.as("shiftId")])

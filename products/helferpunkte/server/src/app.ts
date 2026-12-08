@@ -1,7 +1,8 @@
 /**
  * Zwei Fastify-Instanzen im selben Prozess:
  * - öffentlich (tcwhelfer.sterostxc.ch): nur die Auswertung, ohne Namen;
- * - Admin (nur Heimnetz, kein Proxy-Host): Daten lesen und ändern.
+ * - Admin (nur Heimnetz, kein Proxy-Host): Einsätze sehen, Saison, Regeln und Einzel ändern.
+ *   Anlässe und Einsätze pflegt der TCW-Admin (Helfer), C8b.
  * Der Admin hat keine eigene Anmeldung; von aussen schützt ihn die Basic-Auth der
  * Access-List im Reverse-Proxy (tcwhelfer-admin.sterostxc.ch), im Heimnetz nichts.
  */
@@ -13,7 +14,7 @@ import fastifyStatic from "@fastify/static";
 import { databaseHealth } from "@tcw/core";
 import { auswerten } from "@tcw/shared";
 import { gleicheAb } from "./abgleich.js";
-import { EingabeFehler, ladeDaten, loeschePerson, speichereKonfiguration, speicherePerson, type HelferDb, type Konfiguration, type PersonEingabe } from "./db.js";
+import { EingabeFehler, ladeDaten, speichereKonfiguration, type HelferDb, type Konfiguration } from "./db.js";
 
 export const WEB_DIST_DIR = resolve(import.meta.dirname, "../../web/dist");
 
@@ -33,28 +34,10 @@ const ANFRAGEN_PRO_MINUTE = 300;
  */
 const VERTRAUTE_PROXYS = ["127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 
-const ID_PARAMS = {
-  type: "object",
-  required: ["id"],
-  properties: { id: { type: "integer", minimum: 1, maximum: 2_147_483_647 } },
-} as const;
-
-const PERSON_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["nachname", "vorname", "eventIds"],
-  properties: {
-    nachname: { type: "string", minLength: 1, maxLength: 100 },
-    vorname: { type: "string", maxLength: 100 },
-    eventIds: { type: "array", maxItems: 100, items: { type: "integer" } },
-  },
-} as const;
-
-const NAME = { type: "string", minLength: 1, maxLength: 100 } as const;
 const KONFIG_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["saison", "regeln", "events", "teams"],
+  required: ["saison", "regeln", "teams"],
   properties: {
     saison: { type: "string", minLength: 1, maxLength: 20 },
     regeln: {
@@ -65,16 +48,6 @@ const KONFIG_SCHEMA = {
         basisZiel: { type: "number", exclusiveMinimum: 0, maximum: 1000 },
         basisEinzel: { type: "integer", minimum: 1, maximum: 20 },
         beteiligungProzent: { type: "integer", minimum: 0, maximum: 100 },
-      },
-    },
-    events: {
-      type: "array",
-      maxItems: 100,
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["name", "datum", "punkte"],
-        properties: { id: { type: "integer" }, name: NAME, datum: { type: "string", maxLength: 50 }, punkte: { type: "number", minimum: 0, maximum: 100 } },
       },
     },
     teams: {
@@ -98,12 +71,8 @@ async function basisApp(db: HelferDb): Promise<FastifyInstance> {
     for (const [header, value] of Object.entries(SECURITY_HEADERS)) reply.header(header, value);
     done(null, payload);
   });
-  app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     if (error instanceof EingabeFehler) return reply.code(400).send({ error: error.message });
-    // 23503: foreign_key_violation
-    if (error.code === "23503") {
-      return reply.code(400).send({ error: "Das Event gibt es nicht mehr. Seite neu laden." });
-    }
     const status = error.statusCode ?? 500;
     if (status >= 400 && status < 500) return reply.code(status).send({ error: `Ungültige Anfrage: ${error.message}` });
     request.log.error(error);
@@ -129,7 +98,6 @@ export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
   return app;
 }
 
-/** Neue Personen haben nie ein Team; IC-Spieler kommen aus dem Abgleich. */
 export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
   const app = await basisApp(db);
   app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
@@ -142,19 +110,6 @@ export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
     await gleicheAb(db);
     return ladeDaten(db);
   });
-  app.post<{ Body: PersonEingabe }>("/api/admin/personen", { schema: { body: PERSON_SCHEMA } }, async (request) => ({
-    id: await speicherePerson(db, null, request.body),
-  }));
-  app.put<{ Params: { id: number }; Body: PersonEingabe }>(
-    "/api/admin/personen/:id",
-    { schema: { params: ID_PARAMS, body: PERSON_SCHEMA } },
-    async (request) => ({ id: await speicherePerson(db, request.params.id, request.body) }),
-  );
-  app.delete<{ Params: { id: number } }>("/api/admin/personen/:id", { schema: { params: ID_PARAMS } }, async (request, reply) => {
-    if (!(await loeschePerson(db, request.params.id))) return reply.code(404).send({ error: "Person nicht gefunden" });
-    return { ok: true };
-  });
-
   if (existsSync(WEB_DIST_DIR)) {
     app.register(fastifyStatic, { root: WEB_DIST_DIR });
     const indexHtml = readFileSync(resolve(WEB_DIST_DIR, "index.html"), "utf8");

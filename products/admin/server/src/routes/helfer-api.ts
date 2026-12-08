@@ -226,7 +226,8 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     return result;
   });
 
-  app.get("/api/helfer/persons", read, async (request) => {
+  // Only the add form uses it, and it lists every active person: write level.
+  app.get("/api/helfer/persons", write, async (request) => {
     const q = (request.query as { q?: unknown }).q;
     return { persons: await findPersons(database, typeof q === "string" ? q.slice(0, 100) : "") };
   });

@@ -7,9 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc -p tsconfig.json",
     "start": "tsx src/index.ts",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
-    "import": "tsx src/import-excel.ts",
-    "import-waidcup": "tsx src/import-waidcup-plan.ts"
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.3.0",
@@ -21,7 +19,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "read-excel-file": "^9.3.20",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

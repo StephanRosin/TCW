@@ -40,6 +40,8 @@ test("add: registered needs a place and no clash, completed needs neither; no tw
     const history = await db.selectFrom("registration_history").select(["actor_kind", "actor_admin_id", "detail"]).where("registration_id", "=", done.id).executeTakeFirstOrThrow();
     assert.deepEqual(history, { actor_kind: "admin", actor_admin_id: ADMIN, detail: "vom Admin eingetragen" });
     assert.equal((await db.selectFrom("mail_outbox").select("id").execute()).length, 0, "no mail");
+    await db.updateTable("person").set({ active: false }).where("id", "=", tom).execute();
+    await assert.rejects(add(tom, { shiftId: grill }, "completed"), /nicht mehr aktiv/);
   });
 });
 
