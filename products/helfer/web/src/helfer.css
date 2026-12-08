@@ -248,6 +248,12 @@ a { color: var(--color-link); }
 /* Rule 4: success states reveal with a mask. */
 .reveal { animation: reveal var(--dur-move) var(--ease-out) both; }
 ::view-transition-group(*) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-in-out); } /* rule 2, 10 */
+/* Event cards change height when they open. Cross-fading the old and the new picture stretches and doubles the
+   text, so only the new picture moves, at its own size, cut to the box as it grows. */
+.event { view-transition-class: event; }
+::view-transition-old(*.event) { display: none; }
+::view-transition-new(*.event) { animation: none; height: 100%; object-fit: none; object-position: top; }
+::view-transition-image-pair(*.event) { overflow: hidden; }
 
 @keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes follow { from { opacity: 0; transform: translateY(6px); } }
