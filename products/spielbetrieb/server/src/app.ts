@@ -22,8 +22,10 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
   const database = openTcwDb(config.databaseUrl);
 
-  // Rate limit per visitor (also bounds the SwissTennis fetches), headers, errors, health.
-  await installPublicServer(app, { database, service: "public", trustedProxy: config.trustedProxy, requestsPerMinute: 200 });
+  // Rate limit per visitor; the SwissTennis and GotCourts routes get the small budget.
+  await installPublicServer(app, {
+    database, service: "public", trustedProxy: config.trustedProxy, external: ["/api/ic/", "/api/tc/", "/api/courts"],
+  });
 
   const interclub = registerIcResultRoutes(app, config);
   registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));

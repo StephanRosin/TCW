@@ -11,10 +11,10 @@ import { publicRateLimit } from "./client-ip.js";
  */
 export async function installPublicServer<S>(
   app: FastifyInstance,
-  options: { database: Kysely<S>; service: string; trustedProxy: string; requestsPerMinute: number },
+  options: { database: Kysely<S>; service: string; trustedProxy: string; external?: string[] },
 ): Promise<void> {
   const { database, service } = options;
-  await app.register(rateLimit, publicRateLimit(options.trustedProxy, options.requestsPerMinute));
+  await app.register(rateLimit, publicRateLimit(options.trustedProxy, options.external));
 
   app.addHook("onSend", async (_request, reply, payload) => {
     for (const [header, value] of Object.entries(PUBLIC_SECURITY_HEADERS)) reply.header(header, value);

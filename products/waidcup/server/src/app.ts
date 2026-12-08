@@ -52,7 +52,7 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   const tournamentId = config.waidcupTournamentId;
 
   // Only /api/ counts: a gallery day view requests several hundred tiles.
-  await installPublicServer(app, { database, service: "waidcup", trustedProxy: config.trustedProxy, requestsPerMinute: 200 });
+  await installPublicServer(app, { database, service: "waidcup", trustedProxy: config.trustedProxy });
 
   app.get("/api/waidcup/brackets", async () => ({
     events: await getWaidcupBrackets(database, tournamentId),
