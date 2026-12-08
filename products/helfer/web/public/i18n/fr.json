@@ -207,5 +207,7 @@
   "teams.menActive": "Messieurs actifs",
   "leagues.first": "1ère ligue",
   "leagues.second": "2ème ligue",
-  "leagues.third": "3ème ligue"
+  "leagues.third": "3ème ligue",
+  "event.more": "En savoir plus sur cet événement",
+  "link.newWindow": "s’ouvre dans une nouvelle fenêtre"
 }

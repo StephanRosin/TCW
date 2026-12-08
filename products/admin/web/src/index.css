@@ -478,7 +478,7 @@ button.btn--danger {
 .choice-card:hover:not(:disabled) { border-color: var(--color-accent); }
 .choice-card:disabled { opacity: 0.55; cursor: not-allowed; }
 .event-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; }
-.event-facts dd { margin: 0; }
+.event-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .day-card .grid + .grid { margin-top: 0.8rem; }
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 output.msg { display: block; }

@@ -207,5 +207,7 @@
   "teams.menActive": "Men Active",
   "leagues.first": "1st League",
   "leagues.second": "2nd League",
-  "leagues.third": "3rd League"
+  "leagues.third": "3rd League",
+  "event.more": "More about this event",
+  "link.newWindow": "opens in a new window"
 }
