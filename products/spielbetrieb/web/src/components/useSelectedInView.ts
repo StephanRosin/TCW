@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "react";
 /**
  * Scrolls a horizontally scrolling tab strip so its selected tab is visible (phones show only the
  * first three of eleven tabs). Moves the strip itself, never the page under the sticky bar. The key
- * includes the tab count: hidden tabs appear once the settings load and shift the selected one.
+ * includes the tab count (hidden tabs appear once the settings load) and the language (labels change width).
  */
 export function useSelectedInView<T extends HTMLElement>(selectedKey: string) {
   const ref = useRef<T>(null);

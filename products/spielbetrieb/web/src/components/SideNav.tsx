@@ -81,8 +81,8 @@ const ICONS: Record<string, JSX.Element> = {
 };
 
 export function SideNav({ items, activeView, onSelect }: Readonly<SideNavProps>): JSX.Element {
-  const { t } = useI18n();
-  const stripRef = useSelectedInView<HTMLElement>(`${activeView}:${items.length}`);
+  const { t, language } = useI18n();
+  const stripRef = useSelectedInView<HTMLElement>(`${activeView}:${items.length}:${language}`);
   return (
     <aside className="sidenav">
       <div className="sidenav__brand">

@@ -1832,6 +1832,10 @@ a.player-link:focus-visible {
     animation: edge-fade linear both;
     animation-timeline: scroll(self inline);
   }
+  /* Die fixierte Zeitspalte des Trainingsplans soll nicht ausgeblendet werden. */
+  .table-wrap:has(> .training-grid) {
+    animation: none;
+  }
 }
 @keyframes edge-fade {
   0% {
@@ -1903,7 +1907,9 @@ a.player-link:focus-visible {
   }
   table.board--stack td.stack-meta {
     order: 0;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--color-text-muted);
     font-size: 0.88rem;
   }
@@ -1917,7 +1923,9 @@ a.player-link:focus-visible {
   }
   table.board--stack td.stack-end {
     order: 1;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin-left: auto;
     font-weight: 700;
   }
@@ -1925,7 +1933,7 @@ a.player-link:focus-visible {
     flex: 0 0 auto;
   }
   table.board--stack td[data-label]::before {
-    content: attr(data-label);
+    content: attr(data-label) / "";
     margin-right: 0.35rem;
     color: var(--color-text-muted);
     font-family: var(--font-title);

@@ -13,8 +13,8 @@ interface TabBarProps {
 }
 
 export function TabBar({ items, activeView, onSelect }: Readonly<TabBarProps>): JSX.Element {
-  const { t } = useI18n();
-  const stripRef = useSelectedInView<HTMLDivElement>(`${activeView}:${items.length}`);
+  const { t, language } = useI18n();
+  const stripRef = useSelectedInView<HTMLDivElement>(`${activeView}:${items.length}:${language}`);
   return (
     <nav className="tabbar" aria-label={t("nav.sections")}>
       <div ref={stripRef} className="container tabbar__inner" role="tablist">
