@@ -515,19 +515,24 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
       <div className="table-scroll">
         <table className="grid">
-          <thead><tr><th>Anlass</th><th>Modus</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th><th /></tr></thead>
+          <thead><tr><th className="icon-col"><span className="sr-only">{editable ? "Bearbeiten" : "Ansehen"}</span></th><th>Anlass</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th></tr></thead>
           <tbody>
             {list.map((e) => (
               <tr key={e.id} aria-current={e.id === selected ? "true" : undefined}>
+                {/* First, so it is on screen on a phone too; the name says what it opens. */}
+                <td>
+                  <button type="button" className="tcw-btn icon-btn" aria-label={`${editable ? "Bearbeiten" : "Ansehen"}: ${e.name}`}
+                    title={editable ? "Bearbeiten" : "Ansehen"} onClick={() => open(e.id)}>
+                    {editable ? <PencilIcon /> : <EyeIcon />}
+                  </button>
+                </td>
                 <td>{e.name}</td>
-                <td>{e.mode === "collect" ? "Verfügbarkeit" : "direkt"}</td>
                 <td className="num">{e.days.length}</td>
                 <td className="num">{e.registrations}</td>
                 <td>{e.visible ? "ja" : "nein"}</td>
-                <td><button type="button" className="tcw-btn" aria-label={`${editable ? "Bearbeiten" : "Ansehen"}: ${e.name}`} onClick={() => open(e.id)}>{editable ? "Bearbeiten" : "Ansehen"}</button></td>
               </tr>
             ))}
-            {list.length === 0 && !events.loading && <tr><td colSpan={6} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
+            {list.length === 0 && !events.loading && <tr><td colSpan={5} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -547,4 +552,12 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
       )}
     </section>
   );
+}
+
+const iconProps = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+function PencilIcon(): JSX.Element {
+  return <svg {...iconProps}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>;
+}
+function EyeIcon(): JSX.Element {
+  return <svg {...iconProps}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>;
 }

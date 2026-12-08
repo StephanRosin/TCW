@@ -535,3 +535,7 @@ tr.is-picked > td { background: var(--color-own-row); }
   .wide-only { display: none; }
   .narrow-only { display: block; margin-top: 0.2rem; }
 }
+
+/* Icon-only buttons (event list): 44 px square, the name is in aria-label and the tooltip in title. */
+.icon-btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.icon-col { width: 1%; }
