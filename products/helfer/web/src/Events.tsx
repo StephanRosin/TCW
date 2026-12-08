@@ -67,6 +67,11 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
         {!compact && !expanded && event.mode === "direct" && event.days[0]?.shifts[0] && <TagRow shift={event.days[0].shifts[0]} ownIds={ownIds} />}
         {expanded && (
           <div className="event__body">
+            {event.link && (
+              <a className="event__link" href={event.link} target="_blank" rel="noopener noreferrer">
+                {t("event.more")}<span aria-hidden="true"> ↗</span><span className="sr">{` (${t("link.newWindow")})`}</span>
+              </a>
+            )}
             {event.mode === "collect" && (
               <ul className="cdays">
                 {event.days.map((day) => day.collect && (

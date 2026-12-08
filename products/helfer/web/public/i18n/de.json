@@ -207,5 +207,7 @@
   "teams.menActive": "Herren Aktiv",
   "leagues.first": "1. Liga",
   "leagues.second": "2. Liga",
-  "leagues.third": "3. Liga"
+  "leagues.third": "3. Liga",
+  "event.more": "Mehr zum Anlass",
+  "link.newWindow": "öffnet in neuem Fenster"
 }

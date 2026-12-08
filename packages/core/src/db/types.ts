@@ -56,6 +56,7 @@ export interface EventTable {
   name: string;
   description: Generated<string>;
   location: Generated<string>;
+  link: Generated<string>;
   points: number;
   mode: Generated<string>;
   visible: Generated<boolean>;

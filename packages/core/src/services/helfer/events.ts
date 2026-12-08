@@ -22,14 +22,14 @@ export interface AdminShift { id: number; label: string; starts: string; ends: s
 export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
 export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
 export interface AdminEvent {
-  id: number; season: number; name: string; description: string; location: string; points: number; mode: "direct" | "collect";
+  id: number; season: number; name: string; description: string; location: string; link: string; points: number; mode: "direct" | "collect";
   visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
 }
 
 /** All events of a season with days, shifts, windows and how many helpers each holds. */
 export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent[]> {
   const events = await db.selectFrom("event")
-    .select(["id", "season", "name", "description", "location", "points", "mode", "visible", "cancel_cutoff_hours", "signups_close_at",
+    .select(["id", "season", "name", "description", "location", "link", "points", "mode", "visible", "cancel_cutoff_hours", "signups_close_at",
       sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.event_id = event.id)::int`.as("registrations")])
     .where("season", "=", season).orderBy("name").execute();
   if (events.length === 0) return [];
@@ -48,7 +48,7 @@ export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent
     sql<number>`(SELECT count(*) FROM helfer.registration_window w WHERE w.window_id = availability_window.id)::int`.as("used")])
     .where("day_id", "in", dayIds).orderBy("sort").orderBy("starts").execute();
   return events.map((e) => ({
-    id: e.id, season: e.season, name: e.name, description: e.description, location: e.location, points: Number(e.points),
+    id: e.id, season: e.season, name: e.name, description: e.description, location: e.location, link: e.link, points: Number(e.points),
     mode: e.mode as "direct" | "collect", visible: e.visible, cancelCutoffHours: e.cancel_cutoff_hours,
     signupsCloseAt: e.signups_close_at ? new Date(e.signups_close_at).toISOString() : null, registrations: e.registrations,
     days: days.filter((d) => d.event_id === e.id).map((d) => ({
@@ -62,7 +62,7 @@ export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent
 }
 
 export interface EventInput {
-  id?: number; season: number; name: string; description?: string; location?: string; points: number; mode: "direct" | "collect";
+  id?: number; season: number; name: string; description?: string; location?: string; link?: string; points: number; mode: "direct" | "collect";
   visible: boolean; cancelCutoffHours: number; signupsCloseAt: Date | null;
 }
 
@@ -85,7 +85,7 @@ export async function saveEvent(db: TcwDb, input: EventInput): Promise<number> {
   if (season.rows.length === 0) throw new ValidationError("Diese Saison gibt es nicht.");
   const values = {
     season: input.season, name: text(input.name, 120, "Name", true), description: text(input.description, 2000, "Beschreibung"),
-    location: text(input.location, 120, "Ort"), points: input.points, mode: input.mode, visible: input.visible,
+    location: text(input.location, 120, "Ort"), link: linkOf(input.link), points: input.points, mode: input.mode, visible: input.visible,
     cancel_cutoff_hours: input.cancelCutoffHours, signups_close_at: input.signupsCloseAt,
   };
   if (input.id === undefined) return (await db.insertInto("event").values(values).returning("id").executeTakeFirstOrThrow()).id;
@@ -142,6 +142,16 @@ async function assertDayHolds(trx: Trx, dayId: number): Promise<void> {
   if (taken > (await capacityOf(trx, { kind: "day", id: dayId }))) {
     throw new ValidationError(`An diesem Tag sind schon ${taken} Personen eingetragen; der Bedarf (oder die Summe der Minima) muss mindestens so gross sein.`);
   }
+}
+
+/** "" or a complete https address (the club website); stored normalised. */
+function linkOf(value: string | undefined): string {
+  const t = text(value, 500, "Link");
+  if (t === "") return t;
+  let url: URL;
+  try { url = new URL(t); } catch { throw new ValidationError("Link: bitte die ganze Adresse angeben, mit https://."); }
+  if (url.protocol !== "https:") throw new ValidationError("Link: nur Adressen mit https://.");
+  return url.href;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -333,7 +343,7 @@ export function copyEvent(db: TcwDb, input: { fromEventId: number; season: numbe
       throw new ValidationError(`Einen Anlass „${name}“ gibt es in ${input.season} schon.`);
     }
     const { id } = await trx.insertInto("event").values({
-      season: input.season, name, description: from.description, location: from.location, points: from.points, mode: from.mode,
+      season: input.season, name, description: from.description, location: from.location, link: from.link, points: from.points, mode: from.mode,
       visible: false, cancel_cutoff_hours: from.cancel_cutoff_hours, signups_close_at: null,
     }).returning("id").executeTakeFirstOrThrow();
     const days = await trx.selectFrom("event_day").select(["id", "need", sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day")])

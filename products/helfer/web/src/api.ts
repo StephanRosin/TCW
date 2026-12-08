@@ -12,7 +12,7 @@ export interface MemberCollectDay {
   mine: { personId: number; status: string; wholeDay: boolean; windowIds: number[] }[];
 }
 export interface MemberEvent {
-  id: number; name: string; points: number; mode: string; urgent: boolean;
+  id: number; name: string; link: string; points: number; mode: string; urgent: boolean;
   days: { id: number; day: string; shifts: MemberShift[]; collect?: MemberCollectDay }[];
 }
 export interface MemberRegistration {

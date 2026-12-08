@@ -96,6 +96,7 @@ a { color: var(--color-link); }
 .event--compact .event-icon svg { width: 25px; height: 25px; }
 .event > .tags { padding: 0 1rem 1rem; }
 .event__body { padding: 0 1rem 1rem; animation: follow var(--dur-enter) var(--ease-out) 40ms both; } /* rule 13 */
+.event__link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent-text); font-weight: 600; }
 .event--compact .event__name { font-size: 1.1rem; }
 .day h3 { margin: 0.75rem 0 0.4rem; font-size: 1.05rem; }
 .shift {

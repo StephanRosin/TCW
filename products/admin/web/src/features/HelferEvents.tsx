@@ -30,7 +30,7 @@ const focusTitle = (): void => { setTimeout(() => document.getElementById(TITLE_
 type EventDraft = Omit<EventInput, "points" | "cancelCutoffHours"> & { points: string; cancelCutoffHours: string };
 const toDraft = (e: EventInput): EventDraft => ({ ...e, points: String(e.points), cancelCutoffHours: String(e.cancelCutoffHours) });
 const blank = (season: number): EventInput => ({
-  season, name: "", description: "", location: "", points: 1, mode: "direct", visible: false, cancelCutoffHours: 48, signupsCloseAt: null,
+  season, name: "", description: "", location: "", link: "", points: 1, mode: "direct", visible: false, cancelCutoffHours: 48, signupsCloseAt: null,
 });
 
 function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
@@ -59,6 +59,9 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
     <form className="event-form" onSubmit={submit}>
       <label>Name <input required maxLength={120} value={e.name} onChange={(x) => set("name", x.target.value)} /></label>
       <label className="event-form__wide">Beschreibung <textarea maxLength={2000} rows={3} value={e.description} onChange={(x) => set("description", x.target.value)} /></label>
+      <label className="event-form__wide"><span>Link zur Vereinsseite</span>
+        <input type="url" inputMode="url" maxLength={500} placeholder="https://www.tcwaidberg.ch/…" value={e.link} onChange={(x) => set("link", x.target.value)} />
+      </label>
       <label>Punkte <input type="number" min={0} max={20} step={0.5} value={e.points} onChange={(x) => set("points", x.target.value)} /></label>
       <label><span>Modus</span>
         <select value={e.mode} disabled={locked} onChange={(x) => set("mode", x.target.value as EventInput["mode"])}
@@ -446,6 +449,7 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readon
               <dt>Punkte</dt><dd>{event.points}</dd>
               {event.location && <><dt>Ort</dt><dd>{event.location}</dd></>}
               {event.description && <><dt>Beschreibung</dt><dd>{event.description}</dd></>}
+              {event.link && <><dt>Link</dt><dd><a href={event.link} target="_blank" rel="noopener noreferrer">{event.link}</a></dd></>}
               <dt>Abmelden bis</dt><dd>{event.cancelCutoffHours} Stunden vorher</dd>
             </dl>
           )}

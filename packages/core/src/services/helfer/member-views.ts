@@ -41,6 +41,8 @@ export interface MemberCollectDay {
 export interface MemberEvent {
   id: number;
   name: string;
+  /** Description on the club website, "" when none. */
+  link: string;
   points: number;
   mode: string;
   urgent: boolean;
@@ -56,7 +58,7 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
     .innerJoin("event_day", "event_day.id", "shift.day_id")
     .innerJoin("event", "event.id", "event_day.event_id")
     .select([
-      "event.id as eventId", "event.name", "event.points", "event.mode",
+      "event.id as eventId", "event.name", "event.link", "event.points", "event.mode",
       "event_day.id as dayId", "event_day.day",
       "shift.id", "shift.label", "shift.starts", "shift.ends", "shift.min", "shift.max",
       sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.shift_id = shift.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
@@ -78,7 +80,7 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
   for (const r of rows) {
     let event = events.get(r.eventId);
     if (!event) {
-      event = { id: r.eventId, name: r.name, points: Number(r.points), mode: r.mode, urgent: urgent.has(r.eventId), days: [] };
+      event = { id: r.eventId, name: r.name, link: r.link, points: Number(r.points), mode: r.mode, urgent: urgent.has(r.eventId), days: [] };
       events.set(r.eventId, event);
     }
     let day = event.days.find((d) => d.id === r.dayId);
@@ -94,7 +96,7 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
   for (const c of await collectDays(db, input)) {
     let event = events.get(c.eventId);
     if (!event) {
-      event = { id: c.eventId, name: c.name, points: c.points, mode: "collect", urgent: urgent.has(c.eventId), days: [] };
+      event = { id: c.eventId, name: c.name, link: c.link, points: c.points, mode: "collect", urgent: urgent.has(c.eventId), days: [] };
       events.set(c.eventId, event);
     }
     event.days.push({ id: c.id, day: c.day, shifts: [], collect: c.collect });
@@ -106,7 +108,7 @@ export async function listMemberEvents(db: TcwDb, input: { personIds: number[]; 
 async function collectDays(db: TcwDb, input: { personIds: number[]; now: Date }) {
   const rows = await db.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
     .select([
-      "event.id as eventId", "event.name", "event.points", "event_day.id", "event_day.day",
+      "event.id as eventId", "event.name", "event.link", "event.points", "event_day.id", "event_day.day",
       sql<number | null>`coalesce(event_day.need, (SELECT sum(s.min) FROM helfer.shift s WHERE s.day_id = event_day.id))::int`.as("need"),
       sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
       sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'waitlisted')::int`.as("waitlist"),
@@ -126,7 +128,7 @@ async function collectDays(db: TcwDb, input: { personIds: number[]; now: Date })
   const chosen = mine.length === 0 ? [] : await db.selectFrom("registration_window").select(["registration_id", "window_id"])
     .where("registration_id", "in", mine.map((m) => m.id)).execute();
   return rows.map((r) => ({
-    eventId: r.eventId, name: r.name, points: Number(r.points), id: r.id, day: r.day,
+    eventId: r.eventId, name: r.name, link: r.link, points: Number(r.points), id: r.id, day: r.day,
     collect: {
       need: r.need, taken: r.taken, waitlist: r.waitlist, open: r.open,
       windows: windows.filter((w) => w.day_id === r.id).map((w) => ({ id: w.id, label: w.label, starts: hhmm(w.starts), ends: hhmm(w.ends) })),

@@ -134,7 +134,7 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     if (typeof b.points !== "number") throw new ValidationError("Punkte fehlen.");
     const id = await saveEvent(database, {
       id: b.id === undefined ? undefined : idOf(b.id), season: int(b.season, "Saison"), name: str(b.name, "Name"),
-      description: optStr(b.description), location: optStr(b.location), points: b.points, mode: b.mode as "direct" | "collect",
+      description: optStr(b.description), location: optStr(b.location), link: optStr(b.link), points: b.points, mode: b.mode as "direct" | "collect",
       visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
     });
     await record(request, "helfer.event", `event:${id}`);
