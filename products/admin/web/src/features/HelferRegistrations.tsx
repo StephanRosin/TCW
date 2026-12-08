@@ -70,7 +70,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
     if (document.activeElement !== document.body && document.activeElement !== null) return;
     // A row action returns to that row's "Ändern", a bar action to its message, else the select-all box.
     const back = row === "bar" ? dock.current?.querySelector<HTMLElement>(".msg") : document.querySelector<HTMLElement>(`[aria-controls="reg-actions-${row}"]`);
-    (back ?? all.current)?.focus();
+    (back ?? dock.current?.querySelector<HTMLElement>(".msg") ?? all.current)?.focus();
   });
   const { reload } = regs;
   const seen = useRef(stamp);
@@ -258,10 +258,11 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                 </button>
               );
             })}
-            <button type="button" className="tcw-btn bulk-bar__clear" onClick={() => { setPicked(new Set()); all.current?.focus(); }}>Auswahl aufheben</button>
+            <button type="button" className="tcw-btn bulk-bar__clear" onClick={() => { setPicked(new Set()); if (outcome?.row === undefined) setOutcome(null); all.current?.focus(); }}>Auswahl aufheben</button>
           </fieldset>
         )}
-        {outcome && outcome.row === undefined && message(outcome)}
+        {/* A row the filter no longer shows takes its message here. */}
+        {outcome && (outcome.row === undefined || !shown.some((r) => r.id === outcome.row)) && message(outcome)}
       </div>
     </section>
   );
