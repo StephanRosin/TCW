@@ -22,6 +22,7 @@ export function publicRateLimit(trustedProxy: string, max: number) {
     max,
     timeWindow: "1 minute",
     keyGenerator: (request: FastifyRequest): string => clientIp(request, trustedProxy),
-    allowList: (request: FastifyRequest): boolean => !request.url.startsWith("/api/"),
+    // The matched route, not the raw URL: "/%61pi/…" reaches an /api/ route but does not start with it.
+    allowList: (request: FastifyRequest): boolean => !(request.routeOptions.url ?? "").startsWith("/api/"),
   };
 }

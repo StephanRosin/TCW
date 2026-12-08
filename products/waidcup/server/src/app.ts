@@ -9,11 +9,9 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
-import rateLimit from "@fastify/rate-limit";
-import { publicRateLimit } from "@tcw/auth";
+import { installPublicServer } from "@tcw/auth";
 import {
   assertSwitchedToPostgres,
-  databaseHealth,
   getWaidcupBrackets,
   getWaidcupLive,
   getWaidcupMatches,
@@ -23,12 +21,10 @@ import {
   getWebcamFrame,
   loadConfig,
   openTcwDb,
-  PUBLIC_SECURITY_HEADERS,
   readWaidcupGallery,
   SERVER_LOGGER_OPTIONS,
   type AppConfig,
 } from "@tcw/core";
-import type { HealthResponse } from "@tcw/shared";
 import { registerWaidcupAdmin } from "./admin.js";
 
 const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/waidcup/web/dist");
@@ -55,38 +51,8 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   await assertSwitchedToPostgres(database, "ic");
   const tournamentId = config.waidcupTournamentId;
 
-  // Pro Besucher (hinter NPM: X-Real-IP), nur /api/: eine Galerie-Tagesansicht fordert mehrere
-  // hundert Kacheln an (ab der 201. Datei kam früher 429, die restlichen Kacheln blieben leer).
-  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 200));
-
-  app.addHook("onSend", async (_request, reply, payload) => {
-    for (const [header, value] of Object.entries(PUBLIC_SECURITY_HEADERS)) {
-      reply.header(header, value);
-    }
-    return payload;
-  });
-
-  app.setErrorHandler((error: { statusCode?: number }, request, reply) => {
-    const status = error.statusCode ?? 500;
-    if (status >= 400 && status < 500) {
-      return reply.code(status).send({ error: status === 429 ? "Zu viele Anfragen." : "Ungültige Anfrage." });
-    }
-    request.log.error(error);
-    return reply.code(500).send({ error: "Interner Serverfehler" });
-  });
-
-  app.addHook("onClose", async () => {
-    await database.destroy();
-  });
-
-  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
-    const { database: backend, error } = await databaseHealth(database);
-    if (error !== undefined) {
-      request.log.error(`Datenbank antwortet nicht: ${error}`);
-      void reply.code(503);
-    }
-    return { ok: error === undefined, service: "waidcup", time: new Date().toISOString(), database: backend };
-  });
+  // Only /api/ counts: a gallery day view requests several hundred tiles.
+  await installPublicServer(app, { database, service: "waidcup", trustedProxy: config.trustedProxy, requestsPerMinute: 200 });
 
   app.get("/api/waidcup/brackets", async () => ({
     events: await getWaidcupBrackets(database, tournamentId),

@@ -9,10 +9,8 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
-import rateLimit from "@fastify/rate-limit";
-import { publicRateLimit } from "@tcw/auth";
-import { databaseHealth, loadConfig, openTcwDb, PUBLIC_SECURITY_HEADERS, SERVER_LOGGER_OPTIONS, type AppConfig } from "@tcw/core";
-import type { HealthResponse } from "@tcw/shared";
+import { installPublicServer } from "@tcw/auth";
+import { loadConfig, openTcwDb, SERVER_LOGGER_OPTIONS, type AppConfig } from "@tcw/core";
 import { registerPublicCoreRoutes } from "./routes/public-api.js";
 import { registerIcResultRoutes } from "./routes/ic-results.js";
 import { registerWebcamRoute } from "./routes/webcam.js";
@@ -24,40 +22,8 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
   const database = openTcwDb(config.databaseUrl);
 
-  // Begrenzt u. a. die Verstärkung externer Swisstennis-Abrufe pro Besucher (hinter NPM: X-Real-IP).
-  // Muss vor den Routen geladen sein, damit der globale Hook greift.
-  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 200));
-
-  app.addHook("onSend", async (_request, reply, payload) => {
-    for (const [header, value] of Object.entries(PUBLIC_SECURITY_HEADERS)) {
-      reply.header(header, value);
-    }
-    return payload;
-  });
-
-  // Client-Fehler (z. B. Rate-Limit 429) durchreichen, Serverfehler ohne
-  // interne Details (Integrations-URLs etc.) abfangen.
-  app.setErrorHandler((error: { statusCode?: number }, request, reply) => {
-    const status = error.statusCode ?? 500;
-    if (status >= 400 && status < 500) {
-      return reply.code(status).send({ error: status === 429 ? "Zu viele Anfragen." : "Ungültige Anfrage." });
-    }
-    request.log.error(error);
-    return reply.code(500).send({ error: "Interner Serverfehler" });
-  });
-
-  app.addHook("onClose", async () => {
-    await database.destroy();
-  });
-
-  app.get("/api/health", async (request, reply): Promise<HealthResponse> => {
-    const { database: backend, error } = await databaseHealth(database);
-    if (error !== undefined) {
-      request.log.error(`Datenbank antwortet nicht: ${error}`);
-      void reply.code(503);
-    }
-    return { ok: error === undefined, service: "public", time: new Date().toISOString(), database: backend };
-  });
+  // Rate limit per visitor (also bounds the SwissTennis fetches), headers, errors, health.
+  await installPublicServer(app, { database, service: "public", trustedProxy: config.trustedProxy, requestsPerMinute: 200 });
 
   const interclub = registerIcResultRoutes(app, config);
   registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));
