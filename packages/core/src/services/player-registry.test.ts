@@ -121,8 +121,12 @@ test("resolveUrlsForNames: Bulk-Map nur mit eindeutigen Treffern", () =>
   withDb(async (db) => {
     await upsertPlayer(db, { name: "Weiss Xenia (R5)", url: "https://www.mytennis.ch/de/spieler/19786267" });
     await upsertPlayer(db, { name: "Kramer Sophia (R6)" }); // ohne URL
-    const map = await resolveUrlsForNames(db, ["Xenia Weiss", "Sophia Kramer", ""]);
+    await upsertPlayer(db, { name: "Peter Meier", url: "https://www.mytennis.ch/de/spieler/111" });
+    await upsertPlayer(db, { name: "Meier Peter", url: "https://www.mytennis.ch/de/spieler/222" });
+    const map = await resolveUrlsForNames(db, ["Xenia Weiss", "Sophia Kramer", "", "Peter Meier", "Weiss Xenia"]);
+    // ambiguous name_key (two URLs) and a name without URL get no link; a repeated name counts once
     assert.deepEqual(map, { [playerNameKey("Weiss Xenia")]: "https://www.mytennis.ch/de/spieler/19786267" });
+    assert.deepEqual(await resolveUrlsForNames(db, []), {});
   }));
 
 test("setMembership: admin schaltet an/aus, Import ueberschreibt admin nicht", () =>
