@@ -59,7 +59,7 @@ export function MatchList({
 
   return (
     <div className="table-wrap">
-      <table className="board">
+      <table className="board board--stack">
         <thead>
           <tr>
             <th>{t("tournaments.tableau")}</th>
@@ -78,15 +78,15 @@ export function MatchList({
             // (noch offen) – daher eine Spalte: Resultat, sonst Datum/Zeit/Platz.
             return (
               <tr key={match.matchKey}>
-                <td>{match.eventName}</td>
-                <td>{round}</td>
+                <td className="stack-meta">{match.eventName}</td>
+                <td className="stack-meta">{round}</td>
                 <td>
                   <SideCell names={match.side1Names} isWinner={match.winnerSide === 1} playerUrls={playerUrls} />
                 </td>
                 <td>
                   <SideCell names={match.side2Names} isWinner={match.winnerSide === 2} playerUrls={playerUrls} />
                 </td>
-                <td className="numeric">{match.result || formatDate(match, t("tournaments.noDate"))}</td>
+                <td className="numeric stack-end">{match.result || formatDate(match, t("tournaments.noDate"))}</td>
               </tr>
             );
           })}

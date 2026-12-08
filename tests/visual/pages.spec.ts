@@ -62,7 +62,8 @@ const SHOTS: Shot[] = [
 // Die Server begrenzen auf 200 Anfragen pro Minute und Client; der Test kommt immer von 127.0.0.1.
 // Er bremst sich deshalb selbst, statt das Limit der Apps für Tests aufzuweichen.
 const RATE_WINDOW_MS = 60_000;
-const SAFE_REQUESTS_PER_WINDOW = 120;
+// Leaves room for one photo-heavy page (Teams) on top; at 120 the next page hit the 429.
+const SAFE_REQUESTS_PER_WINDOW = 80;
 const requestTimes = new Map<string, number[]>();
 
 function recentRequests(host: string): number {

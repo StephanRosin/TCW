@@ -203,5 +203,11 @@
   "brackets.pool.matches": "Matches",
   "brackets.pool.wins": "Wins",
   "brackets.pool.sets": "Sets",
-  "brackets.pool.games": "Games"
+  "brackets.pool.games": "Games",
+  "ratings.before": "before",
+  "teams.womenActive": "Women Active",
+  "teams.menActive": "Men Active",
+  "leagues.first": "1st League",
+  "leagues.second": "2nd League",
+  "leagues.third": "3rd League"
 }

@@ -1820,3 +1820,117 @@ a.player-link:focus-visible {
   background: var(--color-warning-bg);
   color: var(--color-text);
 }
+
+/* ---------- Handy: Überlauf zeigen, Tabellen als Zeilenkarten ---------- */
+/* Horizontal scrollende Leisten blenden am Rand aus, solange dort noch etwas kommt. Ohne
+   Scroll-Timeline (Firefox) und ohne Überlauf bleibt der Rand wie bisher. */
+@supports (animation-timeline: scroll()) {
+  .tabbar__inner,
+  .sidenav__nav,
+  .scroll-row,
+  .table-wrap {
+    animation: edge-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+@keyframes edge-fade {
+  0% {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  1%,
+  99% {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Swisstennis-Link unter die Chips statt daneben, sonst bleiben den Chips 160 px */
+  .tabs-with-action .scroll-row,
+  .tournament-tabs-row .scroll-row {
+    flex-basis: 100%;
+  }
+
+  /* Trainingsplan bleibt ein Raster; die Zeit bleibt beim Wischen stehen */
+  .training-grid th:first-child,
+  .training-grid td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-surface);
+  }
+  .training-grid thead th:first-child {
+    background: var(--color-surface-2);
+  }
+
+  /* board--stack: jede Zeile als Block. Oben die graue Kopfzeile (stack-meta) oder eine
+     Hauptzelle (stack-lead), rechts das Resultat (stack-end), darunter die übrigen Zellen.
+     Zellen mit data-label zeigen ihren Spaltennamen. */
+  table.board--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  table.board--stack tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.6rem;
+    padding: 0.7rem 0.9rem;
+    border-top: 1px solid var(--color-border);
+  }
+  table.board--stack tbody tr:first-child {
+    border-top: 0;
+  }
+  table.board--stack tbody td {
+    display: block;
+    order: 2;
+    flex: 1 0 100%;
+    padding: 0;
+    border-top: 0;
+    text-align: left;
+  }
+  table.board--stack tbody tr.is-own {
+    background: var(--color-own-row);
+  }
+  table.board--stack tbody tr.is-own td {
+    background: none;
+  }
+  table.board--stack td.stack-meta {
+    order: 0;
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+  }
+  table.board--stack td.stack-meta + td.stack-meta::before {
+    content: "·" / "";
+    margin-right: 0.6rem;
+  }
+  table.board--stack td.stack-lead {
+    order: 0;
+    flex: 1 1 auto;
+  }
+  table.board--stack td.stack-end {
+    order: 1;
+    flex: 0 0 auto;
+    margin-left: auto;
+    font-weight: 700;
+  }
+  table.board--stack td[data-label] {
+    flex: 0 0 auto;
+  }
+  table.board--stack td[data-label]::before {
+    content: attr(data-label);
+    margin-right: 0.35rem;
+    color: var(--color-text-muted);
+    font-family: var(--font-title);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
