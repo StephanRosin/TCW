@@ -19,7 +19,7 @@ from the 2026 Helferpunkte data is migrated in this phase (D8 comes with the Hel
 
 Only `tcw_admin` can reach the schema. The member app gets its own narrow role in C5.
 `registration.person_id` is `ON DELETE RESTRICT`: a person with registrations cannot be deleted,
-and `mergePersons` refuses them until C7 moves registrations with the "better status wins" rule.
+and `mergePersons` moves them along with the "better status wins" rule (C7d).
 
 ## Status transitions
 

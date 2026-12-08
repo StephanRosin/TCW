@@ -36,9 +36,11 @@ it again with the same file creates nothing. The audit gets one row with counts 
 
 ## Merge
 
-A person created by the import (`imported_at`), without any team assignment and without a player-registry
-link, can be merged into another; its addresses move (one both have is kept once), it is deleted. A person
-with helper registrations cannot be merged yet (C7 moves them). Roster persons are never merged away,
+A person created by the import (`imported_at`) or a guest (C3), without any team assignment and without a
+player-registry link, can be merged into another (a member merged into a guest record makes the survivor a
+member); its addresses move (one both have is kept once), it is deleted. Helper
+registrations, tokens and queued mails move along (C7d, `helfer/merge.ts`); where both hold the same place
+the better status wins (see `docs/platform/c7-helfer-admin.md`). Roster persons are never merged away,
 because their ids are referenced outside this database. Audit: `persons.merge`.
 
 ## Adding an imported member to a team

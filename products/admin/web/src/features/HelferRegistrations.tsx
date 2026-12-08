@@ -91,8 +91,9 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       });
   };
 
-  const move = async (r: EventRegistration, toShiftId: number): Promise<void> => {
-    if (busy) return;
+  /** True when moved; a refusal keeps the choice in the select. */
+  const move = async (r: EventRegistration, toShiftId: number): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     const target = moveTargets.find((t) => t.id === toShiftId)?.label ?? "";
     try {
@@ -106,8 +107,10 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       setOutcome({ text: `${r.name} verschoben nach ${target}. Die Mail ist unterwegs.`, isError: false, full: [] });
       regs.reload();
       onChanged();
+      return true;
     } catch (e) {
       setOutcome({ text: `${r.name}: ${e instanceof Error ? e.message : String(e)}`, isError: true, full: [] });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -184,7 +187,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
 }
 
 /** Choosing a shift does nothing yet; only the button moves (a keystroke in a select must not send mails). */
-function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets: MoveTarget[]; onMove: (shiftId: number) => Promise<void> }>) {
+function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets: MoveTarget[]; onMove: (shiftId: number) => Promise<boolean> }>) {
   const [to, setTo] = useState("");
   return (
     <span className="move-control">
@@ -192,7 +195,8 @@ function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets
         <option value="">Verschieben nach …</option>
         {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
-      <button type="button" aria-disabled={to === ""} onClick={() => { if (to) void onMove(Number(to)).then(() => setTo("")); }}>
+      <button type="button" className="tcw-btn" aria-label={`${name} verschieben`} aria-disabled={to === ""}
+        onClick={() => { if (to) void onMove(Number(to)).then((done) => { if (done) setTo(""); }); }}>
         Verschieben
       </button>
     </span>

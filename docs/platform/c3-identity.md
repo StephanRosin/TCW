@@ -75,8 +75,8 @@ pointing to the pending row.
 - Lock order: persons (shared), address lock, pending row, token; recovery: person, pending, token. A
   person merged away meanwhile gives null.
 
-Open: `mergePersons` still refuses persons with registrations, so a guest who later appears in Fairgate
-is merged by hand in C7.
+A guest who later appears in Fairgate is merged into the member in the persons tab (guests may be merged
+away since C7d); registrations, their links and queued mails move along.
 
 Rollback: `ops/postgres/rollback/0009_helfer_guests.down.sql` (pending sign-ups and their links go,
 created guests stay).

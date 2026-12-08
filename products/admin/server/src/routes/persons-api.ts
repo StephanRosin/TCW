@@ -56,7 +56,7 @@ export function registerPersonsRoutes(app: FastifyInstance, { database, authDb, 
     const body = (request.body ?? {}) as { from?: unknown; into?: unknown };
     const from = idOf(body.from);
     const into = idOf(body.into);
-    await mergePersons(database, from, into);
+    await mergePersons(database, from, into, { adminId: request.admin!.userId });
     await audit(authDb, new Date(), actorOf(request), "persons.merge", `person:${from}`, `into=person:${into}`)
       .catch((error: Error) => request.log.error(`Audit persons.merge fehlgeschlagen: ${error.message}`));
     return { ok: true };
