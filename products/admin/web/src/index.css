@@ -254,6 +254,8 @@ button.btn--danger {
   align-items: center;
   margin-bottom: 1rem;
 }
+/* "Saison [2027 ▾]" on one line, so the button next to it lines up */
+.season-picker { display: flex; align-items: center; gap: 0.4rem; }
 .toolbar--top-gap {
   margin-top: 1rem;
 }

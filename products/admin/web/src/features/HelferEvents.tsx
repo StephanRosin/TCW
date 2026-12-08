@@ -4,11 +4,12 @@
  * dann an der Zeile, die geändert werden sollte. Knöpfe bleiben während des Speicherns bedienbar
  * (ein deaktivierter Knopf verliert den Fokus); ein zweiter Klick wird ignoriert.
  */
-import { useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
 import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
+import { useSeasonPicker } from "./SeasonPicker.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 
@@ -255,30 +256,22 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
 }
 
 export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
-  const [season, setSeason] = useState(new Date().getFullYear());
-  const [seasonText, setSeasonText] = useState(String(season));
-  const events = useAsync(() => helferApi.events(season));
   const [selected, setSelected] = useState<number | "new" | null>(null);
+  const { season, picker } = useSeasonPicker(() => setSelected(null));
+  const events = useAsync(() => (season === null ? Promise.resolve([]) : helferApi.events(season)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => events.reload(), [season]);
   // Messages that outlive the form they came from (created, deleted).
   const [notice, setNotice] = useState("");
   const list = events.data ?? [];
   const current = typeof selected === "number" ? list.find((e) => e.id === selected) : undefined;
   const open = (id: number | "new", message = ""): void => { setSelected(id); setNotice(message); focusTitle(); };
-  // On Enter or leaving the field, not per keystroke ("20" is no season).
-  const changeSeason = (): void => {
-    const value = Number(seasonText);
-    if (!Number.isInteger(value) || value < 2000 || value > 2100 || value === season) return;
-    setSeason(value);
-    setSelected(null);
-    setTimeout(events.reload);
-  };
   return (
     <section>
       <h2 id="helfer-events" tabIndex={-1}>Anlässe</h2>
       <div className="toolbar">
-        <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(x) => setSeasonText(x.target.value)}
-          onBlur={changeSeason} onKeyDown={(x) => { if (x.key === "Enter") changeSeason(); }} /></label>
-        {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
+        {picker}
+        {editable && season !== null && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
       </div>
       {events.error && <div className="msg msg--err" role="alert">{events.error}</div>}
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
@@ -305,7 +298,7 @@ export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX
       )}
       {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
-        <EventForm initial={blank(season)} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
+        <EventForm initial={blank(season ?? new Date().getFullYear())} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
       )}
       {current && (
         <EventDetail event={current} editable={editable} onChanged={() => { setNotice(""); events.reload(); }}

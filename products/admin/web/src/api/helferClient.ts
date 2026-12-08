@@ -39,6 +39,7 @@ export const OUTSIDE_AVAILABILITY = "Diese Schicht liegt ausserhalb der gemeldet
 const send = <T,>(method: string, url: string, body: unknown): Promise<T> => request<T>(url, { method, body: JSON.stringify(body) });
 
 export const helferApi = {
+  seasons: () => request<{ seasons: { year: number; current: boolean }[] }>("/api/helfer/seasons").then((d) => d.seasons),
   planner: (season: number) => request<{ events: PlannerEvent[] }>(`/api/helfer/planner?season=${season}`).then((d) => d.events),
   day: (dayId: number) => request<PlannerDay>(`/api/helfer/days/${dayId}/plan`),
   assign: (b: { registrationId: number; shiftId: number | null; taskId: number | null; override?: boolean }) => send("POST", "/api/helfer/assign", b),

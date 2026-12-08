@@ -71,6 +71,11 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     audit(authDb, new Date(), actorOf(request), action, target, detail)
       .catch((error: Error) => request.log.error(`Audit ${action} fehlgeschlagen: ${error.message}`));
 
+  app.get("/api/helfer/seasons", read, async () => ({
+    seasons: (await database.selectFrom("season").select(["year", "is_current"]).orderBy("year", "desc").execute())
+      .map((s) => ({ year: s.year, current: s.is_current })),
+  }));
+
   app.get("/api/helfer/planner", read, async (request) => ({ events: await plannerEvents(database, seasonOf(request)) }));
 
   app.get("/api/helfer/days/:dayId/plan", read, async (request) => plannerDay(database, param(request, "dayId")));
