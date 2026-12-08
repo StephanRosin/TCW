@@ -444,8 +444,9 @@ button.btn--danger {
 .grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
 .event-tabs { margin: 0.4rem 0 1rem; gap: 0.4rem; }
 .event-tabs .tcw-btn { padding-inline: 0.65rem; }
+.event-form__more > summary { min-height: 44px; display: flex; align-items: center; }
 .event-form__more > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem 1rem; align-items: end; margin-top: 0.6rem; }
-.day-card > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; padding: 0; list-style: none; }
+.day-card > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; min-height: 44px; padding: 0; list-style: none; }
 .day-card > summary::-webkit-details-marker { display: none; }
 .day-card > summary::before { content: "▸"; color: var(--color-text-muted); transition: transform var(--dur-fast, 120ms) ease-out; }
 .day-card[open] > summary::before { transform: rotate(90deg); }

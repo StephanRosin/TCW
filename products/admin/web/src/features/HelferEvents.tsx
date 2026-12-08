@@ -4,7 +4,7 @@
  * dann an der Zeile, die geändert werden sollte. Knöpfe bleiben während des Speicherns bedienbar
  * (ein deaktivierter Knopf verliert den Fokus); ein zweiter Klick wird ignoriert.
  */
-import { useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
 import { HelferAdd } from "./HelferAdd.js";
@@ -37,6 +37,8 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
   initial: EventInput; locked: boolean; onSaved: (id: number, created: boolean) => void; onDeleted?: () => void;
 }>): JSX.Element {
   const [e, setE] = useState(() => toDraft(initial));
+  // The overview toggles these two; take them over without dropping what is typed here.
+  useEffect(() => setE((x) => ({ ...x, visible: initial.visible, signupsCloseAt: initial.signupsCloseAt })), [initial.visible, initial.signupsCloseAt]);
   const { status, busy, run } = useMutation();
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]): void => setE((x) => ({ ...x, [key]: value }));
   const submit = (ev: FormEvent): void => {
@@ -155,6 +157,7 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
   event: AdminEvent; day: AdminDay; open: boolean; editable: boolean; onChanged: () => void; onDeleted: (message: string) => void;
 }>): JSX.Element {
   const [date, setDate] = useState(day.day);
+  const [initiallyOpen] = useState(open); // a later second day must not fold a card someone is working in
   const [notice, setNotice] = useState("");
   const headingId = `helfer-day-${day.id}`;
   const rowDeleted = (message: string): void => { setNotice(message); setTimeout(() => document.getElementById(headingId)?.focus()); };
@@ -188,11 +191,11 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
     </div>
   );
   return (
-    <details className="day-card" open={open}>
+    <details className="day-card" open={initiallyOpen}>
       <summary>
         <h4 id={headingId} tabIndex={-1}>{label}</h4>
         <span className="hint">
-          {collect ? `${day.windows.length} Zeitfenster, ` : ""}{day.shifts.length} Schichten · {day.taken} eingetragen{day.waitlist ? `, ${day.waitlist} auf Reserve` : ""}
+          {collect ? `${day.windows.length} Zeitfenster, ` : ""}{day.shifts.length} {day.shifts.length === 1 ? "Schicht" : "Schichten"} · {day.taken} eingetragen{day.waitlist ? `, ${day.waitlist} auf Reserve` : ""}
         </span>
       </summary>
       {editable && (
@@ -227,14 +230,20 @@ function nextSteps(event: AdminEvent): { text: string; tab: Tab; action: string 
   for (const d of event.days) {
     if (d.shifts.length === 0) steps.push({ text: `${dayLabel(d.day)}: noch keine Schicht.`, tab: "days", action: "Schichten anlegen" });
     else if (event.mode === "collect" && d.windows.length === 0) {
-      steps.push({ text: `${dayLabel(d.day)}: noch kein Zeitfenster, Helfer können keine Zeit melden.`, tab: "days", action: "Zeitfenster anlegen" });
+      steps.push({ text: `${dayLabel(d.day)}: noch kein Zeitfenster, Helfer können nur „Ganzer Tag“ melden.`, tab: "days", action: "Zeitfenster anlegen" });
     }
   }
+  const missing = (n: number): string => `${n} ${n === 1 ? "fehlt" : "fehlen"} bis zum Minimum.`;
   if (event.visible) {
     for (const d of event.days) {
-      const f = dayFill(event.mode, d);
-      if (d.shifts.length > 0 && f.taken < f.min) {
-        steps.push({ text: `${dayLabel(d.day)}: ${f.min - f.taken} fehlen bis zum Minimum.`, tab: "people", action: "Helfer eintragen" });
+      // Direct: per shift, a full shift must not hide an empty one. Collect: per day, the planner assigns later.
+      if (event.mode === "direct") {
+        for (const s of d.shifts) {
+          if (s.taken < s.min) steps.push({ text: `${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`, tab: "people", action: "Helfer eintragen" });
+        }
+      } else {
+        const f = dayFill(event.mode, d);
+        if (d.shifts.length > 0 && f.taken < f.min) steps.push({ text: `${dayLabel(d.day)}: ${missing(f.min - f.taken)}`, tab: "people", action: "Helfer eintragen" });
       }
     }
   }
@@ -247,7 +256,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
   const { status, busy, run } = useMutation(onChanged);
   const { id, registrations: _registrations, days, ...rest } = event;
   const closed = event.signupsCloseAt !== null && new Date(event.signupsCloseAt) <= new Date();
-  // Saves from the event as loaded, not from a form draft: the Angaben form remounts after it.
+  // Saves from the event as loaded, not from a form draft; the Angaben form takes the two fields over.
   const save = (patch: Partial<EventInput>, message: string): void => {
     if (busy) return;
     void run(() => helferApi.saveEvent({ id, ...rest, ...patch }), message);
@@ -285,7 +294,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
       <StatusMessage status={status} />
       {days.length > 0 && (
         <ul className="fill-list">
-          {days.map((d) => {
+          {days.filter((d) => d.shifts.length > 0).map((d) => {
             const f = dayFill(event.mode, d);
             const max = Math.max(f.max, 1);
             return (
@@ -309,7 +318,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
             {steps.map((step) => (
               <li key={step.text}>
                 <span>{step.text}</span>
-                {(editable || step.tab !== "people") && <button type="button" className="tcw-btn" onClick={() => go(step.tab)}>{step.action}</button>}
+                {editable && <button type="button" className="tcw-btn" onClick={() => go(step.tab)}>{step.action}</button>}
               </li>
             ))}
           </ul>
@@ -342,12 +351,13 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
           </button>
         ))}
       </nav>
-      <div hidden={tab !== "overview"}>
-        <EventOverview event={event} editable={editable} onChanged={onChanged} go={setTab} />
+      <div id="event-panel-overview" tabIndex={-1} hidden={tab !== "overview"}>
+        <EventOverview event={event} editable={editable} onChanged={onChanged}
+          go={(t) => { setTab(t); setTimeout(() => document.getElementById(`event-panel-${t}`)?.focus()); }} />
       </div>
-      <div hidden={tab !== "details"}>
+      <div id="event-panel-details" tabIndex={-1} hidden={tab !== "details"}>
         {editable
-          ? <EventForm key={`${id}-${event.visible}-${event.signupsCloseAt}`} initial={{ id, ...rest }} locked={registrations > 0} onSaved={onChanged}
+          ? <EventForm key={id} initial={{ id, ...rest }} locked={registrations > 0} onSaved={onChanged}
               onDeleted={registrations === 0 ? onDeleted : undefined} />
           : (
             <dl className="event-facts">
@@ -358,7 +368,7 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
             </dl>
           )}
       </div>
-      <div hidden={tab !== "days"}>
+      <div id="event-panel-days" tabIndex={-1} hidden={tab !== "days"}>
         <h4 id="helfer-days" tabIndex={-1}>Tage</h4>
         {notice && <output className="msg msg--ok">{notice}</output>}
         {days.map((d) => <DayCard key={d.id} event={event} day={d} open={days.length === 1} editable={editable} onChanged={onChanged} onDeleted={dayDeleted} />)}
@@ -370,7 +380,7 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
         )}
         <StatusMessage status={status} />
       </div>
-      <div hidden={tab !== "people"}>
+      <div id="event-panel-people" tabIndex={-1} hidden={tab !== "people"}>
         {editable && days.length > 0 && (
           <HelferAdd onAdded={onChanged} places={event.mode === "direct"
             ? days.flatMap((d) => d.shifts.map((s) => ({ value: `s${s.id}`, label: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends} (${shiftLoad(s)})` })))
