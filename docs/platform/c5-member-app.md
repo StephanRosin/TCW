@@ -67,7 +67,7 @@ a Hauptteam).
 
 - **Events:** "Jetzt gebraucht" (urgent, as cards with the tag row of the first shift) and "Später in der
   Saison" (compact, badge "Du bist dabei", "x frei", "Voll"). Tapping a card opens it in place and shows
-  every shift with its tag row and "Schild aufhängen" (or "Auf die Reserve"). Tags: own place "Du",
+  every shift with its tag row and "Anmelden" (or "Auf die Reserve"). Tags: own place "Du",
   others filled without a name, free below the minimum dashed in the accent colour, free above it dashed
   in the line colour.
 - **Sign-up** in a bottom sheet: a known device picks one of its persons; otherwise address, then the

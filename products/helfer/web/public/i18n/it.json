@@ -19,7 +19,7 @@
   "app.title": "Volontariato",
   "app.documentTitle": "Volontariato · TC Waidberg",
   "app.hello": "Ciao {name}",
-  "app.knownAs": "Questo dispositivo ti conosce come {names}.",
+  "app.knownAs": "Questo dispositivo ti conosce come {names}",
   "app.loadError": "Impossibile caricare gli impegni. Ricarica la pagina.",
   "nav.label": "Navigazione principale",
   "nav.events": "Eventi",

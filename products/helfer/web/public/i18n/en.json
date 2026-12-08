@@ -19,7 +19,7 @@
   "app.title": "Volunteering",
   "app.documentTitle": "Volunteering · TC Waidberg",
   "app.hello": "Hello {name}",
-  "app.knownAs": "This device knows you as {names}.",
+  "app.knownAs": "This device knows you as {names}",
   "app.loadError": "The events could not be loaded. Please reload the page.",
   "nav.label": "Main navigation",
   "nav.events": "Events",

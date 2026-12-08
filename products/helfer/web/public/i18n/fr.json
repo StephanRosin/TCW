@@ -19,7 +19,7 @@
   "app.title": "Bénévolat",
   "app.documentTitle": "Bénévolat · TC Waidberg",
   "app.hello": "Bonjour {name}",
-  "app.knownAs": "Cet appareil te connaît sous le nom de {names}.",
+  "app.knownAs": "Cet appareil te connaît sous le nom de {names}",
   "app.loadError": "Impossible de charger les engagements. Merci de recharger la page.",
   "nav.label": "Navigation principale",
   "nav.events": "Événements",
