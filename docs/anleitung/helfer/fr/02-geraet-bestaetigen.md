@@ -17,4 +17,5 @@ de toi.
 - Si tu n’as pas ouvert le lien, tu es quand même inscrit·e.
 - Les liens de confirmation sont valables 24 heures et ne servent qu’une fois. Un lien déjà utilisé ou
   expiré affiche : « Ce lien a expiré ou a déjà été utilisé. » Le lien de désinscription de l’e-mail
-  de confirmation, lui, fonctionne jusqu’à 30 jours après l’événement.
+  de confirmation, lui, s’ouvre jusqu’à 30 jours après l’événement ; la désinscription reste toutefois
+  limitée à la date limite, voir « Voir tes engagements et te désinscrire ».

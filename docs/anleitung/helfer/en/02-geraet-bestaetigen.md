@@ -15,5 +15,5 @@ After your first sign-up you get a second email. With it, your phone remembers w
 - A confirmed device already knows your address. Next time you only choose your name.
 - If you did not open the link, you are still signed up.
 - Confirmation links are valid for 24 hours and work once. A used or expired link says: "This link has
-  expired or has already been used." The cancel link in the confirmation email, by contrast, works
-  until 30 days after the event.
+  expired or has already been used." The cancel link in the confirmation email, by contrast, opens
+  until 30 days after the event; cancelling still ends at the deadline, see "See and cancel your shifts".

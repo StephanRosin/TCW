@@ -1,6 +1,6 @@
 # Iscriversi come ospite
 
-Per chi aiuta e ha un indirizzo che il club non conosce, per esempio genitori o amici.
+Per chi aiuta ma non ha un indirizzo noto al club, per esempio genitori o amici.
 
 1. Segui i passaggi da 1 a 3 di «Iscriversi a un turno». Se il club non conosce il tuo indirizzo,
    l’app chiede nome e cognome. Tocca **Avanti**.

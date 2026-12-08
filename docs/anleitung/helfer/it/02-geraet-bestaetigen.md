@@ -16,4 +16,5 @@ Dopo la prima iscrizione ricevi una seconda e-mail. Con questa il tuo telefono s
 - Se non hai aperto il link, sei comunque iscritto o iscritta.
 - I link di conferma valgono 24 ore e una sola volta. Un link già usato o scaduto mostra: «Questo link è
   scaduto o è già stato usato.» Il link per annullare l’iscrizione nell’e-mail di conferma invece
-  funziona fino a 30 giorni dopo l’evento.
+  si apre fino a 30 giorni dopo l’evento; annullare resta però possibile solo entro il termine, vedi
+  «Vedere e annullare i tuoi turni».

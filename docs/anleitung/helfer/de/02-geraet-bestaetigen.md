@@ -16,5 +16,6 @@ Nach der ersten Anmeldung bekommst du eine zweite Mail. Mit ihr merkt sich dein 
   Namen.
 - Hast du den Link nicht geöffnet, bist du trotzdem eingetragen.
 - Links zum Bestätigen gelten 24 Stunden und nur einmal. Ein benutzter oder abgelaufener Link meldet:
-  „Dieser Link ist abgelaufen oder wurde schon benutzt.“ Der Link zum Abmelden in der
-  Bestätigungsmail funktioniert dagegen bis 30 Tage nach dem Anlass.
+  „Dieser Link ist abgelaufen oder wurde schon benutzt.“ Den Link zum Abmelden in der
+  Bestätigungsmail kannst du dagegen bis 30 Tage nach dem Anlass öffnen; abmelden kannst du dich aber
+  nur bis zur Frist, siehe „Einsätze ansehen und abmelden“.
