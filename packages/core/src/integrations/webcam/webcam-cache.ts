@@ -71,14 +71,21 @@ function readCachedFrame(config: AppConfig): { body: Buffer; ageMs: number } | n
  * direkt geholt. Schlägt auch das fehl, dient das letzte bekannte Bild als
  * Rückfallebene. `null` nur, wenn nie ein Bild vorlag.
  */
-export async function getWebcamFrame(config: AppConfig): Promise<WebcamFrame | null> {
+export async function getWebcamFrame(
+  config: AppConfig,
+  fetchFrame: () => Promise<WebcamFrame> = fetchWebcamSnapshot,
+): Promise<WebcamFrame | null> {
   const cached = readCachedFrame(config);
   if (cached && cached.ageMs < FRESH_MS) {
     return { body: cached.body, contentType: "image/jpeg" };
   }
-  try {
-    return await fetchWebcamSnapshot();
-  } catch {
-    return cached ? { body: cached.body, contentType: "image/jpeg" } : null;
+  const fallback = cached ? { body: cached.body, contentType: "image/jpeg" } : null;
+  // One direct camera attempt per FRESH_MS for the whole process: concurrent viewers share it, and a
+  // camera that is down is not asked again by every request (each would wait up to TIMEOUT_MS).
+  if (!direct || Date.now() - direct.at >= FRESH_MS) {
+    direct = { at: Date.now(), frame: fetchFrame().catch(() => null) };
   }
+  return (await direct.frame) ?? fallback;
 }
+
+let direct: { at: number; frame: Promise<WebcamFrame | null> } | null = null;
