@@ -168,6 +168,9 @@ test("events: copy into the next season keeps the weekday and leaves people, vis
     await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false) ON CONFLICT DO NOTHING`.execute(db);
     await assert.rejects(saveEvent(db, { ...base, name: "X", mode: "direct", link: "http://www.tcwaidberg.ch/x" }), /nur Adressen mit https/);
     await assert.rejects(saveEvent(db, { ...base, name: "X", mode: "direct", link: "tcwaidberg.ch/x" }), /ganze Adresse/);
+    await assert.rejects(saveEvent(db, { ...base, name: "X", mode: "direct", link: "https:www.tcwaidberg.ch" }), /ganze Adresse/);
+    await assert.rejects(saveEvent(db, { ...base, name: "X", mode: "direct", link: "https://www.tcwaidberg.ch@evil.example/" }), /@/);
+    await assert.rejects(saveEvent(db, { ...base, name: "X", mode: "direct", link: `https://www.tcwaidberg.ch/${"ä".repeat(100)}` }), /500 Zeichen/);
     const event = await saveEvent(db, { ...base, name: "Waidcup", mode: "collect", signupsCloseAt: new Date("2027-07-01T00:00:00Z"),
       link: " https://www.tcwaidberg.ch/waidcup " });
     const day = await saveDay(db, { eventId: event, day: "2027-07-17", need: 8 }, NOW); // a Saturday
@@ -186,6 +189,8 @@ test("events: copy into the next season keeps the weekday and leaves people, vis
     assert.equal(listed!.id, copy);
     assert.deepEqual([listed!.visible, listed!.signupsCloseAt, listed!.registrations, listed!.mode, listed!.link],
       [false, null, 0, "collect", "https://www.tcwaidberg.ch/waidcup"]);
+    await saveEvent(db, { ...base, id: copy, season: 2028, name: "Waidcup", mode: "collect", visible: true });
+    assert.equal((await adminEvents(db, 2028))[0]!.link, "https://www.tcwaidberg.ch/waidcup", "a save without link keeps it");
     const d = listed!.days[0]!;
     assert.equal(d.day, "2028-07-15"); // nearest Saturday to 17.7.2028
     assert.equal(new Date(`${d.day}T12:00:00Z`).getUTCDay(), 6);

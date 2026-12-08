@@ -22,7 +22,7 @@ export interface AdminShift { id: number; label: string; starts: string; ends: s
 export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
 export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
 export interface AdminEvent {
-  id: number; season: number; name: string; description: string; location: string; points: number; mode: "direct" | "collect";
+  id: number; season: number; name: string; description: string; location: string; link: string; points: number; mode: "direct" | "collect";
   visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
 }
 export type EventInput = Omit<AdminEvent, "id" | "registrations" | "days"> & { id?: number };

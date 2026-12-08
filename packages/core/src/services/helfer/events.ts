@@ -85,7 +85,9 @@ export async function saveEvent(db: TcwDb, input: EventInput): Promise<number> {
   if (season.rows.length === 0) throw new ValidationError("Diese Saison gibt es nicht.");
   const values = {
     season: input.season, name: text(input.name, 120, "Name", true), description: text(input.description, 2000, "Beschreibung"),
-    location: text(input.location, 120, "Ort"), link: linkOf(input.link), points: input.points, mode: input.mode, visible: input.visible,
+    location: text(input.location, 120, "Ort"),
+    // A client that does not send the link (an admin tab from before it existed) keeps the stored one.
+    ...(input.link === undefined ? {} : { link: linkOf(input.link) }), points: input.points, mode: input.mode, visible: input.visible,
     cancel_cutoff_hours: input.cancelCutoffHours, signups_close_at: input.signupsCloseAt,
   };
   if (input.id === undefined) return (await db.insertInto("event").values(values).returning("id").executeTakeFirstOrThrow()).id;
@@ -145,12 +147,18 @@ async function assertDayHolds(trx: Trx, dayId: number): Promise<void> {
 }
 
 /** "" or a complete https address (the club website); stored normalised. */
-function linkOf(value: string | undefined): string {
-  const t = text(value, 500, "Link");
+function linkOf(value: string): string {
+  const t = text(value, 2000, "Link");
   if (t === "") return t;
+  if (!/^https:\/\//i.test(t)) {
+    const otherScheme = /^[a-z]+:/i.test(t) && !/^https:/i.test(t);
+    throw new ValidationError(otherScheme ? "Link: nur Adressen mit https://." : "Link: bitte die ganze Adresse angeben, mit https://.");
+  }
   let url: URL;
   try { url = new URL(t); } catch { throw new ValidationError("Link: bitte die ganze Adresse angeben, mit https://."); }
-  if (url.protocol !== "https:") throw new ValidationError("Link: nur Adressen mit https://.");
+  // "https://www.tcwaidberg.ch@other.example/" would lead elsewhere than it reads.
+  if (url.username || url.password) throw new ValidationError("Link: keine Adresse mit @ vor dem Servernamen.");
+  if (url.href.length > 500) throw new ValidationError("Link: höchstens 500 Zeichen.");
   return url.href;
 }
 
