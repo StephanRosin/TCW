@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sql } from "kysely";
-import { deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
+import { copyEvent, sameWeekdayIn, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
 import { personWithEmail, withDb } from "./test-mail.js";
@@ -161,4 +161,58 @@ test("events: season fixed once days exist; deleting a collect shift promotes th
     await sql`INSERT INTO core.season (year) VALUES (2028) ON CONFLICT DO NOTHING`.execute(db);
     await assert.rejects(saveEvent(db, { ...base, id: cup, season: 2028, name: "Cup", mode: "collect" }), /Saison lässt sich nicht/);
   });
+});
+
+test("events: copy into the next season keeps the weekday and leaves people, visibility and closing behind", async () => {
+  await withDb(async (db) => {
+    await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false) ON CONFLICT DO NOTHING`.execute(db);
+    const event = await saveEvent(db, { ...base, name: "Waidcup", mode: "collect", signupsCloseAt: new Date("2027-07-01T00:00:00Z") });
+    const day = await saveDay(db, { eventId: event, day: "2027-07-17", need: 8 }, NOW); // a Saturday
+    await saveWindow(db, { dayId: day, label: "Vormittag", starts: "08:00", ends: "13:00" });
+    const shift = await saveShift(db, { dayId: day, label: "Früh", starts: "08:00", ends: "13:00", min: 3, max: 4 }, NOW);
+    const bar = await saveTask(db, { name: "Bar" });
+    const kasse = await saveTask(db, { name: "Kasse" });
+    await setShiftNeeds(db, shift, [{ taskId: bar, count: 3 }, { taskId: kasse, count: 1 }]);
+    const lea = await personWithEmail(db, "Lea Muster", "lea@example.test");
+    await signUpCollect(db, { personId: lea, dayId: day, wholeDay: true, windowIds: [], verified: true, now: NOW });
+
+    await assert.rejects(copyEvent(db, { fromEventId: event, season: 2027, name: "waidcup" }), /gibt es in 2027 schon/);
+    await assert.rejects(copyEvent(db, { fromEventId: event, season: 1999, name: "Waidcup" }), /Saison/);
+    const copy = await copyEvent(db, { fromEventId: event, season: 2028, name: "Waidcup" });
+    const [listed] = await adminEvents(db, 2028);
+    assert.equal(listed!.id, copy);
+    assert.deepEqual([listed!.visible, listed!.signupsCloseAt, listed!.registrations, listed!.mode], [false, null, 0, "collect"]);
+    const d = listed!.days[0]!;
+    assert.equal(d.day, "2028-07-15"); // nearest Saturday to 17.7.2028
+    assert.equal(new Date(`${d.day}T12:00:00Z`).getUTCDay(), 6);
+    assert.deepEqual([d.need, d.windows.map((w) => w.label), d.shifts.map((s) => [s.label, s.min, s.max, s.hasNeeds])], [8, ["Vormittag"], [["Früh", 3, 4, true]]]);
+    const needs = await db.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", d.shifts[0]!.id).orderBy("task_id").execute();
+    assert.deepEqual(needs, [{ task_id: bar, count: 3 }, { task_id: kasse, count: 1 }]);
+  });
+});
+
+test("events: copy refuses a day leaving the season and two days meeting across 29 February", async () => {
+  await withDb(async (db) => {
+    await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false), (2031, false) ON CONFLICT DO NOTHING`.execute(db);
+    const edge = await saveEvent(db, { ...base, name: "Neujahr", mode: "direct" });
+    await saveDay(db, { eventId: edge, day: "2027-01-01", need: null }, NOW);
+    await assert.rejects(copyEvent(db, { fromEventId: edge, season: 2028, name: "Neujahr" }), /Fr\., 1\.1\.2027 fiele auf Fr\., 31\.12\.2027/);
+    await sql`UPDATE helfer.event SET season = 2028 WHERE id = ${edge}`.execute(db);
+    await sql`DELETE FROM helfer.event_day WHERE event_id = ${edge}`.execute(db);
+    await sql`INSERT INTO helfer.event_day (event_id, day) VALUES (${edge}, '2028-02-26'), (${edge}, '2028-03-04')`.execute(db);
+    await assert.rejects(copyEvent(db, { fromEventId: edge, season: 2031, name: "Neujahr" }), /Zwei Tage fielen auf/);
+    assert.equal((await adminEvents(db, 2031)).length, 0, "nothing left behind");
+  });
+});
+
+test("events: copied dates keep the weekday and stay within 3 days of the same date", () => {
+  assert.equal(sameWeekdayIn("2027-04-03", 2028), "2028-04-01");
+  assert.equal(sameWeekdayIn("2027-04-03", 2026), "2026-04-04");
+  assert.equal(sameWeekdayIn("2021-04-03", 2027), "2027-04-03"); // a direct jump does not drift; year-by-year copies still can
+  assert.equal(sameWeekdayIn("2027-01-01", 2028), "2027-12-31"); // leaves the season: copyEvent refuses it
+  assert.equal(sameWeekdayIn("2024-02-29", 2025), "2025-02-27"); // Thursday nearest to 1.3.2025
+  for (const [iso, year] of [["2027-07-17", 2031], ["2027-12-30", 2026]] as const) {
+    const out = sameWeekdayIn(iso, year);
+    assert.equal(new Date(`${out}T12:00:00Z`).getUTCDay(), new Date(`${iso}T12:00:00Z`).getUTCDay());
+  }
 });

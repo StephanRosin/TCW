@@ -48,6 +48,7 @@ export const helferApi = {
   saveTask: (t: Partial<Task> & { name: string }) => send<{ id: number }>("POST", "/api/helfer/tasks", t),
   setNeeds: (shiftId: number, needs: { taskId: number; count: number }[]) => send("PUT", `/api/helfer/shifts/${shiftId}/needs`, { needs }),
   events: (season: number) => request<{ events: AdminEvent[] }>(`/api/helfer/events?season=${season}`).then((d) => d.events),
+  copyEvent: (fromId: number, season: number, name: string) => send<{ id: number }>("POST", `/api/helfer/events/${fromId}/copy`, { season, name }),
   saveEvent: (e: EventInput) => send<{ id: number }>("POST", "/api/helfer/events", e),
   deleteEvent: (id: number) => request(`/api/helfer/events/${id}`, { method: "DELETE" }),
   saveDay: (d: { id?: number; eventId: number; day: string; need: number | null }) => send<{ id: number }>("POST", "/api/helfer/days", d),
