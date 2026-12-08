@@ -1,10 +1,10 @@
 /**
- * Helfer: Anmeldungen eines Anlasses. Filtern nach Tag und Status, mehrere auswählen und gemeinsam
- * bestätigen (erledigt, nicht gebraucht, nicht erschienen), abmelden oder eintragen (Reserve nachrücken,
- * Abmeldung rückgängig, Ergebnis korrigieren). Jede Zeile wird einzeln geprüft; was nicht ging, steht mit
- * Grund in der Meldung. Ist eine Schicht voll, bietet die Meldung „Trotzdem eintragen“ an.
+ * Helfer: Anmeldungen eines Anlasses. Filtern nach Tag und Status (Chips mit Anzahl). Pro Zeile klappt
+ * „Ändern“ die erlaubten Schritte auf (und Verschieben); mehrere auswählen öffnet die Leiste für alle
+ * Ausgewählten, jede Aktion nennt, für wie viele sie gilt. Jede Zeile wird einzeln geprüft; was nicht ging,
+ * steht mit Grund in der Meldung. Ist eine Schicht voll, bietet die Meldung „Trotzdem eintragen“ an.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import { ApiError } from "../api/adminClient.js";
 import { helferApi, type EventRegistration, type StatusResult } from "../api/helferClient.js";
 import { useAsync } from "../useAsync.js";
@@ -19,6 +19,21 @@ const ACTIONS: { to: string; label: string; mail?: string }[] = [
   { to: "registered", label: "Eintragen", mail: "Wer von der Reserve nachrückt, bekommt eine Mail." },
   { to: "cancelled", label: "Abmelden", mail: "Wer abgemeldet wird, bekommt eine Mail." },
 ];
+/** What an admin may set from each status; mirrors TRANSITIONS (admin) in core/services/helfer/transitions.ts. */
+const NEXT: Record<string, string[]> = {
+  registered: ["completed", "not_needed", "no_show", "cancelled"],
+  waitlisted: ["registered", "cancelled"],
+  cancelled: ["registered"],
+  completed: ["not_needed", "no_show", "registered"],
+  not_needed: ["completed", "no_show", "registered"],
+  no_show: ["completed", "not_needed", "registered"],
+};
+/** "Eintragen" means something else per status. */
+function rowLabel(from: string, to: string): string {
+  if (to !== "registered") return ACTIONS.find((a) => a.to === to)?.label ?? to;
+  if (from === "waitlisted") return "Nachrücken";
+  return from === "cancelled" ? "Wieder eintragen" : "Zurück auf eingetragen";
+}
 const shortDay = (iso: string): string => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
 
 interface Outcome { text: string; isError: boolean; full: number[] }
@@ -56,6 +71,8 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<number | null>(null);
+  const all = useRef<HTMLInputElement>(null);
   const rows = regs.data ?? [];
   const days = [...new Map(rows.map((r) => [r.dayId, r.day])).entries()];
   const shown = rows.filter((r) => (day === "" || String(r.dayId) === day) && (status === "" || r.status === status));
@@ -69,6 +86,15 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
     return n;
   });
   const toggleAll = (): void => setPicked(allPicked ? new Set() : new Set(shown.map((r) => r.id)));
+  /** The chosen rows an action applies to: the bar offers only what fits at least one. */
+  const fitting = (to: string): number[] => shown.filter((r) => picked.has(r.id) && NEXT[r.status]?.includes(to)).map((r) => r.id);
+  const COLS = editable ? 5 : 3;
+  const chips: [string, string, number][] = [
+    ["", "Alle", rows.filter((r) => day === "" || String(r.dayId) === day).length],
+    ...Object.entries(STATUS_TEXT)
+      .map(([k, v]): [string, string, number] => [k, v, rows.filter((r) => r.status === k && (day === "" || String(r.dayId) === day)).length])
+      .filter(([k, , n]) => n > 0 || k === status),
+  ];
 
   const apply = (to: string, label: string, ids: number[], overCapacity = false): void => {
     if (busy || ids.length === 0) return;
@@ -79,7 +105,10 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       .then((results) => {
         const o = summarise(results, rows, label);
         setOutcome(o);
-        setPicked(new Set(results.filter((r) => !r.ok).map((r) => r.id)));
+        // Done rows leave the choice; refused ones stay picked; a row action leaves the other picks alone.
+        const done = new Set(results.filter((r) => r.ok).map((r) => r.id));
+        setPicked((p) => new Set([...p].filter((id) => !done.has(id))));
+        if (results.every((r) => r.ok)) setOpened(null);
         regs.reload();
         onChanged();
       })
@@ -87,7 +116,10 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       .finally(() => {
         setBusy(false);
         // The clicked button may be gone ("Trotzdem eintragen" lives in the message it replaces); check after React removed it.
-        setTimeout(() => { if (document.activeElement === document.body) bar.current?.querySelector<HTMLButtonElement>("button")?.focus(); });
+        // The bar or the opened row may be gone too: then the select-all box keeps the place.
+        setTimeout(() => {
+          if (document.activeElement === document.body) (bar.current?.querySelector<HTMLButtonElement>("button") ?? all.current)?.focus();
+        });
       });
   };
 
@@ -127,20 +159,27 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
             {days.map(([id, d]) => <option key={id} value={id}>{shortDay(d)}</option>)}
           </select>
         </label>
-        <label><span>Status</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">alle</option>
-            {Object.entries(STATUS_TEXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
       </div>
-      {editable && (
-        <fieldset className="toolbar bulk-bar" ref={bar}>
-          <legend className="hint">{chosen.length} ausgewählt</legend>
-          {ACTIONS.map((a) => (
-            <button key={a.to} type="button" className="tcw-btn" aria-disabled={chosen.length === 0}
-              onClick={() => apply(a.to, a.label, chosen)}>{a.label}</button>
-          ))}
+      <fieldset className="status-chips">
+        <legend className="sr-only">Status</legend>
+        {chips.map(([key, text, n]) => (
+          <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>
+            {text} <span className="chip__n">{n}</span>
+          </button>
+        ))}
+      </fieldset>
+      {editable && chosen.length > 0 && (
+        <fieldset className="bulk-bar" ref={bar}>
+          <legend>{chosen.length} ausgewählt</legend>
+          {ACTIONS.map((a) => {
+            const ids = fitting(a.to);
+            return ids.length > 0 && (
+              <button key={a.to} type="button" className="tcw-btn" onClick={() => apply(a.to, a.label, ids)}>
+                {a.label}{ids.length < chosen.length && ` (${ids.length})`}
+              </button>
+            );
+          })}
+          <button type="button" className="tcw-btn bulk-bar__clear" onClick={() => setPicked(new Set())}>Auswahl aufheben</button>
         </fieldset>
       )}
       {outcome && !outcome.isError && <output className="msg msg--ok">{outcome.text}</output>}
@@ -159,27 +198,53 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         <table className="grid">
           <thead>
             <tr>
-              {editable && <th><input type="checkbox" aria-label="Alle angezeigten auswählen" checked={allPicked} onChange={toggleAll} /></th>}
-              <th>Name</th><th>Tag</th><th>Schicht</th><th>Status</th><th>Notiz</th>
+              {editable && <th><input ref={all} type="checkbox" aria-label="Alle angezeigten auswählen" checked={allPicked} onChange={toggleAll} /></th>}
+              <th>Name und Status</th><th className="wide-only">Einsatz</th><th className="wide-only">Notiz</th>
+              {editable && <th><span className="sr-only">Ändern</span></th>}
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
-              <tr key={r.id}>
-                {editable && <td><input type="checkbox" aria-label={`${r.name} auswählen`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /></td>}
-                <td>{r.name}{r.team && <span className="hint"> · {r.team}</span>}{!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}</td>
-                <td>{shortDay(r.day)}</td>
-                <td>
-                  {[r.shift ?? r.availability ?? "nicht eingeteilt", r.task].filter(Boolean).join(" · ")}
-                  {editable && r.status === "registered" && moveTargets.length > 1 && (
-                    <MoveControl name={r.name} targets={moveTargets.filter((t) => t.id !== r.shiftId)} onMove={(to) => move(r, to)} />
+            {shown.map((r) => {
+              const place = `${shortDay(r.day)} · ${[r.shift ?? r.availability ?? "nicht eingeteilt", r.task].filter(Boolean).join(" · ")}`;
+              const isOpen = opened === r.id;
+              return (
+                <Fragment key={r.id}>
+                  <tr className={picked.has(r.id) ? "is-picked" : undefined}>
+                    {editable && <td><input type="checkbox" aria-label={`${r.name} auswählen`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /></td>}
+                    <td>
+                      <span className="reg__name">{r.name}</span>{r.team && <span className="hint"> · {r.team}</span>}
+                      {!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}
+                      <span className={`reg-state reg-state--${r.status}`}>{STATUS_TEXT[r.status] ?? r.status}{r.waitlistPosition !== null && ` (${r.waitlistPosition}.)`}</span>
+                      <span className="narrow-only hint">{place}{r.note && ` · ${r.note}`}</span>
+                    </td>
+                    <td className="wide-only">{place}</td>
+                    <td className="wide-only">{r.note}</td>
+                    {editable && (
+                      <td>
+                        <button type="button" className="tcw-btn" aria-expanded={isOpen} aria-controls={`reg-actions-${r.id}`}
+                          aria-label={`${r.name}: ändern`} onClick={() => setOpened(isOpen ? null : r.id)}>Ändern</button>
+                      </td>
+                    )}
+                  </tr>
+                  {editable && isOpen && (
+                    <tr id={`reg-actions-${r.id}`} className="reg-actions">
+                      <td colSpan={COLS}>
+                        <div className="reg-actions__row" role="group" aria-label={`${r.name}: Status setzen`}>
+                          {NEXT[r.status]?.map((to, i) => (
+                            <button key={to} type="button" className={`tcw-btn${i === 0 ? " tcw-btn--primary" : ""}`}
+                              onClick={() => apply(to, rowLabel(r.status, to), [r.id])}>{rowLabel(r.status, to)}</button>
+                          ))}
+                        </div>
+                        {r.status === "registered" && moveTargets.length > 1 && (
+                          <MoveControl name={r.name} targets={moveTargets.filter((t) => t.id !== r.shiftId)} onMove={(to) => move(r, to)} />
+                        )}
+                      </td>
+                    </tr>
                   )}
-                </td>
-                <td>{STATUS_TEXT[r.status] ?? r.status}{r.waitlistPosition !== null && ` (${r.waitlistPosition}.)`}</td>
-                <td>{r.note}</td>
-              </tr>
-            ))}
-            {shown.length === 0 && !regs.loading && <tr><td colSpan={editable ? 6 : 5} className="hint">Keine Anmeldungen.</td></tr>}
+                </Fragment>
+              );
+            })}
+            {shown.length === 0 && !regs.loading && <tr><td colSpan={COLS} className="hint">Keine Anmeldungen.</td></tr>}
           </tbody>
         </table>
       </div>
