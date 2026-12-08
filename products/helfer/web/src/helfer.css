@@ -80,18 +80,17 @@ a { color: var(--color-link); }
   text-align: left;
   cursor: pointer;
 }
-.event__name { font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading); }
-.event__name { grid-column: 2; }
-.event__meta { grid-row: 2; grid-column: 2; color: var(--color-text-muted); font-size: 0.92rem; }
-.event__head .badge { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
-/* Event symbol: line icon on a tint tile; the Waidcup shows its courts in small */
+.event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading); }
+/* The meta line runs under the badge too, so small phones keep it on one line */
+.event__meta { grid-row: 2; grid-column: 2 / -1; color: var(--color-text-muted); font-size: 0.92rem; }
+.event__head .badge { grid-row: 1; grid-column: 3; align-self: center; }
+/* Event symbol: line icon on a tint tile */
 .event-icon {
   grid-row: 1 / span 2; grid-column: 1; align-self: center;
   display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden;
-  border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent);
+  border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent-text); /* 4.9:1 on tint */
 }
 .event-icon svg { width: 28px; height: 28px; }
-.event-icon .event-icon__scene, .event--compact .event-icon .event-icon__scene { width: 100%; height: 100%; }
 .event--compact .event-icon { width: 38px; height: 38px; }
 .event--compact .event-icon svg { width: 25px; height: 25px; }
 .event > .tags { padding: 0 1rem 1rem; }
