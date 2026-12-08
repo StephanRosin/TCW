@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminChangeStatus, adminEvents, assign, eventRegistrations, moveRegistration, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminChangeStatus, adminEvents, assign, eventRegistrations, moveRegistration, registrationsCsv, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -194,6 +194,15 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
   });
 
   app.get("/api/helfer/events/:id/registrations", read, async (request) => ({ registrations: await eventRegistrations(database, param(request, "id")) }));
+
+  // Holds addresses: audited like a change. The name is ASCII-only, safe in the header.
+  app.get("/api/helfer/events/:id/registrations.csv", read, async (request, reply) => {
+    const id = param(request, "id");
+    const csv = await registrationsCsv(database, id);
+    await record(request, "helfer.export", `event:${id}`);
+    return reply.header("Content-Type", "text/csv; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="anmeldungen-anlass-${id}.csv"`).send(csv);
+  });
 
   app.post("/api/helfer/registrations/status", write, async (request) => {
     const b = body(request);
