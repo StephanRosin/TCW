@@ -1,6 +1,7 @@
 // Screenshots for the Helfer-Anmeldung guide: a throwaway database with synthetic people, the member app
-// as tcw_member, and Playwright on a phone-sized page (German, light). Never point this at live data:
+// as tcw_member, and Playwright on a phone-sized page (in the guide's language, light). Never point this at live data:
 // the images are published.
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Browser, Page } from "playwright";
 import { currentSeason, openPgKysely, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
@@ -59,7 +60,18 @@ async function seed(db: TcwDb): Promise<void> {
   await event("Arbeitstag Plätze", 1, -30, [["Plätze abdecken", "09:00", "12:00", 2, 6, [lea, others[1]!]]]);
 }
 
-export async function shots(browser: Browser, outDir: string): Promise<void> {
+/** The app's own labels, so the script finds the same buttons in every language. */
+function labels(lang: string): (key: string) => string {
+  const dictionary = JSON.parse(readFileSync(resolve(WEB_DIST, "../public/i18n", `${lang}.json`), "utf8")) as Record<string, string>;
+  return (key) => {
+    const text = dictionary[key];
+    if (text === undefined) throw new Error(`i18n key ${key} missing in ${lang}`);
+    return text;
+  };
+}
+
+export async function shots(browser: Browser, outDir: string, lang: string): Promise<void> {
+  const t = labels(lang);
   const { db: admin, url, close } = await openTestDb(4);
   const member = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 4, role: "tcw_member" });
   await seed(admin);
@@ -69,33 +81,33 @@ export async function shots(browser: Browser, outDir: string): Promise<void> {
   );
   await app.listen({ host: "127.0.0.1", port: PORT });
 
-  const phone = { viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, locale: "de-CH", colorScheme: "light" as const, hasTouch: true, isMobile: true };
+  const phone = { viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, locale: `${lang}-CH`, colorScheme: "light" as const, hasTouch: true, isMobile: true };
   const shot = (page: Page, name: string) => page.screenshot({ path: `${outDir}/${name}.png`, animations: "disabled" });
   try {
     // Member: find an event, sign up, remember the device.
     const context = await browser.newContext(phone);
     const page = await context.newPage();
     await page.goto(ORIGIN);
-    await page.getByText("Jetzt gebraucht").waitFor();
+    await page.getByText(t("events.urgent")).waitFor();
     await shot(page, "events");
     await page.getByRole("button", { name: /Clubturnier/ }).click();
-    await page.getByRole("button", { name: "Schild aufhängen" }).nth(1).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: t("signup.submit"), exact: true }).nth(1).scrollIntoViewIfNeeded();
     await shot(page, "einsatz-offen");
-    await page.getByRole("button", { name: "Schild aufhängen" }).nth(1).click();
-    await page.getByLabel("E-Mail-Adresse").fill("lea@example.test");
+    await page.getByRole("button", { name: t("signup.submit"), exact: true }).nth(1).click();
+    await page.getByLabel(t("signup.email"), { exact: true }).fill("lea@example.test");
     await shot(page, "adresse");
-    await page.getByRole("button", { name: "Weiter" }).click();
-    await page.getByText("Wer bist du?").waitFor();
+    await page.getByRole("button", { name: t("common.next") }).click();
+    await page.getByText(t("signup.whoAreYou")).waitFor();
     await shot(page, "wer-bist-du");
-    await page.getByRole("button", { name: "Schild aufhängen" }).last().click();
-    await page.getByText("Du bist eingetragen.").waitFor();
+    await page.getByRole("button", { name: t("signup.submit"), exact: true }).last().click();
+    await page.getByText(t("signup.doneIn")).waitFor();
     await shot(page, "eingetragen");
-    await page.getByRole("button", { name: "Fertig" }).click();
+    await page.getByRole("button", { name: t("signup.finish") }).click();
 
     // The mail link makes the device known.
     const mails = await deliver(admin, new Date());
     await page.goto(`${ORIGIN}/link/verify_device#${tokenIn(mails, "verify_device", "lea@example.test")}`);
-    const confirm = page.getByRole("button", { name: "Gerät bestätigen" });
+    const confirm = page.getByRole("button", { name: t("link.verify_device.button") });
     await confirm.waitFor();
     await shot(page, "link-geraet");
     await confirm.click();
@@ -103,16 +115,16 @@ export async function shots(browser: Browser, outDir: string): Promise<void> {
     await shot(page, "link-bestaetigt");
 
     await page.goto(ORIGIN);
-    await page.getByRole("link", { name: "Meine Einsätze" }).or(page.getByRole("button", { name: "Meine Einsätze" })).first().click();
-    await page.getByText("Kommende Einsätze").waitFor();
+    await page.getByRole("link", { name: t("nav.mine") }).or(page.getByRole("button", { name: t("nav.mine") })).first().click();
+    await page.getByText(t("my.upcoming")).waitFor();
     await shot(page, "meine-einsaetze");
-    await page.getByRole("button", { name: "Austragen" }).first().click();
+    await page.getByRole("button", { name: t("reg.cancel"), exact: true }).first().click();
     await shot(page, "austragen");
-    await page.getByRole("button", { name: "Abbrechen" }).first().click();
-    await page.getByText("Dieses Gerät vergessen").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: t("common.cancel") }).first().click();
+    await page.getByText(t("my.forget")).scrollIntoViewIfNeeded();
     await shot(page, "geraet");
-    await page.getByRole("link", { name: "Mein Team" }).or(page.getByRole("button", { name: "Mein Team" })).first().click();
-    await page.getByText("Helferpunkte").first().waitFor();
+    await page.getByRole("link", { name: t("nav.team") }).or(page.getByRole("button", { name: t("nav.team") })).first().click();
+    await page.getByText(t("team.points")).first().waitFor();
     await shot(page, "mein-team");
     await context.close();
 
@@ -121,14 +133,14 @@ export async function shots(browser: Browser, outDir: string): Promise<void> {
     const guestPage = await guest.newPage();
     await guestPage.goto(ORIGIN);
     await guestPage.getByRole("button", { name: /Clubturnier/ }).click();
-    await guestPage.getByRole("button", { name: "Schild aufhängen" }).nth(1).click();
-    await guestPage.getByLabel("E-Mail-Adresse").fill("gast@example.test");
-    await guestPage.getByRole("button", { name: "Weiter" }).click();
-    await guestPage.getByLabel("Vorname").fill("Sam");
-    await guestPage.getByLabel("Nachname").fill("Gast");
+    await guestPage.getByRole("button", { name: t("signup.submit"), exact: true }).nth(1).click();
+    await guestPage.getByLabel(t("signup.email"), { exact: true }).fill("gast@example.test");
+    await guestPage.getByRole("button", { name: t("common.next") }).click();
+    await guestPage.getByLabel(t("signup.firstName"), { exact: true }).fill("Sam");
+    await guestPage.getByLabel(t("signup.lastName"), { exact: true }).fill("Gast");
     await shot(guestPage, "gast");
-    await guestPage.getByRole("button", { name: "Weiter" }).click();
-    await guestPage.getByText("Schau in dein Postfach.").waitFor();
+    await guestPage.getByRole("button", { name: t("common.next") }).click();
+    await guestPage.getByText(t("mailbox.title")).waitFor();
     await shot(guestPage, "postfach");
     await guest.close();
   } finally {
