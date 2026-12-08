@@ -82,7 +82,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   const deviceCookie = secure ? "__Host-helfer_device" : "helfer_device";
   const ipOf = (request: FastifyRequest): string => clientIp(request, config.trustedProxy);
 
-  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 120));
+  await app.register(rateLimit, publicRateLimit(config.trustedProxy));
 
   const readDevice = (request: FastifyRequest): string | null => {
     for (const part of (request.headers.cookie ?? "").split(";")) {

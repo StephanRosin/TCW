@@ -26,8 +26,11 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const LOGGER = { redact: { paths: ["req.remoteAddress", "req.remotePort"], remove: true } };
-/** Eine Seite lädt rund zehn Dateien; das Limit bremst nur Missbrauch. */
-const ANFRAGEN_PRO_MINUTE = 300;
+/**
+ * Pro Besucher und Minute, Dateien inbegriffen (rund zehn pro Seite); bremst nur Missbrauch. Die
+ * öffentliche Seite ist grosszügig, im Club-WLAN teilen sich viele eine Adresse.
+ */
+const ANFRAGEN_PRO_MINUTE = { oeffentlich: 1200, admin: 300 };
 /**
  * Von aussen kommt alles über den Reverse-Proxy; ohne trustProxy teilten sich alle Besucher
  * ein Limit. Vertraut wird nur privaten Adressen (Proxy-Container, Heimnetz).
@@ -63,10 +66,10 @@ const KONFIG_SCHEMA = {
   },
 } as const;
 
-async function basisApp(db: HelferDb): Promise<FastifyInstance> {
+async function basisApp(db: HelferDb, anfragenProMinute: number): Promise<FastifyInstance> {
   const app = Fastify({ logger: LOGGER, trustProxy: VERTRAUTE_PROXYS });
   // Vor allen Routen registrieren, sonst gilt das globale Limit für sie nicht.
-  await app.register(rateLimit, { max: ANFRAGEN_PRO_MINUTE, timeWindow: "1 minute" });
+  await app.register(rateLimit, { max: anfragenProMinute, timeWindow: "1 minute" });
   app.addHook("onSend", (_request, reply, payload, done) => {
     for (const [header, value] of Object.entries(SECURITY_HEADERS)) reply.header(header, value);
     done(null, payload);
@@ -90,7 +93,7 @@ async function basisApp(db: HelferDb): Promise<FastifyInstance> {
 }
 
 export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
-  const app = await basisApp(db);
+  const app = await basisApp(db, ANFRAGEN_PRO_MINUTE.oeffentlich);
   app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   if (existsSync(WEB_DIST_DIR)) app.register(fastifyStatic, { root: WEB_DIST_DIR });
   // Kein SPA-Fallback: /admin gibt es öffentlich nicht.
@@ -99,7 +102,7 @@ export async function buildPublicApp(db: HelferDb): Promise<FastifyInstance> {
 }
 
 export async function buildAdminApp(db: HelferDb): Promise<FastifyInstance> {
-  const app = await basisApp(db);
+  const app = await basisApp(db, ANFRAGEN_PRO_MINUTE.admin);
   app.get("/api/auswertung", async () => auswerten(await ladeDaten(db)));
   app.get("/api/admin/daten", () => ladeDaten(db));
   app.put<{ Body: Konfiguration }>("/api/admin/konfiguration", { schema: { body: KONFIG_SCHEMA } }, async (request) => {
