@@ -442,6 +442,33 @@ button.btn--danger {
 .tcw-btn[aria-pressed="true"] { border-color: var(--color-accent, currentColor); font-weight: 700; }
 .event-form label.choice { display: flex; align-items: center; gap: 0.5rem; }
 .grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
+.event-tabs { margin: 0.4rem 0 1rem; gap: 0.4rem; }
+.event-tabs .tcw-btn { padding-inline: 0.65rem; }
+.event-form__more > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem 1rem; align-items: end; margin-top: 0.6rem; }
+.day-card > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; padding: 0; list-style: none; }
+.day-card > summary::-webkit-details-marker { display: none; }
+.day-card > summary::before { content: "▸"; color: var(--color-text-muted); transition: transform var(--dur-fast, 120ms) ease-out; }
+.day-card[open] > summary::before { transform: rotate(90deg); }
+.day-card > summary h4 { line-height: 1.3; }
+.day-card > summary .hint { font-family: var(--font-body); font-weight: 400; font-size: 0.92rem; }
+.day-card[open] > summary { margin-bottom: 0.6rem; }
+.event-status { display: grid; gap: 0.5rem; margin: 0 0 0.4rem; }
+.event-status > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.event-status dt { min-width: 8rem; color: var(--color-text-muted); }
+.event-status dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; }
+.state { font-weight: 700; }
+.state--on { color: var(--color-accent-text); }
+.fill-list, .next-steps { list-style: none; padding: 0; margin: 0.8rem 0; display: grid; gap: 0.6rem; }
+.fill-list li { display: grid; grid-template-columns: minmax(7.5rem, auto) 1fr; gap: 0.2rem 0.8rem; align-items: baseline; }
+.fill-list__day { font-weight: 600; }
+.fill-bar { grid-column: 1 / -1; position: relative; height: 0.5rem; border-radius: 0.25rem; background: var(--color-surface-2); }
+.fill-bar__value { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-text-muted); }
+.fill-bar__value--ok { background: var(--color-accent); }
+.fill-bar__min { position: absolute; top: -0.15rem; bottom: -0.15rem; width: 2px; background: var(--color-text); }
+.next-steps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem;
+  padding: 0.5rem 0.7rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
+.event-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; }
+.event-facts dd { margin: 0; }
 .day-card .grid + .grid { margin-top: 0.8rem; }
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 output.msg { display: block; }
