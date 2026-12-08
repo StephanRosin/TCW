@@ -26,8 +26,11 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const LOGGER = { redact: { paths: ["req.remoteAddress", "req.remotePort"], remove: true } };
-/** Eine Seite lädt rund zehn Dateien; das Limit bremst nur Missbrauch. */
-const ANFRAGEN_PRO_MINUTE = 300;
+/**
+ * Pro Besucher, Dateien inbegriffen (rund zehn pro Seite). Öffentliche Seite: grosszügig wie die
+ * anderen öffentlichen Apps, im Club-WLAN teilen sich viele eine Adresse. Bremst nur Missbrauch.
+ */
+const ANFRAGEN_PRO_MINUTE = 1200;
 /**
  * Von aussen kommt alles über den Reverse-Proxy; ohne trustProxy teilten sich alle Besucher
  * ein Limit. Vertraut wird nur privaten Adressen (Proxy-Container, Heimnetz).
