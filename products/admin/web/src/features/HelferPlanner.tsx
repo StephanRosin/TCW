@@ -9,7 +9,6 @@ import {
 } from "../api/helferClient.js";
 import { ApiError } from "../api/adminClient.js";
 import { StatusMessage } from "../components/Status.js";
-import { useSeasonPicker } from "./SeasonPicker.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 
@@ -286,12 +285,9 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
   );
 }
 
-export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
+export function HelferPlanner({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
   const [dayId, setDayId] = useState<number | null>(null);
-  const { season, picker } = useSeasonPicker(() => setDayId(null));
-  const events = useAsync(() => (season === null ? Promise.resolve([]) : helferApi.planner(season)));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => events.reload(), [season]);
+  const events = useAsync(() => helferApi.planner(season));
   const tasks = useAsync(() => helferApi.tasks());
   const list: PlannerEvent[] = events.data ?? [];
   const open = (n: number): string => (n ? ` (${n} offen)` : "");

@@ -4,12 +4,11 @@
  * dann an der Zeile, die geändert werden sollte. Knöpfe bleiben während des Speicherns bedienbar
  * (ein deaktivierter Knopf verliert den Fokus); ein zweiter Klick wird ignoriert.
  */
-import { useEffect, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
+import { useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
 import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
-import { useSeasonPicker } from "./SeasonPicker.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 
@@ -255,12 +254,9 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
   );
 }
 
-export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
+export function HelferEvents({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
   const [selected, setSelected] = useState<number | "new" | null>(null);
-  const { season, picker } = useSeasonPicker(() => setSelected(null));
-  const events = useAsync(() => (season === null ? Promise.resolve([]) : helferApi.events(season)));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => events.reload(), [season]);
+  const events = useAsync(() => helferApi.events(season));
   // Messages that outlive the form they came from (created, deleted).
   const [notice, setNotice] = useState("");
   const list = events.data ?? [];
@@ -271,7 +267,7 @@ export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX
       <h2 id="helfer-events" tabIndex={-1}>Anlässe</h2>
       <div className="toolbar">
         {picker}
-        {editable && season !== null && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
+        {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
       </div>
       {events.error && <div className="msg msg--err" role="alert">{events.error}</div>}
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
@@ -298,7 +294,7 @@ export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX
       )}
       {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
-        <EventForm initial={blank(season ?? new Date().getFullYear())} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
+        <EventForm initial={blank(season)} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
       )}
       {current && (
         <EventDetail event={current} editable={editable} onChanged={() => { setNotice(""); events.reload(); }}
