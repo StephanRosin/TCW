@@ -23,6 +23,9 @@ export interface MemberRegistration {
 }
 export interface MemberTeam { name: string; points: number; target: number; players: number; involved: number; involvedTarget: number }
 
+/** Fallback when the server sends no message; translated like the server's own messages. */
+export const GENERIC_ERROR = "Das hat nicht geklappt. Bitte nochmals versuchen.";
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -35,7 +38,7 @@ async function call<T>(method: "GET" | "POST", url: string, body?: object): Prom
     credentials: "same-origin",
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new ApiError(data.error ?? "Das hat nicht geklappt. Bitte nochmals versuchen.", response.status);
+  if (!response.ok) throw new ApiError(data.error ?? GENERIC_ERROR, response.status);
   return data;
 }
 

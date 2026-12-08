@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from "react";
 import { api, ApiError, type PersonChoice } from "./api.js";
+import { useI18n } from "@tcw/tournament-ui";
+import { useServerText } from "./format.js";
 import { focusFirst, Message, Turnstile } from "./ui.js";
 
 type Step =
@@ -31,6 +33,8 @@ interface Props {
 
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
 export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, submitMember, submitGuest, onDone }: Readonly<Props>): JSX.Element {
+  const { t } = useI18n();
+  const serverText = useServerText();
   const [step, setStep] = useState<Step>(devicePersons.length > 0 ? { kind: "who" } : { kind: "email" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +49,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
     try {
       await action();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Keine Verbindung. Bitte nochmals versuchen.");
+      setError(e instanceof ApiError ? serverText(e.message) : t("common.offline"));
     } finally {
       setBusy(false);
       setToken(undefined);
@@ -62,7 +66,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   const check = <Turnstile key={widget} siteKey={siteKey} onToken={onToken} />;
   const note = (
     <details className="note">
-      <summary>Bemerkung (optional)</summary>
+      <summary>{t("signup.note")}</summary>
       <textarea name="note" maxLength={500} rows={2} />
     </details>
   );
@@ -77,41 +81,41 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
       {step.kind === "who" && (
         <form onSubmit={(e) => { e.preventDefault(); const id = Number(field(e, "person")); if (id) void signUp({ personId: id, note: field(e, "note") || undefined }); else setStep({ kind: "email" }); }}>
           <fieldset className="choices">
-            <legend>Wer hilft?</legend>
+            <legend>{t("signup.who")}</legend>
             {devicePersons.map((p, i) => (
               <label key={p.id} className="choice"><input type="radio" name="person" value={p.id} defaultChecked={i === 0} /> {p.label}</label>
             ))}
-            <label className="choice"><input type="radio" name="person" value="" /> Jemand anderes</label>
+            <label className="choice"><input type="radio" name="person" value="" /> {t("signup.someoneElse")}</label>
           </fieldset>
           {note}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy}>Schild aufhängen</button></div>
+          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy}>{t("signup.submit")}</button></div>
         </form>
       )}
 
       {step.kind === "email" && (
         <form onSubmit={(e) => { e.preventDefault(); const email = field(e, "email"); void run(async () => { const r = await api.lookup(email, token); setStep(r.persons.length ? { kind: "pick", email, persons: r.persons } : { kind: "guest", email }); }); }}>
-          <label className="field"><span>E-Mail-Adresse</span>
+          <label className="field"><span>{t("signup.email")}</span>
             <input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={200} />
           </label>
-          <p className="hint">Die Adresse, die der Club von dir hat. Wir zeigen dir dann, wer dazu gehört.</p>
+          <p className="hint">{t("signup.emailHint")}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>Weiter</button></div>
+          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("common.next")}</button></div>
         </form>
       )}
 
       {step.kind === "pick" && (
         <form onSubmit={(e) => { e.preventDefault(); void signUp({ personId: Number(field(e, "person")), email: step.email, note: field(e, "note") || undefined, remember: new FormData(e.currentTarget).get("remember") === "on" }); }}>
           <fieldset className="choices">
-            <legend>Wer bist du?</legend>
+            <legend>{t("signup.whoAreYou")}</legend>
             {step.persons.map((p, i) => (
               <label key={p.id} className="choice"><input type="radio" name="person" value={p.id} defaultChecked={i === 0} required /> {p.label}</label>
             ))}
           </fieldset>
-          <label className="switch-row"><input type="checkbox" name="remember" role="switch" defaultChecked /> Dieses Gerät merken</label>
+          <label className="switch-row"><input type="checkbox" name="remember" role="switch" defaultChecked /> {t("signup.remember")}</label>
           {note}
-          <p className="hint">Du bekommst eine Bestätigung an {step.email}, mit einem Link zum Abmelden.</p>
+          <p className="hint">{t("signup.confirmTo", { email: step.email })}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>Schild aufhängen</button></div>
+          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("signup.submit")}</button></div>
         </form>
       )}
 
@@ -126,29 +130,29 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
             else setStep({ kind: "mailbox", handle: r.handle, recovery: false });
           });
         }}>
-          <Message kind="info">Diese Adresse kennen wir nicht. Du kannst dich als Gast anmelden.{guestNotice ? ` ${guestNotice}` : ""}</Message>
-          <label className="field">Vorname<input name="first" required maxLength={60} autoComplete="given-name" /></label>
-          <label className="field">Nachname<input name="last" required maxLength={60} autoComplete="family-name" /></label>
-          <label className="field">E-Mail-Adresse<input name="email" type="email" required maxLength={200} defaultValue={step.email} autoComplete="email" /></label>
+          <Message kind="info">{t("signup.guestIntro")}{guestNotice ? ` ${guestNotice}` : ""}</Message>
+          <label className="field">{t("signup.firstName")}<input name="first" required maxLength={60} autoComplete="given-name" /></label>
+          <label className="field">{t("signup.lastName")}<input name="last" required maxLength={60} autoComplete="family-name" /></label>
+          <label className="field">{t("signup.email")}<input name="email" type="email" required maxLength={200} defaultValue={step.email} autoComplete="email" /></label>
           {note}
-          <p className="hint">Wir speichern Name und Adresse nur für die Helfereinsätze des Clubs. Ohne Bestätigung per Link speichern wir nichts.</p>
+          <p className="hint">{t("signup.guestPrivacy")}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>Weiter</button></div>
+          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("common.next")}</button></div>
         </form>
       )}
 
       {step.kind === "match" && (
         <div className="match reveal">
-          <p>Es gibt bereits ein Mitglied mit diesem Namen. Bist du das?</p>
+          <p>{t("signup.matchQuestion")}</p>
           {step.choices.map((masked, i) => (
             <button key={masked + i} type="button" className="tcw-btn big" disabled={busy}
               onClick={() => void run(async () => { await api.guestRecover(step.handle, i); setStep({ kind: "mailbox", handle: null, recovery: true }); })}>
-              Ja, Link an {masked}
+              {t("signup.matchYes", { email: masked })}
             </button>
           ))}
           <button type="button" className="tcw-btn big" disabled={busy}
             onClick={() => void run(async () => { await api.guestSend(step.handle); setStep({ kind: "mailbox", handle: step.handle, recovery: false }); })}>
-            Nein, ich bin Gast
+            {t("signup.matchNo")}
           </button>
         </div>
       )}
@@ -159,9 +163,9 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
         <div className="done reveal">
           <p className="done__title" tabIndex={-1}>{step.done.title}</p>
           {step.done.lines.map((line) => <p key={line}>{line}</p>)}
-          <p>Die Bestätigung kommt per Mail, mit einem Link zum Abmelden.</p>
-          {step.done.verifyMail && <p>Wir haben dir zusätzlich einen Link geschickt. Damit erkennt dich dieses Gerät beim nächsten Mal.</p>}
-          <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onDone}>Fertig</button></div>
+          <p>{t("signup.mailFollows")}</p>
+          {step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
+          <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onDone}>{t("signup.finish")}</button></div>
         </div>
       )}
 
@@ -172,6 +176,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
 
 /** "Schau in dein Postfach", with a resend after 60 s for the guest link. */
 function Mailbox({ handle, recovery }: { handle: string | null; recovery: boolean }): JSX.Element {
+  const { t } = useI18n();
   const [wait, setWait] = useState(60);
   const [sent, setSent] = useState<boolean | null>(null);
   useEffect(() => {
@@ -181,19 +186,17 @@ function Mailbox({ handle, recovery }: { handle: string | null; recovery: boolea
   }, [wait]);
   return (
     <div className="mailbox reveal">
-      <p className="done__title" tabIndex={-1}>Schau in dein Postfach.</p>
-      <p>{recovery
-        ? "Wir haben einen Link an die Adresse geschickt, die der Club von dir hat. Mit dem Link wirst du eingetragen."
-        : "Wir haben dir einen Link geschickt. Erst mit dem Link bist du eingetragen. Er gilt 24 Stunden."}</p>
+      <p className="done__title" tabIndex={-1}>{t("mailbox.title")}</p>
+      <p>{recovery ? t("mailbox.recovery") : t("mailbox.guest")}</p>
       {handle && (
         <button type="button" className="tcw-btn" disabled={wait > 0}
           onClick={() => { setWait(60); setSent(null); void api.guestSend(handle).then(() => setSent(true), () => setSent(false)); }}>
-          {wait > 0 ? `Nochmals senden (in ${wait} s)` : "Nochmals senden"}
+          {wait > 0 ? t("mailbox.resendIn", { n: wait }) : t("mailbox.resend")}
         </button>
       )}
-      {sent === true && <p className="hint">Gesendet.</p>}
-      {sent === false && <Message kind="error">Das Senden hat nicht geklappt. Zu viele Versuche? Bitte später nochmals oder beim Vorstand melden.</Message>}
-      <p className="hint">Kommt nichts an? Schau im Spam-Ordner nach oder melde dich beim Vorstand.</p>
+      {sent === true && <p className="hint">{t("mailbox.sent")}</p>}
+      {sent === false && <Message kind="error">{t("mailbox.sendFailed")}</Message>}
+      <p className="hint">{t("mailbox.nothing")}</p>
     </div>
   );
 }

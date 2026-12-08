@@ -1,6 +1,7 @@
 import { useState, type JSX } from "react";
 import type { MemberEvent, MemberShift, PersonChoice } from "./api.js";
-import { dateText, pointsLabel, shortDate } from "./format.js";
+import { useI18n } from "@tcw/tournament-ui";
+import { useFormat } from "./format.js";
 import { api } from "./api.js";
 import { CollectSheet, DayStrip, dayState } from "./Collect.js";
 import { SignUp } from "./SignUp.js";
@@ -15,28 +16,32 @@ function transition(update: () => void): void {
   else doc.startViewTransition(update);
 }
 
-function badge(event: MemberEvent, ownIds: Set<number>): { text: string; kind: string } {
+type T = Pick<ReturnType<typeof useI18n>, "t" | "tp">;
+
+function badge(event: MemberEvent, ownIds: Set<number>, { t, tp }: T): { text: string; kind: string } {
   if (event.mode === "collect") {
     const days = event.days.flatMap((d) => (d.collect ? [d.collect] : []));
-    if (days.some((c) => c.mine.some((m) => ownIds.has(m.personId)))) return { text: "Du bist dabei", kind: "own" };
-    if (days.every((c) => !c.open)) return { text: "Geschlossen", kind: "closed" };
+    if (days.some((c) => c.mine.some((m) => ownIds.has(m.personId)))) return { text: t("badge.in"), kind: "own" };
+    if (days.every((c) => !c.open)) return { text: t("badge.closed"), kind: "closed" };
     const missing = days.filter((c) => c.open && c.need !== null).reduce((n, c) => n + Math.max(0, c.need! - c.taken), 0);
-    return missing > 0 ? { text: `${missing} fehlen`, kind: "free" } : { text: "Reserve offen", kind: "full" };
+    return missing > 0 ? { text: tp("badge.missing", missing), kind: "free" } : { text: t("badge.reserveOpen"), kind: "full" };
   }
   const shifts = event.days.flatMap((d) => d.shifts);
-  if (shifts.some((s) => s.mine.some((m) => ownIds.has(m.personId) && m.status === "registered"))) return { text: "Du bist dabei", kind: "own" };
-  if (shifts.some((s) => s.mine.some((m) => ownIds.has(m.personId)))) return { text: "Reserve", kind: "own" };
+  if (shifts.some((s) => s.mine.some((m) => ownIds.has(m.personId) && m.status === "registered"))) return { text: t("badge.in"), kind: "own" };
+  if (shifts.some((s) => s.mine.some((m) => ownIds.has(m.personId)))) return { text: t("badge.reserve"), kind: "own" };
   const free = shifts.filter((s) => s.open).reduce((n, s) => n + Math.max(0, s.max - s.taken), 0);
-  if (shifts.every((s) => !s.open)) return { text: "Geschlossen", kind: "closed" };
-  return free > 0 ? { text: `${free} frei`, kind: "free" } : { text: "Voll", kind: "full" };
-}
-
-function dates(event: MemberEvent): string {
-  const days = event.days.map((d) => d.day);
-  return days.length === 1 ? dateText(days[0]!) : `${shortDate(days[0]!)} – ${shortDate(days.at(-1)!)}`;
+  if (shifts.every((s) => !s.open)) return { text: t("badge.closed"), kind: "closed" };
+  return free > 0 ? { text: tp("badge.free", free), kind: "free" } : { text: t("badge.full"), kind: "full" };
 }
 
 export function Events({ events, persons, siteKey, reload }: Readonly<Props>): JSX.Element {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const f = useFormat();
+  const dates = (event: MemberEvent): string => {
+    const days = event.days.map((d) => d.day);
+    return days.length === 1 ? f.dateText(days[0]!) : `${f.shortDate(days[0]!)} – ${f.shortDate(days.at(-1)!)}`;
+  };
   const [open, setOpen] = useState<number | null>(null);
   const [signing, setSigning] = useState<{ event: MemberEvent; day: string; shift: MemberShift } | null>(null);
   const [collecting, setCollecting] = useState<{ event: MemberEvent; dayId: number } | null>(null);
@@ -47,14 +52,14 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
   const toggle = (id: number): void => transition(() => setOpen((o) => (o === id ? null : id)));
 
   const card = (event: MemberEvent, i: number, compact: boolean): JSX.Element => {
-    const b = badge(event, ownIds);
+    const b = badge(event, ownIds, i18n);
     const expanded = open === event.id;
     return (
       <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i, viewTransitionName: `event-${event.id}` }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
           <span className="event__name">{event.name}</span>
-          <span className="event__meta">{dates(event)} · {pointsLabel(event.points)}</span>
+          <span className="event__meta">{dates(event)} · {f.pointsLabel(event.points)}</span>
           <span className={`badge badge--${b.kind}`}>{b.text}</span>
         </button>
         {!compact && !expanded && event.mode === "direct" && event.days[0]?.shifts[0] && <TagRow shift={event.days[0].shifts[0]} ownIds={ownIds} />}
@@ -65,9 +70,9 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
                 {event.days.map((day) => day.collect && (
                   <li key={day.id}>
                     <button type="button" className="cday" onClick={() => setCollecting({ event, dayId: day.id })}>
-                      <span className="cday__date">{dateText(day.day)}</span>
+                      <span className="cday__date">{f.dateText(day.day)}</span>
                       <DayStrip c={day.collect} ownIds={ownIds} />
-                      <span className="cday__state">{dayState(day.collect)}</span>
+                      <span className="cday__state">{dayState(day.collect, i18n)}</span>
                     </button>
                   </li>
                 ))}
@@ -75,22 +80,22 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
             )}
             {event.mode === "direct" && event.days.map((day) => (
               <section key={day.id} className="day">
-                <h3>{dateText(day.day)}</h3>
+                <h3>{f.dateText(day.day)}</h3>
                 {day.shifts.map((shift) => {
                   const mine = shift.mine.find((m) => ownIds.has(m.personId));
                   const full = shift.taken >= shift.max || shift.waitlist > 0;
                   let action: JSX.Element;
-                  if (mine) action = <span className="badge badge--own">{mine.status === "waitlisted" ? "Du bist auf Reserve" : "Du bist dabei"}</span>;
+                  if (mine) action = <span className="badge badge--own">{mine.status === "waitlisted" ? t("badge.youReserve") : t("badge.in")}</span>;
                   else if (shift.open) {
                     action = (
                       <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
-                        {full ? "Auf die Reserve" : "Schild aufhängen"}
+                        {full ? t("shift.toReserve") : t("signup.submit")}
                       </button>
                     );
-                  } else action = <span className="badge badge--closed">Anmeldung geschlossen</span>;
+                  } else action = <span className="badge badge--closed">{t("shift.closed")}</span>;
                   return (
                     <div key={shift.id} className="shift">
-                      <div className="shift__what"><strong>{shift.label}</strong> <span className="num">{shift.starts}–{shift.ends}</span></div>
+                      <div className="shift__what"><strong>{shift.label}</strong> <span className="num">{f.time(shift.starts, shift.ends)}</span></div>
                       <TagRow shift={shift} ownIds={ownIds} />
                       {action}
                     </div>
@@ -106,29 +111,29 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
 
   return (
     <>
-      {events.length === 0 && <p className="empty">Zurzeit sind keine Einsätze ausgeschrieben.</p>}
+      {events.length === 0 && <p className="empty">{t("events.none")}</p>}
       {urgent.length > 0 && (
         <section>
-          <h2 className="section-title">Jetzt gebraucht</h2>
+          <h2 className="section-title">{t("events.urgent")}</h2>
           <ul className="events is-entering">{urgent.map((e, i) => card(e, i, false))}</ul>
         </section>
       )}
       {later.length > 0 && (
         <section>
-          <h2 className="section-title">Später in der Saison</h2>
+          <h2 className="section-title">{t("events.later")}</h2>
           <ul className="events">{later.map((e, i) => card(e, i, true))}</ul>
         </section>
       )}
       {signing && (
-        <Sheet title="Anmelden" onClose={() => { setSigning(null); reload(); }}>
+        <Sheet title={t("signup.title")} onClose={() => { setSigning(null); reload(); }}>
           <SignUp
-            summary={<><strong>{signing.event.name}</strong><br />{dateText(signing.day)} · {signing.shift.label}, {signing.shift.starts}–{signing.shift.ends}</>}
+            summary={<><strong>{signing.event.name}</strong><br />{f.dateText(signing.day)} · {signing.shift.label}, {f.time(signing.shift.starts, signing.shift.ends)}</>}
             notice={signing.shift.taken >= signing.shift.max || signing.shift.waitlist > 0
-              ? "Dieser Einsatz ist voll. Du kommst auf die Reserveliste und rückst automatisch nach, wenn ein Platz frei wird." : undefined}
+              ? t("signup.fullNotice") : undefined}
             devicePersons={persons} siteKey={siteKey}
             submitMember={async (body) => {
               const r = await api.signup({ ...body, shiftId: signing.shift.id });
-              return { title: r.status === "waitlisted" ? "Du stehst auf der Reserveliste." : "Du bist eingetragen.", lines: [], verifyMail: r.verifyMail };
+              return { title: r.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn"), lines: [], verifyMail: r.verifyMail };
             }}
             submitGuest={(body) => api.guest({ ...body, shiftId: signing.shift.id })}
             onDone={() => { const id = signing.event.id; setSigning(null); setPulse(id); reload(); }} />
