@@ -284,3 +284,9 @@ a { color: var(--color-link); }
 .day-tabs .dot { display: inline-block; width: 6px; height: 6px; margin-left: 0.3rem; border-radius: 50%; background: var(--color-accent); vertical-align: middle; }
 .need { margin: 0.3rem 0 0.6rem; color: var(--color-text-muted); }
 .picked { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+
+/* "?" in front of the guide link in the header */
+.help-mark {
+  display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: 0.35em;
+  border-radius: 50%; border: 1.5px solid currentColor; font-weight: 700; font-size: 0.85em; line-height: 1;
+}

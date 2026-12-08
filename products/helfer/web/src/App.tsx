@@ -21,7 +21,7 @@ function readLink(): { purpose: string; token: string } | null {
 }
 
 export function App(): JSX.Element {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [link] = useState(readLink);
   const [tab, setTab] = useState<Tab>(() => tabOf(location.pathname));
   const [data, setData] = useState<{ persons: PersonChoice[]; events: MemberEvent[] } | null>(null);
@@ -71,7 +71,12 @@ export function App(): JSX.Element {
   return (
     <>
       <div id="main">
-        <SiteHeader title={t("app.title")} />
+        <SiteHeader title={t("app.title")}>
+          <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+            <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}
+          </a>
+          <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>{t("help.handbook")}</a>
+        </SiteHeader>
         <main className="content">
           {/* The page heading; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
           <h1 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h1>

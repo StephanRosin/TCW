@@ -1,5 +1,5 @@
 // Builds one guide in every language: fresh screenshots from synthetic data, then a short guide and a
-// handbook as HTML and PDF in docs/anleitung/dist/.
+// handbook as HTML and PDF in docs/anleitung/dist/; the PDFs are also copied into the app (publishDir).
 //   TCW_TEST_PG_URL=… node --import tsx docs/anleitung/build.ts helfer [--no-shots] [--lang de]
 // Source: docs/anleitung/<app>/<lang>/*.md in file order. Everything from the "more" heading on (e.g.
 // "## Gut zu wissen"), and files that start with "<!-- nur Handbuch -->", appear only in the handbook.
@@ -19,7 +19,8 @@ const WORDS = {
 } as const;
 type Lang = keyof typeof WORDS;
 
-interface Guide { appTitleKey: string; i18nDir: string; shots: (browser: Browser, outDir: string, lang: Lang) => Promise<void> }
+/** publishDir: the app serves the PDFs from there (its public folder), linked from its header. */
+interface Guide { appTitleKey: string; i18nDir: string; publishDir: string; shots: (browser: Browser, outDir: string, lang: Lang) => Promise<void> }
 
 /** French puts a non-breaking space before ? ! : ; » and after «; the sources use plain spaces. */
 function typography(text: string, lang: Lang): string {
@@ -31,6 +32,7 @@ const guides: Record<string, () => Promise<Guide>> = {
   helfer: async () => ({
     appTitleKey: "app.title",
     i18nDir: resolve(ROOT, "../../products/helfer/web/public/i18n"),
+    publishDir: resolve(ROOT, "../../products/helfer/web/public/anleitung"),
     shots: (await import("./helfer/shots.js")).shots,
   }),
 };
@@ -64,6 +66,7 @@ try {
       body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`)}</section>`).join("") +
       `</body></html>`;
 
+    mkdirSync(guide.publishDir, { recursive: true });
     const pdfPage = await browser.newPage();
     for (const [kind, slug, body] of [[words.short, "kurz", short], [words.handbook, "handbuch", parts]] as const) {
       const htmlFile = resolve(dist, `${app}-${slug}-${lang}.html`);
@@ -75,6 +78,7 @@ try {
         displayHeaderFooter: true, headerTemplate: "<span></span>",
         footerTemplate: `<div style="font: 8px sans-serif; width: 100%; text-align: center; color: #777">${title} · ${kind} · ${words.page} <span class="pageNumber"></span> ${words.of} <span class="totalPages"></span></div>`,
       });
+      copyFileSync(resolve(dist, `${app}-${slug}-${lang}.pdf`), join(guide.publishDir, `${slug}-${lang}.pdf`));
       console.log(`${app}-${slug}-${lang}: ${body.length}`);
     }
     await pdfPage.close();
