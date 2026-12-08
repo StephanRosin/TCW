@@ -38,7 +38,9 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
 }>): JSX.Element {
   const [e, setE] = useState(() => toDraft(initial));
   // The overview toggles these two; take them over without dropping what is typed here.
-  useEffect(() => setE((x) => ({ ...x, visible: initial.visible, signupsCloseAt: initial.signupsCloseAt })), [initial.visible, initial.signupsCloseAt]);
+  // One effect per field: toggling one must not reset a typed value of the other.
+  useEffect(() => setE((x) => ({ ...x, visible: initial.visible })), [initial.visible]);
+  useEffect(() => setE((x) => ({ ...x, signupsCloseAt: initial.signupsCloseAt })), [initial.signupsCloseAt]);
   const { status, busy, run } = useMutation();
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]): void => setE((x) => ({ ...x, [key]: value }));
   const submit = (ev: FormEvent): void => {
@@ -223,32 +225,34 @@ function dayFill(mode: AdminEvent["mode"], d: AdminDay): { taken: number; min: n
 
 type Tab = "overview" | "details" | "days" | "people";
 
-/** What is missing before the event works, each with the tab that fixes it. */
-function nextSteps(event: AdminEvent): { text: string; tab: Tab; action: string }[] {
-  const steps: { text: string; tab: Tab; action: string }[] = [];
-  if (event.days.length === 0) steps.push({ text: "Der Anlass hat noch keinen Tag.", tab: "days", action: "Tag anlegen" });
-  for (const d of event.days) {
-    if (d.shifts.length === 0) steps.push({ text: `${dayLabel(d.day)}: noch keine Schicht.`, tab: "days", action: "Schichten anlegen" });
-    else if (event.mode === "collect" && d.windows.length === 0) {
-      steps.push({ text: `${dayLabel(d.day)}: noch kein Zeitfenster, Helfer können nur „Ganzer Tag“ melden.`, tab: "days", action: "Zeitfenster anlegen" });
+type Step = { text: string; tab: Tab; action: string };
+const missing = (n: number): string => `${n} ${n === 1 ? "fehlt" : "fehlen"} bis zum Minimum.`;
+
+/** Days without a shift, collect days without a window. */
+function setupSteps(event: AdminEvent): Step[] {
+  if (event.days.length === 0) return [{ text: "Der Anlass hat noch keinen Tag.", tab: "days", action: "Tag anlegen" }];
+  return event.days.flatMap((d): Step[] => {
+    if (d.shifts.length === 0) return [{ text: `${dayLabel(d.day)}: noch keine Schicht.`, tab: "days", action: "Schichten anlegen" }];
+    if (event.mode === "collect" && d.windows.length === 0) {
+      return [{ text: `${dayLabel(d.day)}: noch kein Zeitfenster, Helfer können nur „Ganzer Tag“ melden.`, tab: "days", action: "Zeitfenster anlegen" }];
     }
-  }
-  const missing = (n: number): string => `${n} ${n === 1 ? "fehlt" : "fehlen"} bis zum Minimum.`;
-  if (event.visible) {
-    for (const d of event.days) {
-      // Direct: per shift, a full shift must not hide an empty one. Collect: per day, the planner assigns later.
-      if (event.mode === "direct") {
-        for (const s of d.shifts) {
-          if (s.taken < s.min) steps.push({ text: `${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`, tab: "people", action: "Helfer eintragen" });
-        }
-      } else {
-        const f = dayFill(event.mode, d);
-        if (d.shifts.length > 0 && f.taken < f.min) steps.push({ text: `${dayLabel(d.day)}: ${missing(f.min - f.taken)}`, tab: "people", action: "Helfer eintragen" });
-      }
-    }
-  }
-  return steps;
+    return [];
+  });
 }
+
+/** Direct: per shift, so a full shift does not hide an empty one. Collect: per day, the planner assigns later. */
+function shortfallSteps(event: AdminEvent): Step[] {
+  if (!event.visible) return [];
+  const step = (text: string): Step => ({ text, tab: "people", action: "Helfer eintragen" });
+  return event.days.flatMap((d) => {
+    if (event.mode === "direct") return d.shifts.filter((s) => s.taken < s.min).map((s) => step(`${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`));
+    const f = dayFill(event.mode, d);
+    return d.shifts.length > 0 && f.taken < f.min ? [step(`${dayLabel(d.day)}: ${missing(f.min - f.taken)}`)] : [];
+  });
+}
+
+/** What is missing before the event works, each with the tab that fixes it. */
+const nextSteps = (event: AdminEvent): Step[] => [...setupSteps(event), ...shortfallSteps(event)];
 
 function EventOverview({ event, editable, onChanged, go }: Readonly<{
   event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab) => void;
