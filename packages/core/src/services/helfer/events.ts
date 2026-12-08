@@ -317,10 +317,11 @@ export function deleteWindow(db: TcwDb, id: number): Promise<void> {
 
 /**
  * Copies an event into a season as a hidden draft: days, need, windows, shifts and their per-task needs
- * (which set the shift max, so all of them); no registrations, signups open. Dates move by whole weeks (52 per season), so a Saturday
- * stays a Saturday. Refuses a name the target season already has.
+ * (which set the shift max, so all of them); no registrations, signups open. Each day goes to the nearest date with the same
+ * weekday in the target season (at most 3 days off). Refuses a name the target season already has, and a day that would
+ * leave the season (early January, late December).
  */
-export async function copyEvent(db: TcwDb, input: { fromEventId: number; season: number; name: string }): Promise<number> {
+export function copyEvent(db: TcwDb, input: { fromEventId: number; season: number; name: string }): Promise<number> {
   const name = text(input.name, 120, "Name", true);
   return db.transaction().execute(async (trx) => {
     const from = await trx.selectFrom("event").selectAll().where("id", "=", input.fromEventId).executeTakeFirst();
@@ -335,11 +336,14 @@ export async function copyEvent(db: TcwDb, input: { fromEventId: number; season:
       season: input.season, name, description: from.description, location: from.location, points: from.points, mode: from.mode,
       visible: false, cancel_cutoff_hours: from.cancel_cutoff_hours, signups_close_at: null,
     }).returning("id").executeTakeFirstOrThrow();
-    const shiftDays = 7 * 52 * (input.season - from.season);
-    const days = await trx.selectFrom("event_day").select(["id", "need", sql<string>`to_char(day + ${shiftDays}::int, 'YYYY-MM-DD')`.as("day")])
+    const days = await trx.selectFrom("event_day").select(["id", "need", sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day")])
       .where("event_id", "=", from.id).orderBy("day").execute();
     for (const d of days) {
-      const { id: dayId } = await trx.insertInto("event_day").values({ event_id: id, day: d.day, need: d.need }).returning("id").executeTakeFirstOrThrow();
+      const day = sameWeekdayIn(d.day, input.season);
+      if (!day.startsWith(`${input.season}-`)) {
+        throw new ValidationError(`Der Tag ${d.day} fiele auf ${day}, ausserhalb der Saison ${input.season}. Bitte leer beginnen.`);
+      }
+      const { id: dayId } = await trx.insertInto("event_day").values({ event_id: id, day, need: d.need }).returning("id").executeTakeFirstOrThrow();
       const windows = await trx.selectFrom("availability_window").select(["label", "starts", "ends", "sort"]).where("day_id", "=", d.id).execute();
       if (windows.length > 0) await trx.insertInto("availability_window").values(windows.map((w) => ({ ...w, day_id: dayId }))).execute();
       const shifts = await trx.selectFrom("shift").select(["id", "label", "starts", "ends", "min", "max", "sort"]).where("day_id", "=", d.id).orderBy("id").execute();
@@ -351,4 +355,14 @@ export async function copyEvent(db: TcwDb, input: { fromEventId: number; season:
     }
     return id;
   });
+}
+
+/** The date with the same weekday nearest to the same day and month in `year` (29 Feb counts as 1 Mar). */
+export function sameWeekdayIn(iso: string, year: number): string {
+  const from = new Date(`${iso}T12:00:00Z`);
+  const to = new Date(Date.UTC(year, from.getUTCMonth(), from.getUTCDate(), 12));
+  let shift = (from.getUTCDay() - to.getUTCDay() + 7) % 7;
+  if (shift > 3) shift -= 7;
+  to.setUTCDate(to.getUTCDate() + shift);
+  return to.toISOString().slice(0, 10);
 }

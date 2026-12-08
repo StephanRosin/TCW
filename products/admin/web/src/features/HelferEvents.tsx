@@ -4,7 +4,7 @@
  * dann an der Zeile, die geändert werden sollte. Knöpfe bleiben während des Speicherns bedienbar
  * (ein deaktivierter Knopf verliert den Fokus); ein zweiter Klick wird ignoriert.
  */
-import { useEffect, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
 import { HelferAdd } from "./HelferAdd.js";
@@ -348,6 +348,12 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
   const [name, setName] = useState("");
   const { status, busy, run } = useMutation();
   const list = earlier.data ?? [];
+  // Each step replaces the buttons that had the focus: move it to the step's first control.
+  const box = useRef<HTMLDivElement>(null);
+  const step = (next: "blank" | "copy" | null): void => {
+    setSource(next);
+    setTimeout(() => box.current?.querySelector<HTMLElement>("button, select, input")?.focus());
+  };
   const pick = (id: string): void => { setFrom(id); setName(list.find((x) => String(x.id) === id)?.name ?? ""); };
   const copy = (x: FormEvent): void => {
     x.preventDefault();
@@ -358,15 +364,16 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
     }, "Übernommen.");
   };
   return (
-    <div className="new-event">
+    <div className="new-event" ref={box}>
       <p className="hint">Schritt {source ? 2 : 1} von 2</p>
+      {earlier.error && <div className="msg msg--err" role="alert">Frühere Anlässe konnten nicht geladen werden: {earlier.error}</div>}
       {source === null && (
         <div className="choice-cards">
-          <button type="button" className="choice-card" onClick={() => setSource("copy")} disabled={list.length === 0}>
+          <button type="button" className="choice-card" onClick={() => step("copy")} disabled={list.length === 0}>
             <strong>Von einem früheren Anlass übernehmen</strong>
-            <span>Tage, Schichten und Zeitfenster kommen mit. Die Daten rücken um 52 Wochen, der Wochentag bleibt gleich.</span>
+            <span>Tage, Schichten und Zeitfenster kommen mit. Jeder Tag rückt ins gewählte Jahr, auf den gleichen Wochentag.</span>
           </button>
-          <button type="button" className="choice-card" onClick={() => setSource("blank")}>
+          <button type="button" className="choice-card" onClick={() => step("blank")}>
             <strong>Leer beginnen</strong>
             <span>Name, Punkte und Art der Anmeldung selbst festlegen, danach die Tage und Schichten.</span>
           </button>
@@ -374,17 +381,17 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
       )}
       {source === "copy" && (
         <form className="event-form" onSubmit={copy}>
-          <label>Vorlage
+          <label><span>Vorlage</span>
             <select required value={from} onChange={(x) => pick(x.target.value)}>
               <option value="">Anlass wählen …</option>
               {list.map((e) => <option key={e.id} value={e.id}>{e.season} · {e.name}</option>)}
             </select>
           </label>
-          <label>Name in {season} <input required maxLength={120} value={name} onChange={(x) => setName(x.target.value)} /></label>
+          <label><span>Name in {season}</span><input required maxLength={120} value={name} onChange={(x) => setName(x.target.value)} /></label>
           <p className="hint event-form__wide">Anmeldungen kommen nicht mit. Der neue Anlass ist verborgen, und die Anmeldung ist offen.</p>
           <div className="toolbar event-form__wide">
             <button type="submit" className="tcw-btn tcw-btn--primary">Übernehmen</button>
-            <button type="button" className="tcw-btn" onClick={() => setSource(null)}>Zurück</button>
+            <button type="button" className="tcw-btn" onClick={() => step(null)}>Zurück</button>
           </div>
           <StatusMessage status={status} />
         </form>
@@ -392,7 +399,7 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
       {source === "blank" && (
         <>
           <EventForm initial={blank(season)} locked={false} onSaved={(id) => onCreated(id, "Anlass angelegt. Jetzt den ersten Tag anlegen.")} />
-          <button type="button" className="tcw-btn" onClick={() => setSource(null)}>Zurück</button>
+          <button type="button" className="tcw-btn" onClick={() => step(null)}>Zurück</button>
         </>
       )}
       {source === null && <button type="button" className="tcw-btn" onClick={onCancel}>Abbrechen</button>}
@@ -515,7 +522,7 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
       )}
       {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
-        <NewEvent season={season} onCreated={(id, message) => { open(id, message, "days"); events.reload(); }} onCancel={() => setSelected(null)} />
+        <NewEvent season={season} onCreated={(id, message) => { open(id, message, "days"); events.reload(); }} onCancel={() => { setSelected(null); setTimeout(() => document.getElementById("helfer-events")?.focus()); }} />
       )}
       {current && (
         <EventDetail key={current.id} event={current} editable={editable} startTab={startTab} onChanged={() => { setNotice(""); events.reload(); }}

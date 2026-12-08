@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sql } from "kysely";
-import { copyEvent, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
+import { copyEvent, sameWeekdayIn, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
 import { personWithEmail, withDb } from "./test-mail.js";
@@ -183,10 +183,22 @@ test("events: copy into the next season moves dates by 52 weeks and leaves peopl
     assert.equal(listed!.id, copy);
     assert.deepEqual([listed!.visible, listed!.signupsCloseAt, listed!.registrations, listed!.mode], [false, null, 0, "collect"]);
     const d = listed!.days[0]!;
-    assert.equal(d.day, "2028-07-15"); // 52 weeks later, still a Saturday
+    assert.equal(d.day, "2028-07-15"); // nearest Saturday to 17.7.2028
     assert.equal(new Date(`${d.day}T12:00:00Z`).getUTCDay(), 6);
     assert.deepEqual([d.need, d.windows.map((w) => w.label), d.shifts.map((s) => [s.label, s.min, s.max, s.hasNeeds])], [8, ["Vormittag"], [["Früh", 3, 4, true]]]);
     const needs = await db.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", d.shifts[0]!.id).orderBy("task_id").execute();
     assert.deepEqual(needs, [{ task_id: bar, count: 3 }, { task_id: kasse, count: 1 }]);
   });
+});
+
+test("events: copied dates keep the weekday and stay within 3 days, also across several seasons", () => {
+  assert.equal(sameWeekdayIn("2027-04-03", 2028), "2028-04-01");
+  assert.equal(sameWeekdayIn("2027-04-03", 2026), "2026-04-04");
+  assert.equal(sameWeekdayIn("2021-04-03", 2027), "2027-04-03"); // no drift over six seasons
+  assert.equal(sameWeekdayIn("2027-01-01", 2028), "2027-12-31"); // leaves the season: copyEvent refuses it
+  assert.equal(sameWeekdayIn("2024-02-29", 2025), "2025-02-27"); // Thursday nearest to 1.3.2025
+  for (const [iso, year] of [["2027-07-17", 2031], ["2027-12-30", 2026]] as const) {
+    const out = sameWeekdayIn(iso, year);
+    assert.equal(new Date(`${out}T12:00:00Z`).getUTCDay(), new Date(`${iso}T12:00:00Z`).getUTCDay());
+  }
 });
