@@ -249,11 +249,12 @@ a { color: var(--color-link); }
 .reveal { animation: reveal var(--dur-move) var(--ease-out) both; }
 ::view-transition-group(*) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-in-out); } /* rule 2, 10 */
 /* Event cards change height when they open. Cross-fading the old and the new picture stretches and doubles the
-   text, so only the new picture moves, at its own size, cut to the box as it grows. */
+   text, so only the new picture moves, at its own size, cut at the bottom as the box grows. */
 .event { view-transition-class: event; }
 ::view-transition-old(*.event) { display: none; }
 ::view-transition-new(*.event) { animation: none; height: 100%; object-fit: none; object-position: top; }
-::view-transition-image-pair(*.event) { overflow: hidden; }
+/* Clip below only: the sides and top keep the border and the focus ring. */
+::view-transition-image-pair(*.event) { clip-path: inset(-12px -12px -2px -12px); }
 
 @keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes follow { from { opacity: 0; transform: translateY(6px); } }
