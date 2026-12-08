@@ -73,9 +73,11 @@ export function App(): JSX.Element {
       <div id="main">
         <SiteHeader title={t("app.title")}>
           <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-            <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}
+            <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}<span className="sr">{` (${t("help.pdf")})`}</span>
           </a>
-          <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>{t("help.handbook")}</a>
+          <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+            {t("help.handbook")}<span className="sr">{` (${t("help.pdf")})`}</span>
+          </a>
         </SiteHeader>
         <main className="content">
           {/* The page heading; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
