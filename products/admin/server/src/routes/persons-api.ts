@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
-import { applyImport, listPersons, mergePersons, parseFairgateContacts, previewImport, ValidationError, type TcwDb } from "@tcw/core";
+import { anonymisePerson, applyImport, listPersons, mergePersons, parseFairgateContacts, personData, previewImport, ValidationError, type TcwDb } from "@tcw/core";
 
 interface PersonsDependencies {
   database: TcwDb;
@@ -60,5 +60,22 @@ export function registerPersonsRoutes(app: FastifyInstance, { database, authDb, 
     await audit(authDb, new Date(), actorOf(request), "persons.merge", `person:${from}`, `into=person:${into}`)
       .catch((error: Error) => request.log.error(`Audit persons.merge fehlgeschlagen: ${error.message}`));
     return { ok: true };
+  });
+
+  // revDSG: Auskunft is a read of personal data, so it is audited like a change.
+  app.get("/api/persons/:id/data", write, async (request) => {
+    const id = idOf(Number((request.params as { id?: string }).id));
+    const data = await personData(database, id);
+    await audit(authDb, new Date(), actorOf(request), "persons.export", `person:${id}`, "")
+      .catch((error: Error) => request.log.error(`Audit persons.export fehlgeschlagen: ${error.message}`));
+    return data;
+  });
+
+  app.post("/api/persons/:id/anonymise", write, async (request) => {
+    const id = idOf(Number((request.params as { id?: string }).id));
+    const result = await anonymisePerson(database, { personId: id, adminId: request.admin!.userId, now: new Date() });
+    await audit(authDb, new Date(), actorOf(request), "persons.anonymise", `person:${id}`, `cancelled=${result.cancelled}`)
+      .catch((error: Error) => request.log.error(`Audit persons.anonymise fehlgeschlagen: ${error.message}`));
+    return result;
   });
 }

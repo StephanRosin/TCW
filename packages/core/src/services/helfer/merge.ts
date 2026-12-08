@@ -11,6 +11,22 @@ import { OCCUPYING, type Status } from "./transitions.js";
 
 const RANK: Record<Status, number> = { completed: 6, not_needed: 5, registered: 4, waitlisted: 3, no_show: 2, cancelled: 1 };
 
+/**
+ * For changes to whole persons (merge, anonymisation) under the exclusive persons lock. Sign-ups, status
+ * changes, planner and moves wait on that lock; shift and day edits do not, and they lock their scope before
+ * touching registrations. So lock the scopes of the persons' live registrations first too (direct shifts, then
+ * collect days, each in id order), then the rows.
+ */
+export async function lockScopesOf(trx: Trx, personIds: number[]): Promise<void> {
+  const scopes = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
+    .select(["registration.shift_id", "registration.day_id", "event.mode"])
+    .where("registration.person_id", "in", personIds).where("registration.status", "<>", "cancelled").execute();
+  const shifts = [...new Set(scopes.filter((s) => s.mode === "direct" && s.shift_id !== null).map((s) => s.shift_id!))].sort((a, b) => a - b);
+  const days = [...new Set(scopes.filter((s) => s.mode === "collect").map((s) => s.day_id))].sort((a, b) => a - b);
+  for (const id of shifts) await lockScope(trx, { kind: "shift", id });
+  for (const id of days) await lockScope(trx, { kind: "day", id });
+}
+
 interface Twin { id: number; status: string; shift_id: number | null; planned_shift_id: number | null; waitlisted_at: Date | null }
 
 /**
@@ -28,16 +44,7 @@ function better(a: Twin, b: Twin): boolean {
 }
 
 export async function moveHelferData(trx: TcwDb | Trx, fromId: number, intoId: number, actor: { adminId?: number; now: Date }): Promise<void> {
-  // Sign-ups, status changes, planner and moves wait on the persons lock the caller holds. Shift and day edits
-  // do not, and they lock their scope before touching registrations: so lock the scopes first too (direct
-  // shifts, then collect days, each in id order), then the rows.
-  const scopes = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
-    .select(["registration.shift_id", "registration.day_id", "event.mode"])
-    .where("registration.person_id", "in", [fromId, intoId]).where("registration.status", "<>", "cancelled").execute();
-  const shifts = [...new Set(scopes.filter((s) => s.mode === "direct" && s.shift_id !== null).map((s) => s.shift_id!))].sort((a, b) => a - b);
-  const days = [...new Set(scopes.filter((s) => s.mode === "collect").map((s) => s.day_id))].sort((a, b) => a - b);
-  for (const id of shifts) await lockScope(trx as Trx, { kind: "shift", id });
-  for (const id of days) await lockScope(trx as Trx, { kind: "day", id });
+  await lockScopesOf(trx as Trx, [fromId, intoId]);
   const regs = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
     .select(["registration.id", "registration.person_id", "registration.status", "registration.shift_id", "registration.day_id", "registration.task_id",
       "registration.planned_shift_id", "registration.waitlisted_at", "event.mode"])
