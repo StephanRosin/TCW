@@ -285,23 +285,13 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
   );
 }
 
-export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
-  const [season, setSeason] = useState(new Date().getFullYear());
-  const [seasonText, setSeasonText] = useState(String(season));
+export function HelferPlanner({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
+  const [dayId, setDayId] = useState<number | null>(null);
   const events = useAsync(() => helferApi.planner(season));
   const tasks = useAsync(() => helferApi.tasks());
-  const [dayId, setDayId] = useState<number | null>(null);
   const list: PlannerEvent[] = events.data ?? [];
   const open = (n: number): string => (n ? ` (${n} offen)` : "");
   const days = list.flatMap((e) => e.days.map((d) => ({ id: d.id, label: `${e.name}, ${dayLabel(d.day)}${open(d.unpublished)}` })));
-  // On Enter or leaving the field, not per keystroke ("20" is no season).
-  const changeSeason = (): void => {
-    const value = Number(seasonText);
-    if (!Number.isInteger(value) || value < 2000 || value > 2100 || value === season) return;
-    setSeason(value);
-    setDayId(null);
-    setTimeout(events.reload);
-  };
 
   return (
     <div>
@@ -309,8 +299,7 @@ export function HelferPlanner({ editable }: Readonly<{ editable: boolean }>): JS
         <h2>Schichtplaner</h2>
         <p className="hint">Für Anlässe, bei denen Helfer nur ihre Verfügbarkeit melden. Änderungen bleiben ein Entwurf, bis du die Einteilung veröffentlichst; dann bekommt jede betroffene Person eine Mail.</p>
         <div className="toolbar">
-          <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(e) => setSeasonText(e.target.value)}
-            onBlur={changeSeason} onKeyDown={(e) => { if (e.key === "Enter") changeSeason(); }} /></label>
+          {picker}
           <select aria-label="Tag" value={dayId ?? ""} onChange={(e) => setDayId(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Tag wählen …</option>
             {days.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}

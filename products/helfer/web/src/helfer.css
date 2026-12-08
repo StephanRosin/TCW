@@ -68,7 +68,7 @@ a { color: var(--color-link); }
 .panel { padding: 1rem; margin-top: 1rem; }
 .event__head {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.15rem 0.75rem;
   width: 100%;
   min-height: 56px;
@@ -80,7 +80,8 @@ a { color: var(--color-link); }
   text-align: left;
   cursor: pointer;
 }
-.event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading); }
+.event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading);
+  overflow-wrap: anywhere; hyphens: auto; } /* long one-word names must not push a 320 px page sideways; lang="de" on the span hyphenates them */
 /* The meta line runs under the badge too, so small phones keep it on one line */
 .event__meta { grid-row: 2; grid-column: 2 / -1; color: var(--color-text-muted); font-size: 0.92rem; }
 .event__head .badge { grid-row: 1; grid-column: 3; align-self: center; }

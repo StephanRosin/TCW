@@ -254,30 +254,19 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
   );
 }
 
-export function HelferEvents({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
-  const [season, setSeason] = useState(new Date().getFullYear());
-  const [seasonText, setSeasonText] = useState(String(season));
-  const events = useAsync(() => helferApi.events(season));
+export function HelferEvents({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
   const [selected, setSelected] = useState<number | "new" | null>(null);
+  const events = useAsync(() => helferApi.events(season));
   // Messages that outlive the form they came from (created, deleted).
   const [notice, setNotice] = useState("");
   const list = events.data ?? [];
   const current = typeof selected === "number" ? list.find((e) => e.id === selected) : undefined;
   const open = (id: number | "new", message = ""): void => { setSelected(id); setNotice(message); focusTitle(); };
-  // On Enter or leaving the field, not per keystroke ("20" is no season).
-  const changeSeason = (): void => {
-    const value = Number(seasonText);
-    if (!Number.isInteger(value) || value < 2000 || value > 2100 || value === season) return;
-    setSeason(value);
-    setSelected(null);
-    setTimeout(events.reload);
-  };
   return (
     <section>
       <h2 id="helfer-events" tabIndex={-1}>Anlässe</h2>
       <div className="toolbar">
-        <label>Saison <input type="number" min={2000} max={2100} value={seasonText} onChange={(x) => setSeasonText(x.target.value)}
-          onBlur={changeSeason} onKeyDown={(x) => { if (x.key === "Enter") changeSeason(); }} /></label>
+        {picker}
         {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
       </div>
       {events.error && <div className="msg msg--err" role="alert">{events.error}</div>}
