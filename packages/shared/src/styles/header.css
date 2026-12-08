@@ -10,16 +10,9 @@
   margin-inline: auto;
   padding-inline: clamp(1rem, 4vw, 2.5rem);
 }
-.brand__title {
-  font-family: var(--font-title);
-  font-weight: 700;
-}
 .lang-switch__btn:focus-visible,
 .tcw-theme-switch button:focus-visible {
   outline-offset: -3px;
-}
-.lang-switch__btn {
-  cursor: pointer;
 }
 
 /* ---------- Header (weiss, Linie darunter) ---------- */
@@ -49,6 +42,8 @@
   object-fit: contain;
 }
 .brand__title {
+  font-family: var(--font-title);
+  font-weight: 700;
   font-size: clamp(1.35rem, 3vw, 1.85rem);
   letter-spacing: 0.01em;
   color: var(--color-header-text);
@@ -71,6 +66,7 @@
   background: var(--color-surface);
 }
 .lang-switch__btn {
+  cursor: pointer;
   border: 0;
   background: transparent;
   color: var(--color-text-muted);
@@ -111,13 +107,10 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.35rem;
-}
-
-/* --- Classic-Header: Schalter exakt wie im Studio (218px = Sidebar-Innenbreite,
-   zentriert, Sprache nur Flaggen) --- */
-.site-header__switches {
+  /* Classic-Header: Schalter exakt wie im Studio (218px = Sidebar-Innenbreite, zentriert, Sprache nur Flaggen) */
   width: 218px;
 }
+
 .site-header__controls .lang-switch,
 .site-header__controls .tcw-theme-switch {
   width: 100%;
