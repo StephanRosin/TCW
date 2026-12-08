@@ -258,7 +258,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                 </button>
               );
             })}
-            <button type="button" className="tcw-btn bulk-bar__clear" onClick={() => { setPicked(new Set()); if (outcome?.row === undefined) setOutcome(null); all.current?.focus(); }}>Auswahl aufheben</button>
+            <button type="button" className="tcw-btn bulk-bar__clear" onClick={() => { setPicked(new Set()); if (outcome?.row === undefined) { setOutcome(null); } all.current?.focus(); }}>Auswahl aufheben</button>
           </fieldset>
         )}
         {/* A row the filter no longer shows takes its message here. */}
