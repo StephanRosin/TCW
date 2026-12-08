@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { SiteHeader, useI18n } from "@tcw/tournament-ui";
 import { api, type MemberEvent, type MemberTeam, type PersonChoice } from "./api.js";
 import { Events } from "./Events.js";
 import { LinkPage } from "./LinkPage.js";
@@ -20,6 +21,7 @@ function readLink(): { purpose: string; token: string } | null {
 }
 
 export function App(): JSX.Element {
+  const { t } = useI18n();
   const [link] = useState(readLink);
   const [tab, setTab] = useState<Tab>(() => tabOf(location.pathname));
   const [data, setData] = useState<{ persons: PersonChoice[]; events: MemberEvent[] } | null>(null);
@@ -32,7 +34,7 @@ export function App(): JSX.Element {
       setData(d);
       const found = await Promise.all(d.persons.map(async (person) => ({ person, team: (await api.team(person.id).catch(() => ({ team: null }))).team })));
       setTeams(found.filter((t): t is { person: PersonChoice; team: MemberTeam } => t.team !== null));
-    }, () => setError("Die Einsätze konnten nicht geladen werden. Bitte die Seite neu laden."));
+    }, () => setError("app.loadError"));
   }, []);
   useEffect(() => {
     load();
@@ -41,6 +43,9 @@ export function App(): JSX.Element {
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
   }, [load]);
+  useEffect(() => {
+    document.title = t("app.documentTitle");
+  }, [t]);
 
   const go = (next: Tab): void => {
     if (link) { location.href = PATHS[next]; return; }
@@ -51,9 +56,9 @@ export function App(): JSX.Element {
   const persons = data?.persons ?? [];
   const first = persons.length === 1 ? persons[0]!.label.split(" ")[0] : null;
   const tabs: { id: Tab; label: string }[] = [
-    { id: "events", label: "Events" },
-    { id: "einsaetze", label: "Meine Einsätze" },
-    ...(teams.length > 0 ? [{ id: "team" as const, label: "Mein Team" }] : []),
+    { id: "events", label: t("nav.events") },
+    { id: "einsaetze", label: t("nav.mine") },
+    ...(teams.length > 0 ? [{ id: "team" as const, label: t("nav.team") }] : []),
   ];
 
   const content = (): JSX.Element | null => {
@@ -66,19 +71,16 @@ export function App(): JSX.Element {
   return (
     <>
       <div id="main">
-        <header className="header">
-          <img src="/logo-tcw.png" alt="" className="header__logo" width="40" height="40" />
-          <div>
-            <h1 className="header__title" tabIndex={-1}>{first ? `Hallo ${first}` : "TCW Helfer"}</h1>
-            {persons.length > 0 && !link && <p className="header__sub">Dieses Gerät kennt dich als {persons.map((p) => p.label).join(", ")}</p>}
-          </div>
-        </header>
+        <SiteHeader title={t("app.title")} />
         <main className="content">
-          {error && <Message kind="error">{error}</Message>}
+          {/* The page heading; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
+          <h1 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h1>
+          {persons.length > 0 && !link && <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>}
+          {error && <Message kind="error">{t(error)}</Message>}
           {content()}
         </main>
       </div>
-      <nav className="bottom-nav" aria-label="Hauptnavigation">
+      <nav className="bottom-nav" aria-label={t("nav.label")}>
         {tabs.map((t) => (
           <a key={t.id} href={PATHS[t.id]} className="tcw-tab" aria-current={!link && tab === t.id ? "page" : undefined}
             onClick={(e) => { e.preventDefault(); go(t.id); }}>{t.label}</a>

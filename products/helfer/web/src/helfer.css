@@ -24,17 +24,10 @@ h1, h2, h3 { font-family: var(--font-title); color: var(--color-heading); margin
 .num { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; }
 a { color: var(--color-link); }
 
-.header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  background: var(--color-header-bg);
-  color: var(--color-header-text);
-  border-bottom: 1px solid var(--color-border);
-}
-.header__title { font-size: 1.5rem; font-weight: 700; color: inherit; }
-.header__sub { margin: 0; font-size: 0.9rem; color: var(--color-text-muted); }
+/* Greeting under the shared header (header.css); the name line is the page heading. */
+.greeting { margin-top: 0.5rem; font-size: 1.5rem; font-weight: 700; }
+.greeting__sub { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--color-text-muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .content { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem calc(var(--nav-h) + 6rem); }
 .section-title {
@@ -144,7 +137,6 @@ a { color: var(--color-link); }
 .reg > .tcw-btn, .reg > .confirm, .reg > .hint { grid-column: 1 / -1; justify-self: start; }
 .confirm { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
 .points-line { display: flex; justify-content: space-between; margin: 0.25rem 0; }
-.theme-row { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; }
 
 /* Team */
 .team__name { font-size: 1.4rem; margin-bottom: 1rem; }

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ApiError, type MemberShift } from "./api.js";
+import { useI18n } from "@tcw/tournament-ui";
+import { ApiError, GENERIC_ERROR, type MemberShift } from "./api.js";
+import { useServerText } from "./format.js";
 
 /** Schilder-Reihe: one tag per place. Taken = filled (never a name), own = "Du", free below the minimum = dashed accent. */
 export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string }>): JSX.Element {
+  const { t, tp } = useI18n();
   const own = shift.mine.filter((m) => m.status === "registered" && ownIds.has(m.personId)).length;
   const others = Math.max(0, shift.taken - own);
   const tags: { kind: "own" | "taken" | "need" | "free" }[] = [
@@ -12,12 +15,12 @@ export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<
   ];
   for (let i = shift.taken; i < shift.max; i++) tags.push({ kind: i < shift.min ? "need" : "free" });
   const free = Math.max(0, shift.max - shift.taken);
-  const label = [`${shift.taken} von ${shift.max} Plätzen besetzt`, free > 0 ? `${free} frei` : "voll"];
-  if (shift.waitlist > 0) label.push(`${shift.waitlist} auf Reserve`);
+  const label = [tp("tags.taken", shift.taken, { max: shift.max }), free > 0 ? tp("tags.free", free) : t("tags.full")];
+  if (shift.waitlist > 0) label.push(t("tags.onReserve", { n: shift.waitlist }));
   return (
     <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
-      {tags.map((t, i) => <span key={i} className={`tag tag--${t.kind}`}>{t.kind === "own" ? "Du" : ""}</span>)}
-      {shift.waitlist > 0 && <span className="tags__reserve">+{shift.waitlist} Reserve</span>}
+      {tags.map((tag, i) => <span key={i} className={`tag tag--${tag.kind}`}>{tag.kind === "own" ? t("tags.you") : ""}</span>)}
+      {shift.waitlist > 0 && <span className="tags__reserve">{t("tags.reserve", { n: shift.waitlist })}</span>}
     </div>
   );
 }
@@ -29,6 +32,7 @@ export function focusFirst(root: HTMLElement | null | undefined): void {
 
 /** Bottom sheet: the page behind is dimmed and inert (rule 5); closes with Escape or the backdrop; focus returns to the opener. */
 export function Sheet({ title, onClose, children }: Readonly<{ title: string; onClose: () => void; children: ReactNode }>): JSX.Element {
+  const { t } = useI18n();
   const [closing, setClosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = (): void => setClosing(true);
@@ -56,7 +60,7 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
         <div className="sheet__head">
           <h2 id="sheet-title">{title}</h2>
-          <button type="button" className="sheet__close" onClick={close} aria-label="Schliessen">×</button>
+          <button type="button" className="sheet__close" onClick={close} aria-label={t("common.close")}>×</button>
         </div>
         {children}
       </div>
@@ -72,6 +76,7 @@ declare global {
 
 /** Cloudflare Turnstile; renders nothing without a site key (development, or before the keys exist). */
 export function Turnstile({ siteKey, onToken }: Readonly<{ siteKey: string | null; onToken: (token: string | undefined) => void }>): JSX.Element | null {
+  const { language } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!siteKey || !ref.current) return;
@@ -86,11 +91,11 @@ export function Turnstile({ siteKey, onToken }: Readonly<{ siteKey: string | nul
     });
     void turnstileScript.then(() => {
       if (ref.current && window.turnstile) {
-        id = window.turnstile.render(ref.current, { sitekey: siteKey, callback: onToken, "expired-callback": () => onToken(undefined), language: "de" });
+        id = window.turnstile.render(ref.current, { sitekey: siteKey, callback: onToken, "expired-callback": () => onToken(undefined), language });
       }
     });
     return () => { if (id) window.turnstile?.remove(id); };
-  }, [siteKey, onToken]);
+  }, [siteKey, onToken, language]);
   return siteKey ? <div className="turnstile" ref={ref} /> : null;
 }
 
@@ -100,6 +105,8 @@ export function Message({ kind, children }: Readonly<{ kind: "success" | "error"
 
 /** A button that asks once more before it acts ("Wirklich austragen?"). */
 export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ label: string; confirm: string; onConfirm: () => Promise<void>; danger?: boolean }>): JSX.Element {
+  const { t } = useI18n();
+  const serverText = useServerText();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -109,7 +116,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
     setBusy(true);
     setFailed(null);
     void onConfirm().catch((e: unknown) => {
-      setFailed(e instanceof ApiError ? e.message : "Das hat nicht geklappt. Bitte nochmals versuchen.");
+      setFailed(serverText(e instanceof ApiError ? e.message : GENERIC_ERROR));
       back();
     }).finally(() => setBusy(false));
   };
@@ -124,7 +131,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
   return (
     <span className="confirm">
       <button type="button" className="tcw-btn tcw-btn--danger" disabled={busy} onClick={act}>{confirm}</button>
-      <button type="button" className="tcw-btn" onClick={back}>Abbrechen</button>
+      <button type="button" className="tcw-btn" onClick={back}>{t("common.cancel")}</button>
     </span>
   );
 }

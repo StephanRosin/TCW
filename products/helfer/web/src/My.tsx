@@ -1,27 +1,31 @@
 import { useEffect, useState, type JSX } from "react";
 import { api, type MemberRegistration } from "./api.js";
-import { dateText, pointsLabel, STATUS_TEXT } from "./format.js";
-import { ThemeSwitch } from "./ThemeSwitch.js";
+import { useI18n } from "@tcw/tournament-ui";
+import { useFormat } from "./format.js";
 import { ConfirmButton, Message } from "./ui.js";
 
 type Data = Awaited<ReturnType<typeof api.my>>;
 
-/** The shift, or in collect mode the reported time until the plan is published. */
-function when(r: MemberRegistration): string {
-  if (r.shift) return `${r.shift.label}, ${r.shift.starts}–${r.shift.ends}`;
-  return r.availability ? `${r.availability}, Einteilung folgt` : "Einteilung folgt";
-}
+/** availabilityText in packages/core/src/services/helfer/member-views.ts; messages.test.ts pins it. */
+export const WHOLE_DAY = "Ganzer Tag";
 
 export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegistration; who?: string; action?: JSX.Element; index?: number }>): JSX.Element {
+  const { t } = useI18n();
+  const f = useFormat();
+  // The shift, or in collect mode the reported time until the plan is published.
+  let when = t("reg.planFollows");
+  if (r.shift) when = `${r.shift.label}, ${f.time(r.shift.starts, r.shift.ends)}`;
+  // The server says "Ganzer Tag" (also in German mails); time window names are admin data and stay as entered.
+  else if (r.availability) when = t("reg.availabilityPlanFollows", { availability: r.availability === WHOLE_DAY ? t("collect.wholeDay") : r.availability });
   return (
     <li className={`reg reg--${r.status}`} style={index === undefined ? undefined : { ["--i" as string]: index }}>
       <div className="reg__main">
         <span className="reg__event">{r.event}</span>
-        <span className="reg__when">{dateText(r.day)} · {when(r)}</span>
+        <span className="reg__when">{f.dateText(r.day)} · {when}</span>
         {who && <span className="reg__who">{who}</span>}
       </div>
       <span className={`badge badge--${r.status}`}>
-        {r.status === "waitlisted" && r.waitlistPosition ? `Reserve, Platz ${r.waitlistPosition}` : STATUS_TEXT[r.status] ?? r.status}
+        {r.status === "waitlisted" && r.waitlistPosition ? t("reg.reservePlace", { n: r.waitlistPosition }) : f.status(r.status)}
       </span>
       {action}
     </li>
@@ -30,9 +34,11 @@ export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegi
 
 /** "Meine Einsätze": only on a device that knows the person. */
 export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Element {
+  const { t, locale } = useI18n();
+  const { pointsLabel } = useFormat();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = (): void => void api.my().then(setData, () => setError("Die Einsätze konnten nicht geladen werden."));
+  const load = (): void => void api.my().then(setData, () => setError(t("my.loadError")));
   useEffect(load, []);
 
   if (error) return <Message kind="error">{error}</Message>;
@@ -40,9 +46,8 @@ export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Elemen
   if (data.persons.length === 0) {
     return (
       <div className="empty">
-        <p>Dieses Gerät kennt dich noch nicht.</p>
-        <p>Melde dich für einen Einsatz an und wähle „Dieses Gerät merken“. Mit dem Link aus der Mail erkennt dich das Gerät danach. Mit dem Link in deiner Bestätigungsmail kannst du dich auch ohne das abmelden.</p>
-        <ThemeSwitch />
+        <p>{t("my.unknown")}</p>
+        <p>{t("my.unknownHelp")}</p>
       </div>
     );
   }
@@ -53,35 +58,34 @@ export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Elemen
   return (
     <>
       <section>
-        <h2 className="section-title">Kommende Einsätze</h2>
-        {upcoming.length === 0 ? <p className="empty">Keine. Schau bei den Events, wo es dich braucht.</p> : (
+        <h2 className="section-title">{t("my.upcoming")}</h2>
+        {upcoming.length === 0 ? <p className="empty">{t("my.noUpcoming")}</p> : (
           <ul className="regs is-entering">
             {upcoming.map((r, i) => (
                 <Registration key={r.id} index={i} r={r} who={name(r.personId)} action={r.cancellable
-                  ? <ConfirmButton label={r.status === "waitlisted" ? "Von der Reserve nehmen" : "Austragen"} confirm="Ja, austragen" danger
+                  ? <ConfirmButton label={r.status === "waitlisted" ? t("reg.leaveReserve") : t("reg.cancel")} confirm={t("reg.cancelConfirm")} danger
                       onConfirm={async () => { await api.cancel(r.id); load(); }} />
-                  : <span className="hint">Austragen nicht mehr möglich. Bitte beim Vorstand melden.</span>} />
+                  : <span className="hint">{t("reg.cancelTooLate")}</span>} />
             ))}
           </ul>
         )}
       </section>
       {done.length > 0 && (
         <section>
-          <h2 className="section-title">Diese Saison</h2>
+          <h2 className="section-title">{t("my.season")}</h2>
           <ul className="regs">{done.map((r) => <Registration key={r.id} r={r} who={name(r.personId)} />)}</ul>
         </section>
       )}
       <section className="panel">
-        <h2 className="section-title">Bestätigte Punkte</h2>
+        <h2 className="section-title">{t("my.points")}</h2>
         {data.points.map((p) => (
           <p key={p.personId} className="points-line"><span>{data.persons.find((x) => x.id === p.personId)?.label}</span> <strong className="num">{pointsLabel(p.points)}</strong></p>
         ))}
       </section>
       <section className="panel">
-        <h2 className="section-title">Dieses Gerät</h2>
-        <p>Dieses Gerät kennt dich als {data.persons.map((p) => p.label).join(" und ")}</p>
-        <ConfirmButton label="Dieses Gerät vergessen" confirm="Ja, vergessen" onConfirm={async () => { await api.forget(); onForget(); }} />
-        <div className="theme-row"><span>Darstellung</span> <ThemeSwitch /></div>
+        <h2 className="section-title">{t("my.device")}</h2>
+        <p>{t("app.knownAs", { names: new Intl.ListFormat(locale, { type: "conjunction" }).format(data.persons.map((p) => p.label)) })}</p>
+        <ConfirmButton label={t("my.forget")} confirm={t("my.forgetConfirm")} onConfirm={async () => { await api.forget(); onForget(); }} />
       </section>
     </>
   );

@@ -9,7 +9,7 @@
  *   bewusst OHNE Ergebnis/Ball/Links, damit sich der Kopier-Export nicht ändert.
  */
 import type { CSSProperties, JSX } from "react";
-import type { WaidcupLiveMatch } from "@tcw/shared";
+import { formatTimeBand, type WaidcupLiveMatch } from "@tcw/shared";
 import { PlayerLink, translateRound, useI18n } from "@tcw/tournament-ui";
 
 export interface Grid {
@@ -33,27 +33,6 @@ function formatSide(names: string[]): string {
 }
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
-
-/** Zeit-Band-Beschriftung in der jeweils gängigen Schreibweise der UI-Sprache:
- *  de „18:00 Uhr", en „6:00 PM" (12-Stunden), fr „18h00", it „ore 18:00". */
-export function formatTimeBand(time: string, language: string): string {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(time);
-  if (!m) return time;
-  const hour = Number(m[1]);
-  const minute = m[2]!;
-  switch (language) {
-    case "en": {
-      const hour12 = ((hour + 11) % 12) + 1;
-      return `${hour12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
-    }
-    case "fr":
-      return `${String(hour).padStart(2, "0")}h${minute}`;
-    case "it":
-      return `ore ${time}`;
-    default: // de (Basissprache)
-      return `${time} Uhr`;
-  }
-}
 
 /** Label für Partien mit noch offenen Spielern: „Event · Runde". */
 function tbdLabel(match: WaidcupLiveMatch, t: Translate): string {

@@ -1,43 +1,40 @@
 import { useState, type JSX } from "react";
 import { api, type DayReport, type MemberCollectDay, type MemberEvent, type PersonChoice } from "./api.js";
-import { dateText, shortDate } from "./format.js";
+import { useI18n } from "@tcw/tournament-ui";
+import { useFormat, useServerText } from "./format.js";
 import { SignUp, type Done, type MemberBody } from "./SignUp.js";
 import { TagRow } from "./ui.js";
 
 type Day = MemberEvent["days"][number] & { collect: MemberCollectDay };
+type T = Pick<ReturnType<typeof useI18n>, "t" | "tp">;
 
 /** The day as a tag strip: registered against the need (no need yet: only the registered). */
 export function DayStrip({ c, ownIds }: Readonly<{ c: MemberCollectDay; ownIds: Set<number> }>): JSX.Element {
+  const { t } = useI18n();
   const need = c.need ?? c.taken;
   // No need yet: the day takes everyone, so not "voll".
-  const parts = [`${c.taken} gemeldet`, "Bedarf folgt"];
-  if (c.waitlist > 0) parts.push(`${c.waitlist} auf Reserve`);
+  const parts = [t("collect.reported", { n: c.taken }), t("collect.needFollows")];
+  if (c.waitlist > 0) parts.push(t("tags.onReserve", { n: c.waitlist }));
   const label = c.need === null ? parts.join(", ") : undefined;
   return <TagRow shift={{ taken: c.taken, max: need, min: need, waitlist: c.waitlist, mine: c.mine }} ownIds={ownIds} label={label} />;
 }
 
-export function dayState(c: MemberCollectDay): string {
-  if (c.need === null) return "Bedarf folgt";
+export function dayState(c: MemberCollectDay, { t, tp }: T): string {
+  if (c.need === null) return t("collect.needFollows");
   const missing = c.need - c.taken;
-  return missing > 0 ? `${missing} fehlen` : "genug, Reserve offen";
+  return missing > 0 ? tp("badge.missing", missing) : t("collect.enough");
 }
 
-const STATUS_TEXT: Record<string, string> = { registered: "eingetragen", waitlisted: "auf Reserve" };
-
-function daysTitle(ok: number): string {
-  if (ok === 0) return "Das hat nicht geklappt.";
-  return ok === 1 ? "Du bist für einen Tag gemeldet." : `Du bist für ${ok} Tage gemeldet.`;
-}
-
-function submitText(n: number): string {
-  if (n === 0) return "Tag wählen";
-  return n === 1 ? "Für 1 Tag anmelden" : `Für ${n} Tage anmelden`;
-}
+/** "eingetragen" / "auf Reserve" for one day; anything else counts as reported. */
+const dayStatus = (status: string, t: T["t"]): string => (status === "registered" || status === "waitlisted" ? t(`collect.status.${status}`) : t("collect.status.reported"));
 
 interface Props { event: MemberEvent; startDay: number; persons: PersonChoice[]; siteKey: string | null; onDone: () => void }
 
 /** Collect mode (Waidcup): per day "Wann kannst du?", several days, then one sign-up. Shifts come later by mail. */
 export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Readonly<Props>): JSX.Element {
+  const { t, tp } = useI18n();
+  const f = useFormat();
+  const serverText = useServerText();
   const ownIds = new Set(persons.map((p) => p.id));
   const days = event.days.filter((d): d is Day => d.collect !== undefined);
   const [active, setActive] = useState(startDay);
@@ -65,21 +62,21 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
     const reports = chosen.map((d) => picked.get(d.id)!);
     const label = (d: Day): string => {
       const r = picked.get(d.id)!;
-      return r.wholeDay ? "Ganzer Tag" : d.collect.windows.filter((w) => r.windowIds.includes(w.id)).map((w) => w.label).join(", ");
+      return r.wholeDay ? t("collect.wholeDay") : d.collect.windows.filter((w) => r.windowIds.includes(w.id)).map((w) => w.label).join(", ");
     };
     const submitMember = async (body: MemberBody): Promise<Done> => {
       const r = await api.signupDays({ ...body, days: reports });
       const lines = r.days.map((x) => {
         const d = days.find((y) => y.id === x.dayId)!;
-        return `${shortDate(d.day)}: ${"error" in x ? x.error : STATUS_TEXT[x.status] ?? x.status}`;
+        return `${f.shortDate(d.day)}: ${"error" in x ? serverText(x.error) : dayStatus(x.status, t)}`;
       });
       const ok = r.days.filter((x) => !("error" in x)).length;
-      return { title: daysTitle(ok), lines, verifyMail: r.verifyMail };
+      return { title: ok === 0 ? t("collect.failed") : tp("collect.doneDays", ok), lines, verifyMail: r.verifyMail };
     };
     return (
       <SignUp
-        summary={<ul className="picked">{chosen.map((d) => <li key={d.id}>{dateText(d.day)} · {label(d)}</li>)}</ul>}
-        guestNotice={chosen.length > 1 ? `Als Gast meldest du dich zuerst für ${shortDate(chosen[0]!.day)} an; die weiteren Tage meldest du danach noch einmal hier.` : undefined}
+        summary={<ul className="picked">{chosen.map((d) => <li key={d.id}>{f.dateText(d.day)} · {label(d)}</li>)}</ul>}
+        guestNotice={chosen.length > 1 ? t("collect.guestFirstDay", { day: f.shortDate(chosen[0]!.day) }) : undefined}
         devicePersons={persons} siteKey={siteKey}
         submitMember={submitMember}
         submitGuest={(body) => api.guest({ ...body, day: reports[0]! })}
@@ -89,7 +86,7 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
 
   return (
     <div className="collect">
-      <div className="day-tabs" role="tablist" aria-label="Tage" tabIndex={-1} onKeyDown={(e) => {
+      <div className="day-tabs" role="tablist" aria-label={t("collect.days")} tabIndex={-1} onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const i = days.findIndex((d) => d.id === day.id) + (e.key === "ArrowRight" ? 1 : -1);
         const next = days[(i + days.length) % days.length]!;
@@ -98,44 +95,46 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
       }}>
         {days.map((d) => (
           <button key={d.id} type="button" role="tab" aria-selected={d.id === day.id} tabIndex={d.id === day.id ? 0 : -1} className="tcw-tab" onClick={() => setActive(d.id)}>
-            {shortDate(d.day)}
-            {(picked.has(d.id) || d.collect.mine.some((m) => ownIds.has(m.personId))) && <span className="dot" aria-label="gemeldet" />}
+            {f.shortDate(d.day)}
+            {(picked.has(d.id) || d.collect.mine.some((m) => ownIds.has(m.personId))) && <span className="dot" aria-label={t("collect.status.reported")} />}
           </button>
         ))}
       </div>
-      <h3>{dateText(day.day)}</h3>
+      <h3>{f.dateText(day.day)}</h3>
       <DayStrip c={c} ownIds={ownIds} />
       <p className="need num">
-        {c.need === null ? `${c.taken} gemeldet, Bedarf folgt` : `${Math.min(c.taken, c.need)} von ${c.need} gebraucht`}
-        {c.waitlist > 0 ? ` · ${c.waitlist} auf Reserve` : ""}
+        {c.need === null ? `${t("collect.reported", { n: c.taken })}, ${t("collect.needFollows")}` : t("collect.ofNeeded", { n: Math.min(c.taken, c.need), need: c.need })}
+        {c.waitlist > 0 ? ` · ${t("tags.onReserve", { n: c.waitlist })}` : ""}
       </p>
       {mine.map((m) => (
         <p key={m.personId} className="badge badge--own">
-          {persons.length > 1 ? `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ` : "Du bist "}{STATUS_TEXT[m.status] ?? "gemeldet"}
+          {persons.length > 1
+            ? `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${dayStatus(m.status, t)}`
+            : t("collect.youAre", { status: dayStatus(m.status, t) })}
         </p>
       ))}
-      {everyoneIn ? null : !c.open && <p className="badge badge--closed">Anmeldung geschlossen</p>}
+      {everyoneIn ? null : !c.open && <p className="badge badge--closed">{t("shift.closed")}</p>}
       {!everyoneIn && c.open && (
         <fieldset className="choices">
-          <legend>Wann kannst du?</legend>
+          <legend>{t("collect.when")}</legend>
           <label className="choice">
             <input type="checkbox" checked={report?.wholeDay ?? false}
               onChange={(e) => set(e.target.checked ? { dayId: day.id, wholeDay: true, windowIds: [] } : null)} />
-            <span>Ganzer Tag</span>
+            <span>{t("collect.wholeDay")}</span>
           </label>
           {c.windows.map((w) => (
             <label key={w.id} className="choice">
               <input type="checkbox" checked={!report?.wholeDay && (report?.windowIds.includes(w.id) ?? false)} onChange={() => toggleWindow(w.id)} />
-              <span>{w.label}</span> <span className="num">{w.starts}–{w.ends}</span>
+              <span>{w.label}</span> <span className="num">{f.time(w.starts, w.ends)}</span>
             </label>
           ))}
-          {((c.need !== null && c.taken >= c.need) || c.waitlist > 0) && <p className="hint">Für diesen Tag hat es genug. Du kommst auf die Reserve.</p>}
+          {((c.need !== null && c.taken >= c.need) || c.waitlist > 0) && <p className="hint">{t("collect.enoughHint")}</p>}
         </fieldset>
       )}
-      <p className="hint">Die Einsatzleitung teilt die Schichten später ein. Deine Einteilung kommt per Mail.</p>
+      <p className="hint">{t("collect.planHint")}</p>
       <div className="sheet__bar">
         <button type="button" className="tcw-btn tcw-btn--primary big" disabled={chosen.length === 0} onClick={() => setSigning(true)}>
-          {submitText(chosen.length)}
+          {chosen.length === 0 ? t("collect.pickDay") : tp("collect.submit", chosen.length)}
         </button>
       </div>
     </div>
