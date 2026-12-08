@@ -24,7 +24,8 @@ test("public rate limit: one budget per visitor behind the proxy, files not coun
   const post = (visitor: string) =>
     app.inject({ method: "POST", url: "/api/x", remoteAddress: PROXY, headers: { "x-real-ip": visitor } }).then((r) => r.statusCode);
   assert.deepEqual([await post("203.0.113.1"), await hit("/api/ext", "203.0.113.1")], [200, 429]);
-  assert.equal(await hit("/api/ext", "203.0.113.3"), 200);
+  // A fresh visitor: an external route counts against the small budget, not against reading.
+  assert.deepEqual([await hit("/api/ext", "203.0.113.3"), await hit("/api/ext", "203.0.113.3")], [200, 429]);
   assert.equal(await hit("/api/x", "203.0.113.3"), 200, "the read budget is untouched by it");
   // A header from anyone but the proxy is ignored: the sender is limited by its own address.
   assert.equal(await hit("/api/x", "203.0.113.9", "198.51.100.7"), 200);
