@@ -23,3 +23,26 @@ by id, 20 by name, 4 new; all 14 teams equal.
 
 Live it runs together with C8b (the page reading the new data); until then the Helferpunkte admin keeps
 writing its own tables and a run would go stale.
+
+## C8b – the page reads the helper data
+
+- `ladeDaten` (`products/helferpunkte/server/src/db.ts`) keeps saison, regeln, teams and the Abgleich report in
+  `helferpunkte`; events, Einsätze and the squads come from `helferDatenFromCore` for the season (a year;
+  anything else gives empty lists). Event dates are shown as before ("17.–26.7.", `datumOf`).
+- Squad = primary `core.team_assignment` of the season, persons of kind member. Helpers without a Hauptteam
+  (guests, parents) show in the admin list and count for no team; the public page still shows sums and the
+  captain only.
+- Migration 0016: `tcw_helfer` reads only `core.person (id, name, kind)`, `core.team_assignment (person_id,
+  team_id, season, is_primary)`, `helfer.event (id, season, name, points)`, `helfer.event_day (event_id, day)`,
+  `helfer.registration (person_id, event_id, status)`. One pool, search path `helferpunkte, core, helfer`.
+- The Helferpunkte admin no longer edits events, persons or Einsätze (routes and `speicherePerson` gone; the
+  Excel and Waidcup-plan importers too). It edits saison, regeln and Einzel per team. Einsätze are recorded
+  in the TCW admin (Helfer: "Helfer eintragen", status erledigt).
+- The Abgleich syncs teams and captains only; `personen`, `einsaetze` and `events` in `helferpunkte` stay as
+  an archive of the old data, read by nobody.
+
+Live order (TrueNAS, 3108/3109): #43 deployed and Helfer rights given first; then stop the app, restore point,
+migrations (0015, 0016), import dry run, `--apply`, deploy and start, compare the 14 teams with the page
+before the switch.
+
+Open: a new season (2027) needs `core.team_assignment` rows for that season, otherwise every squad is empty.

@@ -1,20 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HelferAuswertung, HelferDaten } from "@tcw/shared";
-import { ordneZu, pruefeTeams, uebernimmTeams, type ExternesTeam } from "./abgleich.js";
+import { openPgKysely, saveDay, saveEvent, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
+import { pruefeTeams, uebernimmTeams, type ExternesTeam } from "./abgleich.js";
 import { buildAdminApp, buildPublicApp } from "./app.js";
-import { ladeDaten, openHelferDb, speichereKonfiguration, speicherePerson } from "./db.js";
+import { ladeDaten, openHelferDb, setzeEinstellung } from "./db.js";
 import { openHelferTestDb } from "./test-db.js";
 
-const KONFIG = {
-  saison: "2026",
-  regeln: { basisZiel: 10, basisEinzel: 4, beteiligungProzent: 70 },
-  events: [
-    { name: "Opening", datum: "4.4.", punkte: 1 },
-    { name: "Waidcup", datum: "17.–26.7.", punkte: 2 },
-  ],
-  teams: [],
-};
+const REGELN = { basisZiel: 10, basisEinzel: 4, beteiligungProzent: 70 };
 
 const team = (id: number, title: string, players: Array<[number, string]>, category = "Aktiv"): ExternesTeam => ({
   id,
@@ -25,168 +18,122 @@ const team = (id: number, title: string, players: Array<[number, string]>, categ
   players: players.map(([pid, name], i) => ({ id: pid, name, captainStatus: i === 0 ? 1 : 0 })),
 });
 
-test("Zuordnung: Spieler-ID vor Name vor Tippfehler, jede Person nur einmal", () => {
-  const personen = [
-    { id: 1, name: "Anna Muster", spielerId: 50 },
-    { id: 2, name: "Laura-Andreea Sirbu", spielerId: null },
-    { id: 3, name: "Muster Beat", spielerId: null },
-    { id: 4, name: "Jan Meier", spielerId: null },
-    { id: 5, name: "Jan Meyer", spielerId: null },
-  ];
-  const treffer = ordneZu(personen, [
-    { id: 50, name: "Anna Muster-Neu" },
-    { id: 51, name: "Beat Muster" },
-    { id: 52, name: "Laura-Andreaa Sîrbu" },
-    { id: 53, name: "Jan Maier" },
-  ]);
-  assert.deepEqual(treffer.get(50), { personId: 1, unscharf: false });
-  assert.deepEqual(treffer.get(51), { personId: 3, unscharf: false });
-  assert.deepEqual(treffer.get(52), { personId: 2, unscharf: true });
-  assert.equal(treffer.has(53), false, "zwei ähnliche Kandidaten: lieber keine Zuordnung als die falsche");
-});
-
 test("Abgleich verlangt das bekannte Format und mindestens ein Team", () => {
   assert.throws(() => pruefeTeams({ teams: [] }), /damen/);
   assert.throws(() => pruefeTeams({ damen: [], herren: [] }), /keine Teams/);
   assert.throws(() => pruefeTeams({ damen: [{ id: 1, title: "x" }], herren: [] }), /unerwartetes Format/);
 });
 
-test("Abgleich bricht bei nur leeren Teams ab und nimmt bei zwei Teams das Hauptteam", async () => {
+test("Abgleich übernimmt Teams und Captains, auch eines Zweitteams, und meldet Spieler", async () => {
   assert.throws(() => pruefeTeams({ damen: [team(1, "Damen Aktiv NLC", [])], herren: [] }), /nur leere Teams/);
   const { db, close } = await openHelferTestDb();
   try {
     const zweitteam = team(14, "Herren 45+ 2. Liga", [[11, "Beat Weg"]], "45+");
     zweitteam.players[0]!.secondary = true;
-    await uebernimmTeams(db, [team(1, "Herren Aktiv NLB", [[11, "Beat Weg"]]), zweitteam]);
+    const bericht = await uebernimmTeams(db, [team(1, "Herren Aktiv NLB", [[11, "Beat Weg"], [12, "Carl Probe"]]), zweitteam]);
+    assert.equal(bericht.spieler, 2, "Spieler einmal gezählt, auch in zwei Teams");
     const daten = await ladeDaten(db);
-    const beat = daten.personen.find((p) => p.spielerId === 11)!;
-    assert.equal(daten.teams.find((t) => t.id === beat.teamId)!.name, "Herren Aktiv NLB");
-    assert.equal(daten.personen.length, 1);
-    // Captain of both teams, also where the team is only his second.
-    assert.deepEqual(daten.teams.map((t) => t.captain), ["Beat Weg", "Beat Weg"]);
-
-    // Only secondary entries (no Hauptteam marked): the person keeps the first team instead of being dropped.
-    const nurZweit = team(1, "Herren Aktiv NLB", [[11, "Beat Weg"]]);
-    nurZweit.players[0]!.secondary = true;
-    await uebernimmTeams(db, [nurZweit, zweitteam]);
-    const danach = await ladeDaten(db);
-    const beat2 = danach.personen.find((p) => p.spielerId === 11)!;
-    assert.deepEqual([danach.teams.find((t) => t.id === beat2.teamId)!.name, beat2.teamVerloren], ["Herren Aktiv NLB", false]);
+    assert.deepEqual(daten.teams.map((t) => [t.name, t.captain]), [["Herren Aktiv NLB", "Beat Weg"], ["Herren 45+ 2. Liga", "Beat Weg"]]);
   } finally {
     await close();
   }
 });
 
-test("Abgleich übernimmt Teams, legt Fehlende an und meldet verlorene Zuordnungen", async () => {
-  const { db, close } = await openHelferTestDb();
-  try {
-    const anna = await speicherePerson(db, null, { nachname: "Muster", vorname: "Anna", eventIds: [] });
-    const beat = await speicherePerson(db, null, { nachname: "Weg", vorname: "Beat", eventIds: [] });
-    await uebernimmTeams(db, [team(1, "Damen Aktiv NLC", [[10, "Anna Muster"]]), team(14, "Herren 45+ 2. Liga", [[11, "Beat Weg"]], "45+")]);
-
-    const bericht = await uebernimmTeams(db, [team(1, "Damen Aktiv NLC", [[10, "Anna Muster"], [12, "Clara von Arx"]])]);
-    const daten = await ladeDaten(db);
-    assert.deepEqual(daten.teams.map((t) => [t.name, t.einzel]), [["Damen Aktiv NLC", 4]]);
-    assert.equal(daten.personen.find((p) => p.id === anna)!.teamId, daten.teams[0]!.id);
-    const verloren = daten.personen.find((p) => p.id === beat)!;
-    assert.deepEqual([verloren.teamId, verloren.teamVerloren], [null, true]);
-    assert.deepEqual(bericht.neuAngelegt, ["Clara von Arx"]);
-    const clara = daten.personen.find((p) => p.spielerId === 12)!;
-    assert.deepEqual([clara.vorname, clara.nachname], ["Clara von", "Arx"]);
-  } finally {
-    await close();
-  }
-});
-
-test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID", async () => {
+test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID, Einzel bleiben", async () => {
   const { db, close } = await openHelferTestDb();
   try {
     await uebernimmTeams(db, [team(7, "Herren Aktiv NLC", [[1, "Anna Muster"]]), team(8, "Herren Aktiv 1. Liga", [[2, "Beat Weg"]])]);
-    const vorher = await ladeDaten(db);
-    const nlcId = vorher.personen.find((p) => p.spielerId === 1)!.teamId!;
+    const nlcId = (await ladeDaten(db)).teams[0]!.id;
     await db.updateTable("teams").set({ einzel: 5 }).where("id", "=", nlcId).execute();
-
     // Abstieg: Team 7 heisst jetzt wie Team 8
     await uebernimmTeams(db, [team(7, "Herren Aktiv 1. Liga", [[1, "Anna Muster"]]), team(8, "Herren Aktiv 1. Liga", [[2, "Beat Weg"]])]);
     const nachher = await ladeDaten(db);
     assert.equal(nachher.teams.length, 2);
-    const team7 = nachher.teams.find((t) => t.id === nlcId)!;
-    assert.deepEqual([team7.name, team7.einzel], ["Herren Aktiv 1. Liga", 5], "gleiche Zeile, neuer Name, Einzel bleiben");
-    assert.equal(nachher.personen.find((p) => p.spielerId === 1)!.teamId, nlcId);
-    assert.notEqual(nachher.personen.find((p) => p.spielerId === 2)!.teamId, nlcId);
+    assert.deepEqual(nachher.teams.find((t) => t.id === nlcId), { id: nlcId, name: "Herren Aktiv 1. Liga", einzel: 5, captain: "Anna Muster" });
   } finally {
     await close();
   }
 });
 
-test("Admin pflegt Konfiguration und Einsätze, öffentlich gibt es nur Summen", async () => {
-  const { db, close } = await openHelferTestDb();
+/** Helper data as the TCW admin writes it (superuser connection); the app reads it as tcw_helfer. */
+async function seedHelferdaten(url: string) {
+  const core: TcwDb = openPgKysely<TcwSchema>({ connectionString: url, searchPath: [...TCW_SEARCH_PATH] });
   try {
-    const admin = await buildAdminApp(db);
+    const now = new Date("2027-03-01T08:00:00Z");
+    const coreTeam = (await core.insertInto("team").values({ gender: "Damen", category: "Aktive", liga: "2. Liga" }).returning("id").executeTakeFirstOrThrow()).id;
+    const person = async (name: string, kind = "member") => (await core.insertInto("person").values({ name, kind }).returning("id").executeTakeFirstOrThrow()).id;
+    const [anna, ben, gast, weg] = [await person("Anna Muster"), await person("Ben Kader"), await person("Gina Gast", "guest"), await person("Rolf Abgemeldet")];
+    for (const p of [anna, ben]) {
+      await core.insertInto("team_assignment").values({ person_id: p, team_id: coreTeam, season: 2027, captain_status: 0, is_primary: true }).execute();
+    }
+    const base = { season: 2027, visible: true, cancelCutoffHours: 48, signupsCloseAt: null, mode: "collect" } as const;
+    const opening = await saveEvent(core, { ...base, name: "Opening", points: 1 });
+    const openingDay = await saveDay(core, { eventId: opening, day: "2027-04-04", need: null }, now);
+    const cup = await saveEvent(core, { ...base, name: "Waidcup", points: 2 });
+    const cupDay = await saveDay(core, { eventId: cup, day: "2027-07-17", need: null }, now);
+    await saveDay(core, { eventId: cup, day: "2027-07-18", need: null }, now);
+    const reg = async (personId: number, eventId: number, dayId: number, status: string) =>
+      core.insertInto("registration").values({ person_id: personId, event_id: eventId, day_id: dayId, whole_day: true, status, verified: true, created_at: now, updated_at: now }).execute();
+    await reg(anna, opening, openingDay, "completed");
+    await reg(anna, cup, cupDay, "completed");
+    await reg(gast, cup, cupDay, "completed");
+    await reg(weg, cup, cupDay, "cancelled");
+    return { coreTeam, anna, ben, gast, opening, cup };
+  } finally {
+    await core.destroy();
+  }
+}
+
+test("Auswertung zählt aus den Helferdaten (als tcw_helfer), öffentlich nur Summen und Captain", async () => {
+  const { db, url, close } = await openHelferTestDb();
+  try {
+    const ids = await seedHelferdaten(url);
+    await uebernimmTeams(db, [team(ids.coreTeam, "Damen Aktiv 2. Liga", [[ids.anna, "Anna Muster"], [ids.ben, "Ben Kader"]])]);
+    await setzeEinstellung(db, "saison", "2027");
+    const daten = await ladeDaten(db);
+    const teamId = daten.teams[0]!.id;
+    assert.deepEqual(daten.events.map((e) => [e.name, e.datum, e.punkte]), [["Opening", "4.4.", 1], ["Waidcup", "17./18.7.", 2]]);
+    const von = (id: number) => daten.personen.find((p) => p.id === id);
+    assert.deepEqual([von(ids.anna)?.teamId, von(ids.anna)?.eventIds.sort()], [teamId, [ids.opening, ids.cup].sort()]);
+    assert.deepEqual([von(ids.ben)?.teamId, von(ids.ben)?.eventIds], [teamId, []], "Kader ohne Einsatz");
+    assert.deepEqual([von(ids.gast)?.teamId, von(ids.gast)?.eventIds], [null, [ids.cup]], "Gast zählt für kein Team");
+    assert.equal(daten.personen.length, 3, "abgesagte Anmeldung zählt nicht");
+    assert.ok(daten.abgleich?.teams === 1, "Bericht des Abgleichs bleibt");
+
     const oeffentlich = await buildPublicApp(db);
-
-    const konfig = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: KONFIG });
-    assert.equal(konfig.statusCode, 200);
-    const [opening, waidcup] = konfig.json<HelferDaten>().events;
-    await uebernimmTeams(db, [team(1, "Damen Aktiv 2. Liga", [[10, "Anna Muster"]])]);
-    const anna = (await ladeDaten(db)).personen[0]!;
-
-    const geaendert = await admin.inject({
-      method: "PUT",
-      url: `/api/admin/personen/${anna.id}`,
-      payload: { nachname: "Muster", vorname: "Anna", eventIds: [opening!.id, waidcup!.id] },
-    });
-    assert.equal(geaendert.statusCode, 200);
-    // Ein mitgeschicktes teamId verwirft die Schema-Prüfung; das Team bleibt das aus dem Abgleich.
-    await admin.inject({
-      method: "PUT",
-      url: `/api/admin/personen/${anna.id}`,
-      payload: { nachname: "Muster", vorname: "Anna", eventIds: [opening!.id, waidcup!.id], teamId: null },
-    });
-    assert.equal((await ladeDaten(db)).personen[0]!.teamId, anna.teamId, "Team ist im Admin nicht änderbar");
-
     const antwort = await oeffentlich.inject({ url: "/api/auswertung" });
     assert.ok(antwort.headers["x-ratelimit-limit"], "öffentliche API ist rate-limitiert");
     const auswertung = antwort.json<HelferAuswertung>();
-    assert.equal(auswertung.teams[0]!.punkte, 3);
-    assert.equal(auswertung.teams[0]!.captain, "Anna Muster");
+    assert.deepEqual([auswertung.teams[0]!.punkte, auswertung.teams[0]!.captain], [3, "Anna Muster"]);
     const { captain: _, ...ohneCaptain } = auswertung.teams[0]!;
-    assert.ok(!JSON.stringify({ ...auswertung, teams: [ohneCaptain] }).includes("Muster"), "öffentlich ist nur der Captain namentlich");
+    const text = JSON.stringify({ ...auswertung, teams: [ohneCaptain] });
+    for (const name of ["Muster", "Kader", "Gast"]) assert.ok(!text.includes(name), `öffentlich kein ${name}`);
     assert.equal((await oeffentlich.inject({ url: "/api/admin/daten" })).statusCode, 404);
 
-    // Event löschen nimmt seine Einsätze mit; Einzel eines Teams sind änderbar.
-    const teamId = (await ladeDaten(db)).teams[0]!.id;
-    const neu = { ...KONFIG, events: [{ ...KONFIG.events[0], id: opening!.id }], teams: [{ id: teamId, einzel: 5 }] };
-    assert.equal((await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: neu })).statusCode, 200);
-    const stand = (await oeffentlich.inject({ url: "/api/auswertung" })).json<HelferAuswertung>().teams[0]!;
-    assert.deepEqual([stand.punkte, stand.ziel], [1, 12.5]);
-
-    const unbekanntesEvent = await admin.inject({
-      method: "PUT",
-      url: `/api/admin/personen/${anna.id}`,
-      payload: { nachname: "Muster", vorname: "Anna", eventIds: [999] },
-    });
-    assert.equal(unbekanntesEvent.statusCode, 400);
+    // Saison ohne Jahreszahl: keine Helferdaten, kein Fehler.
+    await setzeEinstellung(db, "saison", "Test");
+    assert.deepEqual([(await ladeDaten(db)).events, (await ladeDaten(db)).personen], [[], []]);
   } finally {
     await close();
   }
 });
 
-test("Importe schreiben Konfiguration und Personen in einer gemeinsamen Transaktion", async () => {
+test("Admin ändert nur Saison, Regeln und Einzel; Anlässe und Einsätze nicht mehr", async () => {
   const { db, close } = await openHelferTestDb();
   try {
-    await assert.rejects(
-      db.transaction().execute(async (trx) => {
-        await speichereKonfiguration(trx, KONFIG);
-        const [opening] = (await ladeDaten(trx)).events;
-        await speicherePerson(trx, null, { nachname: "Muster", vorname: "Anna", eventIds: [opening!.id, opening!.id] });
-        assert.deepEqual((await ladeDaten(trx)).personen.map((p) => p.eventIds), [[opening!.id]]);
-        throw new Error("abbrechen");
-      }),
-      /abbrechen/,
-    );
-    const daten = await ladeDaten(db);
-    assert.deepEqual([daten.events.length, daten.personen.length], [0, 0], "alles in derselben Transaktion zurückgerollt");
+    await uebernimmTeams(db, [team(1, "Damen Aktiv 2. Liga", [[10, "Anna Muster"]])]);
+    const admin = await buildAdminApp(db);
+    const teamId = (await ladeDaten(db)).teams[0]!.id;
+    const konfig = { saison: "2027", regeln: REGELN, teams: [{ id: teamId, einzel: 5 }] };
+    const ok = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: konfig });
+    assert.equal(ok.statusCode, 200);
+    assert.deepEqual([ok.json<HelferDaten>().saison, ok.json<HelferDaten>().teams[0]!.einzel], ["2027", 5]);
+    // Fastify strips unknown fields: mitgeschickte Events ändern nichts.
+    const mitEvents = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: { ...konfig, events: [{ name: "X", datum: "1.1.", punkte: 9 }] } });
+    assert.deepEqual([mitEvents.statusCode, mitEvents.json<HelferDaten>().events], [200, []]);
+    for (const [method, url] of [["POST", "/api/admin/personen"], ["PUT", "/api/admin/personen/1"], ["DELETE", "/api/admin/personen/1"]] as const) {
+      assert.equal((await admin.inject({ method, url, payload: {} })).statusCode, 404, `${method} ${url}`);
+    }
   } finally {
     await close();
   }

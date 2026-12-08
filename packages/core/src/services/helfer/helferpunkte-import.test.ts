@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sql } from "kysely";
-import { daysOf, importHelferpunkte } from "./helferpunkte-import.js";
+import { datumOf, daysOf, importHelferpunkte } from "./helferpunkte-import.js";
 import { openPgTestDb } from "../../db/test-db.js";
 import { TCW_SEARCH_PATH, type TcwDb } from "../../db/kysely.js";
 import type { TcwSchema } from "../../db/types.js";
@@ -23,6 +23,8 @@ test("daysOf: the date formats Helferpunkte uses", () => {
   assert.deepEqual(daysOf("17.–26.7.", 2026).length, 10);
   assert.deepEqual(daysOf("31.10.", 2026), ["2026-10-31"]);
   for (const bad of ["", "Juli", "31.2.", "26.–17.7.", "1.1.2026"]) assert.throws(() => daysOf(bad, 2026), /Unbekanntes Datum/, bad);
+  for (const datum of ["13.6.", "11./12.7.", "17.–26.7.", "31.10."]) assert.equal(datumOf(daysOf(datum, 2026)), datum, "round trip");
+  assert.equal(datumOf(["2027-06-30", "2027-07-01", "2027-07-02"]), "30.6.–2.7.");
 });
 
 async function seed(db: TcwDb) {

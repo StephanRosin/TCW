@@ -75,10 +75,21 @@ async function oldData(trx: Trx): Promise<HelferDaten & { raw: { events: OldEven
   };
 }
 
+/** The page's short date, the inverse of daysOf: "13.6.", "11./12.7.", "17.–26.7." (or "30.6.–2.7."). */
+export function datumOf(days: readonly string[]): string {
+  const dm = (iso: string) => ({ d: Number(iso.slice(8, 10)), m: Number(iso.slice(5, 7)) });
+  const first = dm(days[0]!);
+  const last = dm(days.at(-1)!);
+  if (days.length === 1) return `${first.d}.${first.m}.`;
+  if (first.m !== last.m) return `${first.d}.${first.m}.–${last.d}.${last.m}.`;
+  return days.length === 2 ? `${first.d}./${last.d}.${last.m}.` : `${first.d}.–${last.d}.${last.m}.`;
+}
+
 /** The same evaluation input, built from core and helfer for one season (what the page will read in C8b). */
-export async function helferDatenFromCore(trx: Trx, season: number, base: Pick<HelferDaten, "saison" | "regeln" | "teams">, externToTeam: Map<number, number>): Promise<HelferDaten> {
+export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick<HelferDaten, "saison" | "regeln" | "teams">, externToTeam: Map<number, number>): Promise<HelferDaten> {
   const events = await trx.selectFrom("event").innerJoin("event_day", "event_day.event_id", "event.id")
-    .select(["event.id", "event.name", "event.points", sql<string>`min(event_day.day)::text`.as("first")])
+    .select(["event.id", "event.name", "event.points", sql<string>`min(event_day.day)::text`.as("first"),
+      sql<string[]>`array_agg(event_day.day::text ORDER BY event_day.day)`.as("days")])
     .where("event.season", "=", season).groupBy(["event.id", "event.name", "event.points"]).orderBy("first").orderBy("event.id").execute();
   const roster = await trx.selectFrom("team_assignment").innerJoin("person", "person.id", "team_assignment.person_id")
     .select(["person.id", "person.name", "team_assignment.team_id"])
@@ -86,14 +97,18 @@ export async function helferDatenFromCore(trx: Trx, season: number, base: Pick<H
   const done = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
     .select(["registration.person_id", "registration.event_id"]).distinct()
     .where("event.season", "=", season).where("registration.status", "in", COUNTS_AS_DONE).execute();
+  // Helpers without a Hauptteam (guests, parents) count for no team but show in the admin list.
+  const onRoster = new Set(roster.map((r) => r.id));
+  const others = [...new Set(done.map((d) => d.person_id).filter((id) => !onRoster.has(id)))];
+  const otherNames = others.length === 0 ? [] : await trx.selectFrom("person").select(["id", "name"]).where("id", "in", others).execute();
+  const eventIdsOf = (personId: number) => done.filter((d) => d.person_id === personId).map((d) => d.event_id);
   return {
     ...base,
-    events: events.map((e) => ({ id: e.id, name: e.name, datum: e.first, punkte: Number(e.points) })),
-    personen: roster.map((r) => ({
-      id: r.id, nachname: r.name, vorname: "", spielerId: r.id, teamVerloren: false,
-      teamId: externToTeam.get(r.team_id) ?? null,
-      eventIds: done.filter((d) => d.person_id === r.id).map((d) => d.event_id),
-    })),
+    events: events.map((e) => ({ id: e.id, name: e.name, datum: datumOf(e.days), punkte: Number(e.points) })),
+    personen: [
+      ...roster.map((r) => ({ id: r.id, nachname: r.name, vorname: "", spielerId: r.id, teamVerloren: false, teamId: externToTeam.get(r.team_id) ?? null, eventIds: eventIdsOf(r.id) })),
+      ...otherNames.map((p) => ({ id: p.id, nachname: p.name, vorname: "", spielerId: null, teamVerloren: false, teamId: null, eventIds: eventIdsOf(p.id) })),
+    ],
     abgleich: null,
   };
 }

@@ -78,9 +78,18 @@ test("Helferpunkte and the TCW apps cannot reach each other's tables", async () 
   await asRole("tcw_helfer", async () => {
     await client.query("SELECT count(*) FROM helferpunkte.personen");
     await client.query("UPDATE helferpunkte.einstellungen SET wert = wert");
-    for (const table of ["core.team", "core.person", "core.team_assignment", "core.season", "core.player_registry"]) {
+    for (const table of ["core.team", "core.season", "core.player_registry", "core.person_email"]) {
       await assert.rejects(client.query(`SELECT count(*) FROM ${table}`), /permission denied/);
     }
+    // C8b (0016): only the columns the evaluation needs.
+    await client.query("SELECT id, name, kind FROM core.person");
+    await client.query("SELECT person_id, team_id, season, is_primary FROM core.team_assignment");
+    await client.query("SELECT e.id, e.season, e.name, e.points, d.day, r.person_id, r.status FROM helfer.event e JOIN helfer.event_day d ON d.event_id = e.id JOIN helfer.registration r ON r.event_id = e.id");
+    for (const column of ["core.person.registry_id", "core.person.active", "helfer.registration.note", "helfer.registration.signup_email", "helfer.event.description"]) {
+      const [schema, table, name] = column.split(".");
+      await assert.rejects(client.query(`SELECT ${name} FROM ${schema}.${table}`), /permission denied/, column);
+    }
+    await assert.rejects(client.query("UPDATE helfer.registration SET status = status"), /permission denied/);
   });
   for (const role of ["tcw_admin", "tcw_waidcup", "tcw_public"]) {
     await asRole(role, async () => {
@@ -128,7 +137,8 @@ test("auth schema: only the admin login reaches it, and the audit is append-only
 
 test("helfer schema: only the admin login reaches it, and the history is append-only", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
-    for (const table of ["registration", "member_token", "device", "device_person", "pending_guest", "mail_outbox"]) {
+    // tcw_helfer reads three columns of registration (0016, checked above); the rest stays closed.
+    for (const table of role === "tcw_helfer" ? ["member_token", "device", "device_person", "pending_guest", "mail_outbox"] : ["registration", "member_token", "device", "device_person", "pending_guest", "mail_outbox"]) {
       await asRole(role, () => assert.rejects(client.query(`SELECT 1 FROM helfer.${table}`), /permission denied/, `${role} ${table}`));
     }
   }
