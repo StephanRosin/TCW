@@ -3,6 +3,7 @@
 // Run against local servers started with TRUSTED_PROXY=127.0.0.1: each virtual visitor sends its own
 // X-Real-IP, so the per-visitor rate limit applies as behind NPM.
 //   k6 run -e SB=http://localhost:8090 -e WC=http://localhost:8096 -e HF=http://localhost:3197 tests/load/public.k6.js
+/* global __ENV, __VU, __ITER */
 import http from "k6/http";
 import { check, sleep } from "k6";
 
@@ -37,7 +38,7 @@ const PAGES = [
 ];
 const TOTAL = PAGES.reduce((n, p) => n + p.w, 0);
 
-export default function () {
+export default function pageView() {
   let pick = Math.random() * TOTAL;
   const page = PAGES.find((p) => (pick -= p.w) < 0);
   const ip = `10.${__VU % 250}.${(__ITER >> 8) % 250}.${__ITER % 250}`;

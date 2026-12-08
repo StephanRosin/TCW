@@ -356,3 +356,31 @@ test("upsertEventExtras: wartet auf die Turniersperre des Imports", async () => 
     await close();
   }
 });
+
+test("loadTournamentEvents: gruppiert pro Event, sortiert, trennt Turniere mit gleichen Event-IDs", async () => {
+  const { db: database, close } = await openTestDb();
+  try {
+    const event = (eventId: number, keys: Array<[string, number]>): EventImport => ({
+      meta: { eventId, eventName: `E${eventId}`, discipline: "MS", mode: "Draw", isDouble: false, sortOrder: eventId },
+      registrations: keys.map(([key, sortOrder]) => ({ ...registration(key, null), sortOrder })),
+      matches: [],
+      pools: [],
+      bracket: null,
+    });
+    const now = new Date().toISOString();
+    await replaceTournamentData(database, 1, "A", [event(1, [["k2", 1], ["k3", 0], ["k1", 0]]), event(2, [])], now);
+    await replaceTournamentData(database, 2, "B", [event(1, [["other", 0]])], now);
+    await upsertEventExtras(database, 1, 2, [{ poolName: "Pool A", rows: [] }], null);
+
+    const { events } = await loadTournamentEvents(database, 1);
+    assert.deepEqual(events.map((e) => e.eventId), [1, 2]);
+    assert.deepEqual(events[0]!.players.map((p) => p.playerKey), ["k1", "k3", "k2"], "sort_order, dann player_key");
+    assert.deepEqual(events[1]!.players, [], "Event ohne Anmeldungen");
+    assert.deepEqual(events[1]!.pools.map((p) => p.poolName), ["Pool A"], "Extras landen beim richtigen Event");
+    assert.deepEqual(events[0]!.pools, []);
+    const other = await loadTournamentEvents(database, 2);
+    assert.deepEqual(other.events[0]!.players.map((p) => p.playerKey), ["other"], "nur Anmeldungen des eigenen Turniers");
+  } finally {
+    await close();
+  }
+});

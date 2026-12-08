@@ -171,7 +171,7 @@ export async function registryIdForKey(db: TcwDb, nameKey: string): Promise<numb
  * Namen: einzeln waren es beim Waidcup mehrere hundert, rund 90 ms pro Aufruf.
  */
 export async function resolveUrlsForNames(db: TcwDb, names: string[]): Promise<Record<string, string>> {
-  const keys = [...new Set(names.map(playerNameKey).filter((key) => key !== ""))];
+  const keys = [...new Set(names.map((name) => playerNameKey(name)).filter((key) => key !== ""))];
   if (keys.length === 0) return {};
   const rows = await db
     .selectFrom("player_registry")
@@ -179,11 +179,12 @@ export async function resolveUrlsForNames(db: TcwDb, names: string[]): Promise<R
     .distinct()
     .where("name_key", "in", keys)
     .where("profile_url", "is not", null)
+    .orderBy("name_key")
     .execute();
   const urls = new Map<string, string[]>();
   for (const row of rows) urls.set(row.name_key, [...(urls.get(row.name_key) ?? []), row.profile_url!]);
   const map: Record<string, string> = {};
-  for (const [key, found] of urls) if (found.length === 1) map[key] = found[0]!;
+  for (const [key, found] of urls) if (found.length === 1 && found[0]) map[key] = found[0];
   return map;
 }
 
