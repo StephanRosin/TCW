@@ -12,3 +12,16 @@ export function clientIp(request: FastifyRequest, trustedProxy: string): string 
   }
   return peer;
 }
+
+/**
+ * @fastify/rate-limit options for a public app behind NPM: one budget per visitor, not one for the
+ * proxy that all visitors share, and only for /api/ (a page with its photos is a hundred files).
+ */
+export function publicRateLimit(trustedProxy: string, max: number) {
+  return {
+    max,
+    timeWindow: "1 minute",
+    keyGenerator: (request: FastifyRequest): string => clientIp(request, trustedProxy),
+    allowList: (request: FastifyRequest): boolean => !request.url.startsWith("/api/"),
+  };
+}

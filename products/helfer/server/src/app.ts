@@ -15,7 +15,7 @@ import {
   requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
-import { clientIp } from "@tcw/auth";
+import { clientIp, publicRateLimit } from "@tcw/auth";
 import { HELFER_SECURITY_HEADERS, verifyTurnstile } from "./security.js";
 
 export interface HelferConfig {
@@ -82,8 +82,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   const deviceCookie = secure ? "__Host-helfer_device" : "helfer_device";
   const ipOf = (request: FastifyRequest): string => clientIp(request, config.trustedProxy);
 
-  // API only: the page's own files (a cold load is about a dozen) must not eat a shared IP's budget.
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute", keyGenerator: ipOf, allowList: (request) => !request.url.startsWith("/api/") });
+  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 120));
 
   const readDevice = (request: FastifyRequest): string | null => {
     for (const part of (request.headers.cookie ?? "").split(";")) {

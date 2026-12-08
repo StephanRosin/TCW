@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
+import { publicRateLimit } from "@tcw/auth";
 import {
   assertSwitchedToPostgres,
   databaseHealth,
@@ -54,15 +55,9 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
   await assertSwitchedToPostgres(database, "ic");
   const tournamentId = config.waidcupTournamentId;
 
-  await app.register(rateLimit, {
-    max: 200,
-    timeWindow: "1 minute",
-    // Galeriebilder sind statische Dateien und werden nicht mitgezählt: eine
-    // Tagesansicht fordert mehrere hundert Kacheln an und würde das für die
-    // API gedachte Limit sonst sofort sprengen (ab der 201. Datei kam 429,
-    // die restlichen Kacheln blieben leer).
-    allowList: (request) => request.url.startsWith("/gallery/"),
-  });
+  // Pro Besucher (hinter NPM: X-Real-IP), nur /api/: eine Galerie-Tagesansicht fordert mehrere
+  // hundert Kacheln an (ab der 201. Datei kam früher 429, die restlichen Kacheln blieben leer).
+  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 200));
 
   app.addHook("onSend", async (_request, reply, payload) => {
     for (const [header, value] of Object.entries(PUBLIC_SECURITY_HEADERS)) {

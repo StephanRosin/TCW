@@ -16,5 +16,8 @@
     "@tcw/core": "*",
     "fastify": "^5.2.0",
     "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "@fastify/rate-limit": "^10.2.2"
   }
 }

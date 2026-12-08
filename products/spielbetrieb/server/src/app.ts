@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
+import { publicRateLimit } from "@tcw/auth";
 import { databaseHealth, loadConfig, openTcwDb, PUBLIC_SECURITY_HEADERS, SERVER_LOGGER_OPTIONS, type AppConfig } from "@tcw/core";
 import type { HealthResponse } from "@tcw/shared";
 import { registerPublicCoreRoutes } from "./routes/public-api.js";
@@ -23,9 +24,9 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
   const database = openTcwDb(config.databaseUrl);
 
-  // Begrenzt u. a. die Verstärkung externer Swisstennis-Abrufe pro Client.
+  // Begrenzt u. a. die Verstärkung externer Swisstennis-Abrufe pro Besucher (hinter NPM: X-Real-IP).
   // Muss vor den Routen geladen sein, damit der globale Hook greift.
-  await app.register(rateLimit, { max: 200, timeWindow: "1 minute" });
+  await app.register(rateLimit, publicRateLimit(config.trustedProxy, 200));
 
   app.addHook("onSend", async (_request, reply, payload) => {
     for (const [header, value] of Object.entries(PUBLIC_SECURITY_HEADERS)) {
