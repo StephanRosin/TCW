@@ -13,8 +13,8 @@ d’une heure, contacte le comité.
 
 ## « Trop de tentatives »
 
-Après beaucoup de tentatives en peu de temps, l’application fait une pause. Attends quelques minutes,
-puis réessaie.
+L’application limite le nombre de recherches d’adresse et d’inscriptions sans appareil confirmé.
+Réessaie dans une heure ou le lendemain, ou contacte le comité.
 
 ## « Pas de connexion »
 

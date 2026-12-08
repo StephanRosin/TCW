@@ -7,5 +7,5 @@
 ## Gut zu wissen
 
 - Es zählen bestätigte Einsätze dieser Saison, jeder Anlass einmal pro Person.
-- Der Bereich erscheint nur, wenn dein Gerät bestätigt ist und du in dieser Saison einem Hauptteam
-  zugeteilt bist.
+- Der Bereich erscheint nur, wenn dein Gerät bestätigt ist und du in dieser Saison in einem Team
+  spielst.

@@ -1,8 +1,8 @@
 <!-- nur Handbuch -->
 # What it is for
 
-At **helfer.sterostxc.ch** you sign up to help at TC Waidberg events, for example at the bar, at the
-grill or clearing up after a tournament. Every shift earns helper points, for you and for your team.
+At helfer.sterostxc.ch you sign up to help at TC Waidberg events, for example at the bar, at the
+grill or clearing up after a tournament. Every event earns helper points, for you and for your team.
 
 The page works on a phone and on a computer. You need no account and no password. The club recognises
 you by your email address, and if you like, your device remembers who you are.

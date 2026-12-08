@@ -8,5 +8,5 @@
 
 - Ce sont les engagements confirmés de cette saison qui comptent, chaque événement une fois par
   personne.
-- La rubrique n’apparaît que si ton appareil est confirmé et que tu fais partie d’une équipe
-  principale cette saison.
+- La rubrique n’apparaît que si ton appareil est confirmé et que tu joues dans une équipe cette
+  saison.

@@ -3,7 +3,7 @@
 1. Oben rechts wählst du die Sprache und das Farbthema, **Hell** oder **Dunkel**.
    ![Sprache und Farbthema](bilder/events.png)
 2. Gibst du dein Handy weiter oder leihst es aus, tippe unter **Meine Einsätze** ganz unten auf
-   **Dieses Gerät vergessen**. Danach kennt das Handy dich nicht mehr.
+   **Dieses Gerät vergessen** und dann auf **Ja, vergessen**. Danach kennt das Handy dich nicht mehr.
    ![Dieses Gerät vergessen](bilder/geraet.png)
 
 ## Gut zu wissen

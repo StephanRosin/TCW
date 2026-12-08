@@ -7,5 +7,4 @@
 ## Good to know
 
 - Confirmed shifts of this season count, each event once per person.
-- The section only appears if your device is confirmed and you are assigned to a main team this
-  season.
+- The section only appears if your device is confirmed and you play in a team this season.

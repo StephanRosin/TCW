@@ -1,6 +1,6 @@
 # Für einen Einsatz anmelden
 
-1. Öffne **Events**. Oben stehen die Anlässe, die bald Helfer brauchen.
+1. Öffne **Events**. Oben stehen die Anlässe, die bald Helfende brauchen.
    ![Liste der Events](bilder/events.png)
 2. Tippe auf den Anlass. Du siehst alle Schichten. Wähle eine und tippe auf **Anmelden**.
    ![Schichten eines Anlasses](bilder/einsatz-offen.png)
@@ -14,7 +14,7 @@
 ## Gut zu wissen
 
 - Die Kästchen unter einer Schicht zeigen die Plätze. Gefüllte Kästchen sind besetzt, gestrichelte
-  frei. Sind sie farbig gestrichelt, fehlen noch Leute, damit die Schicht stattfinden kann.
+  frei. Sind sie farbig gestrichelt, ist die Mindestbesetzung noch nicht erreicht.
 - Ist eine Schicht voll, heisst der Knopf „Auf die Reserve“. Du kommst auf die Reserveliste und rückst
   automatisch nach, sobald ein Platz frei wird.
 - Teilt ihr euch in der Familie eine Adresse, zeigt Schritt 4 alle Namen dazu. Wähle den, der hilft.

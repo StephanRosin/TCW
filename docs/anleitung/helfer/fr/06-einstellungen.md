@@ -3,7 +3,7 @@
 1. En haut à droite, tu choisis la langue et le thème de couleur, **Clair** ou **Sombre**.
    ![Langue et thème de couleur](bilder/events.png)
 2. Si tu donnes ou prêtes ton téléphone, va dans **Mes engagements**, tout en bas, et touche
-   **Oublier cet appareil**. Le téléphone ne te connaît alors plus.
+   **Oublier cet appareil**, puis **Oui, oublier**. Ensuite, le téléphone ne te reconnaît plus.
    ![Oublier cet appareil](bilder/geraet.png)
 
 ## Bon à savoir

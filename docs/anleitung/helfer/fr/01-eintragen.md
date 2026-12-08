@@ -14,8 +14,7 @@
 ## Bon à savoir
 
 - Les cases sous une tranche horaire montrent les places. Les cases pleines sont prises, les cases en
-  pointillé sont libres. Si le pointillé est en couleur, il manque encore des personnes pour que la
-  tranche ait lieu.
+  pointillé sont libres. Si le pointillé est en couleur, l’effectif minimum n’est pas encore atteint.
 - Quand une tranche est complète, le bouton devient « Sur la liste de réserve ». Tu es mis·e sur la
   liste de réserve et tu remontes automatiquement dès qu’une place se libère.
 - Si ta famille partage une adresse, l’étape 4 montre tous les noms qui y sont liés. Choisis la

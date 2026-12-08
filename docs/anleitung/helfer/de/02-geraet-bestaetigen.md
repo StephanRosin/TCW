@@ -4,16 +4,17 @@ Nach der ersten Anmeldung bekommst du eine zweite Mail. Mit ihr merkt sich dein 
 
 1. Öffne die Mail und tippe auf den Link. Tippe auf **Gerät bestätigen**.
    ![Gerät bestätigen](bilder/link-geraet.png)
-2. Erledigt. Ab jetzt siehst du **Meine Einsätze** und **Mein Team**.
+2. Erledigt. Unter **Meine Einsätze** siehst du jetzt deine Einsätze und deine Punkte.
    ![Gerät bestätigt](bilder/link-bestaetigt.png)
 
 ## Gut zu wissen
 
-- Öffne den Link auf dem Gerät, auf dem du dich angemeldet hast. Das Gerät bleibt zwölf Monate
-  bestätigt.
+- Gemerkt wird der Browser, in dem du den Link öffnest. Öffnet dein Mailprogramm Links in einem eigenen
+  Fenster, kopiere den Link in den Browser, mit dem du sonst die Seite aufrufst. Das Gerät bleibt zwölf
+  Monate bestätigt.
 - Ein bestätigtes Gerät kennt deine Adresse schon. Beim nächsten Einsatz wählst du nur noch deinen
   Namen.
-- Hast du den Link nicht geöffnet, bist du trotzdem eingetragen. Die Bestätigungsmail enthält auch
-  einen Link zum Abmelden.
-- Jeder Link gilt nur einmal. Ein benutzter oder abgelaufener Link meldet: „Dieser Link ist
-  abgelaufen oder wurde schon benutzt.“
+- Hast du den Link nicht geöffnet, bist du trotzdem eingetragen.
+- Links zum Bestätigen gelten 24 Stunden und nur einmal. Ein benutzter oder abgelaufener Link meldet:
+  „Dieser Link ist abgelaufen oder wurde schon benutzt.“ Der Link zum Abmelden in der
+  Bestätigungsmail funktioniert dagegen bis 30 Tage nach dem Anlass.

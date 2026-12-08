@@ -1,5 +1,5 @@
 <!-- nur Handbuch -->
-# Questions
+# Frequently asked questions
 
 ## The app does not know my address
 
@@ -13,7 +13,8 @@ hour, contact the board.
 
 ## "Too many attempts"
 
-After many attempts in a short time, the app takes a break. Wait a few minutes and try again.
+The app limits how often you can look up addresses and sign up without a confirmed device. Try again
+in an hour or the next day, or contact the board.
 
 ## "No connection"
 

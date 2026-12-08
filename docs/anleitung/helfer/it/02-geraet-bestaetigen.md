@@ -4,15 +4,16 @@ Dopo la prima iscrizione ricevi una seconda e-mail. Con questa il tuo telefono s
 
 1. Apri l’e-mail e tocca il link. Tocca **Conferma dispositivo**.
    ![Conferma dispositivo](bilder/link-geraet.png)
-2. Fatto. Da ora vedi **I miei turni** e **La mia squadra**.
+2. Fatto. In **I miei turni** ora vedi i tuoi turni e i tuoi punti.
    ![Dispositivo confermato](bilder/link-bestaetigt.png)
 
 ## Buono a sapersi
 
-- Apri il link sul dispositivo con cui ti sei iscritto o iscritta. Il dispositivo resta confermato per
-  dodici mesi.
+- A ricordarsi di te è il browser in cui apri il link. Se la tua app di posta apre i link in una
+  finestra propria, copia il link nel browser che usi di solito per la pagina. Il dispositivo resta
+  confermato per dodici mesi.
 - Un dispositivo confermato conosce già il tuo indirizzo. La prossima volta scegli solo il tuo nome.
-- Se non hai aperto il link, sei comunque iscritto o iscritta. L’e-mail di conferma contiene anche un
-  link per annullare l’iscrizione.
-- Ogni link vale una sola volta. Un link già usato o scaduto mostra: «Questo link è scaduto o è già
-  stato usato.»
+- Se non hai aperto il link, sei comunque iscritto o iscritta.
+- I link di conferma valgono 24 ore e una sola volta. Un link già usato o scaduto mostra: «Questo link è
+  scaduto o è già stato usato.» Il link per annullare l’iscrizione nell’e-mail di conferma invece
+  funziona fino a 30 giorni dopo l’evento.

@@ -1,12 +1,14 @@
 # Sign up as a guest
 
-For helpers without a club address, such as parents or friends.
+For helpers whose address the club does not know, such as parents or friends.
 
-1. Sign up as usual. If the club does not know your address, the app asks for your first and last
-   name. Tap **Next**.
+1. Follow steps 1 to 3 of "Sign up for a shift". If the club does not know your address, the app asks
+   for your first and last name. Tap **Next**.
    ![Guest details](bilder/gast.png)
-2. Open the email and tap the link. Only then are you signed up.
+2. The app sends you an email with a link.
    ![Check your inbox](bilder/postfach.png)
+3. Open the email, tap the link and then **Confirm address and sign up**. Only now are you signed up.
+   ![Confirm address](bilder/link-gast.png)
 
 ## Good to know
 

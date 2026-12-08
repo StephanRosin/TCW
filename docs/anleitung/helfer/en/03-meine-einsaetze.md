@@ -8,7 +8,8 @@
 ## Good to know
 
 - Further down are this season's shifts and your confirmed points. Points count once the organisers
-  have marked the shift as done.
+  have marked the shift as done. They count once per event, even if you
+  take several shifts.
 - On the reserve list the button reads "Leave reserve list" instead of "Cancel", with your place on
   the list.
 - You can cancel until a deadline before the shift, which the organisers set for each event. After

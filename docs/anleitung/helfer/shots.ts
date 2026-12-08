@@ -142,6 +142,10 @@ export async function shots(browser: Browser, outDir: string, lang: string): Pro
     await guestPage.getByRole("button", { name: t("common.next") }).click();
     await guestPage.getByText(t("mailbox.title")).waitFor();
     await shot(guestPage, "postfach");
+    const guestMails = await deliver(admin, new Date());
+    await guestPage.goto(`${ORIGIN}/link/guest_verify#${tokenIn(guestMails, "guest_verify", "gast@example.test")}`);
+    await guestPage.getByRole("button", { name: t("link.guest_verify.button") }).waitFor();
+    await shot(guestPage, "link-gast");
     await guest.close();
   } finally {
     await app.close();

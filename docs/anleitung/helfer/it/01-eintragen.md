@@ -1,6 +1,6 @@
 # Iscriversi a un turno
 
-1. Apri **Eventi**. In alto ci sono gli eventi che presto hanno bisogno di volontari.
+1. Apri **Eventi**. In alto ci sono gli eventi per cui servono presto volontari.
    ![Elenco degli eventi](bilder/events.png)
 2. Tocca l’evento per vedere tutti i turni. Scegline uno e tocca **Iscrivimi**.
    ![Turni di un evento](bilder/einsatz-offen.png)
@@ -14,7 +14,7 @@
 ## Buono a sapersi
 
 - Le caselle sotto un turno mostrano i posti. Le caselle piene sono occupate, quelle tratteggiate sono
-  libere. Se il tratteggio è colorato, mancano ancora persone perché il turno possa svolgersi.
+  libere. Se il tratteggio è colorato, il numero minimo di persone non è ancora raggiunto.
 - Quando un turno è completo, il pulsante diventa «In riserva». Finisci in lista di riserva e subentri
   automaticamente appena si libera un posto.
 - Se in famiglia condividete un indirizzo, il passaggio 4 mostra tutti i nomi collegati. Scegli la

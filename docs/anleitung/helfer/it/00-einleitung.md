@@ -1,8 +1,8 @@
 <!-- nur Handbuch -->
 # A cosa serve
 
-Su **helfer.sterostxc.ch** ti iscrivi come volontario o volontaria agli eventi del TC Waidberg, per
-esempio al bar, alla griglia o per riordinare dopo un torneo. Ogni turno porta punti volontari, a te e
+Su helfer.sterostxc.ch ti iscrivi come volontario o volontaria agli eventi del TC Waidberg, per
+esempio al bar, alla griglia o per riordinare dopo un torneo. Ogni evento dà punti volontari, a te e
 alla tua squadra.
 
 La pagina funziona sul telefono e sul computer. Non servono né un account né una password. Il club ti

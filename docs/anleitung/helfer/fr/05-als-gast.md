@@ -1,12 +1,15 @@
 # S’inscrire comme invité·e
 
-Pour les bénévoles sans adresse du club, par exemple des parents ou des amis.
+Pour les bénévoles dont le club ne connaît pas l’adresse, par exemple des parents ou des amis.
 
-1. Inscris-toi comme d’habitude. Si le club ne connaît pas ton adresse, l’application demande ton
-   prénom et ton nom. Touche **Continuer**.
+1. Suis les étapes 1 à 3 de « S’inscrire à un engagement ». Si le club ne connaît pas ton adresse,
+   l’application demande ton prénom et ton nom. Touche **Continuer**.
    ![Données de l’invité·e](bilder/gast.png)
-2. Ouvre l’e-mail et touche le lien. C’est seulement alors que tu es inscrit·e.
+2. L’application t’envoie un e-mail avec un lien.
    ![Regarde ta boîte mail](bilder/postfach.png)
+3. Ouvre l’e-mail, touche le lien, puis **Confirmer l’adresse et m’inscrire**. C’est seulement
+   maintenant que tu es inscrit·e.
+   ![Confirmer l’adresse](bilder/link-gast.png)
 
 ## Bon à savoir
 

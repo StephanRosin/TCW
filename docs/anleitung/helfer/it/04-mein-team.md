@@ -7,5 +7,5 @@
 ## Buono a sapersi
 
 - Contano i turni confermati di questa stagione, ogni evento una volta per persona.
-- La sezione compare solo se il tuo dispositivo è confermato e in questa stagione fai parte di una
-  squadra principale.
+- La sezione compare solo se il tuo dispositivo è confermato e in questa stagione giochi in una
+  squadra.

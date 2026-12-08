@@ -14,7 +14,7 @@
 ## Good to know
 
 - The boxes under a shift show its places. Filled boxes are taken, dashed ones are free. If they are
-  dashed in colour, the shift still needs people before it can take place.
+  dashed in colour, the shift has not yet reached its minimum.
 - When a shift is full, the button reads "Join reserve list". You go on the reserve list and move up
   automatically as soon as a place becomes free.
 - If your family shares one address, step 4 shows every name that belongs to it. Choose the person who
@@ -23,4 +23,4 @@
   half an hour late.
 - If the app does not know your address, sign up as a guest, see "Sign up as a guest".
 - For some events you do not choose a shift. Instead, under "When can you help?", you give the days you
-  are free. The organisers assign the shifts later and send you your shift by email.
+  are free. The organisers assign the shifts later and email you your shift.

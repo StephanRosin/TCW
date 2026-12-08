@@ -5,15 +5,16 @@ de toi.
 
 1. Ouvre l’e-mail et touche le lien. Touche **Confirmer l’appareil**.
    ![Confirmer l’appareil](bilder/link-geraet.png)
-2. C’est fait. Tu vois désormais **Mes engagements** et **Mon équipe**.
+2. C’est fait. Sous **Mes engagements**, tu vois maintenant tes engagements et tes points.
    ![Appareil confirmé](bilder/link-bestaetigt.png)
 
 ## Bon à savoir
 
-- Ouvre le lien sur l’appareil avec lequel tu t’es inscrit·e. L’appareil reste confirmé pendant
-  douze mois.
+- C’est le navigateur dans lequel tu ouvres le lien qui se souvient de toi. Si ton application de
+  messagerie ouvre les liens dans sa propre fenêtre, copie le lien dans le navigateur que tu utilises
+  d’habitude pour la page. L’appareil reste confirmé pendant douze mois.
 - Un appareil confirmé connaît déjà ton adresse. La prochaine fois, tu choisis seulement ton nom.
-- Si tu n’as pas ouvert le lien, tu es quand même inscrit·e. L’e-mail de confirmation contient aussi
-  un lien pour te désinscrire.
-- Chaque lien ne sert qu’une fois. Un lien déjà utilisé ou expiré affiche : « Ce lien a expiré ou a
-  déjà été utilisé. »
+- Si tu n’as pas ouvert le lien, tu es quand même inscrit·e.
+- Les liens de confirmation sont valables 24 heures et ne servent qu’une fois. Un lien déjà utilisé ou
+  expiré affiche : « Ce lien a expiré ou a déjà été utilisé. » Le lien de désinscription de l’e-mail
+  de confirmation, lui, fonctionne jusqu’à 30 jours après l’événement.

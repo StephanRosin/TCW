@@ -1,8 +1,8 @@
 <!-- nur Handbuch -->
 # Worum es geht
 
-Unter **helfer.sterostxc.ch** meldest du dich für Helfereinsätze des TC Waidberg an, etwa an der Bar,
-am Grill oder beim Aufräumen nach einem Turnier. Jeder Einsatz bringt Helferpunkte, für dich und für
+Unter helfer.sterostxc.ch meldest du dich für Helfereinsätze des TC Waidberg an, etwa an der Bar,
+am Grill oder beim Aufräumen nach einem Turnier. Jeder Anlass bringt Helferpunkte, für dich und für
 dein Team.
 
 Die Seite läuft auf dem Handy und am Computer. Ein Konto oder Passwort brauchst du nicht. Der Club

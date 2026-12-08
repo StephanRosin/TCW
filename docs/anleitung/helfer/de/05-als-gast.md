@@ -1,12 +1,15 @@
 # Als Gast anmelden
 
-Für Helfende ohne Clubadresse, zum Beispiel Eltern oder Freunde.
+Für Helfende, deren Adresse der Club nicht kennt, zum Beispiel Eltern oder Freunde.
 
-1. Melde dich an wie gewohnt. Kennt der Club deine Adresse nicht, fragt die App nach Vor- und
-   Nachname. Tippe auf **Weiter**.
-   ![Gast-Angaben](bilder/gast.png)
-2. Öffne die Mail und tippe auf den Link. Erst damit bist du eingetragen.
+1. Geh vor wie bei „Für einen Einsatz anmelden“, Schritte 1 bis 3. Kennt der Club deine Adresse
+   nicht, fragt die App nach Vor- und Nachname. Tippe auf **Weiter**.
+   ![Angaben als Gast](bilder/gast.png)
+2. Die App schickt dir eine Mail mit einem Link.
    ![Schau in dein Postfach](bilder/postfach.png)
+3. Öffne die Mail, tippe auf den Link und dann auf **Adresse bestätigen und anmelden**. Erst jetzt bist
+   du eingetragen.
+   ![Adresse bestätigen](bilder/link-gast.png)
 
 ## Gut zu wissen
 

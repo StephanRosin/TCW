@@ -13,7 +13,8 @@ nulla, contatta il comitato.
 
 ## «Troppi tentativi»
 
-Dopo molti tentativi in poco tempo l’app fa una pausa. Aspetta qualche minuto e riprova.
+L’app limita quante volte si possono cercare indirizzi e iscriversi senza dispositivo confermato.
+Riprova tra un’ora o il giorno dopo, oppure contatta il comitato.
 
 ## «Nessuna connessione»
 

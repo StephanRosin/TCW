@@ -8,10 +8,11 @@
 ## Bon à savoir
 
 - Plus bas figurent les engagements de cette saison et tes points confirmés. Les points comptent dès
-  que les responsables ont confirmé que l’engagement a eu lieu.
+  que les responsables ont confirmé que l’engagement a eu lieu. Ils comptent une fois par
+  événement, même si tu prends plusieurs tranches horaires.
 - Sur la liste de réserve, le bouton s’appelle « Quitter la réserve » au lieu de « Me désinscrire »,
   avec ta place sur la liste.
-- Tu peux te désinscrire jusqu’à un délai avant l’engagement, que les responsables fixent pour chaque
-  événement. Ensuite, l’application affiche « Il n’est plus possible de se désinscrire » ; contacte
+- Tu peux te désinscrire jusqu’à une date limite avant l’engagement, fixée par les responsables pour
+  chaque événement. Ensuite, l’application affiche « Il n’est plus possible de se désinscrire » ; contacte
   alors le comité.
 - Sans appareil confirmé, tu te désinscris avec le lien de ton e-mail de confirmation.

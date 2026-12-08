@@ -21,6 +21,11 @@ type Lang = keyof typeof WORDS;
 
 interface Guide { appTitleKey: string; i18nDir: string; shots: (browser: Browser, outDir: string, lang: Lang) => Promise<void> }
 
+/** French puts a non-breaking space before ? ! : ; » and after «; the sources use plain spaces. */
+function typography(text: string, lang: Lang): string {
+  return lang === "fr" ? text.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0") : text;
+}
+
 const app = process.argv[2] ?? "";
 const guides: Record<string, () => Promise<Guide>> = {
   helfer: async () => ({
@@ -56,7 +61,7 @@ try {
       `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
       `<title>${title}: ${kind}</title><style>${css}</style></head><body>` +
       `<header class="cover"><p class="cover__club">TC Waidberg</p><h1 class="cover__title">${title}</h1><p class="cover__kind">${kind}</p></header>` +
-      body.map((text) => `<section class="task">${markdownToHtml(text).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`)}</section>`).join("") +
+      body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`)}</section>`).join("") +
       `</body></html>`;
 
     const pdfPage = await browser.newPage();

@@ -13,8 +13,8 @@ Stunde nichts, melde dich beim Vorstand.
 
 ## „Zu viele Versuche“
 
-Nach vielen Versuchen in kurzer Zeit nimmt die App eine Pause. Warte ein paar Minuten und versuch es
-dann nochmals.
+Die App begrenzt, wie oft man Adressen nachschlagen und sich ohne bestätigtes Gerät anmelden kann.
+Versuch es in einer Stunde oder am nächsten Tag nochmals, oder melde dich beim Vorstand.
 
 ## „Keine Verbindung“
 
