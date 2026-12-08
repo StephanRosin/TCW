@@ -69,6 +69,11 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
       </label>
       {locked && <p id="mode-locked" className="hint event-form__wide">Der Modus ist fest, weil es schon Anmeldungen gibt.</p>}
       {e.id === undefined && (
+        <p className="hint event-form__wide">
+          Selbst wählen passt für Opening, Green Day oder Fest. Beim Waidcup melden die Helfer ihre Zeit, und du teilst sie im Schichtplaner ein.
+        </p>
+      )}
+      {e.id === undefined && (
         <label className="choice"><input type="checkbox" checked={e.visible} onChange={(x) => set("visible", x.target.checked)} /> <span>Für Mitglieder sichtbar</span></label>
       )}
       <details className="event-form__wide event-form__more">
@@ -331,10 +336,76 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
   );
 }
 
+/** "Neuer Anlass" in two steps: start empty or from an earlier event, then the details or the copy's name. */
+function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; onCreated: (id: number, message: string) => void; onCancel: () => void }>): JSX.Element {
+  const [source, setSource] = useState<"blank" | "copy" | null>(null);
+  const earlier = useAsync(async () => {
+    const seasons = await helferApi.seasons();
+    const lists = await Promise.all(seasons.map((s) => helferApi.events(s.year)));
+    return lists.flat().sort((a, b) => b.season - a.season || a.name.localeCompare(b.name, "de"));
+  });
+  const [from, setFrom] = useState("");
+  const [name, setName] = useState("");
+  const { status, busy, run } = useMutation();
+  const list = earlier.data ?? [];
+  const pick = (id: string): void => { setFrom(id); setName(list.find((x) => String(x.id) === id)?.name ?? ""); };
+  const copy = (x: FormEvent): void => {
+    x.preventDefault();
+    if (busy || from === "") return;
+    void run(async () => {
+      const { id } = await helferApi.copyEvent(Number(from), season, name);
+      onCreated(id, "Übernommen. Bitte Tage und Schichten prüfen; der Anlass bleibt verborgen, bis du ihn sichtbar schaltest.");
+    }, "Übernommen.");
+  };
+  return (
+    <div className="new-event">
+      <p className="hint">Schritt {source ? 2 : 1} von 2</p>
+      {source === null && (
+        <div className="choice-cards">
+          <button type="button" className="choice-card" onClick={() => setSource("copy")} disabled={list.length === 0}>
+            <strong>Von einem früheren Anlass übernehmen</strong>
+            <span>Tage, Schichten und Zeitfenster kommen mit. Die Daten rücken um 52 Wochen, der Wochentag bleibt gleich.</span>
+          </button>
+          <button type="button" className="choice-card" onClick={() => setSource("blank")}>
+            <strong>Leer beginnen</strong>
+            <span>Name, Punkte und Art der Anmeldung selbst festlegen, danach die Tage und Schichten.</span>
+          </button>
+        </div>
+      )}
+      {source === "copy" && (
+        <form className="event-form" onSubmit={copy}>
+          <label>Vorlage
+            <select required value={from} onChange={(x) => pick(x.target.value)}>
+              <option value="">Anlass wählen …</option>
+              {list.map((e) => <option key={e.id} value={e.id}>{e.season} · {e.name}</option>)}
+            </select>
+          </label>
+          <label>Name in {season} <input required maxLength={120} value={name} onChange={(x) => setName(x.target.value)} /></label>
+          <p className="hint event-form__wide">Anmeldungen kommen nicht mit. Der neue Anlass ist verborgen, und die Anmeldung ist offen.</p>
+          <div className="toolbar event-form__wide">
+            <button type="submit" className="tcw-btn tcw-btn--primary">Übernehmen</button>
+            <button type="button" className="tcw-btn" onClick={() => setSource(null)}>Zurück</button>
+          </div>
+          <StatusMessage status={status} />
+        </form>
+      )}
+      {source === "blank" && (
+        <>
+          <EventForm initial={blank(season)} locked={false} onSaved={(id) => onCreated(id, "Anlass angelegt. Jetzt den ersten Tag anlegen.")} />
+          <button type="button" className="tcw-btn" onClick={() => setSource(null)}>Zurück</button>
+        </>
+      )}
+      {source === null && <button type="button" className="tcw-btn" onClick={onCancel}>Abbrechen</button>}
+    </div>
+  );
+}
+
 const TABS: Array<[Tab, string]> = [["overview", "Übersicht"], ["details", "Angaben"], ["days", "Schichten"], ["people", "Helfer"]];
 
-function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event: AdminEvent; editable: boolean; onChanged: () => void; onDeleted: () => void }>): JSX.Element {
-  const [tab, setTab] = useState<Tab>("overview");
+function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readonly<{
+  event: AdminEvent; editable: boolean; startTab: Tab; onChanged: () => void; onDeleted: () => void;
+}>): JSX.Element {
+  const [tab, setTab] = useState<Tab>(startTab);
   const [newDay, setNewDay] = useState("");
   const [notice, setNotice] = useState("");
   const { status, busy, run } = useMutation(onChanged);
@@ -410,7 +481,8 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
   const [notice, setNotice] = useState("");
   const list = events.data ?? [];
   const current = typeof selected === "number" ? list.find((e) => e.id === selected) : undefined;
-  const open = (id: number | "new", message = ""): void => { setSelected(id); setNotice(message); focusTitle(); };
+  const [startTab, setStartTab] = useState<Tab>("overview");
+  const open = (id: number | "new", message = "", tab: Tab = "overview"): void => { setSelected(id); setNotice(message); setStartTab(tab); focusTitle(); };
   return (
     <section>
       <h2 id="helfer-events" tabIndex={-1}>Anlässe</h2>
@@ -443,10 +515,10 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
       )}
       {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
-        <EventForm initial={blank(season)} locked={false} onSaved={(id) => { open(id, "Anlass angelegt. Jetzt Tage und Schichten hinzufügen."); events.reload(); }} />
+        <NewEvent season={season} onCreated={(id, message) => { open(id, message, "days"); events.reload(); }} onCancel={() => setSelected(null)} />
       )}
       {current && (
-        <EventDetail key={current.id} event={current} editable={editable} onChanged={() => { setNotice(""); events.reload(); }}
+        <EventDetail key={current.id} event={current} editable={editable} startTab={startTab} onChanged={() => { setNotice(""); events.reload(); }}
           onDeleted={() => {
             setSelected(null); setNotice(`Anlass „${current.name}“ gelöscht.`); events.reload();
             setTimeout(() => document.getElementById("helfer-events")?.focus());

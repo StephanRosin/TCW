@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sql } from "kysely";
-import { deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
+import { copyEvent, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
 import { personWithEmail, withDb } from "./test-mail.js";
@@ -160,5 +160,33 @@ test("events: season fixed once days exist; deleting a collect shift promotes th
     assert.equal((await db.selectFrom("registration").select("status").where("id", "=", tomReg.id).executeTakeFirstOrThrow()).status, "registered");
     await sql`INSERT INTO core.season (year) VALUES (2028) ON CONFLICT DO NOTHING`.execute(db);
     await assert.rejects(saveEvent(db, { ...base, id: cup, season: 2028, name: "Cup", mode: "collect" }), /Saison lässt sich nicht/);
+  });
+});
+
+test("events: copy into the next season moves dates by 52 weeks and leaves people, visibility and closing behind", async () => {
+  await withDb(async (db) => {
+    await sql`INSERT INTO core.season (year, is_current) VALUES (2028, false) ON CONFLICT DO NOTHING`.execute(db);
+    const event = await saveEvent(db, { ...base, name: "Waidcup", mode: "collect", signupsCloseAt: new Date("2027-07-01T00:00:00Z") });
+    const day = await saveDay(db, { eventId: event, day: "2027-07-17", need: 8 }, NOW); // a Saturday
+    await saveWindow(db, { dayId: day, label: "Vormittag", starts: "08:00", ends: "13:00" });
+    const shift = await saveShift(db, { dayId: day, label: "Früh", starts: "08:00", ends: "13:00", min: 3, max: 4 }, NOW);
+    const bar = await saveTask(db, { name: "Bar" });
+    const kasse = await saveTask(db, { name: "Kasse" });
+    await setShiftNeeds(db, shift, [{ taskId: bar, count: 3 }, { taskId: kasse, count: 1 }]);
+    const lea = await personWithEmail(db, "Lea Muster", "lea@example.test");
+    await signUpCollect(db, { personId: lea, dayId: day, wholeDay: true, windowIds: [], verified: true, now: NOW });
+
+    await assert.rejects(copyEvent(db, { fromEventId: event, season: 2027, name: "waidcup" }), /gibt es in 2027 schon/);
+    await assert.rejects(copyEvent(db, { fromEventId: event, season: 1999, name: "Waidcup" }), /Saison/);
+    const copy = await copyEvent(db, { fromEventId: event, season: 2028, name: "Waidcup" });
+    const [listed] = await adminEvents(db, 2028);
+    assert.equal(listed!.id, copy);
+    assert.deepEqual([listed!.visible, listed!.signupsCloseAt, listed!.registrations, listed!.mode], [false, null, 0, "collect"]);
+    const d = listed!.days[0]!;
+    assert.equal(d.day, "2028-07-15"); // 52 weeks later, still a Saturday
+    assert.equal(new Date(`${d.day}T12:00:00Z`).getUTCDay(), 6);
+    assert.deepEqual([d.need, d.windows.map((w) => w.label), d.shifts.map((s) => [s.label, s.min, s.max, s.hasNeeds])], [8, ["Vormittag"], [["Früh", 3, 4, true]]]);
+    const needs = await db.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", d.shifts[0]!.id).orderBy("task_id").execute();
+    assert.deepEqual(needs, [{ task_id: bar, count: 3 }, { task_id: kasse, count: 1 }]);
   });
 });

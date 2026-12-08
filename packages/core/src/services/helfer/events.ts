@@ -314,3 +314,41 @@ export function deleteWindow(db: TcwDb, id: number): Promise<void> {
     await trx.deleteFrom("availability_window").where("id", "=", id).execute();
   });
 }
+
+/**
+ * Copies an event into a season as a hidden draft: days, need, windows, shifts and their per-task needs
+ * (which set the shift max, so all of them); no registrations, signups open. Dates move by whole weeks (52 per season), so a Saturday
+ * stays a Saturday. Refuses a name the target season already has.
+ */
+export async function copyEvent(db: TcwDb, input: { fromEventId: number; season: number; name: string }): Promise<number> {
+  const name = text(input.name, 120, "Name", true);
+  return db.transaction().execute(async (trx) => {
+    const from = await trx.selectFrom("event").selectAll().where("id", "=", input.fromEventId).executeTakeFirst();
+    if (!from) throw new ValidationError("Diesen Anlass gibt es nicht.");
+    if (!(await trx.selectFrom("season").select("year").where("year", "=", input.season).executeTakeFirst())) {
+      throw new ValidationError("Diese Saison gibt es nicht.");
+    }
+    if (await trx.selectFrom("event").select("id").where("season", "=", input.season).where(sql<string>`lower(name)`, "=", name.toLowerCase()).executeTakeFirst()) {
+      throw new ValidationError(`Einen Anlass „${name}“ gibt es in ${input.season} schon.`);
+    }
+    const { id } = await trx.insertInto("event").values({
+      season: input.season, name, description: from.description, location: from.location, points: from.points, mode: from.mode,
+      visible: false, cancel_cutoff_hours: from.cancel_cutoff_hours, signups_close_at: null,
+    }).returning("id").executeTakeFirstOrThrow();
+    const shiftDays = 7 * 52 * (input.season - from.season);
+    const days = await trx.selectFrom("event_day").select(["id", "need", sql<string>`to_char(day + ${shiftDays}::int, 'YYYY-MM-DD')`.as("day")])
+      .where("event_id", "=", from.id).orderBy("day").execute();
+    for (const d of days) {
+      const { id: dayId } = await trx.insertInto("event_day").values({ event_id: id, day: d.day, need: d.need }).returning("id").executeTakeFirstOrThrow();
+      const windows = await trx.selectFrom("availability_window").select(["label", "starts", "ends", "sort"]).where("day_id", "=", d.id).execute();
+      if (windows.length > 0) await trx.insertInto("availability_window").values(windows.map((w) => ({ ...w, day_id: dayId }))).execute();
+      const shifts = await trx.selectFrom("shift").select(["id", "label", "starts", "ends", "min", "max", "sort"]).where("day_id", "=", d.id).orderBy("id").execute();
+      for (const { id: oldShift, ...s } of shifts) {
+        const { id: shiftId } = await trx.insertInto("shift").values({ ...s, day_id: dayId }).returning("id").executeTakeFirstOrThrow();
+        const needs = await trx.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", oldShift).execute();
+        if (needs.length > 0) await trx.insertInto("shift_task_need").values(needs.map((n) => ({ shift_id: shiftId, task_id: n.task_id, count: n.count }))).execute();
+      }
+    }
+    return id;
+  });
+}

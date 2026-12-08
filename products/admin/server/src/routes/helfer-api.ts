@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, copyEvent, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -138,6 +138,14 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
       visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
     });
     await record(request, "helfer.event", `event:${id}`);
+    return { id };
+  });
+
+  app.post("/api/helfer/events/:id/copy", write, async (request) => {
+    const from = param(request, "id");
+    const b = body(request);
+    const id = await copyEvent(database, { fromEventId: from, season: int(b.season, "Saison"), name: str(b.name, "Name") });
+    await record(request, "helfer.event.copy", `event:${id}`, `from event:${from}`);
     return { id };
   });
 
