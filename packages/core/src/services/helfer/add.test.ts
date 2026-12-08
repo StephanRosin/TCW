@@ -70,7 +70,8 @@ test("add: an external person is created with the registration, never twice, nev
     const count = async () => (await db.selectFrom("person").select("id").execute()).length;
 
     await assert.rejects(add("Sam"), /Vor- und Nachname/);
-    await assert.rejects(add("lea  mueller"), /gibt es schon/, "same name key as an existing person");
+    await assert.rejects(add("lea  mueller"), /„Lea Müller“ gibt es schon/, "same name key; the message names the stored spelling");
+    await assert.rejects(add("Sam\u0000 Extern"), /Vor- und Nachname/, "control characters");
     const sam = await add("  Sam   Extern ");
     const person = await db.selectFrom("person").select(["name", "kind"]).where("id", "=", sam.personId).executeTakeFirstOrThrow();
     assert.deepEqual(person, { name: "Sam Extern", kind: "guest" });

@@ -494,5 +494,7 @@ output.msg { display: block; }
   max-height: 18rem; overflow-y: auto; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
   border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
 .combo__list li { padding: 0.6rem 0.75rem; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
-.combo__list li[aria-selected="true"], .combo__list li:hover { background: var(--color-surface-2); }
+.combo__list li:hover { background: var(--color-surface-2); }
+.combo__list li[aria-selected="true"] { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
+.combo__list li[aria-selected="true"] .hint { color: inherit; }
 .combo__new { border-top: 1px solid var(--color-border); font-weight: 600; }

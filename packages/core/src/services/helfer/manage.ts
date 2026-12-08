@@ -11,6 +11,7 @@ import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { personNameKey } from "@tcw/shared";
+import { lockPersonsShared } from "../admin/persons-admin.js";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
 import { assertNoClash, changeStatusIn, lockPerson, lockScope, placeFree, promoteInScope, writeHistory, type Trx } from "./registrations.js";
@@ -186,14 +187,15 @@ const EXTERNAL_NAME_LOCK = 72_390_032;
 /** An external helper: name only, no address, so no mail ever reaches them. Refuses a name the club already has. */
 async function createExternal(trx: Trx, raw: string): Promise<number> {
   const name = raw.trim().replace(/\s+/g, " ");
-  if (!name.includes(" ") || name.length > 120) throw new ValidationError("Bitte Vor- und Nachname angeben.");
+  if (!name.includes(" ") || name.length > 120 || /\p{Cc}/u.test(name)) throw new ValidationError("Bitte Vor- und Nachname angeben.");
   // Serialises two admins adding the same name at once; inactive persons count too (the search hides them).
   await sql`select pg_advisory_xact_lock(${EXTERNAL_NAME_LOCK})`.execute(trx);
   const key = personNameKey(name);
   // shortcut: compares against every person in memory (a club has a few thousand); a key column if that grows.
   const all = await trx.selectFrom("person").select(["name", "active"]).execute();
   const twin = all.find((p) => personNameKey(p.name) === key);
-  if (twin) throw new ConflictError(twin.active ? `${name} gibt es schon: bitte in der Suche wählen.` : `${name} gibt es schon, ist aber nicht mehr aktiv.`);
+  // Name the stored spelling: the search matches it literally ("Mueller" does not find "Müller").
+  if (twin) throw new ConflictError(twin.active ? `„${twin.name}“ gibt es schon: bitte so in der Suche eingeben und wählen.` : `„${twin.name}“ gibt es schon, ist aber nicht mehr aktiv.`);
   const { id } = await trx.insertInto("person").values({ name, kind: "guest" }).returning("id").executeTakeFirstOrThrow();
   return id;
 }
@@ -205,6 +207,8 @@ export async function adminAddRegistration(db: TcwDb, input: {
   if ((input.shiftId === undefined) === (input.dayId === undefined)) throw new ValidationError("Bitte eine Schicht oder einen Tag wählen.");
   if ((input.personId === undefined) === (input.newPerson === undefined)) throw new ValidationError("Bitte eine Person wählen oder neu anlegen.");
   return db.transaction().execute(async (trx) => {
+    // Imports and merges hold the persons lock exclusively; take it shared before reading names for the twin check.
+    if (input.newPerson !== undefined) await lockPersonsShared(trx);
     const personId = input.personId ?? await createExternal(trx, input.newPerson!);
     await lockPerson(trx, personId);
     // The search lists active persons only; an anonymised one stays out by id too.
