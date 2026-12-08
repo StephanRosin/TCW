@@ -541,9 +541,14 @@ tr.is-picked > td { background: var(--color-own-row); }
 .icon-col { width: 1%; }
 
 /* Event state switches (overview): icon and word; on = success colours, off = muted. */
-.state-toggle { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.85rem; border-radius: 999px;
-  font-weight: 700; color: var(--color-text-muted); }
-span.state-toggle { padding: 0; min-height: 0; }
+/* One grid for both rows: label | icon | state | action. The switch spans the last three columns as a subgrid,
+   so the state words and the actions line up whatever their length. */
+.event-status { grid-template-columns: minmax(0, max-content) auto max-content max-content; justify-content: start; align-items: center; gap: 0.5rem 0; }
+.event-status > div, .event-status dd { display: contents; }
+.event-status dt { min-width: 0; padding-right: 0.8rem; }
+.state-toggle { grid-column: 2 / 5; display: grid; grid-template-columns: subgrid; align-items: center; column-gap: 0.45rem;
+  min-height: 44px; padding: 0 0.8rem; border-radius: 999px; font-weight: 700; color: var(--color-text-muted); text-align: left; }
+span.state-toggle { padding: 0; min-height: 0; grid-column: 2 / 4; }
 .state-toggle--on { color: var(--color-success); }
 button.state-toggle--on { background: var(--color-success-bg); border-color: var(--color-success); }
 .state-toggle__action { font-weight: 400; font-size: 0.85em; color: var(--color-text-muted); padding-left: 0.45rem; border-left: 1px solid var(--color-border); }
