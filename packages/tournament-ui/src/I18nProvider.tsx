@@ -25,9 +25,16 @@ import {
 
 type Translations = Record<string, string>;
 
+/** Intl locale per UI language (Swiss variants; English as in the UK). */
+export const LOCALES: Record<Language, string> = { de: "de-CH", en: "en-GB", fr: "fr-CH", it: "it-CH" };
+
 interface I18nContextValue {
   language: Language;
+  /** Intl locale of the language, for numbers and dates. */
+  locale: string;
   t: (key: string, params?: Record<string, string | number>) => string;
+  /** Plural: looks up `key.one`, `key.other` … by Intl.PluralRules; `{n}` is the count. */
+  tp: (key: string, count: number, params?: Record<string, string | number>) => string;
   translateKnown: (value: string) => string;
   setLanguage: (language: Language) => void;
 }
@@ -93,9 +100,16 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
   const value = useMemo<I18nContextValue>(() => {
     const t = (key: string, params?: Record<string, string | number>): string =>
       interpolate(translations?.[key] ?? key, params);
+    const rules = new Intl.PluralRules(LOCALES[language]);
+    const tp = (key: string, count: number, params?: Record<string, string | number>): string => {
+      const form = `${key}.${rules.select(count)}`;
+      return t(translations?.[form] === undefined ? `${key}.other` : form, { n: count, ...params });
+    };
     return {
       language,
+      locale: LOCALES[language],
       t,
+      tp,
       translateKnown: (raw: string) => translateKnownText(raw, (key) => t(key)),
       setLanguage,
     };

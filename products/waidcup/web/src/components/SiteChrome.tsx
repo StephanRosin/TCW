@@ -3,7 +3,7 @@
  * CSS-Klassen aus @tcw/shared/styles/app.css); die Link-Buttons sind die gemeinsamen .tcw-btn.
  */
 import type { JSX } from "react";
-import { LanguageSwitch, ThemeSwitch, useI18n } from "@tcw/tournament-ui";
+import { SiteHeader as SharedHeader, useI18n } from "@tcw/tournament-ui";
 
 const DIRECTOR_PHONE = "41798500326";
 import { NAV_ITEMS, type MainView } from "../app/navigation.js";
@@ -13,43 +13,26 @@ import { useIsMobile } from "../hooks/useIsMobile.js";
 export function SiteHeader(): JSX.Element {
   const { t } = useI18n();
   return (
-    <header className="site-header">
-      <div className="container">
-        <div className="site-header__top">
-          <div className="brand">
-            <img className="brand__logo" src="/logo-tcw.png" alt="TC Waidberg" />
-            <div>
-              <div className="brand__eyebrow">TC Waidberg</div>
-              <div className="brand__title">{t("app.title")}</div>
-            </div>
-          </div>
-          <div className="site-header__controls">
-            <a
-              className="tcw-btn header-partner"
-              href="https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Stadt Zürich – Sport und Erholung"
-            >
-              <span className="wc-mask-icon header-partner__logo" aria-hidden="true" />
-            </a>
-            <a
-              className="tcw-btn header-contact"
-              href={`https://wa.me/${DIRECTOR_PHONE}?text=${encodeURIComponent(t("app.contactMessage"))}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="wc-mask-icon header-contact__icon" aria-hidden="true" />
-              <span>{t("app.contactDirector")}</span>
-            </a>
-            <div className="site-header__switches">
-              <LanguageSwitch />
-              <ThemeSwitch />
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
+    <SharedHeader title={t("app.title")}>
+      <a
+        className="tcw-btn header-partner"
+        href="https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung.html"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Stadt Zürich – Sport und Erholung"
+      >
+        <span className="wc-mask-icon header-partner__logo" aria-hidden="true" />
+      </a>
+      <a
+        className="tcw-btn header-contact"
+        href={`https://wa.me/${DIRECTOR_PHONE}?text=${encodeURIComponent(t("app.contactMessage"))}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span className="wc-mask-icon header-contact__icon" aria-hidden="true" />
+        <span>{t("app.contactDirector")}</span>
+      </a>
+    </SharedHeader>
   );
 }
 

@@ -23,6 +23,8 @@ export interface HelferEvent {
   name: string;
   /** Freitext wie „4.4.“ oder „17.–26.7.“. */
   datum: string;
+  /** Die Tage als ISO-Datum, damit andere Sprachen das Datum selbst formatieren (fehlt im Archiv). */
+  tage?: string[];
   punkte: number;
 }
 

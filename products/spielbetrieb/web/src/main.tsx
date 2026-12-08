@@ -4,6 +4,7 @@ import { App } from "./App.js";
 import "@tcw/ui-tokens/fonts.css";
 import "@tcw/ui-tokens/tokens.css";
 import "@tcw/ui-tokens/components.css";
+import "@tcw/shared/styles/header.css";
 import "@tcw/shared/styles/app.css";
 
 const container = document.getElementById("root");

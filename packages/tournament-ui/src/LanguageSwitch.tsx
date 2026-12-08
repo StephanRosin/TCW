@@ -1,5 +1,6 @@
 /**
- * Sprachwahl mit Flaggen für Deutsch, Englisch und Französisch.
+ * Sprachwahl mit Flaggen für alle unterstützten Sprachen. Der Name steht im aria-label,
+ * weil die Beschriftung im Header ausgeblendet ist.
  */
 import type { JSX } from "react";
 import { SUPPORTED_LANGUAGES, type Language } from "@tcw/shared";
@@ -22,6 +23,7 @@ export function LanguageSwitch(): JSX.Element {
           type="button"
           className="lang-switch__btn"
           aria-pressed={code === language}
+          aria-label={t(`language.${code}`)}
           onClick={() => setLanguage(code)}
         >
           <span className="lang-switch__flag" aria-hidden="true">

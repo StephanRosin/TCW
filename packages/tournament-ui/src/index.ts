@@ -2,12 +2,13 @@
  * Geteilte React-Bausteine der TCW-Websites (Spielbetrieb + Waidcup):
  * Mehrsprachigkeit, Ladezustände sowie Turnierbaum- und Matchlisten-Anzeige.
  */
-export { I18nProvider, useI18n } from "./I18nProvider.js";
+export { I18nProvider, LOCALES, useI18n } from "./I18nProvider.js";
 export { useResource, type ResourceState } from "./useResource.js";
 export { useHashRoute } from "./useHashRoute.js";
 export { ResourceView } from "./ResourceView.js";
 export { LanguageSwitch } from "./LanguageSwitch.js";
 export { ThemeSwitch } from "./ThemeSwitch.js";
+export { SiteHeader } from "./SiteHeader.js";
 export { THEMES, applyTheme, getStoredTheme, type Theme } from "./theme.js";
 export { TournamentBracket } from "./TournamentBracket.js";
 export { MatchList } from "./MatchList.js";
