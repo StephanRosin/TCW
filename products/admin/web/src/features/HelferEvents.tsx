@@ -283,7 +283,7 @@ function StateToggle({ on, editable, label, icon, text, action, onToggle }: Read
   const cls = `state-toggle${on ? " state-toggle--on" : ""}`;
   if (!editable) return <span className={cls}>{icon}{text}</span>;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} title={action} className={`tcw-btn ${cls}`} onClick={onToggle}>
+    <button type="button" role="switch" aria-checked={on} aria-label={`${label}: ${text}, ${action}`} title={action} className={`tcw-btn ${cls}`} onClick={onToggle}>
       {icon}{text}<span className="state-toggle__action" aria-hidden="true">{action}</span>
     </button>
   );
@@ -308,7 +308,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
         <div>
           <dt>Für Mitglieder</dt>
           <dd>
-            <StateToggle on={event.visible} editable={editable} label="Für Mitglieder sichtbar"
+            <StateToggle on={event.visible} editable={editable} label="Für Mitglieder"
               icon={event.visible ? <EyeIcon /> : <EyeOffIcon />} text={event.visible ? "sichtbar" : "verborgen"}
               action={event.visible ? "Ausblenden" : "Sichtbar schalten"}
               onToggle={() => save({ visible: !event.visible }, event.visible ? "Anlass ausgeblendet." : "Anlass ist jetzt sichtbar.")} />
@@ -317,7 +317,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
         <div>
           <dt>Anmeldung</dt>
           <dd>
-            <StateToggle on={!closed} editable={editable} label="Anmeldung offen"
+            <StateToggle on={!closed} editable={editable} label="Anmeldung"
               icon={closed ? <LockIcon /> : <LockOpenIcon />} text={closed ? "geschlossen" : "offen"}
               action={closed ? "Wieder öffnen" : "Jetzt schliessen"}
               onToggle={() => save({ signupsCloseAt: closed ? null : new Date().toISOString() }, closed ? "Anmeldung wieder offen." : "Anmeldung geschlossen.")} />
