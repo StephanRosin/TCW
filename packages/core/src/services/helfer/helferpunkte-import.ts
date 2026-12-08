@@ -109,7 +109,7 @@ export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick
   const eventIdsOf = (personId: number) => done.filter((d) => d.person_id === personId).map((d) => d.event_id);
   return {
     ...base,
-    events: events.map((e) => ({ id: e.id, name: e.name, datum: datumOf(e.days), punkte: Number(e.points) })),
+    events: events.map((e) => ({ id: e.id, name: e.name, datum: datumOf(e.days), tage: e.days, punkte: Number(e.points) })),
     personen: [
       ...roster.map((r) => ({ id: r.id, nachname: r.name, vorname: "", spielerId: r.id, teamVerloren: false, teamId: externToTeam.get(r.team_id) ?? null, eventIds: eventIdsOf(r.id) })),
       ...otherNames.map((p) => ({ id: p.id, nachname: p.name, vorname: "", spielerId: null, teamVerloren: false, teamId: null, eventIds: eventIdsOf(p.id) })),

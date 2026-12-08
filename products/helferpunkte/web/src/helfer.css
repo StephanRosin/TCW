@@ -21,22 +21,6 @@ a { color: var(--color-link); }
 .zahl { text-align: right !important; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ---------- Kopf: kompakt wie Spielbetrieb, Waidcup und Admin ---------- */
-.kopf {
-  color: var(--color-header-text);
-  background: var(--color-header-bg);
-  border-bottom: 1px solid var(--color-border);
-}
-.kopf-innen {
-  max-width: 72rem; margin: 0 auto; padding: .8rem 1.5rem;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
-}
-.kopf-marke { display: flex; align-items: center; gap: .85rem; }
-.kopf .tcw-theme-switch { margin-left: auto; }
-.kopf-logo { width: 46px; height: 46px; }
-.kopf-zeile { margin: 0; font-family: var(--font-title); font-weight: 600; font-size: .78rem; letter-spacing: .2em; text-transform: uppercase; color: var(--color-text-muted); }
-.kopf h1 { font-size: clamp(1.35rem, 3vw, 1.85rem); font-weight: 700; letter-spacing: .01em; }
-
 /* ---------- Einleitung mit Zähler über der Rangliste ---------- */
 .intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; padding-top: 1.5rem; }
 .intro-lead { margin: 0; max-width: 34rem; font-size: 1.05rem; color: var(--color-text-muted); }
@@ -171,7 +155,6 @@ a { color: var(--color-link); }
 
 /* ---------- Handy ---------- */
 @media (max-width: 760px) {
-  .kopf-innen { padding: .8rem 1rem; gap: .5rem; }
   .intro { padding-top: 1rem; }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
   .kopf-zahl b { display: inline; font-size: 2rem; }
@@ -284,7 +267,7 @@ input.schmal { width: 8rem; }
   .reiter { margin-left: 0; }
 }
 
-/* Handy: Touch-Ziele mindestens 44 px; sehr schmal: Kopf bleibt einzeilig */
+/* Handy: Touch-Ziele mindestens 44 px */
 @media (max-width: 640px) {
   input:not([type="checkbox"]), select { min-height: 44px; }
   .knopf-icon { min-width: 44px; min-height: 44px; }
@@ -292,14 +275,6 @@ input.schmal { width: 8rem; }
   /* Reiter als eigene, seitlich scrollbare Zeile statt über den Rand */
   .reiter { order: 5; width: 100%; margin: 0; overflow-x: auto; }
 }
-@media (max-width: 380px) {
-  .kopf-innen { padding-inline: .75rem; }
-  .kopf h1 { font-size: 1.2rem; }
-  .kopf-marke { gap: .5rem; }
-  .kopf-logo { width: 36px; height: 36px; }
-  .kopf .tcw-theme-switch button { padding-inline: .45rem; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bahn-ball, .bahn-netz, .kopf-zahl { animation: none; }
 }
