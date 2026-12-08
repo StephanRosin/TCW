@@ -12,6 +12,7 @@
     "cli": "tsx src/cli.ts"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^10.2.2",
     "@simplewebauthn/server": "^14.1.0",
     "@tcw/core": "*",
     "fastify": "^5.2.0",

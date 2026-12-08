@@ -108,7 +108,10 @@ export function registerWaidcupAdmin(
     authenticated: enabled && isAuthed(request, secret),
   }));
 
-  app.post("/api/waidcup/admin/login", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+  // One bucket for all callers, not one per visitor: a shared password without lockout, so this is
+  // its only guard against guessing from many addresses.
+  const loginLimit = { max: 10, timeWindow: "1 minute", keyGenerator: () => "waidcup-admin-login" };
+  app.post("/api/waidcup/admin/login", { config: { rateLimit: loginLimit } }, async (request, reply) => {
     if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
     const body = (request.body ?? {}) as { username?: unknown; password?: unknown };
     const user = typeof body.username === "string" ? body.username : ADMIN_USER;

@@ -1,5 +1,6 @@
 export * from "./context.js";
 export * from "./client-ip.js";
+export * from "./public-server.js";
 export type { Mailer } from "./mailer.js";
 export * from "./permissions.js";
 export { audit } from "./audit.js";
