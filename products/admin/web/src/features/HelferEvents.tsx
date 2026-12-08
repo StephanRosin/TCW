@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
+import { EyeIcon, EyeOffIcon, LockIcon, LockOpenIcon, PencilIcon } from "../components/Icons.js";
 import { TimeField } from "../components/TimeField.js";
 import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
@@ -272,6 +273,22 @@ function shortfallSteps(event: AdminEvent): Step[] {
 /** What is missing before the event works, each with the tab that fixes it. */
 const nextSteps = (event: AdminEvent): Step[] => [...setupSteps(event), ...shortfallSteps(event)];
 
+/**
+ * A state with its icon; for editors a switch (tap toggles, the tooltip names the action). The word stays next to
+ * the icon: the icon alone is not enough (crossed eye vs. eye, closed vs. open lock).
+ */
+function StateToggle({ on, editable, label, icon, text, action, onToggle }: Readonly<{
+  on: boolean; editable: boolean; label: string; icon: JSX.Element; text: string; action: string; onToggle: () => void;
+}>): JSX.Element {
+  const cls = `state-toggle${on ? " state-toggle--on" : ""}`;
+  if (!editable) return <span className={cls}>{icon}{text}</span>;
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={action} className={`tcw-btn ${cls}`} onClick={onToggle}>
+      {icon}{text}<span className="state-toggle__action" aria-hidden="true">{action}</span>
+    </button>
+  );
+}
+
 function EventOverview({ event, editable, onChanged, go }: Readonly<{
   event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab) => void;
 }>): JSX.Element {
@@ -291,24 +308,19 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
         <div>
           <dt>Für Mitglieder</dt>
           <dd>
-            <span className={event.visible ? "state state--on" : "state"}>{event.visible ? "sichtbar" : "verborgen"}</span>
-            {editable && (
-              <button type="button" className="tcw-btn" onClick={() => save({ visible: !event.visible }, event.visible ? "Anlass ausgeblendet." : "Anlass ist jetzt sichtbar.")}>
-                {event.visible ? "Ausblenden" : "Sichtbar schalten"}
-              </button>
-            )}
+            <StateToggle on={event.visible} editable={editable} label="Für Mitglieder sichtbar"
+              icon={event.visible ? <EyeIcon /> : <EyeOffIcon />} text={event.visible ? "sichtbar" : "verborgen"}
+              action={event.visible ? "Ausblenden" : "Sichtbar schalten"}
+              onToggle={() => save({ visible: !event.visible }, event.visible ? "Anlass ausgeblendet." : "Anlass ist jetzt sichtbar.")} />
           </dd>
         </div>
         <div>
           <dt>Anmeldung</dt>
           <dd>
-            <span className={closed ? "state" : "state state--on"}>{closed ? "geschlossen" : "offen"}</span>
-            {editable && (
-              <button type="button" className="tcw-btn" onClick={() => save(
-                { signupsCloseAt: closed ? null : new Date().toISOString() }, closed ? "Anmeldung wieder offen." : "Anmeldung geschlossen.")}>
-                {closed ? "Wieder öffnen" : "Jetzt schliessen"}
-              </button>
-            )}
+            <StateToggle on={!closed} editable={editable} label="Anmeldung offen"
+              icon={closed ? <LockIcon /> : <LockOpenIcon />} text={closed ? "geschlossen" : "offen"}
+              action={closed ? "Wieder öffnen" : "Jetzt schliessen"}
+              onToggle={() => save({ signupsCloseAt: closed ? null : new Date().toISOString() }, closed ? "Anmeldung wieder offen." : "Anmeldung geschlossen.")} />
           </dd>
         </div>
       </dl>
@@ -529,7 +541,9 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
                 <td>{e.name}</td>
                 <td className="num">{e.days.length}</td>
                 <td className="num">{e.registrations}</td>
-                <td>{e.visible ? "ja" : "nein"}</td>
+                <td className={e.visible ? "list-state list-state--on" : "list-state"} title={e.visible ? "sichtbar" : "verborgen"}>
+                  {e.visible ? <EyeIcon /> : <EyeOffIcon />}<span className="sr-only">{e.visible ? "sichtbar" : "verborgen"}</span>
+                </td>
               </tr>
             ))}
             {list.length === 0 && !events.loading && <tr><td colSpan={5} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
@@ -554,10 +568,3 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
   );
 }
 
-const iconProps = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
-function PencilIcon(): JSX.Element {
-  return <svg {...iconProps}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>;
-}
-function EyeIcon(): JSX.Element {
-  return <svg {...iconProps}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>;
-}
