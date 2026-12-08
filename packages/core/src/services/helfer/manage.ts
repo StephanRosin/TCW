@@ -12,7 +12,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
-import { assertNoClash, changeStatusIn, lockPerson, lockScope, promoteInScope, writeHistory, type Trx } from "./registrations.js";
+import { assertNoClash, changeStatusIn, lockPerson, lockScope, placeFree, promoteInScope, writeHistory, type Trx } from "./registrations.js";
 import { OCCUPYING } from "./transitions.js";
 import { STATUSES, type Status } from "./transitions.js";
 
@@ -159,5 +159,67 @@ export function moveRegistration(
     await enqueueMail(trx, { kind: "assignment", registrationId: reg.id, now: input.now });
     const promoted = await promoteInScope(trx, { kind: "shift", id: reg.shift_id! }, input.now);
     return { promoted };
+  });
+}
+
+/** Persons for "Helfer eintragen": active persons whose name contains the text, at most 20. */
+export async function findPersons(db: TcwDb, text: string): Promise<{ id: number; name: string; kind: string }[]> {
+  const needle = text.trim();
+  if (needle.length < 2) return [];
+  // The text is matched literally: escape LIKE's wildcards.
+  const pattern = `%${needle.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+  return db.selectFrom("person").select(["id", "name", "kind"]).where("active", "=", true)
+    .where("name", "ilike", pattern).orderBy("name").orderBy("id").limit(20).execute();
+}
+
+/**
+ * "Helfer eintragen": the admin adds a person to a shift (direct) or a day (collect, whole day), e.g. someone
+ * who helped without signing up, or who signed up by phone. `registered` needs a free place (or
+ * `overCapacity`) and no clash; `completed` is for help already given and skips both. No mail: the admin
+ * talked to the person. Locks as a sign-up: person, then the shift or day.
+ */
+export async function adminAddRegistration(db: TcwDb, input: {
+  personId: number; shiftId?: number; dayId?: number; status: string; adminId: number; now: Date; overCapacity?: boolean;
+}): Promise<{ id: number }> {
+  if (input.status !== "registered" && input.status !== "completed") throw new ValidationError("Nur eingetragen oder erledigt.");
+  if ((input.shiftId === undefined) === (input.dayId === undefined)) throw new ValidationError("Bitte eine Schicht oder einen Tag wählen.");
+  return db.transaction().execute(async (trx) => {
+    await lockPerson(trx, input.personId);
+    const place = input.shiftId === undefined
+      ? await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
+        .select(["event_day.id as dayId", "event.id as eventId", "event.mode", sql<number | null>`null`.as("shiftId")])
+        .where("event_day.id", "=", input.dayId!).executeTakeFirst()
+      : await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id").innerJoin("event", "event.id", "event_day.event_id")
+        .select(["event_day.id as dayId", "event.id as eventId", "event.mode", "shift.id as shiftId"])
+        .where("shift.id", "=", input.shiftId).executeTakeFirst();
+    if (!place) throw new ValidationError("Diese Schicht oder diesen Tag gibt es nicht.");
+    const direct = place.mode === "direct";
+    if (direct !== (input.shiftId !== undefined)) {
+      throw new ValidationError(direct ? "Bei diesem Anlass bitte eine Schicht wählen." : "Bei diesem Anlass bitte einen Tag wählen; eingeteilt wird im Schichtplaner.");
+    }
+    const scope = direct ? { kind: "shift" as const, id: input.shiftId! } : { kind: "day" as const, id: place.dayId };
+    await lockScope(trx, scope);
+    const twin = await trx.selectFrom("registration").select("id").where("person_id", "=", input.personId).where("status", "<>", "cancelled")
+      .$if(direct, (q) => q.where("shift_id", "=", input.shiftId!)).$if(!direct, (q) => q.where("day_id", "=", place.dayId))
+      .executeTakeFirst();
+    if (twin) throw new ConflictError(direct ? "Diese Person ist für diese Schicht schon eingetragen." : "Diese Person ist für diesen Tag schon gemeldet.");
+    if (input.status === "registered") {
+      if (!(await placeFree(trx, scope)) && !input.overCapacity) throw new ConflictError(direct ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
+      if (direct) {
+        const shift = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
+          .select(["shift.starts", "shift.ends", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
+          .where("shift.id", "=", input.shiftId!).executeTakeFirstOrThrow();
+        await assertNoClash(trx, input.personId, shift);
+      }
+    }
+    const { id } = await trx.insertInto("registration").values({
+      person_id: input.personId, event_id: place.eventId, day_id: place.dayId, shift_id: direct ? input.shiftId! : null,
+      whole_day: !direct, status: input.status, verified: true, created_at: input.now, updated_at: input.now,
+    }).returning("id").executeTakeFirstOrThrow();
+    await writeHistory(trx, {
+      registrationId: id, now: input.now, actor: { kind: "admin", adminId: input.adminId }, from: null, to: input.status as Status,
+      shiftId: direct ? input.shiftId! : null, detail: "vom Admin eingetragen",
+    });
+    return { id };
   });
 }

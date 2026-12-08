@@ -7,6 +7,7 @@
 import { useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
+import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
@@ -237,6 +238,11 @@ function EventDetail({ event, editable, onChanged, onDeleted }: Readonly<{ event
         </form>
       )}
       <StatusMessage status={status} />
+      {editable && days.length > 0 && (
+        <HelferAdd onAdded={onChanged} places={event.mode === "direct"
+          ? days.flatMap((d) => d.shifts.map((s) => ({ value: `s${s.id}`, label: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends} (${shiftLoad(s)})` })))
+          : days.map((d) => ({ value: `d${d.id}`, label: dayLabel(d.day) }))} />
+      )}
       {registrations > 0 && (
         <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged}
           moveTargets={event.mode === "direct" ? days.flatMap((d) => d.shifts.map((s) => ({
