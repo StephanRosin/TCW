@@ -58,3 +58,29 @@ test("findPersons: literal text, at least two characters, active persons only", 
     assert.deepEqual((await findPersons(db, "a_n")), [], "underscore is not a wildcard");
   });
 });
+
+test("add: an external person is created with the registration, never twice, never orphaned", async () => {
+  await withDb(async (db) => {
+    const fest = await saveEvent(db, { ...base, name: "Fest", mode: "direct" });
+    const day = await saveDay(db, { eventId: fest, day: "2027-06-20", need: null }, NOW);
+    const bar = await saveShift(db, { dayId: day, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+    await personWithEmail(db, "Lea Müller", "lea@example.test");
+    const add = (newPerson: string, overCapacity = false) =>
+      adminAddRegistration(db, { newPerson, shiftId: bar, status: "registered", adminId: ADMIN, now: NOW, overCapacity });
+    const count = async () => (await db.selectFrom("person").select("id").execute()).length;
+
+    await assert.rejects(add("Sam"), /Vor- und Nachname/);
+    await assert.rejects(add("lea  mueller"), /„Lea Müller“ gibt es schon/, "same name key; the message names the stored spelling");
+    await assert.rejects(add("Sam\u0000 Extern"), /Vor- und Nachname/, "control characters");
+    const sam = await add("  Sam   Extern ");
+    const person = await db.selectFrom("person").select(["name", "kind"]).where("id", "=", sam.personId).executeTakeFirstOrThrow();
+    assert.deepEqual(person, { name: "Sam Extern", kind: "guest" });
+    assert.equal((await db.selectFrom("person_email").select("person_id").where("person_id", "=", sam.personId).execute()).length, 0);
+    const before = await count();
+    await assert.rejects(add("Kim Extern"), /voll/);
+    assert.equal(await count(), before, "a refused add leaves no person behind");
+    await add("Kim Extern", true);
+    await assert.rejects(add("Sam Extern"), /gibt es schon/);
+    await assert.rejects(adminAddRegistration(db, { personId: sam.personId, newPerson: "X Y", shiftId: bar, status: "registered", adminId: ADMIN, now: NOW }), /wählen oder neu/);
+  });
+});
