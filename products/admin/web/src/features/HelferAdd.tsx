@@ -53,7 +53,8 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
     return "Mitglied oder Gast suchen; wer fehlt, lässt sich als externe Person anlegen.";
   };
   const options: Choice[] = [...found.map((p) => ({ id: p.id, name: p.name })), ...(canCreate ? [{ id: null, name: typed }] : [])];
-  const shown = open && !person && typed.length >= 2;
+  // Open only with something to show: suggestions, or the answer that there are none.
+  const shown = open && !person && typed.length >= 2 && (options.length > 0 || settled);
   const optionId = (i: number): string => `helfer-add-opt-${i}`;
 
   const choose = (c: Choice): void => { setPerson(c); setQuery(c.name); setOpen(false); setActive(-1); setNotChosen(false); };
@@ -124,7 +125,7 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
               // Choosing happens on mousedown, before the input's blur closes the list.
               <li key={o.id ?? "new"} id={optionId(i)} role="option" aria-selected={i === active}
                 className={o.id === null ? "combo__new" : undefined} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>
-                {o.id === null ? <>„{o.name}“ als externe Person anlegen</> : <>{o.name}{found[i]?.kind === "guest" && <span className="hint"> (Gast)</span>}</>}
+                {o.id === null ? <>„{o.name}“ als externe Person anlegen</> : <span>{o.name}{found[i]?.kind === "guest" && <span className="hint"> (Gast)</span>}</span>}
               </li>
             ))}
             {options.length === 0 && settled && !searchError && <li role="option" aria-disabled="true" aria-selected="false" className="hint">Niemand gefunden. Für eine externe Person Vor- und Nachname eingeben.</li>}
