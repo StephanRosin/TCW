@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
+import { TimeField } from "../components/TimeField.js";
 import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
 import { useAsync } from "../useAsync.js";
@@ -15,7 +16,7 @@ import { useMutation } from "../useMutation.js";
 const dayLabel = (iso: string): string =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
 
-/** ISO instant ↔ value of <input type="datetime-local"> in the browser's zone. */
+/** ISO instant ↔ "YYYY-MM-DDTHH:MM" in the browser's zone. */
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -43,6 +44,10 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
   useEffect(() => setE((x) => ({ ...x, signupsCloseAt: initial.signupsCloseAt })), [initial.signupsCloseAt]);
   const { status, busy, run } = useMutation();
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]): void => setE((x) => ({ ...x, [key]: value }));
+  // A half-typed date reads as empty and clears the closing time; the time of day comes back with the date.
+  const closeTime = useRef("23:59");
+  const closeLocal = toLocalInput(e.signupsCloseAt);
+  useEffect(() => { if (closeLocal) closeTime.current = closeLocal.slice(11); }, [closeLocal]);
   const submit = (ev: FormEvent): void => {
     ev.preventDefault();
     if (busy) return;
@@ -85,8 +90,13 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
           <label>Ort <input maxLength={120} value={e.location} onChange={(x) => set("location", x.target.value)} /></label>
           <label>Abmelden bis (Stunden vorher) <input type="number" min={0} max={720} value={e.cancelCutoffHours}
             onChange={(x) => set("cancelCutoffHours", x.target.value)} /></label>
-          <label>Anmeldeschluss <input type="datetime-local" value={toLocalInput(e.signupsCloseAt)}
-            onChange={(x) => set("signupsCloseAt", fromLocalInput(x.target.value))} /></label>
+          <fieldset className="close-at">
+            <legend>Anmeldeschluss</legend>
+            <input type="date" aria-label="Anmeldeschluss, Datum" value={closeLocal.slice(0, 10)}
+              onChange={(x) => set("signupsCloseAt", x.target.value ? fromLocalInput(`${x.target.value}T${closeTime.current}`) : null)} />
+            <TimeField label="Anmeldeschluss" value={closeLocal.slice(11)}
+              disabled={!e.signupsCloseAt} onChange={(v) => v && set("signupsCloseAt", fromLocalInput(`${closeLocal.slice(0, 10)}T${v}`))} />
+          </fieldset>
         </div>
       </details>
       <div className="toolbar event-form__wide">
@@ -136,15 +146,15 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
     }, `${slot!.label} gelöscht.`);
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); save(); }
+    if (e.key === "Enter" && ["INPUT", "SELECT"].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); save(); }
   };
   const occupied = shift ? shiftLoad(shift) : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
   return (
     <>
       <tr onKeyDown={editable ? onKey : undefined}>
         <td><input aria-label={`Bezeichnung ${name}`} maxLength={60} value={d.label} disabled={!editable} onChange={(x) => set("label", x.target.value)} /></td>
-        <td><input aria-label={`Beginn ${name}`} type="time" value={d.starts} disabled={!editable} onChange={(x) => set("starts", x.target.value)} /></td>
-        <td><input aria-label={`Ende ${name}`} type="time" value={d.ends} disabled={!editable} onChange={(x) => set("ends", x.target.value)} /></td>
+        <td><TimeField label={`Beginn ${name}`} value={d.starts} disabled={!editable} onChange={(v) => set("starts", v)} /></td>
+        <td><TimeField label={`Ende ${name}`} value={d.ends} disabled={!editable} onChange={(v) => set("ends", v)} /></td>
         {kind === "shift" && <td><input aria-label={`Minimum ${name}`} type="number" min={0} max={99} value={d.min} disabled={!editable} onChange={(x) => set("min", x.target.value)} /></td>}
         {kind === "shift" && (
           <td><input aria-label={`Maximum ${name}`} type="number" min={1} max={99} value={d.max} disabled={!editable || shift?.hasNeeds}
