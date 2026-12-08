@@ -60,7 +60,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
         style={{ ["--i" as string]: i, viewTransitionName: `event-${event.id}` }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
           <EventIcon name={event.name} />
-          <span className="event__name">{event.name}</span>
+          <span className="event__name" lang="de">{event.name}</span>
           <span className="event__meta">{dates(event)} · {f.pointsLabel(event.points)}</span>
           <span className={`badge badge--${b.kind}`}>{b.text}</span>
         </button>
