@@ -5,6 +5,7 @@ import { useFormat } from "./format.js";
 import { api } from "./api.js";
 import { CollectSheet, DayStrip, dayState } from "./Collect.js";
 import { SignUp } from "./SignUp.js";
+import { EventIcon } from "./EventIcon.js";
 import { Sheet, TagRow } from "./ui.js";
 
 interface Props { events: MemberEvent[]; persons: PersonChoice[]; siteKey: string | null; reload: () => void }
@@ -58,6 +59,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
       <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i, viewTransitionName: `event-${event.id}` }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
+          <EventIcon name={event.name} />
           <span className="event__name">{event.name}</span>
           <span className="event__meta">{dates(event)} · {f.pointsLabel(event.points)}</span>
           <span className={`badge badge--${b.kind}`}>{b.text}</span>
