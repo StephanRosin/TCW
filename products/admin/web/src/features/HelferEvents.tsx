@@ -44,6 +44,10 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
   useEffect(() => setE((x) => ({ ...x, signupsCloseAt: initial.signupsCloseAt })), [initial.signupsCloseAt]);
   const { status, busy, run } = useMutation();
   const set = <K extends keyof EventDraft>(key: K, value: EventDraft[K]): void => setE((x) => ({ ...x, [key]: value }));
+  // A half-typed date reads as empty and clears the closing time; the time of day comes back with the date.
+  const closeTime = useRef("23:59");
+  const closeLocal = toLocalInput(e.signupsCloseAt);
+  useEffect(() => { if (closeLocal) closeTime.current = closeLocal.slice(11); }, [closeLocal]);
   const submit = (ev: FormEvent): void => {
     ev.preventDefault();
     if (busy) return;
@@ -88,10 +92,10 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
             onChange={(x) => set("cancelCutoffHours", x.target.value)} /></label>
           <fieldset className="close-at">
             <legend>Anmeldeschluss</legend>
-            <input type="date" aria-label="Anmeldeschluss, Datum" value={toLocalInput(e.signupsCloseAt).slice(0, 10)}
-              onChange={(x) => set("signupsCloseAt", x.target.value ? fromLocalInput(`${x.target.value}T${toLocalInput(e.signupsCloseAt).slice(11) || "23:59"}`) : null)} />
-            <TimeField label="Anmeldeschluss" value={toLocalInput(e.signupsCloseAt).slice(11)}
-              disabled={!e.signupsCloseAt} onChange={(v) => v && set("signupsCloseAt", fromLocalInput(`${toLocalInput(e.signupsCloseAt).slice(0, 10)}T${v}`))} />
+            <input type="date" aria-label="Anmeldeschluss, Datum" value={closeLocal.slice(0, 10)}
+              onChange={(x) => set("signupsCloseAt", x.target.value ? fromLocalInput(`${x.target.value}T${closeTime.current}`) : null)} />
+            <TimeField label="Anmeldeschluss" value={closeLocal.slice(11)}
+              disabled={!e.signupsCloseAt} onChange={(v) => v && set("signupsCloseAt", fromLocalInput(`${closeLocal.slice(0, 10)}T${v}`))} />
           </fieldset>
         </div>
       </details>
@@ -142,7 +146,7 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
     }, `${slot!.label} gelöscht.`);
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); save(); }
+    if (e.key === "Enter" && ["INPUT", "SELECT"].includes((e.target as HTMLElement).tagName)) { e.preventDefault(); save(); }
   };
   const occupied = shift ? shiftLoad(shift) : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
   return (

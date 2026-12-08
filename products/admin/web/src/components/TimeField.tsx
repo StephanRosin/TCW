@@ -12,7 +12,7 @@ export function TimeField({ value, onChange, label, disabled = false }: Readonly
 }>): JSX.Element {
   const [h = "", m = ""] = value ? value.split(":") : [];
   // A stored odd minute (e.g. 07) stays selectable instead of jumping to a 5-minute step.
-  const minutes = m && !MINUTES.includes(m) ? [...MINUTES, m].sort() : MINUTES;
+  const minutes = m && !MINUTES.includes(m) ? [...MINUTES, m].sort((a, b) => a.localeCompare(b)) : MINUTES;
   return (
     <span className="time-field">
       <select aria-label={`${label}, Stunde`} value={h} disabled={disabled} onChange={(e) => onChange(e.target.value ? `${e.target.value}:${m || "00"}` : "")}>
