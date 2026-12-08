@@ -10,6 +10,7 @@
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
+import { personNameKey } from "@tcw/shared";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
 import { assertNoClash, changeStatusIn, lockPerson, lockScope, placeFree, promoteInScope, writeHistory, type Trx } from "./registrations.js";
@@ -177,16 +178,37 @@ export async function findPersons(db: TcwDb, text: string): Promise<{ id: number
  * who helped without signing up, or who signed up by phone. `registered` needs a free place (or
  * `overCapacity`) and no clash; `completed` is for help already given and skips both. No mail: the admin
  * talked to the person. Locks as a sign-up: person, then the shift or day.
+ * `newPerson` instead of `personId` creates an external helper (a guest without address) in the same
+ * transaction, so a refusal ("voll") leaves no orphan person behind.
  */
+const EXTERNAL_NAME_LOCK = 72_390_032;
+
+/** An external helper: name only, no address, so no mail ever reaches them. Refuses a name the club already has. */
+async function createExternal(trx: Trx, raw: string): Promise<number> {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name.includes(" ") || name.length > 120) throw new ValidationError("Bitte Vor- und Nachname angeben.");
+  // Serialises two admins adding the same name at once; inactive persons count too (the search hides them).
+  await sql`select pg_advisory_xact_lock(${EXTERNAL_NAME_LOCK})`.execute(trx);
+  const key = personNameKey(name);
+  // shortcut: compares against every person in memory (a club has a few thousand); a key column if that grows.
+  const all = await trx.selectFrom("person").select(["name", "active"]).execute();
+  const twin = all.find((p) => personNameKey(p.name) === key);
+  if (twin) throw new ConflictError(twin.active ? `${name} gibt es schon: bitte in der Suche wählen.` : `${name} gibt es schon, ist aber nicht mehr aktiv.`);
+  const { id } = await trx.insertInto("person").values({ name, kind: "guest" }).returning("id").executeTakeFirstOrThrow();
+  return id;
+}
+
 export async function adminAddRegistration(db: TcwDb, input: {
-  personId: number; shiftId?: number; dayId?: number; status: string; adminId: number; now: Date; overCapacity?: boolean;
-}): Promise<{ id: number }> {
+  personId?: number; newPerson?: string; shiftId?: number; dayId?: number; status: string; adminId: number; now: Date; overCapacity?: boolean;
+}): Promise<{ id: number; personId: number }> {
   if (input.status !== "registered" && input.status !== "completed") throw new ValidationError("Nur eingetragen oder erledigt.");
   if ((input.shiftId === undefined) === (input.dayId === undefined)) throw new ValidationError("Bitte eine Schicht oder einen Tag wählen.");
+  if ((input.personId === undefined) === (input.newPerson === undefined)) throw new ValidationError("Bitte eine Person wählen oder neu anlegen.");
   return db.transaction().execute(async (trx) => {
-    await lockPerson(trx, input.personId);
+    const personId = input.personId ?? await createExternal(trx, input.newPerson!);
+    await lockPerson(trx, personId);
     // The search lists active persons only; an anonymised one stays out by id too.
-    const active = await trx.selectFrom("person").select("active").where("id", "=", input.personId).executeTakeFirstOrThrow();
+    const active = await trx.selectFrom("person").select("active").where("id", "=", personId).executeTakeFirstOrThrow();
     if (!active.active) throw new ValidationError("Diese Person ist nicht mehr aktiv.");
     const place = input.shiftId === undefined
       ? await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
@@ -202,7 +224,7 @@ export async function adminAddRegistration(db: TcwDb, input: {
     }
     const scope = direct ? { kind: "shift" as const, id: input.shiftId! } : { kind: "day" as const, id: place.dayId };
     await lockScope(trx, scope);
-    const twin = await trx.selectFrom("registration").select("id").where("person_id", "=", input.personId).where("status", "<>", "cancelled")
+    const twin = await trx.selectFrom("registration").select("id").where("person_id", "=", personId).where("status", "<>", "cancelled")
       .$if(direct, (q) => q.where("shift_id", "=", input.shiftId!)).$if(!direct, (q) => q.where("day_id", "=", place.dayId))
       .executeTakeFirst();
     if (twin) throw new ConflictError(direct ? "Diese Person ist für diese Schicht schon eingetragen." : "Diese Person ist für diesen Tag schon gemeldet.");
@@ -212,17 +234,17 @@ export async function adminAddRegistration(db: TcwDb, input: {
         const shift = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
           .select(["shift.starts", "shift.ends", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
           .where("shift.id", "=", input.shiftId!).executeTakeFirstOrThrow();
-        await assertNoClash(trx, input.personId, shift);
+        await assertNoClash(trx, personId, shift);
       }
     }
     const { id } = await trx.insertInto("registration").values({
-      person_id: input.personId, event_id: place.eventId, day_id: place.dayId, shift_id: direct ? input.shiftId! : null,
+      person_id: personId, event_id: place.eventId, day_id: place.dayId, shift_id: direct ? input.shiftId! : null,
       whole_day: !direct, status: input.status, verified: true, created_at: input.now, updated_at: input.now,
     }).returning("id").executeTakeFirstOrThrow();
     await writeHistory(trx, {
       registrationId: id, now: input.now, actor: { kind: "admin", adminId: input.adminId }, from: null, to: input.status as Status,
       shiftId: direct ? input.shiftId! : null, detail: "vom Admin eingetragen",
     });
-    return { id };
+    return { id, personId };
   });
 }

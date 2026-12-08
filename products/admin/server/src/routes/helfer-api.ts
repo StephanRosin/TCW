@@ -249,11 +249,13 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
     const b = body(request);
     const shiftId = optInt(b.shiftId, "Schicht") ?? undefined;
     const dayId = optInt(b.dayId, "Tag") ?? undefined;
-    const personId = idOf(b.personId);
+    const newPerson = optStr(b.newPerson)?.slice(0, 200);
+    const personId = newPerson === undefined ? idOf(b.personId) : undefined;
     const result = await adminAddRegistration(database, {
-      personId, shiftId, dayId, status: String(b.status ?? ""), adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
+      personId, newPerson, shiftId, dayId, status: String(b.status ?? ""), adminId: request.admin!.userId, now: new Date(), overCapacity: b.overCapacity === true,
     });
-    await record(request, "helfer.add", `registration:${result.id}`, `person=${personId},status=${String(b.status)}`);
+    if (newPerson !== undefined) await record(request, "helfer.person.create", `person:${result.personId}`, "extern");
+    await record(request, "helfer.add", `registration:${result.id}`, `person=${result.personId},status=${String(b.status)}`);
     return result;
   });
 }

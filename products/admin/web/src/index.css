@@ -485,3 +485,14 @@ output.msg { display: block; }
 .grid input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; }
 .bulk-bar { border: 0; padding: 0; margin: 0 0 0.5rem; } .bulk-bar legend { float: left; margin-right: 0.5rem; }
 .move-control { display: inline-flex; gap: 0.25rem; margin-left: 0.5rem; }
+
+/* Person search in "Helfer eintragen": one field with its own suggestion list (ARIA combobox). */
+.combo { display: grid; gap: 0.25rem; }
+.combo__field { position: relative; }
+.combo__field input { width: 100%; }
+.combo__list { list-style: none; margin: 0; padding: 0.25rem 0; position: absolute; top: 100%; left: 0; right: 0; z-index: 10;
+  max-height: 18rem; overflow-y: auto; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.combo__list li { padding: 0.6rem 0.75rem; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.combo__list li[aria-selected="true"], .combo__list li:hover { background: var(--color-surface-2); }
+.combo__new { border-top: 1px solid var(--color-border); font-weight: 600; }
