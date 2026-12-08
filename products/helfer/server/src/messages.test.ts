@@ -29,6 +29,12 @@ function messages(): Set<string> {
   return found;
 }
 
+test("the whole-day text the member app maps is still the server's", () => {
+  const literal = /export const WHOLE_DAY = "([^"]+)"/.exec(read("products/helfer/web/src/My.tsx"))?.[1];
+  assert.ok(literal, "WHOLE_DAY in My.tsx");
+  assert.match(read("packages/core/src/services/helfer/member-views.ts"), new RegExp(`whole_day \\? "${literal}"`));
+});
+
 test("server messages are translated", () => {
   const all = messages();
   assert.ok(all.size >= 30, `only ${all.size} messages found`);

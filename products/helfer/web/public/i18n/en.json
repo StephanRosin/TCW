@@ -49,7 +49,6 @@
   "badge.reserveOpen": "Reserve list open",
   "shift.toReserve": "Join reserve list",
   "shift.closed": "Sign-up closed",
-  "tags.taken": "{taken} of {max} places taken",
   "tags.full": "full",
   "tags.onReserve": "{n} on reserve",
   "tags.reserve": "+{n} reserve",
@@ -198,5 +197,7 @@
   "tags.free.one": "{n} free",
   "tags.free.other": "{n} free",
   "badge.missing.one": "{n} needed",
-  "badge.missing.other": "{n} needed"
+  "badge.missing.other": "{n} needed",
+  "tags.taken.one": "{n} of {max} places taken",
+  "tags.taken.other": "{n} of {max} places taken"
 }

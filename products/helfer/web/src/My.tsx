@@ -6,13 +6,17 @@ import { ConfirmButton, Message } from "./ui.js";
 
 type Data = Awaited<ReturnType<typeof api.my>>;
 
+/** availabilityText in packages/core/src/services/helfer/member-views.ts; messages.test.ts pins it. */
+export const WHOLE_DAY = "Ganzer Tag";
+
 export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegistration; who?: string; action?: JSX.Element; index?: number }>): JSX.Element {
   const { t } = useI18n();
   const f = useFormat();
   // The shift, or in collect mode the reported time until the plan is published.
   let when = t("reg.planFollows");
   if (r.shift) when = `${r.shift.label}, ${f.time(r.shift.starts, r.shift.ends)}`;
-  else if (r.availability) when = t("reg.availabilityPlanFollows", { availability: r.availability });
+  // The server says "Ganzer Tag" (also in German mails); time window names are admin data and stay as entered.
+  else if (r.availability) when = t("reg.availabilityPlanFollows", { availability: r.availability === WHOLE_DAY ? t("collect.wholeDay") : r.availability });
   return (
     <li className={`reg reg--${r.status}`} style={index === undefined ? undefined : { ["--i" as string]: index }}>
       <div className="reg__main">

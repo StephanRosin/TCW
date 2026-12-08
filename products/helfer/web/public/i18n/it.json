@@ -49,7 +49,6 @@
   "badge.reserveOpen": "Riserva aperta",
   "shift.toReserve": "In riserva",
   "shift.closed": "Iscrizioni chiuse",
-  "tags.taken": "{taken} posti su {max} occupati",
   "tags.full": "completo",
   "tags.onReserve": "{n} in riserva",
   "tags.reserve": "+{n} riserva",
@@ -198,5 +197,7 @@
   "tags.free.one": "{n} libero",
   "tags.free.other": "{n} liberi",
   "badge.missing.one": "ne manca {n}",
-  "badge.missing.other": "ne mancano {n}"
+  "badge.missing.other": "ne mancano {n}",
+  "tags.taken.one": "{n} posto su {max} occupato",
+  "tags.taken.other": "{n} posti su {max} occupati"
 }

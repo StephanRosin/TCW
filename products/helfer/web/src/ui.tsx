@@ -15,7 +15,7 @@ export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<
   ];
   for (let i = shift.taken; i < shift.max; i++) tags.push({ kind: i < shift.min ? "need" : "free" });
   const free = Math.max(0, shift.max - shift.taken);
-  const label = [t("tags.taken", { taken: shift.taken, max: shift.max }), free > 0 ? tp("tags.free", free) : t("tags.full")];
+  const label = [tp("tags.taken", shift.taken, { max: shift.max }), free > 0 ? tp("tags.free", free) : t("tags.full")];
   if (shift.waitlist > 0) label.push(t("tags.onReserve", { n: shift.waitlist }));
   return (
     <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
