@@ -166,15 +166,24 @@ export async function registryIdForKey(db: TcwDb, nameKey: string): Promise<numb
   return rows.length === 1 ? rows[0]!.id : null;
 }
 
-/** Bulk-Auflösung Anzeigenamen -> URL (nur eindeutige Treffer), als name_key-Map. */
+/**
+ * Bulk-Auflösung Anzeigenamen -> URL (nur eindeutige Treffer), als name_key-Map. Eine Abfrage für alle
+ * Namen: einzeln waren es beim Waidcup mehrere hundert, rund 90 ms pro Aufruf.
+ */
 export async function resolveUrlsForNames(db: TcwDb, names: string[]): Promise<Record<string, string>> {
+  const keys = [...new Set(names.map(playerNameKey).filter((key) => key !== ""))];
+  if (keys.length === 0) return {};
+  const rows = await db
+    .selectFrom("player_registry")
+    .select(["name_key", "profile_url"])
+    .distinct()
+    .where("name_key", "in", keys)
+    .where("profile_url", "is not", null)
+    .execute();
+  const urls = new Map<string, string[]>();
+  for (const row of rows) urls.set(row.name_key, [...(urls.get(row.name_key) ?? []), row.profile_url!]);
   const map: Record<string, string> = {};
-  for (const name of names) {
-    const key = playerNameKey(name);
-    if (key === "" || key in map) continue;
-    const url = await resolveUrlByNameKey(db, key);
-    if (url) map[key] = url;
-  }
+  for (const [key, found] of urls) if (found.length === 1) map[key] = found[0]!;
   return map;
 }
 

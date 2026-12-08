@@ -556,43 +556,54 @@ export async function loadTournamentEvents(
     .orderBy("event_id", "asc")
     .execute();
 
+  // Three queries for the whole tournament instead of three per event; grouped by event below.
+  // ranking/ranking_2 kommen aus dem zentralen Register (aktuelle Klassierung),
+  // nicht mehr aus dem Import-Snapshot in tournament_players. LEFT JOIN, damit
+  // eine (noch) fehlende Verknüpfung (registry_id NULL) die Registrierung nicht
+  // aus der Liste wirft – die Klassierung ist dann einfach leer.
+  const playerRows = await database
+    .selectFrom("tournament_players as tp")
+    .leftJoin("player_registry as r", "r.id", "tp.registry_id")
+    .leftJoin("player_registry as r2", "r2.id", "tp.registry_id_2")
+    .select([
+      "tp.event_id",
+      "tp.player_key", "tp.player_name", "tp.player_name_2",
+      "r.klassierung as ranking",
+      "r2.klassierung as ranking_2",
+      "tp.player_url", "tp.player_url_2", "tp.confirmed", "tp.registered_on", "tp.note",
+    ])
+    .where("tp.tournament_id", "=", tournamentId)
+    .orderBy("tp.sort_order", "asc")
+    .orderBy("tp.player_key", "asc")
+    .execute();
+  const matchRows: TournamentMatchRow[] = await database
+    .selectFrom("tournament_matches")
+    .selectAll()
+    .where("tournament_id", "=", tournamentId)
+    .orderBy("sort_order", "asc")
+    .orderBy("match_key", "asc")
+    .execute();
+  const extraRows = await database
+    .selectFrom("tournament_event_extras")
+    .select(["event_id", "pools_json", "bracket_json"])
+    .where("tournament_id", "=", tournamentId)
+    .execute();
+  const byEvent = <T extends { event_id: number }>(rows: T[]): Map<number, T[]> => {
+    const map = new Map<number, T[]>();
+    for (const row of rows) map.set(row.event_id, [...(map.get(row.event_id) ?? []), row]);
+    return map;
+  };
+  const playersByEvent = byEvent(playerRows);
+  const matchesByEvent = byEvent(matchRows);
+  const extrasByEvent = new Map(extraRows.map((row) => [row.event_id, row]));
+
   let latestUpdate = "";
   const events: TournamentEventView[] = [];
   for (const eventRow of eventRows) {
     if (eventRow.updated_at > latestUpdate) latestUpdate = eventRow.updated_at;
-    // ranking/ranking_2 kommen aus dem zentralen Register (aktuelle Klassierung),
-    // nicht mehr aus dem Import-Snapshot in tournament_players. LEFT JOIN, damit
-    // eine (noch) fehlende Verknüpfung (registry_id NULL) die Registrierung nicht
-    // aus der Liste wirft – die Klassierung ist dann einfach leer.
-    const players: RegistrationPlayerRow[] = await database
-      .selectFrom("tournament_players as tp")
-      .leftJoin("player_registry as r", "r.id", "tp.registry_id")
-      .leftJoin("player_registry as r2", "r2.id", "tp.registry_id_2")
-      .select([
-        "tp.player_key", "tp.player_name", "tp.player_name_2",
-        "r.klassierung as ranking",
-        "r2.klassierung as ranking_2",
-        "tp.player_url", "tp.player_url_2", "tp.confirmed", "tp.registered_on", "tp.note",
-      ])
-      .where("tp.tournament_id", "=", tournamentId)
-      .where("tp.event_id", "=", eventRow.event_id)
-      .orderBy("tp.sort_order", "asc")
-      .orderBy("tp.player_key", "asc")
-      .execute();
-    const matches: TournamentMatchRow[] = await database
-      .selectFrom("tournament_matches")
-      .selectAll()
-      .where("tournament_id", "=", tournamentId)
-      .where("event_id", "=", eventRow.event_id)
-      .orderBy("sort_order", "asc")
-      .orderBy("match_key", "asc")
-      .execute();
-    const extras = await database
-      .selectFrom("tournament_event_extras")
-      .select(["pools_json", "bracket_json"])
-      .where("tournament_id", "=", tournamentId)
-      .where("event_id", "=", eventRow.event_id)
-      .executeTakeFirst();
+    const players: RegistrationPlayerRow[] = playersByEvent.get(eventRow.event_id) ?? [];
+    const matches = matchesByEvent.get(eventRow.event_id) ?? [];
+    const extras = extrasByEvent.get(eventRow.event_id);
 
     events.push({
       eventId: eventRow.event_id,
