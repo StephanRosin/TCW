@@ -487,7 +487,6 @@ button.btn--danger {
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 output.msg { display: block; }
 .grid input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; }
-.bulk-bar { border: 0; padding: 0; margin: 0 0 0.5rem; } .bulk-bar legend { float: left; margin-right: 0.5rem; }
 .move-control { display: inline-flex; gap: 0.25rem; margin-left: 0.5rem; }
 
 /* Person search in "Helfer eintragen": one field with its own suggestion list (ARIA combobox). */
@@ -502,3 +501,37 @@ output.msg { display: block; }
 .combo__list li[aria-selected="true"] { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
 .combo__list li[aria-selected="true"] .hint { color: inherit; }
 .combo__new { border-top: 1px solid var(--color-border); font-weight: 600; }
+
+/* Registrations: status chips, a bar for the chosen rows, per-row "Ändern" opening the allowed steps. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.status-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; border: 0; padding: 0; margin: 0 0 0.75rem; }
+.chip { min-height: 44px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-surface);
+  color: var(--color-text); font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+.chip[aria-pressed="true"] { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); border-color: var(--color-btn-primary-bg); }
+.chip__n { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.bulk-dock { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 0.5rem; padding-top: 0.5rem; }
+.bulk-dock:empty { display: none; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  margin: 0; padding: 0.6rem 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-surface-2); box-shadow: var(--shadow-sm); }
+.bulk-bar legend { float: left; font-weight: 700; margin-right: 0.25rem; }
+.bulk-bar__clear { margin-left: auto; }
+.reg__name { font-weight: 600; }
+.reg-state { display: block; width: fit-content; margin-top: 0.2rem; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.85em;
+  background: var(--color-surface-2); color: var(--color-text); }
+.reg-state--completed, .reg-state--not_needed { background: var(--color-success-bg); color: var(--color-success); }
+.reg-state--no_show { background: var(--color-danger-bg); color: var(--color-danger); }
+.reg-state--waitlisted { background: var(--color-warning-bg); color: var(--color-warning); }
+.reg-state--cancelled { color: var(--color-text-muted); text-decoration: line-through; }
+tr.is-picked > td { background: var(--color-own-row); }
+.reg-actions > td { background: var(--color-surface-2); }
+.reg-actions__row { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
+.reg-actions .msg { margin: 0.6rem 0 0; }
+.reg__name + .hint + .badge, .reg__name + .badge { margin-left: 0.4rem; }
+.reg-actions .move-control { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0 0; }
+.reg-actions .move-control select { width: auto; max-width: 100%; }
+.narrow-only { display: none; }
+@media (max-width: 640px) {
+  .wide-only { display: none; }
+  .narrow-only { display: block; margin-top: 0.2rem; }
+}
