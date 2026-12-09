@@ -26,6 +26,20 @@ export function formatTimeBand(time: string, language: string): string {
   }
 }
 
+/** A clock time without "Uhr"/"ore", for clocks and columns headed "Zeit": de/it "18:00", en "6:00 PM", fr "18h00". */
+export function formatClock(time: string, language: string): string {
+  const p = parts(time);
+  if (!p) return time;
+  if (language === "en" || language === "fr") return formatTimeBand(time, language);
+  return time;
+}
+
+/** A span written as one string ("18:00–19:00" or "18:00-19:00"), formatted like formatTimeRange; anything else unchanged. */
+export function formatTimeSpan(span: string, language: string): string {
+  const m = /^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/.exec(span.trim());
+  return m ? formatTimeRange(m[1]!, m[2]!, language) : span;
+}
+
 /** A range: de "18:00–20:00" (as the club writes shifts), en "6:00–8:00 PM" / "11:00 AM–1:00 PM", fr "18h00–20h00", it "ore 18:00–20:00". */
 export function formatTimeRange(from: string, to: string, language: string): string {
   const a = parts(from);

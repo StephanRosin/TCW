@@ -7,7 +7,7 @@
  * Bezugszeitpunkt der Belegung – zum Testen; ohne ihn gilt „jetzt".
  */
 import { useEffect, useState, type JSX } from "react";
-import type { CourtBlock } from "@tcw/shared";
+import { formatTimeSpan, type CourtBlock } from "@tcw/shared";
 import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
@@ -31,14 +31,14 @@ function testAt(): string | undefined {
 }
 
 function OccupancyBlock({ block }: Readonly<{ block: CourtBlock }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <div className={block.live ? "courts-block courts-block--live" : "courts-block"}>
       <div className="courts-block__head">
         <span className="courts-block__label">
           {block.live ? `🎾 ${t("plaetze.now")}` : t("plaetze.next")}
         </span>
-        <span className="courts-block__time">{block.label}</span>
+        <span className="courts-block__time">{formatTimeSpan(block.label, language)}</span>
       </div>
       {block.bookings.length === 0 ? (
         <div className="courts-empty">{t("plaetze.noPlay")}</div>
@@ -64,7 +64,11 @@ export function PlaetzeView(): JSX.Element {
   const occupancy = useResource(() => publicApi.courts(testAt()), []);
 
   useEffect(() => {
-    const id = setInterval(() => setTick(Date.now()), REFRESH_MS);
+    // Jeder Takt versucht es neu, damit ein einzelner Fehlschlag die Webcam nicht dauerhaft ausblendet.
+    const id = setInterval(() => {
+      setTick(Date.now());
+      setFailed(false);
+    }, REFRESH_MS);
     return () => clearInterval(id);
   }, []);
 

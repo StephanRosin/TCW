@@ -5,7 +5,7 @@
  * mit Ergebnissen und Tennisball an der laufenden Zeitzeile).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
-import type { WaidcupLiveResponse } from "@tcw/shared";
+import { formatClock, formatDay, type WaidcupLiveResponse } from "@tcw/shared";
 import { useI18n } from "@tcw/tournament-ui";
 import { getStoredTheme } from "@tcw/ui-tokens";
 import type { KioskTarget } from "../../app/navigation.js";
@@ -59,13 +59,14 @@ function PlayIcon(): JSX.Element {
   );
 }
 
-function clockLabel(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+function clockLabel(date: Date, language: string): string {
+  return formatClock(`${pad2(date.getHours())}:${pad2(date.getMinutes())}`, language);
 }
 
-function dateLabel(date: Date): string {
-  return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
+function dateLabel(date: Date, locale: string): string {
+  return formatDay(`${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`, locale);
 }
 
 /** Gemeinsamer Rahmen (Kopf mit Marke, Titel, Umschaltern, Uhr) + Inhalt. */
@@ -74,6 +75,7 @@ function KioskShell({
   animated,
   now,
   title,
+  refreshFailed,
   showAnimation,
   onToggleMode,
   onToggleAnimation,
@@ -83,12 +85,14 @@ function KioskShell({
   animated: boolean;
   now: Date;
   title: ReactNode;
+  /** Letzte Aktualisierung fehlgeschlagen, angezeigt wird der vorherige Stand. */
+  refreshFailed: boolean;
   showAnimation: boolean;
   onToggleMode: () => void;
   onToggleAnimation: () => void;
   children: ReactNode;
 }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language, locale } = useI18n();
   return (
     <div className={`kiosk${animated ? "" : " kiosk--no-anim"}`}>
       <header className="kiosk__head">
@@ -98,6 +102,11 @@ function KioskShell({
         </div>
         <div className="kiosk__title">{title}</div>
         <div className="kiosk__meta">
+          {refreshFailed ? (
+            <span className="kiosk__stale" role="status">
+              {t("kiosk.refreshFailed")}
+            </span>
+          ) : null}
           {showAnimation ? (
             <button
               type="button"
@@ -119,8 +128,8 @@ function KioskShell({
             {mode === "light" ? "🌙" : "☀️"}
           </button>
           <div className="kiosk__clock">
-            <span className="kiosk__time">{clockLabel(now)}</span>
-            <span className="kiosk__date">{dateLabel(now)}</span>
+            <span className="kiosk__time">{clockLabel(now, language)}</span>
+            <span className="kiosk__date">{dateLabel(now, locale)}</span>
           </div>
         </div>
       </header>
@@ -129,10 +138,22 @@ function KioskShell({
   );
 }
 
-/** Inhalt für das Live-Board („Wer spielt gerade" + „Als Nächstes"). */
-function LiveBody({ board }: Readonly<{ board: WaidcupLiveResponse | null }>): JSX.Element {
+/** Noch keine Daten: Lade- oder Fehlerzustand. */
+function EmptyBody({ failed }: Readonly<{ failed: boolean }>): JSX.Element {
   const { t } = useI18n();
-  if (board === null) return <div className="kiosk__empty">{t("common.loading")}</div>;
+  return failed ? (
+    <div className="kiosk__empty kiosk__empty--error" role="alert">
+      {t("kiosk.loadError")}
+    </div>
+  ) : (
+    <div className="kiosk__empty">{t("common.loading")}</div>
+  );
+}
+
+/** Inhalt für das Live-Board („Wer spielt gerade" + „Als Nächstes"). */
+function LiveBody({ board, failed }: Readonly<{ board: WaidcupLiveResponse | null; failed: boolean }>): JSX.Element {
+  const { t } = useI18n();
+  if (board === null) return <EmptyBody failed={failed} />;
   // Läuft gerade: die aktuellen Partien – sonst der Hinweis „niemand spielt".
   // Die „Als Nächstes"-Leiste wird UNABHÄNGIG davon gezeigt (auch wenn gerade
   // niemand spielt, z. B. vor dem ersten Match), solange es kommende Partien gibt.
@@ -197,9 +218,10 @@ function OrderOfPlayBody({
   data,
   day,
   now,
-}: Readonly<{ data: OrderOfPlayData | null; day: "today" | "tomorrow"; now: Date }>): JSX.Element {
+  failed,
+}: Readonly<{ data: OrderOfPlayData | null; day: "today" | "tomorrow"; now: Date; failed: boolean }>): JSX.Element {
   const { t } = useI18n();
-  if (data === null) return <div className="kiosk__empty">{t("common.loading")}</div>;
+  if (data === null) return <EmptyBody failed={failed} />;
   // Nach dem Turnier bliebe hier dauerhaft ein leeres Raster stehen – der
   // Grossbildschirm zeigt dann die Sieger.
   if (data.results.finished) {
@@ -240,6 +262,7 @@ export function KioskView({ target }: Readonly<{ target: KioskTarget }>): JSX.El
   const [animated, setAnimated] = useState<boolean>(() => storedAnimation());
   const [board, setBoard] = useState<WaidcupLiveResponse | null>(null);
   const [orderOfPlay, setOrderOfPlay] = useState<OrderOfPlayData | null>(null);
+  const [failed, setFailed] = useState(false);
   const isLive = target.kind === "live";
 
   const toggleMode = (): void => {
@@ -279,19 +302,24 @@ export function KioskView({ target }: Readonly<{ target: KioskTarget }>): JSX.El
         waidcupApi
           .live()
           .then((data) => {
-            if (active) setBoard(data);
+            if (!active) return;
+            setBoard(data);
+            setFailed(false);
           })
           .catch(() => {
-            /* letzter Stand bleibt; nächster Versuch in 60 s. */
+            // Letzter Stand bleibt sichtbar, mit Hinweis; nächster Versuch beim nächsten Takt.
+            if (active) setFailed(true);
           });
       } else {
         waidcupApi
           .orderOfPlay()
           .then((data) => {
-            if (active) setOrderOfPlay(data);
+            if (!active) return;
+            setOrderOfPlay(data);
+            setFailed(false);
           })
           .catch(() => {
-            /* letzter Stand bleibt; nächster Versuch in 60 s. */
+            if (active) setFailed(true);
           });
       }
     };
@@ -317,12 +345,13 @@ export function KioskView({ target }: Readonly<{ target: KioskTarget }>): JSX.El
       showAnimation={isLive}
       onToggleMode={toggleMode}
       onToggleAnimation={toggleAnimation}
+      refreshFailed={failed && (isLive ? board !== null : orderOfPlay !== null)}
       title={isLive ? <>🎾 {t("live.nowTitle")}</> : <>🎾 {oopTitle}</>}
     >
       {isLive ? (
-        <LiveBody board={board} />
+        <LiveBody board={board} failed={failed} />
       ) : (
-        <OrderOfPlayBody data={orderOfPlay} day={day} now={now} />
+        <OrderOfPlayBody data={orderOfPlay} day={day} now={now} failed={failed} />
       )}
     </KioskShell>
   );

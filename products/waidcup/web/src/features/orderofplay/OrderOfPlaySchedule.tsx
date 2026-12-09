@@ -74,6 +74,7 @@ function MatchSide({
   present?: boolean[];
   playerUrls?: Record<string, string>;
 }>): JSX.Element {
+  const { t } = useI18n();
   return (
     <>
       {names.map((n, index) => (
@@ -83,7 +84,7 @@ function MatchSide({
         >
           <PlayerLink name={n} label={playerLine(n)} playerUrls={playerUrls} />
           {present?.[index] ? (
-            <span className="oopt__present" title="anwesend" aria-label="anwesend">
+            <span className="oopt__present" title={t("orderOfPlay.present")} aria-label={t("orderOfPlay.present")}>
               ✓
             </span>
           ) : null}

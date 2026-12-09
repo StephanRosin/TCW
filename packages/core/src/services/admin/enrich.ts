@@ -192,8 +192,8 @@ async function processKlassierungCandidate(
 /**
  * Aktualisiert Klassierungen aller Register-Einträge (`player_registry`) mit
  * gespeicherter MyTennis-URL — Mitglieder und Nicht-Mitglieder (Turnier-/IC-Gegner,
- * Gäste) gleichermaßen. `players` wird hierbei nicht mehr gelesen oder
- * geschrieben — die Klassierung lebt ausschließlich im Register. Die
+ * Gäste) gleichermassen. `players` wird hierbei nicht mehr gelesen oder
+ * geschrieben — die Klassierung lebt ausschliesslich im Register. Die
  * MyTennis-Suchen werden über `opts.delayMs` gedrosselt, und `opts.onProgress`
  * wird nach jedem verarbeiteten Kandidaten aufgerufen (für Fortschrittsanzeigen
  * eines Hintergrundjobs).

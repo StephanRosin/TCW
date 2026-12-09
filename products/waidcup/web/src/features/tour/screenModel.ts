@@ -6,10 +6,10 @@
  * Alle Screens werden im Light-Mode gezeichnet. Tabellen-Screens sind in
  * Sektionen unterteilt ("Jetzt"/"Danach"), jede Sektion nach Platz sortiert.
  */
-import type { WaidcupLiveMatch, WaidcupLiveResponse } from "@tcw/shared";
+import { formatTimeBand, type WaidcupLiveMatch, type WaidcupLiveResponse } from "@tcw/shared";
 import { WAIDCUP_ADDRESS_LINES } from "./address.js";
 
-type Translate = (key: string) => string;
+type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 export interface TextLine {
   text: string;
@@ -31,6 +31,8 @@ export interface TableSection {
 /** Ein Zeitblock im Order-of-Play-Raster: pro Court die Match-Zeilen oder null (leer). */
 export interface OopBlock {
   time: string;
+  /** Uhrzeit in der Schreibweise der Sprache („10:30 Uhr", „10:30 AM" …). */
+  label: string;
   cells: (string[] | null)[];
 }
 
@@ -38,6 +40,8 @@ export interface OopBlock {
 export interface OopGrid {
   subtitle: string;
   courts: number[];
+  /** Spaltenköpfe in der Sprache („Platz 1", „Campo 1" …). */
+  courtLabels: string[];
   blocks: OopBlock[];
   empty?: string;
 }
@@ -190,7 +194,7 @@ export function buildInfosModel(t: Translate): ScreenModel {
  * je Uhrzeit ein Zeit-Band + eine Zeile mit den Matches pro Court (leere Slots
  * als „–"). Spieler mehrzeilig mit „(Rx)"-Prefix.
  */
-export function buildOrderOfPlayModel(today: WaidcupLiveMatch[], t: Translate, language = "de-CH"): ScreenModel {
+export function buildOrderOfPlayModel(today: WaidcupLiveMatch[], t: Translate, language = "de"): ScreenModel {
   const times = [...new Set(today.map((m) => m.scheduledTime))].sort((a, b) => a.localeCompare(b));
   const maxCourt = Math.max(6, ...today.map((m) => courtNumber(m.court)));
   const courts = Array.from({ length: maxCourt }, (_, i) => i + 1);
@@ -201,6 +205,7 @@ export function buildOrderOfPlayModel(today: WaidcupLiveMatch[], t: Translate, l
   }
   const blocks: OopBlock[] = times.map((time) => ({
     time,
+    label: formatTimeBand(time, language),
     cells: courts.map((c) => {
       const m = byKey.get(`${c}|${time}`);
       return m ? matchCellLines(m) : null;
@@ -213,6 +218,7 @@ export function buildOrderOfPlayModel(today: WaidcupLiveMatch[], t: Translate, l
     grid: {
       subtitle: formatDate(today[0]?.scheduledDate, language),
       courts,
+      courtLabels: courts.map((number) => t("live.court", { number })),
       blocks,
       empty: today.length === 0 ? t("orderOfPlay.empty") : undefined,
     },

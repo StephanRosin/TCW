@@ -10,3 +10,4 @@ export * from "./domain/errors.js";
 export * from "./i18n/known-text.js";
 export * from "./domain/helfer.js";
 export * from "./i18n/time.js";
+export * from "./i18n/date.js";

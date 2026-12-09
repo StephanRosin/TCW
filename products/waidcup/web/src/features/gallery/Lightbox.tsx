@@ -66,7 +66,7 @@ export function Lightbox({
       dialog.removeEventListener("touchstart", onTouchStart);
       dialog.removeEventListener("touchend", onTouchEnd);
     };
-  });
+  }, [onStep]);
 
   if (!photo) return null;
 

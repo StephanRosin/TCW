@@ -93,7 +93,7 @@ export function mapDrawResults(payload: unknown): BracketResponse {
     }
   }
 
-  // Führende und abschließende komplett leere Zeilen entfernen (Geometrie bleibt erhalten).
+  // Führende und abschliessende komplett leere Zeilen entfernen (Geometrie bleibt erhalten).
   const hasContent = (cells: Array<BracketCell | null>): boolean => cells.some((cell) => cell !== null);
   const first = fullGrid.findIndex(hasContent);
   let last = fullGrid.length - 1;
