@@ -2,7 +2,7 @@
  * Admin-Verwaltung der Turnierkonfiguration. Anmeldelink und Kategorien werden
  * nicht manuell gepflegt; sie ergeben sich aus der Turnier-ID bzw. Swisstennis.
  */
-import { registrationUrlForId, type AdminTournament } from "@tcw/shared";
+import { MAX_INT4, registrationUrlForId, type AdminTournament } from "@tcw/shared";
 import { sql } from "kysely";
 import { sqliteNow, type TcwDb } from "../../db/kysely.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
@@ -66,7 +66,7 @@ function validateTournaments(items: unknown): NormalizedTournament[] {
       throw new ValidationError("Jedes Turnier braucht einen Namen.");
     }
     const swisstennisTournamentId = Number(item.swisstennis_tournament_id);
-    if (!Number.isInteger(swisstennisTournamentId) || swisstennisTournamentId <= 0) {
+    if (!Number.isInteger(swisstennisTournamentId) || swisstennisTournamentId <= 0 || swisstennisTournamentId > MAX_INT4) {
       throw new ValidationError("Jedes Turnier braucht eine gültige SwissTennis Turnier-ID.");
     }
     const sortOrder = Number.isInteger(Number(item.sort_order)) ? Number(item.sort_order) : index;
@@ -114,7 +114,7 @@ export async function saveTournaments(database: TcwDb, items: unknown): Promise<
           )
           .execute();
       }
-      for (const table of ["tournament_players", "tournament_matches", "tournament_events"] as const) {
+      for (const table of ["tournament_players", "tournament_matches", "tournament_event_extras", "tournament_events"] as const) {
         await trx.deleteFrom(table).where("tournament_id", "not in", keptIds).execute();
       }
       await trx.deleteFrom("tournaments").where("swisstennis_tournament_id", "not in", keptIds).execute();

@@ -7,6 +7,7 @@ export * from "./domain/names.js";
 export * from "./domain/url.js";
 export * from "./domain/mytennis-id.js";
 export * from "./domain/errors.js";
+export * from "./domain/input.js";
 export * from "./i18n/known-text.js";
 export * from "./domain/helfer.js";
 export * from "./i18n/time.js";

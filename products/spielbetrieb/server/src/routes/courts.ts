@@ -34,7 +34,7 @@ function msUntilNext59(now: Date): number {
 function scheduleHourlyRefresh(app: FastifyInstance, service: GotCourtsService): void {
   let timer: NodeJS.Timeout | undefined;
   const runAndReschedule = (): void => {
-    service.refreshToday().catch((error) => app.log.warn({ error }, "GotCourts-Refresh fehlgeschlagen"));
+    service.refreshToday().catch((error) => app.log.warn({ err: error }, "GotCourts-Refresh fehlgeschlagen"));
     schedule();
   };
   const schedule = (): void => {
@@ -49,12 +49,15 @@ function scheduleHourlyRefresh(app: FastifyInstance, service: GotCourtsService):
 
 export function registerCourtsRoute(app: FastifyInstance, config: AppConfig): void {
   const service = new GotCourtsService(credentialsFrom(config));
-  app.get<{ Querystring: { at?: string } }>("/api/courts", async (request) => {
-    return service.getOccupancy(request.query.at);
+  app.get<{ Querystring: { at?: unknown } }>("/api/courts", async (request, reply) => {
+    const { at } = request.query;
+    // ?at=a&at=b kommt als Liste an.
+    if (at !== undefined && typeof at !== "string") return reply.code(400).send({ error: "Ungültige Anfrage." });
+    return service.getOccupancy(at);
   });
   if (service.configured) {
     // Beim Start einmal vorwärmen, danach stündlich um :59 erneuern.
-    service.refreshToday().catch((error) => app.log.warn({ error }, "GotCourts-Vorabladen fehlgeschlagen"));
+    service.refreshToday().catch((error) => app.log.warn({ err: error }, "GotCourts-Vorabladen fehlgeschlagen"));
     scheduleHourlyRefresh(app, service);
   }
 }

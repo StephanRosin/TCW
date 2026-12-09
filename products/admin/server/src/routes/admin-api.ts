@@ -5,7 +5,8 @@
  * Validierungs- und Konfliktfehler werden vom globalen Error-Handler in
  * passende HTTP-Statuscodes übersetzt.
  */
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { queryText } from "@tcw/shared";
 import {
   createPlayer,
   createTeam,
@@ -51,6 +52,13 @@ function parseId(value: string, label: string): number {
   return Number(value);
 }
 
+/** JSON-Body als Objekt; `null`, Listen oder Zahlen sind eine ungueltige Anfrage, kein TypeError (500). */
+function objectBody(request: FastifyRequest): Record<string, unknown> {
+  const body = request.body;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new ValidationError("Ungültige Anfrage.");
+  return body as Record<string, unknown>;
+}
+
 interface KlassierungJob {
   running: boolean;
   processed: number;
@@ -87,11 +95,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   // ----- Teams -----
   app.get("/api/teams", read, async () => ({ items: await listTeams(database) }));
   app.post("/api/teams", write, async (request, reply) => {
-    await createTeam(database, request.body as Record<string, unknown>);
+    await createTeam(database, objectBody(request));
     return reply.code(201).send({ ok: true });
   });
   app.put("/api/teams/:id", write, async (request) => {
-    await updateTeam(database, parseId((request.params as { id: string }).id, "Team-ID"), request.body as Record<string, unknown>);
+    await updateTeam(database, parseId((request.params as { id: string }).id, "Team-ID"), objectBody(request));
     return { ok: true };
   });
   app.delete("/api/teams/:id", write, async (request) => {
@@ -102,11 +110,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   // ----- Spieler -----
   app.get("/api/players", read, async () => ({ items: await listPlayers(database) }));
   app.post("/api/players", write, async (request, reply) => {
-    await createPlayer(database, request.body as Record<string, unknown>, timeout);
+    await createPlayer(database, objectBody(request), timeout);
     return reply.code(201).send({ ok: true });
   });
   app.put("/api/players/:id", write, async (request) => {
-    await updatePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"), request.body as Record<string, unknown>, timeout);
+    await updatePlayer(database, parseId((request.params as { id: string }).id, "Spieler-ID"), objectBody(request), timeout);
     return { ok: true };
   });
   app.delete("/api/players/:id", write, async (request) => {
@@ -116,14 +124,15 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
 
   // ----- Mitglieder-Verzeichnis -----
   app.get("/api/players/members", read, async (request) => {
-    const q = (request.query as { q?: string }).q;
+    const q = queryText((request.query as { q?: unknown }).q);
+    if (q === null) throw new ValidationError("Ungültige Suche.");
     return { items: await listMembers(database, { query: q, limit: 25 }) };
   });
 
   // ----- Trainingsslots -----
   app.get("/api/training-slots", read, async () => ({ items: await listTrainingSlots(database) }));
   app.post("/api/training-slots/bulk", write, async (request) => {
-    const body = request.body as { items?: unknown };
+    const body = objectBody(request);
     await saveTrainingGrid(database, (body.items ?? []) as never);
     return { ok: true };
   });
@@ -131,7 +140,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   // ----- Klassierungsänderungen -----
   app.get("/api/ranking-changes", read, async () => ({ items: await listRankingPlayers(database) }));
   app.put("/api/ranking-changes/:id", write, async (request) => {
-    await updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), request.body as Record<string, unknown>);
+    await updateRankingChange(database, parseId((request.params as { id: string }).id, "Änderungs-ID"), objectBody(request));
     return { ok: true };
   });
   app.delete("/api/ranking-changes/:id", write, async (request) => {
@@ -142,7 +151,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   // ----- Turniere -----
   app.get("/api/tournaments", read, async () => ({ items: await listAdminTournaments(database) }));
   app.post("/api/tournaments", write, async (request) => {
-    const body = request.body as { items?: unknown };
+    const body = objectBody(request);
     await saveTournaments(database, body.items);
     return { ok: true };
   });
@@ -198,6 +207,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
         klassierungJob.skipped = summary.skipped;
       })
       .catch((err) => {
+        app.log.error({ err }, "Klassierungs-Update fehlgeschlagen.");
         klassierungJob.error = err instanceof Error ? err.message : String(err);
       })
       .finally(() => {

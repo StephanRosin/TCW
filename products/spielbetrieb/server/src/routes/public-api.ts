@@ -17,6 +17,7 @@ import {
   suggestPlayers,
   type TcwDb,
 } from "@tcw/core";
+import { queryText } from "@tcw/shared";
 
 export function registerPublicCoreRoutes(
   app: FastifyInstance,
@@ -35,11 +36,15 @@ export function registerPublicCoreRoutes(
   app.get("/api/ticker", async () => ({ matches: await getTickerMatches(database) }));
   app.get("/api/settings", async () => getSiteSettings(database));
 
-  app.get<{ Querystring: { q?: string } }>("/api/player-matches/suggest", async (request) => ({
-    items: await suggestPlayers(database, request.query.q ?? ""),
-  }));
-  app.get<{ Querystring: { key?: string; name?: string } }>("/api/player-matches", async (request) => {
-    const key = (request.query.key ?? "").trim();
-    return { player: request.query.name ?? "", matches: key === "" ? [] : await getPlayerMatches(database, key) };
+  app.get<{ Querystring: { q?: unknown } }>("/api/player-matches/suggest", async (request, reply) => {
+    const q = queryText(request.query.q);
+    if (q === null) return reply.code(400).send({ error: "Ungültige Anfrage." });
+    return { items: await suggestPlayers(database, q) };
+  });
+  app.get<{ Querystring: { key?: unknown; name?: unknown } }>("/api/player-matches", async (request, reply) => {
+    const key = queryText(request.query.key)?.trim();
+    const player = queryText(request.query.name);
+    if (key === undefined || player === null) return reply.code(400).send({ error: "Ungültige Anfrage." });
+    return { player, matches: key === "" ? [] : await getPlayerMatches(database, key) };
   });
 }

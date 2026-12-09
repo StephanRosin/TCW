@@ -226,7 +226,7 @@ export function installAuth(app: FastifyInstance, db: AuthDb, config: AuthConfig
         const token = await issueToken(db, now(), user.id, "magic_link", LIFETIMES.magicLinkMs);
         await mailer.sendMagicLink(email, `${config.origin}/login#magic=${token}`);
         await audit(db, now(), actor, "magic_link.send", email);
-      })().catch(() => request.log.error("Magic-Link-Mail konnte nicht verschickt werden."));
+      })().catch((error: unknown) => request.log.error({ err: error }, "Magic-Link-Mail konnte nicht verschickt werden."));
     }
     // Same answer whether or not the address has an account.
     return reply.code(202).send({ ok: true });
@@ -344,9 +344,12 @@ function objectField<T>(body: unknown, name: string): T {
   return value as T;
 }
 
+/** admin_user.id ist int4; groessere Werte waeren in PostgreSQL ein Serverfehler statt 400. */
+const MAX_USER_ID = 2_147_483_647;
+
 function userIdParam(request: FastifyRequest): number {
   const id = Number((request.params as { id?: string }).id);
-  if (!Number.isInteger(id) || id <= 0) throw new AuthInputError("Ungültige Konto-ID.");
+  if (!Number.isInteger(id) || id <= 0 || id > MAX_USER_ID) throw new AuthInputError("Ungültige Konto-ID.");
   return id;
 }
 
