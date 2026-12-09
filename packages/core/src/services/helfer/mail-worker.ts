@@ -94,7 +94,10 @@ async function pendingAssignment(trx: Trx, signup: string): Promise<texts.Assign
     const shift = await trx.selectFrom("shift").select("day_id").where("id", "=", s.shiftId).executeTakeFirst();
     return shift ? assignment(trx, { shiftId: s.shiftId, dayId: shift.day_id }) : null;
   }
-  return s.dayId === undefined ? null : assignment(trx, { shiftId: null, dayId: s.dayId, windowIds: s.windowIds });
+  if (s.dayId === undefined) return null;
+  // The day deleted meanwhile: the mail goes without details, as for a deleted shift above (no retries).
+  const day = await trx.selectFrom("event_day").select("id").where("id", "=", s.dayId).executeTakeFirst();
+  return day ? assignment(trx, { shiftId: null, dayId: s.dayId, windowIds: s.windowIds }) : null;
 }
 
 type Mint = (purpose: TokenPurpose, t: { personId: number | null; registrationId?: number; pendingId?: number; email?: string; expiresAt: Date | ReturnType<typeof manageExpiry> }) => Promise<string>;
