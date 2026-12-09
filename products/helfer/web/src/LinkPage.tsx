@@ -12,8 +12,9 @@ type State =
   | { kind: "loading" }
   | { kind: "invalid" }
   | { kind: "ready"; label: string | null; registration: MemberRegistration | null }
-  | { kind: "done"; text: string; offer?: { personId: number; email: string } }
-  | { kind: "error"; text: string };
+  // Keys and server messages, not texts: they are translated at render, so a language switch reaches them.
+  | { kind: "done"; signup?: { status?: string; error?: string }; offer?: { personId: number; email: string } }
+  | { kind: "error"; key: string; server?: string };
 
 /** Management link: the registration with "Austragen" while the cutoff allows it. */
 function Manage({ r, token, onDone }: Readonly<{ r: MemberRegistration | null; token: string; onDone: () => void }>): JSX.Element {
@@ -43,19 +44,19 @@ export function LinkPage({ purpose, token }: Readonly<{ purpose: string; token: 
     if (!token || (purpose !== "manage" && !PAGES.has(purpose))) return setState({ kind: "invalid" });
     void api.inspect(purpose, token).then(
       (r) => setState(r.valid ? { kind: "ready", label: r.label ?? null, registration: r.registration ?? null } : { kind: "invalid" }),
-      () => setState({ kind: "error", text: t("common.offlineReload") }),
+      () => setState({ kind: "error", key: "common.offlineReload" }),
     );
   };
   useEffect(load, [purpose, token]);
 
   if (state.kind === "loading") return <div className="skeleton" aria-busy="true" />;
   if (state.kind === "invalid") return <Message kind="info">{t("link.invalid")}</Message>;
-  if (state.kind === "error") return <Message kind="error">{state.text}</Message>;
+  if (state.kind === "error") return <Message kind="error">{state.server ? serverText(state.server) : t(state.key)}</Message>;
 
   if (purpose === "manage") {
-    if (state.kind === "done") return <Message kind="success">{state.text}</Message>;
+    if (state.kind === "done") return <Message kind="success">{t("link.cancelled")}</Message>;
     return <Manage r={state.kind === "ready" ? state.registration : null} token={token}
-      onDone={() => setState({ kind: "done", text: t("link.cancelled") })} />;
+      onDone={() => setState({ kind: "done" })} />;
   }
 
   const confirm = async (): Promise<void> => {
@@ -63,21 +64,21 @@ export function LinkPage({ purpose, token }: Readonly<{ purpose: string; token: 
     try {
       const r = await api.redeem(purpose, token);
       if (!r.ok) return setState({ kind: "invalid" });
-      let done = text("done");
-      if (r.signup?.status) done += ` ${r.signup.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn")}`;
-      if (r.signup?.error) done += ` ${t("link.signupFailed", { error: serverText(r.signup.error) })}`;
-      setState({ kind: "done", text: done, offer: r.offerEmail && r.personId ? { personId: r.personId, email: r.offerEmail } : undefined });
+      setState({ kind: "done", signup: r.signup, offer: r.offerEmail && r.personId ? { personId: r.personId, email: r.offerEmail } : undefined });
     } catch (e) {
-      setState({ kind: "error", text: e instanceof ApiError ? serverText(e.message) : t("common.offline") });
+      setState({ kind: "error", key: "common.offline", server: e instanceof ApiError ? e.message : undefined });
     } finally {
       setBusy(false);
     }
   };
 
   if (state.kind === "done") {
+    let done = text("done");
+    if (state.signup?.status) done += ` ${state.signup.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn")}`;
+    if (state.signup?.error) done += ` ${t("link.signupFailed", { error: serverText(state.signup.error) })}`;
     return (
       <>
-        <Message kind="success">{state.text}</Message>
+        <Message kind="success">{done}</Message>
         {state.offer && <OfferEmail {...state.offer} />}
         <p><a className="tcw-btn tcw-btn--arrow" href="/einsaetze">{t("nav.mine")}</a></p>
       </>

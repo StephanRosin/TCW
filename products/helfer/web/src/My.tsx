@@ -37,11 +37,11 @@ export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Elemen
   const { t, locale } = useI18n();
   const { pointsLabel } = useFormat();
   const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = (): void => void api.my().then(setData, () => setError(t("my.loadError")));
+  const [failed, setFailed] = useState(false);
+  const load = (): void => void api.my().then(setData, () => setFailed(true));
   useEffect(load, []);
 
-  if (error) return <Message kind="error">{error}</Message>;
+  if (failed) return <Message kind="error">{t("my.loadError")}</Message>;
   if (!data) return <div className="skeleton" aria-busy="true" />;
   if (data.persons.length === 0) {
     return (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { SiteHeader, useI18n } from "@tcw/tournament-ui";
 import { api, type MemberEvent, type MemberTeam, type PersonChoice } from "./api.js";
 import { Events } from "./Events.js";
@@ -28,17 +28,30 @@ export function App(): JSX.Element {
   const [teams, setTeams] = useState<{ person: PersonChoice; team: MemberTeam }[]>([]);
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Own state: load() clears error, but the config is fetched only once.
+  const [configFailed, setConfigFailed] = useState(false);
+  // Each load() gets a number; an answer that is no longer the latest changes nothing.
+  const latest = useRef(0);
 
   const load = useCallback((): void => {
+    const run = ++latest.current;
+    setError(null);
     api.events().then(async (d) => {
+      if (run !== latest.current) return;
       setData(d);
-      const found = await Promise.all(d.persons.map(async (person) => ({ person, team: (await api.team(person.id).catch(() => ({ team: null }))).team })));
-      setTeams(found.filter((t): t is { person: PersonChoice; team: MemberTeam } => t.team !== null));
-    }, () => setError("app.loadError"));
+      const found = await Promise.allSettled(d.persons.map(async (person) => ({ person, team: (await api.team(person.id)).team })));
+      if (run !== latest.current) return;
+      // A failed team shows a notice; the teams that did load stay.
+      setTeams(found.flatMap((r) => (r.status === "fulfilled" && r.value.team !== null ? [{ person: r.value.person, team: r.value.team }] : [])));
+      if (found.some((r) => r.status === "rejected")) setError("app.teamError");
+    }, () => { if (run === latest.current) setError("app.loadError"); }).catch((e: unknown) => {
+      console.error(e);
+      if (run === latest.current) setError("app.loadError");
+    });
   }, []);
   useEffect(() => {
     load();
-    void api.config().then((c) => setSiteKey(c.turnstileSiteKey), () => undefined);
+    void api.config().then((c) => setSiteKey(c.turnstileSiteKey), (e: unknown) => { console.error(e); setConfigFailed(true); });
     const onPop = (): void => setTab(tabOf(location.pathname));
     addEventListener("popstate", onPop);
     return () => removeEventListener("popstate", onPop);
@@ -63,7 +76,7 @@ export function App(): JSX.Element {
 
   const content = (): JSX.Element | null => {
     if (link) return <LinkPage purpose={link.purpose} token={link.token} />;
-    if (tab === "einsaetze") return <My onForget={() => { setTeams([]); load(); go("events"); }} />;
+    if (tab === "einsaetze") return <My onForget={() => { setTeams([]); go("events"); }} />;
     if (tab === "team" && teams.length > 0) return <Team teams={teams} />;
     if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
@@ -84,6 +97,7 @@ export function App(): JSX.Element {
           <h1 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h1>
           {persons.length > 0 && !link && <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>}
           {error && <Message kind="error">{t(error)}</Message>}
+          {configFailed && <Message kind="error">{t("app.configError")}</Message>}
           {content()}
         </main>
       </div>
