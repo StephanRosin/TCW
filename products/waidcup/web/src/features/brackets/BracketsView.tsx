@@ -104,7 +104,7 @@ function BracketsPanel({
             aria-label={t("tournaments.playerSearchPlaceholder")}
           />
           <a className="tcw-btn st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
-            {t("tournaments.swisstennisLink")} ↗
+            {t("tournaments.swisstennisLink")} <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>

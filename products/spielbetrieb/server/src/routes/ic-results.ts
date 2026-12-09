@@ -35,7 +35,7 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
   app.get(`${basePath}/teams`, async (request, reply) => {
     const year = yearFrom(request);
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
-    return service.listTeams(year);
+    return await service.listTeams(year);
   });
 
   app.get(`${basePath}/team/:teamId`, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -46,7 +46,7 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
       return reply.code(400).send({ error: "Ungültige TeamId" });
     }
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
-    return service.getTeamResults(parsedTeamId, year);
+    return await service.getTeamResults(parsedTeamId, year);
   });
 
   app.get(`${basePath}/encount/:encountId`, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -58,7 +58,7 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
       return reply.code(400).send({ error: "Ungültige EncountId" });
     }
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
-    return service.getEncountDetail(parsedEncountId, year, resultTypeFromQuery(type));
+    return await service.getEncountDetail(parsedEncountId, year, resultTypeFromQuery(type));
   });
 
   app.get(`${basePath}/draw`, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -72,7 +72,7 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
       return reply.code(400).send({ error: "Ungültiger Promotion-Wert" });
     }
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
-    return service.getDraw(parsedLigueId, promotion === "1" ? 1 : 0, year);
+    return await service.getDraw(parsedLigueId, promotion === "1" ? 1 : 0, year);
   });
 }
 

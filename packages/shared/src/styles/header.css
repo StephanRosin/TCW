@@ -42,6 +42,9 @@
   object-fit: contain;
 }
 .brand__title {
+  /* Ist das <h1> der Seite; sieht aus wie zuvor als <div> (kein Rand, Zeilenhöhe vom Kopf). */
+  margin: 0;
+  line-height: inherit;
   font-family: var(--font-title);
   font-weight: 700;
   font-size: clamp(1.35rem, 3vw, 1.85rem);
@@ -117,7 +120,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.35rem;
-  /* Classic-Header: Schalter exakt wie im Studio (218px = Sidebar-Innenbreite, zentriert, Sprache nur Flaggen) */
+  /* Schalterblock 218px breit, zentriert, Sprache nur Flaggen */
   width: 218px;
 }
 

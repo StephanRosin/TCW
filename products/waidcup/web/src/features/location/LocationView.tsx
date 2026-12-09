@@ -1,6 +1,7 @@
 /**
  * Standort- und Willkommensseite des Waidcups: Begrüssung mit langsam
- * überblendendem Anlagenfoto (Wechsel alle 10 s), Anfahrtsinformationen
+ * überblendendem Anlagenfoto (Wechsel alle 10 s, anhaltbar; bei reduzierter
+ * Bewegung startet er gar nicht), Anfahrtsinformationen
  * (ÖV empfohlen, Parkkarte zum Download) und eine eingebettete Google-Maps-Karte.
  */
 import { useEffect, useState, type JSX } from "react";
@@ -15,17 +16,20 @@ const HERO_IMAGES = [
   { src: "/anlage-2.jpg", altKey: "location.photoAlt2", position: "50% 88%" },
 ] as const;
 const HERO_INTERVAL_MS = 10_000;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 export function LocationView(): JSX.Element {
   const { t } = useI18n();
   const [heroIndex, setHeroIndex] = useState(0);
+  const [playing, setPlaying] = useState(() => !window.matchMedia(REDUCED_MOTION_QUERY).matches);
 
   useEffect(() => {
+    if (!playing) return;
     const id = setInterval(() => {
       setHeroIndex((index) => (index + 1) % HERO_IMAGES.length);
     }, HERO_INTERVAL_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [playing]);
 
   return (
     <section className="loc">
@@ -40,6 +44,14 @@ export function LocationView(): JSX.Element {
             style={{ opacity: index === heroIndex ? 1 : 0, objectPosition: image.position }}
           />
         ))}
+        <button
+          type="button"
+          className="loc__hero-toggle"
+          aria-label={t(playing ? "location.slidesPause" : "location.slidesPlay")}
+          onClick={() => setPlaying((value) => !value)}
+        >
+          <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+        </button>
         <div className="loc__hero-overlay">
           <h2 className="loc__title">{t("location.welcomeTitle")}</h2>
           <p className="loc__lead">{t("location.welcomeText")}</p>
@@ -58,12 +70,12 @@ export function LocationView(): JSX.Element {
           />
         </div>
         <article className="loc__card">
-          <h3 className="loc__card-title">🚋 {t("location.transitTitle")}</h3>
+          <h3 className="loc__card-title"><span aria-hidden="true">🚋</span> {t("location.transitTitle")}</h3>
           <p>{t("location.transitText")}</p>
-          <h3 className="loc__card-title loc__card-title--sub">🚗 {t("location.parkingTitle")}</h3>
+          <h3 className="loc__card-title loc__card-title--sub"><span aria-hidden="true">🚗</span> {t("location.parkingTitle")}</h3>
           <p>{t("location.parkingText")}</p>
           <a className="tcw-btn loc__btn" href="/parkkarte.pdf" target="_blank" rel="noopener noreferrer">
-            ⬇ {t("location.parkingDownload")}
+            <span aria-hidden="true">⬇</span> {t("location.parkingDownload")}
           </a>
         </article>
       </div>

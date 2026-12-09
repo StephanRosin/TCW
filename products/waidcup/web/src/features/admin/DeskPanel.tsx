@@ -6,15 +6,27 @@
  *     Stornierte ausgeblendet) – die Empfangsliste schrumpft beim Einchecken.
  *   - „Unbezahlt": alle Personen des Turniers mit offenem Betrag (auch andere Tage).
  *   - „Alle": das komplette Turnier inkl. CHF-Totals und Storniert-Spalte.
- * Suche und sortierbare Spalten. Im Look der Waidcup-Seite.
+ * Suche und sortierbare Spalten. Verschwindet im Heute-Filter eine Zeile durch einen Haken,
+ * lässt sich das 8 s lang rückgängig machen (Fehlklick am Empfang). Im Look der Waidcup-Seite.
  */
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type InputHTMLAttributes, type JSX } from "react";
 import type { WaidcupDeskPerson, WaidcupDeskResponse, WaidcupPaymentStatus } from "@tcw/shared";
 import { waidcupApi } from "../../api/client.js";
+import { applyPresent, applyStatus, restorePerson, withStatus } from "./deskState.js";
 
 type Filter = "today" | "unpaid" | "all";
 type SortKey = "name" | "match" | "cost";
 type SortDir = "asc" | "desc";
+
+const ARIA_SORT: Record<SortDir, "ascending" | "descending"> = { asc: "ascending", desc: "descending" };
+/** So lange bleibt „Rückgängig" nach einem Haken im Heute-Filter stehen. */
+const UNDO_MS = 8000;
+
+/** Letzte Änderung, die eine Zeile aus dem Heute-Filter genommen hat. */
+interface UndoEntry {
+  before: WaidcupDeskPerson;
+  text: string;
+}
 
 /** "2026-07-24" → "24.07.2026" (für die Überschrift). */
 function dayLabel(day: string): string {
@@ -70,37 +82,6 @@ function rowClass(person: WaidcupDeskPerson): string | undefined {
   return undefined;
 }
 
-/** Neuen Zustand mit geändertem Zahlungsstatus einer Person (inkl. CHF-Totals). */
-function applyStatus(
-  prev: WaidcupDeskResponse,
-  person: WaidcupDeskPerson,
-  next: WaidcupPaymentStatus,
-): WaidcupDeskResponse {
-  // „bezahlt" checkt eine heute spielende Person serverseitig auch ein.
-  const autoPresent = next === "paid" && person.playsToday;
-  const persons = prev.persons.map((p) =>
-    p.personKey === person.personKey
-      ? { ...p, status: next, present: autoPresent ? true : p.present }
-      : p,
-  );
-  const delta: Record<WaidcupPaymentStatus, number> = { open: 0, paid: 0, cancelled: 0 };
-  delta[person.status] -= person.cost;
-  delta[next] += person.cost;
-  return {
-    ...prev,
-    persons,
-    totalOpen: prev.totalOpen + delta.open,
-    totalPaid: prev.totalPaid + delta.paid,
-    totalCancelled: prev.totalCancelled + delta.cancelled,
-  };
-}
-
-/** Neuen Zustand mit geänderter Anwesenheit einer Person. */
-function applyPresent(prev: WaidcupDeskResponse, personKey: string, present: boolean): WaidcupDeskResponse {
-  const persons = prev.persons.map((p) => (p.personKey === personKey ? { ...p, present } : p));
-  return { ...prev, persons };
-}
-
 function SortHeader({
   label,
   col,
@@ -119,11 +100,25 @@ function SortHeader({
   let arrow = "";
   if (sortKey === col) arrow = sortDir === "asc" ? "▲" : "▼";
   return (
-    <th className={numeric ? "numeric" : undefined}>
+    <th className={numeric ? "numeric" : undefined} aria-sort={sortKey === col ? ARIA_SORT[sortDir] : undefined}>
       <button type="button" className="sort-header" onClick={() => onSort(col)}>
-        {label} {arrow !== "" ? <span className="wc-pay__sortarrow">{arrow}</span> : null}
+        {label}{" "}
+        {arrow !== "" ? (
+          <span className="wc-pay__sortarrow" aria-hidden="true">
+            {arrow}
+          </span>
+        ) : null}
       </button>
     </th>
+  );
+}
+
+/** Checkbox mit 44-px-Klickfläche (das Label drumherum), die Box selbst bleibt klein. */
+function DeskCheckbox(props: Readonly<InputHTMLAttributes<HTMLInputElement>>): JSX.Element {
+  return (
+    <label className="wc-pay__hit">
+      <input type="checkbox" {...props} />
+    </label>
   );
 }
 
@@ -148,6 +143,13 @@ export function DeskPanel(): JSX.Element {
   const [sortKey, setSortKey] = useState<SortKey>("match");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [saving, setSaving] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<UndoEntry | null>(null);
+
+  useEffect(() => {
+    if (!undo) return;
+    const id = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(id);
+  }, [undo]);
 
   useEffect(() => {
     waidcupApi.admin
@@ -176,12 +178,18 @@ export function DeskPanel(): JSX.Element {
     });
   };
 
+  /** Bietet „Rückgängig" an, wenn die Änderung die Zeile aus dem Heute-Filter nimmt. */
+  const offerUndo = (before: WaidcupDeskPerson, after: WaidcupDeskPerson, text: string): void => {
+    if (filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) setUndo({ before, text });
+  };
+
   const changeStatus = (person: WaidcupDeskPerson, next: WaidcupPaymentStatus): Promise<void> => {
     if (person.status === next) return Promise.resolve();
     return busyGuard(person.personKey, async () => {
       try {
         await waidcupApi.admin.setPayment(person.personKey, next);
         setData((prev) => (prev ? applyStatus(prev, person, next) : prev));
+        offerUndo(person, withStatus(person, next), `${person.name} bezahlt`);
       } catch {
         setError("Speichern fehlgeschlagen.");
       }
@@ -194,8 +202,31 @@ export function DeskPanel(): JSX.Element {
       try {
         await waidcupApi.admin.setCheckin(person.personKey, present);
         setData((prev) => (prev ? applyPresent(prev, person.personKey, present) : prev));
+        offerUndo(person, { ...person, present }, `${person.name} anwesend`);
       } catch {
         setError("Speichern fehlgeschlagen.");
+      }
+    });
+  };
+
+  /** Schreibt genau die Felder zurück, die sich seit `before` geändert haben. */
+  const revert = ({ before }: UndoEntry): Promise<void> => {
+    setUndo(null);
+    const current = data?.persons.find((p) => p.personKey === before.personKey);
+    if (!current) return Promise.resolve();
+    return busyGuard(before.personKey, async () => {
+      try {
+        // Zuerst der Status: „offen" checkt serverseitig nicht aus, das macht der zweite Aufruf.
+        if (current.status !== before.status) await waidcupApi.admin.setPayment(before.personKey, before.status);
+        if (current.present !== before.present) await waidcupApi.admin.setCheckin(before.personKey, before.present);
+        setData((prev) => (prev ? restorePerson(prev, before) : prev));
+      } catch {
+        // Halb zurückgesetzt ist möglich: lieber den Serverstand neu holen als einen falschen zeigen.
+        setError("Rückgängig fehlgeschlagen, Liste neu geladen.");
+        waidcupApi.admin
+          .desk()
+          .then(setData)
+          .catch(() => setError("Rückgängig fehlgeschlagen, Liste konnte nicht neu geladen werden."));
       }
     });
   };
@@ -237,6 +268,7 @@ export function DeskPanel(): JSX.Element {
             type="search"
             className="player-search"
             placeholder="Namen suchen …"
+            aria-label="Namen suchen"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -294,8 +326,7 @@ export function DeskPanel(): JSX.Element {
                     {showCourt ? <td>{person.todayMatchCourt !== "" ? person.todayMatchCourt : "—"}</td> : null}
                     <td className="numeric">CHF {person.cost}</td>
                     <td className="numeric">
-                      <input
-                        type="checkbox"
+                      <DeskCheckbox
                         className="wc-pay__check"
                         checked={person.status === "paid"}
                         disabled={busy}
@@ -305,8 +336,7 @@ export function DeskPanel(): JSX.Element {
                     </td>
                     <td className="numeric">
                       {person.playsToday ? (
-                        <input
-                          type="checkbox"
+                        <DeskCheckbox
                           className="wc-pay__check"
                           checked={person.present}
                           disabled={busy}
@@ -321,8 +351,7 @@ export function DeskPanel(): JSX.Element {
                     </td>
                     {showMoney ? (
                       <td className="numeric">
-                        <input
-                          type="checkbox"
+                        <DeskCheckbox
                           className="wc-pay__check wc-pay__check--cancel"
                           checked={person.status === "cancelled"}
                           disabled={busy}
@@ -345,6 +374,14 @@ export function DeskPanel(): JSX.Element {
           </table>
         </div>
       </div>
+      {undo ? (
+        <output className="wc-undo">
+          <span>{undo.text}</span>
+          <button type="button" className="tcw-btn" onClick={() => void revert(undo)}>
+            Rückgängig
+          </button>
+        </output>
+      ) : null}
     </div>
   );
 }

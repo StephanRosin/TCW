@@ -1,6 +1,7 @@
 {
   "app.title": "Waidcup 2026",
   "app.documentTitle": "Waidcup 2026 | TC Waidberg",
+  "app.skipToContent": "Aller au contenu",
   "nav.sections": "Rubriques",
   "nav.location": "Accès",
   "nav.infos": "Infos",
@@ -92,6 +93,8 @@
   "location.mapTitle": "Carte : Tennisclub Waidberg",
   "location.photoAlt1": "Installations du Tennisclub Waidberg",
   "location.photoAlt2": "Courts en terre battue du Tennisclub Waidberg",
+  "location.slidesPause": "Mettre le diaporama en pause",
+  "location.slidesPlay": "Lancer le diaporama",
   "webcam.title": "Webcam en direct des installations",
   "webcam.error": "Webcam actuellement indisponible.",
   "webcam.hint": "Se met à jour automatiquement toutes les 10 secondes.",

@@ -4,7 +4,7 @@
 import type { JSX } from "react";
 import { type MainView, type NavItem } from "../app/navigation.js";
 import { useI18n } from "../i18n/I18nProvider.js";
-import { useSelectedInView } from "./useSelectedInView.js";
+import { useSelectedInView } from "@tcw/tournament-ui";
 
 interface TabBarProps {
   items: ReadonlyArray<NavItem>;
@@ -17,14 +17,13 @@ export function TabBar({ items, activeView, onSelect }: Readonly<TabBarProps>): 
   const stripRef = useSelectedInView<HTMLDivElement>(`${activeView}:${items.length}:${language}`);
   return (
     <nav className="tabbar" aria-label={t("nav.sections")}>
-      <div ref={stripRef} className="container tabbar__inner" role="tablist">
+      <div ref={stripRef} className="container tabbar__inner">
         {items.map((item) => (
           <button
             key={item.view}
             type="button"
-            role="tab"
             className="tcw-tab tabbar__btn"
-            aria-selected={item.view === activeView}
+            aria-current={item.view === activeView ? "page" : undefined}
             onClick={() => onSelect(item.view)}
           >
             {t(item.labelKey)}

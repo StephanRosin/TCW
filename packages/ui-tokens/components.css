@@ -75,7 +75,7 @@
 }
 
 /* Tabs: text tabs, the active one with a 3px coral bar; hover changes the text colour only.
-   Active = aria-selected (role="tab") or aria-pressed (toggle buttons). */
+   Active = aria-selected (role="tab"), aria-current="page" (main navigation) or aria-pressed (toggle buttons). */
 .tcw-tab {
   position: relative;
   min-height: 44px;
@@ -107,10 +107,12 @@
 }
 .tcw-tab:hover,
 .tcw-tab[aria-selected="true"],
+.tcw-tab[aria-current="page"],
 .tcw-tab[aria-pressed="true"] {
   color: var(--color-text);
 }
 .tcw-tab[aria-selected="true"]::after,
+.tcw-tab[aria-current="page"]::after,
 .tcw-tab[aria-pressed="true"]::after {
   transform: scaleX(1);
 }

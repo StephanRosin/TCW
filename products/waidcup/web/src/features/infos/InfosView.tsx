@@ -21,7 +21,7 @@ export function InfosView(): JSX.Element {
     <section className="infos">
       <div className="infos__grid">
         <article className="infos__card">
-          <h3 className="infos__card-title">📅 {t("infos.datesTitle")}</h3>
+          <h3 className="infos__card-title"><span aria-hidden="true">📅</span> {t("infos.datesTitle")}</h3>
           <table className="info-tab">
             <tbody>
               <tr>
@@ -41,7 +41,7 @@ export function InfosView(): JSX.Element {
         </article>
 
         <article className="infos__card">
-          <h3 className="infos__card-title">🎾 {t("infos.tableauxTitle")}</h3>
+          <h3 className="infos__card-title"><span aria-hidden="true">🎾</span> {t("infos.tableauxTitle")}</h3>
           <table className="info-tab info-tab--tableaux">
             <tbody>
               {TABLEAUX.map(([discipline, cls, sizeKey], index) => (
@@ -56,7 +56,7 @@ export function InfosView(): JSX.Element {
         </article>
 
         <article className="infos__card">
-          <h3 className="infos__card-title">🏆 {t("infos.prizeTitle")}</h3>
+          <h3 className="infos__card-title"><span aria-hidden="true">🏆</span> {t("infos.prizeTitle")}</h3>
           <div className="prize">
             <div className="prize__label">{t("infos.prizeGroup1")}</div>
             <table className="info-tab">

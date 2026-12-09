@@ -3,7 +3,7 @@
  * CSS-Klassen aus @tcw/shared/styles/app.css); die Link-Buttons sind die gemeinsamen .tcw-btn.
  */
 import type { JSX } from "react";
-import { SiteHeader as SharedHeader, useI18n } from "@tcw/tournament-ui";
+import { SiteHeader as SharedHeader, useI18n, useSelectedInView } from "@tcw/tournament-ui";
 
 const DIRECTOR_PHONE = "41798500326";
 import { NAV_ITEMS, type MainView } from "../app/navigation.js";
@@ -43,19 +43,19 @@ export function TabBar({
   activeView: MainView;
   onSelect: (view: MainView) => void;
 }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const isMobile = useIsMobile();
   const items = filterNavForViewport(NAV_ITEMS, isMobile);
+  const stripRef = useSelectedInView<HTMLDivElement>(`${activeView}:${items.length}:${language}`);
   return (
     <nav className="tabbar" aria-label={t("nav.sections")}>
-      <div className="container tabbar__inner" role="tablist">
+      <div ref={stripRef} className="container tabbar__inner">
         {items.map((item) => (
           <button
             key={item.view}
             type="button"
-            role="tab"
             className="tcw-tab tabbar__btn"
-            aria-selected={item.view === activeView}
+            aria-current={item.view === activeView ? "page" : undefined}
             onClick={() => onSelect(item.view)}
           >
             {t(item.labelKey)}
