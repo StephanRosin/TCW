@@ -72,24 +72,29 @@ export function LinkPage({ purpose, token }: Readonly<{ purpose: string; token: 
     }
   };
 
-  if (state.kind === "done") {
-    let done = text("done");
-    if (state.signup?.status) done += ` ${state.signup.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn")}`;
-    if (state.signup?.error) done += ` ${t("link.signupFailed", { error: serverText(state.signup.error) })}`;
-    return (
-      <>
-        <Message kind="success">{done}</Message>
-        {state.offer && <OfferEmail {...state.offer} />}
-        <p><a className="tcw-btn tcw-btn--arrow" href="/einsaetze">{t("nav.mine")}</a></p>
-      </>
-    );
-  }
+  if (state.kind === "done") return <Redeemed purpose={purpose} signup={state.signup} offer={state.offer} />;
   return (
     <section className="panel">
       <h2 className="section-title">{text("title")}</h2>
       <p>{state.label ? text("text", { label: state.label }) : text("textNoLabel")}</p>
       <div className="sheet__bar"><button type="button" className="tcw-btn tcw-btn--primary big" disabled={busy} onClick={() => void confirm()}>{text("button")}</button></div>
     </section>
+  );
+}
+
+/** The confirmed link: its text, plus the sign-up it carried (composed here, so a language switch reaches it). */
+function Redeemed({ purpose, signup, offer }: Readonly<Omit<Extract<State, { kind: "done" }>, "kind"> & { purpose: string }>): JSX.Element {
+  const { t } = useI18n();
+  const serverText = useServerText();
+  let done = t(`link.${purpose}.done`);
+  if (signup?.status) done += ` ${signup.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn")}`;
+  if (signup?.error) done += ` ${t("link.signupFailed", { error: serverText(signup.error) })}`;
+  return (
+    <>
+      <Message kind="success">{done}</Message>
+      {offer && <OfferEmail {...offer} />}
+      <p><a className="tcw-btn tcw-btn--arrow" href="/einsaetze">{t("nav.mine")}</a></p>
+    </>
   );
 }
 

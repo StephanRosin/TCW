@@ -162,7 +162,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
       {collecting && (
         <Sheet title={collecting.event.name} onClose={() => { setCollecting(null); reload(); }}>
           <CollectSheet event={collecting.event} startDay={collecting.dayId} persons={persons} siteKey={siteKey}
-            onDone={(ok) => { const id = collecting.event.id; setCollecting(null); if (ok) setPulse(id); reload(); }} />
+            onDone={(ok) => { const id = collecting.event.id; setCollecting(null); if (ok) { setPulse(id); } reload(); }} />
         </Sheet>
       )}
     </>
