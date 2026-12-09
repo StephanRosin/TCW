@@ -50,10 +50,11 @@ export function brevoTransport(config: Pick<MailConfig, "brevoApiKey" | "from" |
   };
 }
 
-/** Brevo deletes an API key after 90 days without use: a daily call keeps it alive. False = key rejected. */
+/** Brevo deletes an API key after 90 days without use: a daily call keeps it alive. False = key rejected.
+ * The key may only send transactional mail, so not /account (403) but the transactional statistics. */
 export async function brevoKeyAlive(apiKey: string): Promise<boolean> {
   try {
-    const response = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": apiKey, accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const response = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", { headers: { "api-key": apiKey, accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     await response.body?.cancel();
     return response.ok;
   } catch {
