@@ -35,7 +35,7 @@ const REFRESH_MS = 20_000;
 const READY_POLL_MS = 250;
 const READY_TIMEOUT_MS = 20_000;
 
-type Translate = (key: string) => string;
+type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 function tcwOf(win: Window | null): TcwScreenApi | null {
   const api = (win as unknown as { __tcw?: TcwScreenApi } | null)?.__tcw;

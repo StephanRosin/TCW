@@ -107,3 +107,9 @@ test("buildLiveModel: Light, breite Spalten ohne Kategorie (3 Spalten)", () => {
   assert.equal(model.sections![0]!.rows[0]![2], "Now1 vs Now2");
   assert.equal(model.sections![1]!.rows[0]![2], "Up1 vs Up2");
 });
+
+test("buildOrderOfPlayModel: Zeit-Baender und Platzkoepfe in der Sprache", () => {
+  const model = buildOrderOfPlayModel([match("1", "18:00", ["Ann A"], ["Bea B"])], (key, params) => `${key}:${params?.number ?? ""}`, "en");
+  assert.equal(model.grid!.blocks[0]!.label, "6:00 PM");
+  assert.equal(model.grid!.courtLabels[0], "live.court:1");
+});

@@ -198,7 +198,7 @@ function paintGrid(ctx: CanvasRenderingContext2D, model: ScreenModel, p: Palette
     ctx.fillRect(x, y, colW - 2, headH);
     ctx.fillStyle = GRID_GREEN.headerText;
     ctx.font = `700 18px ${FONT}`;
-    ctx.fillText(`Court ${grid.courts[c]}`, x + colW / 2, y + headH / 2);
+    ctx.fillText(grid.courtLabels[c] ?? "", x + colW / 2, y + headH / 2);
   }
   y += headH + 2;
 
@@ -210,7 +210,7 @@ function paintGrid(ctx: CanvasRenderingContext2D, model: ScreenModel, p: Palette
     ctx.fillRect(left, y, right - left, bandH);
     ctx.fillStyle = GRID_GREEN.headerText;
     ctx.font = `700 18px ${FONT}`;
-    ctx.fillText(`${block.time} Uhr`, (left + right) / 2, y + bandH / 2);
+    ctx.fillText(block.label, (left + right) / 2, y + bandH / 2);
     y += bandH + 1;
 
     // Zellen-Zeile: Höhe nach der zeilenreichsten Zelle.

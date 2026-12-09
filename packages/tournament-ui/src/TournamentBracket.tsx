@@ -9,7 +9,13 @@
  * Ergebnis ohne Scrollen sichtbar.
  */
 import type { JSX } from "react";
-import type { Discipline, TournamentBracket as Bracket, TournamentBracketMatch } from "@tcw/shared";
+import {
+  formatClock,
+  formatDayMonth,
+  type Discipline,
+  type TournamentBracket as Bracket,
+  type TournamentBracketMatch,
+} from "@tcw/shared";
 import { championLabelKey } from "./champion.js";
 import { ChampionBanner } from "./ChampionBanner.js";
 import { useI18n } from "./I18nProvider.js";
@@ -47,14 +53,11 @@ function Slot({
   );
 }
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** „18.07. · 09:00 · Platz 2" aus den (optionalen) Terminfeldern; leer, wenn nichts terminiert. */
-function scheduleLabel(match: TournamentBracketMatch): string {
+/** „18.7. · 09:00 · Platz 2" (je Sprache) aus den optionalen Terminfeldern; leer, wenn nichts terminiert. */
+function scheduleLabel(match: TournamentBracketMatch, language: string, locale: string): string {
   const parts: string[] = [];
-  const date = match.scheduledDate ? ISO_DATE.exec(match.scheduledDate) : null;
-  if (date) parts.push(`${date[3]}.${date[2]}.`);
-  if (match.scheduledTime) parts.push(match.scheduledTime);
+  if (match.scheduledDate) parts.push(formatDayMonth(match.scheduledDate, locale));
+  if (match.scheduledTime) parts.push(formatClock(match.scheduledTime, language));
   if (match.court) parts.push(match.court);
   return parts.join(" · ");
 }
@@ -75,7 +78,8 @@ function BracketMatch({
   matchesSearch: (names: string[]) => boolean;
   playerUrls?: Record<string, string>;
 }>): JSX.Element {
-  const schedule = scheduleLabel(match);
+  const { language, locale } = useI18n();
+  const schedule = scheduleLabel(match, language, locale);
   return (
     <div className="tbracket-match">
       <Slot

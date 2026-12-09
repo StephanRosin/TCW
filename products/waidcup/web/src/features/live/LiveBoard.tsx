@@ -5,14 +5,8 @@
  * und Tennisball-Badges statt "Platz N") verwendet.
  */
 import type { JSX } from "react";
-import type { WaidcupLiveMatch } from "@tcw/shared";
+import { formatClock, formatDayMonth, type WaidcupLiveMatch } from "@tcw/shared";
 import { useI18n } from "@tcw/tournament-ui";
-
-/** "2026-07-04" → "4.7." (kompakt, fürs Board). */
-function shortDate(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return match ? `${Number(match[3])}.${Number(match[2])}.` : iso;
-}
 
 /** Heute im lokalen Kalender? (heutige Termine zeigen nur die Uhrzeit). */
 function isTodayLocal(iso: string): boolean {
@@ -48,7 +42,7 @@ export function LiveMatchRows({
   ballCourts?: boolean;
   header?: boolean;
 }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language, locale } = useI18n();
   return (
     <div className="live-board">
       {header ? (
@@ -61,9 +55,10 @@ export function LiveMatchRows({
       ) : null}
       <ul className="live-board__list">
         {matches.map((match, index) => {
+          const time = formatClock(match.scheduledTime, language);
           const when = isTodayLocal(match.scheduledDate)
-            ? match.scheduledTime
-            : `${shortDate(match.scheduledDate)} ${match.scheduledTime}`;
+            ? time
+            : `${formatDayMonth(match.scheduledDate, locale)} ${time}`;
           return (
             <li className="live-board__row" key={`${match.court}-${match.scheduledTime}-${index}`}>
               <span className="live-board__court">

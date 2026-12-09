@@ -3,7 +3,7 @@
  * und Verlinkung der Begegnungen auf Swisstennis.
  */
 import { useMemo, useState, type JSX } from "react";
-import type { MatchesResponse, ResultType, ScheduledMatch } from "@tcw/shared";
+import { formatClock, formatDay, type MatchesResponse, type ResultType, type ScheduledMatch } from "@tcw/shared";
 import type { ResourceState } from "../../api/useResource.js";
 import { ClubName } from "../../components/ClubName.js";
 import { ResourceView } from "../../components/ResourceView.js";
@@ -82,6 +82,7 @@ function MatchesTable({
   translateKnown: (value: string) => string;
   onOpenEncount: OpenEncount;
 }>): JSX.Element {
+  const { language, locale } = useI18n();
   const rounds = useMemo(() => distinctRounds(data.matches), [data.matches]);
   const [activeRound, setActiveRound] = useState<string>(rounds[0] ?? "");
 
@@ -126,8 +127,8 @@ function MatchesTable({
           <tbody>
             {visibleMatches.map((match, index) => (
               <tr key={`${match.encountId}-${index}`} className={match.isHomeOwn ? "is-own" : ""}>
-                <td className="stack-meta">{match.date || translate("common.none")}</td>
-                <td className="numeric stack-meta">{match.time}</td>
+                <td className="stack-meta">{match.date ? formatDay(match.date, locale) : translate("common.none")}</td>
+                <td className="numeric stack-meta">{formatClock(match.time, language)}</td>
                 <td className="stack-meta">
                   {translateKnown(match.liga)}
                   <PlayoffBadge match={match} />
