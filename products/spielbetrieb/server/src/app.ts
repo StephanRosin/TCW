@@ -35,7 +35,7 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   if (existsSync(WEB_DIST_DIR)) {
     app.register(fastifyStatic, { root: WEB_DIST_DIR });
   }
-  // Hash-Routing: Es gibt keine Server-Routen außer "/" und den Assets.
+  // Hash-Routing: Es gibt keine Server-Routen ausser "/" und den Assets.
   // Unbekannte Pfade (DB, Skripte, Logs) liefern strikt 404 – keine SPA-Fallback-
   // Auslieferung, damit keine internen Dateien erreichbar sind.
   app.setNotFoundHandler((_request, reply) => {
