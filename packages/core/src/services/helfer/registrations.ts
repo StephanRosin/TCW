@@ -15,7 +15,7 @@
 import { sql, type Transaction } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import type { TcwSchema } from "../../db/types.js";
-import { ConflictError, ValidationError } from "../admin/errors.js";
+import { CapacityError, ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import { enqueueMail } from "./outbox.js";
 import { canTransition, OCCUPYING, type ActorKind, type Status } from "./transitions.js";
@@ -409,5 +409,5 @@ async function assertPlaceFor(
     }
   }
   const full = (await countIn(trx, scope, OCCUPYING)) >= (await capacityOf(trx, scope));
-  if (full && !overCapacity) throw new ConflictError(scope.kind === "shift" ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
+  if (full && !overCapacity) throw new CapacityError(scope.kind === "shift" ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
 }

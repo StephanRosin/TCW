@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { saveDay, saveEvent, saveShift } from "./events.js";
+import { CapacityError } from "../admin/errors.js";
 import { adminAddRegistration, findPersons } from "./manage.js";
 import { signUpDirect } from "./registrations.js";
 import { personWithEmail, withDb } from "./test-mail.js";
@@ -24,7 +25,8 @@ test("add: registered needs a place and no clash, completed needs neither; no tw
     const add = (personId: number, place: { shiftId?: number; dayId?: number }, status = "registered", overCapacity = false) =>
       adminAddRegistration(db, { personId, ...place, status, adminId: ADMIN, now: NOW, overCapacity });
 
-    await assert.rejects(add(tom, { shiftId: bar }), /voll/);
+    // CapacityError: the admin server answers with `full`, the screen offers "Trotzdem eintragen".
+    await assert.rejects(add(tom, { shiftId: bar }), (e) => e instanceof CapacityError && /voll/.test(e.message));
     await add(tom, { shiftId: bar }, "registered", true);
     await assert.rejects(add(tom, { shiftId: bar }), /schon eingetragen/);
     await assert.rejects(add(lea, { shiftId: grill }), /zu dieser Zeit/, "clash with her Bar shift");

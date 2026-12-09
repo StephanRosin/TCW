@@ -10,6 +10,9 @@ export class ConflictError extends Error {
   override readonly name = "ConflictError";
 }
 
+/** Shift or day is full: the only conflict an admin may override ("Trotzdem eintragen", `full` in the answer). */
+export class CapacityError extends ConflictError {}
+
 /**
  * Führt eine schreibende DB-Operation aus. Datenbankfehler werden serverseitig
  * geloggt und als generischer `ConflictError` weitergegeben, damit keine

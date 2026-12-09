@@ -12,7 +12,8 @@ import type {
 
 /** An API error with its status; `reauth` = the action needs a fresh login (step-up). */
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly reauth: boolean) {
+  /** `full`: a full shift or day that the admin may override (409 with `full` from the server). */
+  constructor(message: string, readonly status: number, readonly reauth: boolean, readonly full = false) {
     super(message);
   }
 }
@@ -32,8 +33,8 @@ export async function request<TResponse>(url: string, init?: RequestInit): Promi
     // Session ended elsewhere (logout on another device, locked, expired): back to the login screen.
     // Not for the login calls themselves (a failed login is a 401) and /me (the app shows the login screen).
     if (response.status === 401 && !/^\/api\/auth\/(login|invite|magic-link|me)(\/|$)/.test(url)) window.location.reload();
-    const { error, reauth } = data as { error?: string; reauth?: boolean };
-    throw new ApiError(error ?? `HTTP ${response.status}`, response.status, reauth === true);
+    const { error, reauth, full } = data as { error?: string; reauth?: boolean; full?: boolean };
+    throw new ApiError(error ?? `HTTP ${response.status}`, response.status, reauth === true, full === true);
   }
   return data as TResponse;
 }

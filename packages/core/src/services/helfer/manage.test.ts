@@ -36,6 +36,12 @@ test("manage: list with reserve positions; bulk outcomes, cancel and promotion w
     // Admin cancels Tom: one cancel mail; Ana is promoted automatically (her mail comes from the promotion).
     r = await adminChangeStatus(db, { registrationIds: [tom], to: "cancelled", adminId: ADMIN, now: NOW });
     assert.deepEqual(r, [{ id: tom, ok: true, status: "cancelled", promoted: [] }], "3 occupy with max 2: nobody moves up");
+    // Back to registered while Tom holds a shift at the same time: a clash, not a full shift, so no override is offered.
+    const parallel = await saveShift(db, { dayId: day, label: "Kasse", starts: "10:00", ends: "11:00", min: 0, max: 5 }, NOW);
+    const tomPerson = (await db.selectFrom("registration").select("person_id").where("id", "=", tom).executeTakeFirstOrThrow()).person_id;
+    await signUpDirect(db, { personId: tomPerson, shiftId: parallel, verified: true, now: NOW });
+    r = await adminChangeStatus(db, { registrationIds: [tom], to: "registered", adminId: ADMIN, now: NOW });
+    assert.deepEqual(r, [{ id: tom, ok: false, error: "Du bist zu dieser Zeit schon für eine andere Schicht eingetragen." }]);
 
     // Bulk outcome: an illegal row is refused, the others go through.
     r = await adminChangeStatus(db, { registrationIds: [lea, ben, tom], to: "completed", adminId: ADMIN, now: NOW });
