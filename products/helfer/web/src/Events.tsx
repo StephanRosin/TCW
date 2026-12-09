@@ -35,6 +35,13 @@ function badge(event: MemberEvent, ownIds: Set<number>, { t, tp }: T): { text: s
   return free > 0 ? { text: tp("badge.free", free), kind: "free" } : { text: t("badge.full"), kind: "full" };
 }
 
+/** Like CollectSheet: every own entry shows, and the button stays until everyone this device knows is in. */
+export function shiftAction(shift: Pick<MemberShift, "open" | "mine">, ownIds: ReadonlySet<number>): { mine: MemberShift["mine"]; signUp: boolean; closed: boolean } {
+  const mine = shift.mine.filter((m) => ownIds.has(m.personId));
+  const everyoneIn = mine.length > 0 && mine.length >= ownIds.size;
+  return { mine, signUp: shift.open && !everyoneIn, closed: !shift.open && !everyoneIn };
+}
+
 export function Events({ events, persons, siteKey, reload }: Readonly<Props>): JSX.Element {
   const i18n = useI18n();
   const { t } = i18n;
@@ -50,6 +57,12 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
   const ownIds = new Set(persons.map((p) => p.id));
   const urgent = events.filter((e) => e.urgent);
   const later = events.filter((e) => !e.urgent);
+  // Named when the device knows several persons ("Lea: auf Reserve"), else "Du bist dabei".
+  const ownLabel = (m: MemberShift["mine"][number]): string => {
+    const waitlisted = m.status === "waitlisted";
+    if (persons.length <= 1) return waitlisted ? t("badge.youReserve") : t("badge.in");
+    return `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${t(waitlisted ? "collect.status.waitlisted" : "collect.status.registered")}`;
+  };
   const toggle = (id: number): void => transition(() => setOpen((o) => (o === id ? null : id)));
 
   const card = (event: MemberEvent, i: number, compact: boolean): JSX.Element => {
@@ -89,22 +102,21 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
               <section key={day.id} className="day">
                 <h3>{f.dateText(day.day)}</h3>
                 {day.shifts.map((shift) => {
-                  const mine = shift.mine.find((m) => ownIds.has(m.personId));
+                  const { mine, signUp, closed } = shiftAction(shift, ownIds);
                   const full = shift.taken >= shift.max || shift.waitlist > 0;
-                  let action: JSX.Element;
-                  if (mine) action = <span className="badge badge--own">{mine.status === "waitlisted" ? t("badge.youReserve") : t("badge.in")}</span>;
-                  else if (shift.open) {
-                    action = (
-                      <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
-                        {full ? t("shift.toReserve") : t("signup.submit")}
-                      </button>
-                    );
-                  } else action = <span className="badge badge--closed">{t("shift.closed")}</span>;
                   return (
                     <div key={shift.id} className="shift">
                       <div className="shift__what"><strong>{shift.label}</strong> <span className="num">{f.time(shift.starts, shift.ends)}</span></div>
                       <TagRow shift={shift} ownIds={ownIds} />
-                      {action}
+                      <div className="shift__action">
+                        {mine.map((m) => <span key={m.personId} className="badge badge--own">{ownLabel(m)}</span>)}
+                        {signUp && (
+                          <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
+                            {full ? t("shift.toReserve") : t("signup.submit")}
+                          </button>
+                        )}
+                        {closed && <span className="badge badge--closed">{t("shift.closed")}</span>}
+                      </div>
                     </div>
                   );
                 })}
@@ -131,13 +143,14 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
           <ul className="events">{later.map((e, i) => card(e, i, true))}</ul>
         </section>
       )}
+      {/* The "who" step offers only persons not yet on the shift: the server refuses a second entry. */}
       {signing && (
         <Sheet title={t("signup.title")} onClose={() => { setSigning(null); reload(); }}>
           <SignUp
             summary={<><strong>{signing.event.name}</strong><br />{f.dateText(signing.day)} · {signing.shift.label}, {f.time(signing.shift.starts, signing.shift.ends)}</>}
             notice={signing.shift.taken >= signing.shift.max || signing.shift.waitlist > 0
               ? t("signup.fullNotice") : undefined}
-            devicePersons={persons} siteKey={siteKey}
+            devicePersons={persons.filter((p) => !signing.shift.mine.some((m) => m.personId === p.id))} siteKey={siteKey}
             submitMember={async (body) => {
               const r = await api.signup({ ...body, shiftId: signing.shift.id });
               return { title: r.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn"), lines: [], verifyMail: r.verifyMail };
@@ -149,7 +162,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
       {collecting && (
         <Sheet title={collecting.event.name} onClose={() => { setCollecting(null); reload(); }}>
           <CollectSheet event={collecting.event} startDay={collecting.dayId} persons={persons} siteKey={siteKey}
-            onDone={() => { const id = collecting.event.id; setCollecting(null); setPulse(id); reload(); }} />
+            onDone={(ok) => { const id = collecting.event.id; setCollecting(null); if (ok) setPulse(id); reload(); }} />
         </Sheet>
       )}
     </>

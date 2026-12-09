@@ -105,7 +105,7 @@ a { color: var(--color-link); }
   padding: 0.75rem 0;
   border-top: 1px solid var(--color-border);
 }
-.shift .tcw-btn, .shift .badge { justify-self: start; }
+.shift__action { display: grid; gap: 0.4rem; justify-items: start; }
 
 /* Schilder-Reihe */
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
@@ -282,7 +282,7 @@ a { color: var(--color-link); }
 @media (min-width: 720px) {
   .shift { grid-template-columns: 1fr auto; align-items: center; }
   .shift .tags { grid-column: 1; }
-  .shift > .tcw-btn, .shift > .badge { grid-column: 2; grid-row: 1 / span 2; }
+  .shift > .shift__action { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 /* Bottom navigation: the active bar sits on the edge towards the content. */
