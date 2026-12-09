@@ -80,7 +80,7 @@ function MatchesPanel({
           ))}
         </div>
         <a className="tcw-btn st-link" href={SWISSTENNIS_TOURNAMENT_URL} target="_blank" rel="noopener noreferrer">
-          {t("tournaments.swisstennisLink")} ↗
+          {t("tournaments.swisstennisLink")} <span aria-hidden="true">↗</span>
         </a>
       </div>
       <div className="pm-search waidcup-search">
@@ -88,6 +88,7 @@ function MatchesPanel({
           type="search"
           className="pm-input"
           placeholder={t("tournaments.playerSearchPlaceholder")}
+          aria-label={t("tournaments.playerSearchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

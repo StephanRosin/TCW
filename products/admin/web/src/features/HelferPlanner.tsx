@@ -8,7 +8,8 @@ import {
   helferApi, OUTSIDE_AVAILABILITY, type PlannerDay, type PlannerEvent, type PlannerRegistration, type PlannerShift, type Task,
 } from "../api/helferClient.js";
 import { ApiError } from "../api/adminClient.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { MailMark } from "../components/Icons.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 
@@ -61,16 +62,20 @@ function PlaceSelect({ r, day, disabled, held, onChange }: Readonly<{ r: Planner
     return <option key={key} value={key} disabled={full && key !== current}>{text}</option>;
   };
   return (
-    <select aria-label={`Einteilung ${r.name}`} data-reg={r.id} value={current} disabled={disabled} onChange={(e) => choose(e.target.value)}>
-      <option value="">nicht eingeteilt</option>
-      {day.shifts.map((s) => (
-        <optgroup key={s.id} label={`${s.label} ${s.starts}–${s.ends}`}>
-          {s.needs.length === 0
-            ? option(s, null, `${s.label} (${s.planned}/${s.max})`, s.planned >= s.max)
-            : s.needs.map((n) => option(s, n.taskId, `${s.label} · ${n.task} (${n.planned}/${n.count})`, n.planned >= n.count))}
-        </optgroup>
-      ))}
-    </select>
+    <>
+      <select aria-label={`Einteilung ${r.name}`} data-reg={r.id} value={current} disabled={disabled} onChange={(e) => choose(e.target.value)}>
+        <option value="">nicht eingeteilt</option>
+        {day.shifts.map((s) => (
+          <optgroup key={s.id} label={`${s.label} ${s.starts}–${s.ends}`}>
+            {s.needs.length === 0
+              ? option(s, null, `${s.label} (${s.planned}/${s.max})`, s.planned >= s.max)
+              : s.needs.map((n) => option(s, n.taskId, `${s.label} · ${n.task} (${n.planned}/${n.count})`, n.planned >= n.count))}
+          </optgroup>
+        ))}
+      </select>
+      {/* Until the reload brings the saved place: covers the settle delay and the request. */}
+      {current !== saved && <span className="plan-row__saving hint">Speichert …</span>}
+    </>
   );
 }
 
@@ -138,7 +143,8 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
   }, [day]);
   const [windowFilter, setWindowFilter] = useState("");
   const [copyFrom, setCopyFrom] = useState("");
-  if (error) return <div className="msg msg--err">{error}</div>;
+  const [nameFilter, setNameFilter] = useState("");
+  if (error) return <LoadError text={error} onRetry={reload} />;
   if (!day) return <p className="hint">Lädt …</p>;
 
   const note = (id: number, value: { text: string; override?: string } | null): void =>
@@ -163,8 +169,10 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
     })();
   };
   const registered = day.registrations.filter((r) => r.status === "registered");
+  const needle = nameFilter.trim().toLowerCase();
   const open = registered.filter((r) => r.plannedShiftId === null
-    && (windowFilter === "" || r.wholeDay || r.windowIds.includes(Number(windowFilter))));
+    && (windowFilter === "" || r.wholeDay || r.windowIds.includes(Number(windowFilter)))
+    && (needle === "" || r.name.toLowerCase().includes(needle)));
   const reserve = day.registrations.filter((r) => r.status === "waitlisted");
   const row = (r: PlannerRegistration): JSX.Element => {
     const n = notes[r.id];
@@ -202,13 +210,13 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
                   await helferApi.publish(day.id);
                   setConfirmPublish(false);
                   top.current?.querySelector<HTMLElement>(".planner__title")?.focus();
-                }, "Einteilung veröffentlicht. Die Mails sind unterwegs.")}>Jetzt veröffentlichen</button>
+                }, "Einteilung veröffentlicht. Die Mails sind unterwegs.")}>Jetzt veröffentlichen<MailMark /></button>
               <button type="button" className="tcw-btn" onClick={() => { setConfirmPublish(false); publishRef.current = true; }}>Abbrechen</button>
             </span>
           ) : (
             <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0} onClick={() => setConfirmPublish(true)}
               ref={(el) => { if (el && publishRef.current) { publishRef.current = false; el.focus(); } }}>
-              {day.unpublished === 0 ? "Alles veröffentlicht" : `Einteilung veröffentlichen (${day.unpublished})`}
+              {day.unpublished === 0 ? "Alles veröffentlicht" : <>Einteilung veröffentlichen ({day.unpublished})<MailMark /></>}
             </button>
           )
         )}
@@ -217,12 +225,15 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
       <div className="planner__cols">
         <section>
           <h3>Nicht eingeteilt ({open.length})</h3>
-          {day.windows.length > 0 && (
-            <select aria-label="Nach Zeitfenster filtern" value={windowFilter} onChange={(e) => setWindowFilter(e.target.value)}>
-              <option value="">alle Zeitfenster</option>
-              {day.windows.map((w) => <option key={w.id} value={w.id}>{w.label} {w.starts}–{w.ends}</option>)}
-            </select>
-          )}
+          <div className="toolbar">
+            <input type="search" aria-label="Nicht Eingeteilte nach Name filtern" placeholder="Name filtern" value={nameFilter} onChange={(e) => setNameFilter(e.target.value)} />
+            {day.windows.length > 0 && (
+              <select aria-label="Nach Zeitfenster filtern" value={windowFilter} onChange={(e) => setWindowFilter(e.target.value)}>
+                <option value="">alle Zeitfenster</option>
+                {day.windows.map((w) => <option key={w.id} value={w.id}>{w.label} {w.starts}–{w.ends}</option>)}
+              </select>
+            )}
+          </div>
           <ul className="plan-list">{open.map(row)}</ul>
           {reserve.length > 0 && (
             <>
@@ -272,7 +283,7 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
       <h2>Aufgaben</h2>
       <p className="hint">Wiederverwendbar über Anlässe und Saisons. Deaktivierte Aufgaben bleiben an alten Einteilungen, sind aber nicht mehr wählbar.</p>
       <table className="grid">
-        <thead><tr><th>Aufgabe</th><th>Status</th>{editable && <th />}</tr></thead>
+        <thead><tr><th>Aufgabe</th><th>Status</th>{editable && <th><span className="sr-only">Aktionen</span></th>}</tr></thead>
         <tbody>
           {tasks.map((t) => (
             <tr key={t.id}>
@@ -301,8 +312,10 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
   );
 }
 
-export function HelferPlanner({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
-  const [dayId, setDayId] = useState<number | null>(null);
+/** `dayId` lives in Helfer.tsx, so switching to the events and back keeps the chosen day. */
+export function HelferPlanner({ season, picker, editable, dayId, setDayId }: Readonly<{
+  season: number; picker: JSX.Element; editable: boolean; dayId: number | null; setDayId: (id: number | null) => void;
+}>): JSX.Element {
   const events = useAsync(() => helferApi.planner(season));
   const tasks = useAsync(() => helferApi.tasks());
   const list: PlannerEvent[] = events.data ?? [];
@@ -321,10 +334,10 @@ export function HelferPlanner({ season, picker, editable }: Readonly<{ season: n
             {days.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </div>
-        {events.error && <div className="msg msg--err">{events.error}</div>}
-        {tasks.error && <div className="msg msg--err">Aufgaben konnten nicht geladen werden: {tasks.error}</div>}
+        {events.error && <LoadError text={events.error} onRetry={events.reload} />}
+        {tasks.error && <LoadError text={`Aufgaben konnten nicht geladen werden: ${tasks.error}`} onRetry={tasks.reload} />}
         {!events.loading && days.length === 0 && <p className="hint">In dieser Saison gibt es keine Anlässe mit Verfügbarkeiten.</p>}
-        {dayId !== null && <DayPlan key={dayId} dayId={dayId} days={days} tasks={tasks.data ?? []} editable={editable} onChanged={events.reload} />}
+        {dayId !== null && days.some((d) => d.id === dayId) && <DayPlan key={dayId} dayId={dayId} days={days} tasks={tasks.data ?? []} editable={editable} onChanged={events.reload} />}
       </section>
       <TaskCatalogue tasks={tasks.data ?? []} editable={editable} onChanged={() => { tasks.reload(); events.reload(); }} />
     </div>

@@ -1,6 +1,7 @@
 {
   "app.title": "Programme sportif TCW 2026",
   "app.documentTitle": "Programme sportif TCW 2026 | TC Waidberg",
+  "app.skipToContent": "Aller au contenu",
   "app.stand": "État au {value}",
   "nav.teams": "Équipes",
   "nav.training": "Plan d'entraînement",
@@ -191,9 +192,7 @@
   "plaetze.noPlay": "Personne ne joue actuellement.",
   "plaetze.occupancyError": "Occupation des courts introuvable.",
   "plaetze.occupancyUnavailable": "Occupation des courts indisponible pour le moment.",
-  "layout.label": "Mise en page",
-  "layout.classic": "Classic",
-  "layout.studio": "Studio",
+  "plaetze.occupancyHint": "Les réservations de courts pour le championnat interne passent toujours par la Réservation CM.",
   "nav.ticker": "Ticker",
   "ticker.competition": "Compétition",
   "ticker.empty": "Aucun match joué pour le moment.",

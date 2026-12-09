@@ -213,5 +213,9 @@
   "leagues.second": "2a lega",
   "leagues.third": "3a lega",
   "event.more": "Più informazioni sull’evento",
-  "link.newWindow": "si apre in una nuova finestra"
+  "link.newWindow": "si apre in una nuova finestra",
+  "common.back": "Indietro",
+  "tags.count": "{n} su {max}",
+  "my.cancelled": "La tua iscrizione è annullata.",
+  "my.toEvents": "Vedi gli eventi"
 }

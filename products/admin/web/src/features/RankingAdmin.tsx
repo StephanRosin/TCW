@@ -8,7 +8,8 @@ import { safeExternalUrl, type AdminRankingChange, type AdminRankingPlayer } fro
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 export function RankingAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.rankingChanges);
@@ -44,14 +45,14 @@ export function RankingAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   };
 
   if (loading && !data) return <p className="muted">Lädt…</p>;
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={reload} />;
 
   return (
     <div>
       <h2>Klassierungsänderungen</h2>
       <p className="muted">Alle TCW-Spieler; auf der Spielbetriebsseite erscheinen nur die mit Änderung.</p>
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label="Klassierungsänderungen">
         <table className="grid">
           <thead>
             <tr>
@@ -94,7 +95,7 @@ export function RankingAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
             ) : null}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

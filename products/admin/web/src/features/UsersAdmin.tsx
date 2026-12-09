@@ -6,14 +6,15 @@ import { useState, type JSX } from "react";
 import { authApi, canWrite, type AdminUser, type AuditRow, type Level, type Module, type Permissions } from "../api/authClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 /** Only the modules the central admin has today; others a user holds are kept as they are. */
 const MODULES: Array<[Module, string]> = [["ic_teams", "Spielbetrieb"], ["persons", "Personen"], ["helfer", "Helfer"], ["users", "Benutzer"]];
 
-function PermissionSelect({ value, onChange }: Readonly<{ value: Level | undefined; onChange: (l: Level | undefined) => void }>): JSX.Element {
+function PermissionSelect({ label, value, onChange }: Readonly<{ label: string; value: Level | undefined; onChange: (l: Level | undefined) => void }>): JSX.Element {
   return (
-    <select value={value ?? ""} onChange={(e) => onChange((e.target.value || undefined) as Level | undefined)}>
+    <select aria-label={label} value={value ?? ""} onChange={(e) => onChange((e.target.value || undefined) as Level | undefined)}>
       <option value="">kein Zugriff</option>
       <option value="read">lesen</option>
       <option value="write">bearbeiten</option>
@@ -21,9 +22,9 @@ function PermissionSelect({ value, onChange }: Readonly<{ value: Level | undefin
   );
 }
 
-function AuditTable({ rows }: Readonly<{ rows: AuditRow[] }>): JSX.Element {
+function AuditTable({ label, rows }: Readonly<{ label: string; rows: AuditRow[] }>): JSX.Element {
   return (
-    <div className="table-scroll">
+    <TableScroll label={label}>
       <table className="grid">
         <thead><tr><th>Zeit</th><th>Wer</th><th>Was</th><th>Betrifft</th><th>IP</th></tr></thead>
         <tbody>
@@ -34,7 +35,7 @@ function AuditTable({ rows }: Readonly<{ rows: AuditRow[] }>): JSX.Element {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
 }
 
@@ -65,7 +66,7 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
   };
 
   if (users.loading && !users.data) return <p>Lädt…</p>;
-  if (users.error) return <div className="msg msg--err">{users.error}</div>;
+  if (users.error) return <LoadError text={users.error} onRetry={users.reload} />;
 
   const row = (u: AdminUser): JSX.Element => {
     const current = edits[u.id] ?? u.permissions;
@@ -73,9 +74,9 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
       <tr key={u.id}>
         <td>{u.displayName}<br /><span className="muted">{u.email}</span></td>
         <td>{stateOf(u)}</td>
-        {MODULES.map(([m]) => (
+        {MODULES.map(([m, label]) => (
           <td key={m}>
-            {editable ? <PermissionSelect value={current[m]} onChange={(l) => setEdits({ ...edits, [u.id]: withLevel(current, m, l) })} /> : current[m] ?? "–"}
+            {editable ? <PermissionSelect label={`${u.displayName}: ${label}`} value={current[m]} onChange={(l) => setEdits({ ...edits, [u.id]: withLevel(current, m, l) })} /> : current[m] ?? "–"}
           </td>
         ))}
         {editable && (
@@ -111,14 +112,14 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
   return (
     <section>
       <h2>Benutzer</h2>
-      <div className="table-scroll">
+      <TableScroll label="Benutzer">
         <table className="grid">
           <thead>
-            <tr><th>Person</th><th>Status</th>{MODULES.map(([m, label]) => <th key={m}>{label}</th>)}{editable && <th />}</tr>
+            <tr><th>Person</th><th>Status</th>{MODULES.map(([m, label]) => <th key={m}>{label}</th>)}{editable && <th><span className="sr-only">Aktionen</span></th>}</tr>
           </thead>
           <tbody>{(users.data ?? []).map(row)}</tbody>
         </table>
-      </div>
+      </TableScroll>
       {link && (
         <div className="msg msg--ok">
           Einladungslink (72 Stunden gültig, nur jetzt sichtbar, persönlich weitergeben):<br />
@@ -129,10 +130,10 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
         <>
           <h2>Neues Konto</h2>
           <div className="toolbar">
-            <input placeholder="E-Mail" type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
-            <input placeholder="Name" value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
+            <input aria-label="E-Mail" placeholder="E-Mail" type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+            <input aria-label="Name" placeholder="Name" value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
             {MODULES.map(([m, label]) => (
-              <label key={m}>{label} <PermissionSelect value={draft.permissions[m]} onChange={(l) => setDraft({ ...draft, permissions: withLevel(draft.permissions, m, l) })} /></label>
+              <label key={m}>{label} <PermissionSelect label={label} value={draft.permissions[m]} onChange={(l) => setDraft({ ...draft, permissions: withLevel(draft.permissions, m, l) })} /></label>
             ))}
             <button type="button" className="btn btn--primary" disabled={busy}
               onClick={() => invite(async () => { const r = await authApi.createUser(draft); setDraft({ email: "", displayName: "", permissions: {} }); return r; }, "Konto angelegt.")}>
@@ -143,10 +144,10 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
       )}
       <StatusMessage status={status} />
       <h2>Protokoll</h2>
-      {audit.error && <div className="msg msg--err">Protokoll konnte nicht geladen werden: {audit.error}</div>}
-      <AuditTable rows={audit.data?.items ?? []} />
+      {audit.error && <LoadError text={`Protokoll konnte nicht geladen werden: ${audit.error}`} onRetry={audit.reload} />}
+      <AuditTable label="Protokoll" rows={audit.data?.items ?? []} />
       <h2>Fehlversuche und Sperren</h2>
-      <AuditTable rows={audit.data?.failures ?? []} />
+      <AuditTable label="Fehlversuche und Sperren" rows={audit.data?.failures ?? []} />
     </section>
   );
 }

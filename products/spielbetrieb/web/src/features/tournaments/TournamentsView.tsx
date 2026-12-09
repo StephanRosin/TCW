@@ -160,6 +160,7 @@ function TournamentPanel({ tournament }: Readonly<{ tournament: TournamentView }
           type="search"
           className="player-search"
           placeholder={t("tournaments.playerSearchPlaceholder")}
+          aria-label={t("tournaments.playerSearchPlaceholder")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />

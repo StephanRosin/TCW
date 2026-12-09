@@ -7,6 +7,8 @@ export interface Person {
   emails: string[];
   teams: number;
   mergeable: boolean;
+  /** False once anonymised: never a merge target. */
+  active: boolean;
   anonymisable: boolean;
 }
 

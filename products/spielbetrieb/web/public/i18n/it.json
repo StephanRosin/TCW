@@ -1,6 +1,7 @@
 {
   "app.title": "TCW Attività sportiva 2026",
   "app.documentTitle": "TCW Attività sportiva 2026 | TC Waidberg",
+  "app.skipToContent": "Vai al contenuto",
   "app.stand": "Aggiornato al {value}",
   "nav.teams": "Squadre",
   "nav.training": "Piano allenamenti",
@@ -191,9 +192,7 @@
   "plaetze.noPlay": "Al momento nessuno sta giocando.",
   "plaetze.occupancyError": "Impossibile caricare l'occupazione dei campi.",
   "plaetze.occupancyUnavailable": "Occupazione dei campi al momento non disponibile.",
-  "layout.label": "Layout",
-  "layout.classic": "Classic",
-  "layout.studio": "Studio",
+  "plaetze.occupancyHint": "Le prenotazioni dei campi per il campionato sociale passano sempre dalla Prenotazione CM.",
   "nav.ticker": "Ticker",
   "ticker.competition": "Competizione",
   "ticker.empty": "Nessuna partita ancora giocata.",

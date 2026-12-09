@@ -2,9 +2,10 @@
  * "Helfer eintragen" (C7g): the admin adds a person to a shift or day, as registered (signed up by phone) or
  * as done (helped without signing up). No mail goes out.
  */
-import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type JSX } from "react";
 import { ApiError } from "../api/adminClient.js";
 import { helferApi } from "../api/helferClient.js";
+import { Combobox } from "../components/Combobox.js";
 
 /** A shift (direct) or a day (collect) to add the person to; `value` is "s<id>" or "d<id>". */
 export interface AddPlace { value: string; label: string }
@@ -20,7 +21,6 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   const [answered, setAnswered] = useState("");
   const [searchError, setSearchError] = useState("");
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
   const [person, setPerson] = useState<Choice | null>(null);
   const [place, setPlace] = useState("");
   const [status, setStatus] = useState<"registered" | "completed">("registered");
@@ -52,7 +52,6 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   const canCreate = settled && !searchError && typed.includes(" ") && !found.some((p) => p.name.toLowerCase() === typed.toLowerCase());
   const [notChosen, setNotChosen] = useState(false);
   const comboRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (active >= 0) document.getElementById(`helfer-add-opt-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active]);
   const hint = (): string => {
     if (person?.id === null) return "Wird beim Eintragen als externe Person angelegt (ohne Mailadresse).";
     return "Mitglied oder Gast suchen; wer fehlt, lässt sich als externe Person anlegen.";
@@ -60,24 +59,6 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   const options: Choice[] = [...found.map((p) => ({ id: p.id, name: p.name })), ...(canCreate ? [{ id: null, name: typed }] : [])];
   // Open only with something to show: suggestions, or the answer that there are none.
   const shown = open && !person && typed.length >= 2 && (options.length > 0 || settled);
-  const optionId = (i: number): string => `helfer-add-opt-${i}`;
-
-  const choose = (c: Choice): void => { setPerson(c); setQuery(c.name); setOpen(false); setActive(-1); setNotChosen(false); };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      setOpen(true);
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      // Wraps both ways; from "nothing active" ArrowUp lands on the last option.
-      if (options.length > 0) setActive((a) => (Math.max(a, step > 0 ? -1 : 0) + step + options.length) % options.length);
-    } else if (e.key === "Enter" && shown && active >= 0 && options[active]) {
-      e.preventDefault();
-      choose(options[active]);
-    } else if (e.key === "Escape") {
-      setOpen(false);
-      setActive(-1);
-    }
-  };
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
@@ -118,24 +99,16 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
       <p className="hint">Für Anmeldungen per Telefon oder wer ohne Anmeldung geholfen hat. Es geht keine Mail raus.</p>
       <div className="combo">
         <label htmlFor="helfer-add-person">Person</label>
-        <div className="combo__field">
-          <input ref={comboRef} id="helfer-add-person" type="text" role="combobox" aria-invalid={notChosen || undefined} autoComplete="off" required placeholder="Name eingeben"
-            aria-autocomplete="list" aria-expanded={shown} aria-controls="helfer-add-list" aria-describedby={notChosen ? "helfer-add-hint helfer-add-err" : "helfer-add-hint"}
-            aria-activedescendant={shown && active >= 0 ? optionId(active) : undefined}
-            value={query} onKeyDown={onKey} onBlur={() => setOpen(false)}
-            onChange={(e) => { setQuery(e.target.value); setPerson(null); setOpen(true); setActive(-1); setNotChosen(false); }} />
-          <ul id="helfer-add-list" role="listbox" aria-label="Personen" className="combo__list" hidden={!shown}
-            onMouseDown={(e) => e.preventDefault()}>
-            {options.map((o, i) => (
-              // Choosing happens on mousedown, before the input's blur closes the list.
-              <li key={o.id ?? "new"} id={optionId(i)} role="option" aria-selected={i === active}
-                className={o.id === null ? "combo__new" : undefined} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>
-                {o.id === null ? <>„{o.name}“ als externe Person anlegen</> : <span>{o.name}{found[i]?.kind === "guest" && <span className="hint"> (Gast)</span>}</span>}
-              </li>
-            ))}
-            {options.length === 0 && settled && !searchError && <li role="option" aria-disabled="true" aria-selected="false" className="hint">Niemand gefunden. Für eine externe Person Vor- und Nachname eingeben.</li>}
-          </ul>
-        </div>
+        <Combobox id="helfer-add" inputRef={comboRef} required placeholder="Name eingeben" invalid={notChosen}
+          describedBy={notChosen ? "helfer-add-hint helfer-add-err" : "helfer-add-hint"}
+          value={query} onType={(text) => { setQuery(text); setPerson(null); setNotChosen(false); }}
+          options={options} optionKey={(o) => o.id ?? "new"} optionClass={(o) => (o.id === null ? "combo__new" : undefined)}
+          renderOption={(o, i) => (o.id === null
+            ? <>„{o.name}“ als externe Person anlegen</>
+            : <span>{o.name}{found[i]?.kind === "guest" && <span className="hint"> (Gast)</span>}</span>)}
+          onChoose={(c) => { setPerson(c); setQuery(c.name); setNotChosen(false); }}
+          shown={shown} setOpen={setOpen} listLabel="Personen"
+          empty={settled && !searchError ? "Niemand gefunden. Für eine externe Person Vor- und Nachname eingeben." : undefined} />
         <span id="helfer-add-hint" className="hint">
           {hint()}
         </span>

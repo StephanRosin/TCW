@@ -11,3 +11,6 @@ export const EyeOffIcon = (): JSX.Element => (
 /** Closed: the shackle sits in the body. Open: it swings up and away to the left. */
 export const LockIcon = (): JSX.Element => <svg {...base}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
 export const LockOpenIcon = (): JSX.Element => <svg {...base}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.8-1.3" /></svg>;
+export const MailIcon = (): JSX.Element => <svg {...base}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>;
+/** Marks a button whose action sends mail: the envelope for the eye, the words for screen readers. */
+export const MailMark = (): JSX.Element => <><MailIcon /><span className="sr-only">, schickt Mail</span></>;

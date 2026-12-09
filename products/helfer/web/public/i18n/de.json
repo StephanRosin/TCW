@@ -213,5 +213,9 @@
   "leagues.second": "2. Liga",
   "leagues.third": "3. Liga",
   "event.more": "Mehr zum Anlass",
-  "link.newWindow": "öffnet in neuem Fenster"
+  "link.newWindow": "öffnet in neuem Fenster",
+  "common.back": "Zurück",
+  "tags.count": "{n} von {max}",
+  "my.cancelled": "Du bist ausgetragen.",
+  "my.toEvents": "Zu den Anlässen"
 }

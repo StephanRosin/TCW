@@ -7,7 +7,7 @@ import type { SiteSettings } from "@tcw/shared";
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
 
 export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.settings);
@@ -26,7 +26,7 @@ export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JS
     return <p>Lädt…</p>;
   }
   if (error) {
-    return <div className="msg msg--err">{error}</div>;
+    return <LoadError text={error} onRetry={reload} />;
   }
 
   return (

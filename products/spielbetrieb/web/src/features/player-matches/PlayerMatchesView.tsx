@@ -167,6 +167,7 @@ export function PlayerMatchesView(): JSX.Element {
           type="search"
           className="pm-input"
           placeholder={t("playerMatches.placeholder")}
+          aria-label={t("tournaments.playerSearchPlaceholder")}
           value={query}
           onChange={(event) => {
             matchesRequest.current++;

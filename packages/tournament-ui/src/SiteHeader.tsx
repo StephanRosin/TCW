@@ -15,7 +15,7 @@ export function SiteHeader({ title, children }: Readonly<{ title: string; childr
             <img className="brand__logo" src="/logo-tcw.png" alt="TC Waidberg" />
             <div>
               <div className="brand__eyebrow">TC Waidberg</div>
-              <div className="brand__title">{title}</div>
+              <h1 className="brand__title">{title}</h1>
             </div>
           </div>
           <div className={children ? "site-header__controls" : "site-header__controls site-header__controls--plain"}>

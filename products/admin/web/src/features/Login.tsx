@@ -51,7 +51,7 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
     <main className="login">
       <div className="login__head">
         <h1 className="admin-header__title">
-          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />{" "}
+          <img src="/logo-tcw.png" alt="" width={40} height={40} className="admin-header__logo" />{" "}
           TCW Admin
         </h1>
         <ThemeSwitch />
@@ -69,7 +69,7 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
       <button type="button" className={invite ? "btn" : "btn btn--primary"} disabled={busy} onClick={() => void attempt(passkeyLogin)}>
         Mit Passkey anmelden
       </button>
-      {error && <div className="msg msg--err">{error}</div>}
+      {error && <div className="msg msg--err" role="alert">{error}</div>}
       <p className="hint">
         Passkeys synchronisieren sich meist über iCloud-Schlüsselbund oder Google Passwortmanager auf deine anderen Geräte.
         Gerät verloren? Bitte eine Person mit Benutzerverwaltung um eine neue Einladung.

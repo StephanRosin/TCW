@@ -116,9 +116,9 @@ export function registerWaidcupAdmin(
 
   // Admin-Antworten (Zahlungen, Anwesenheit) gehoeren in keinen Cache. Die gefundene Route, nicht die
   // rohe URL: "/%61pi/…" erreicht eine /api/-Route, beginnt aber nicht damit.
-  app.addHook("onSend", async (request, reply, payload) => {
+  app.addHook("onSend", (request, reply, payload, done) => {
     if ((request.routeOptions.url ?? "").startsWith("/api/waidcup/admin/")) reply.header("Cache-Control", "no-store");
-    return payload;
+    done(null, payload);
   });
 
   app.get("/api/waidcup/admin/session", async (request) => ({

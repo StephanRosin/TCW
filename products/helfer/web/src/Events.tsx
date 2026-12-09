@@ -68,6 +68,8 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
   const card = (event: MemberEvent, i: number, compact: boolean): JSX.Element => {
     const b = badge(event, ownIds, i18n);
     const expanded = open === event.id;
+    const shifts = event.mode === "direct" ? event.days.flatMap((d) => d.shifts) : [];
+    const preview = shifts.length === 1 ? shifts[0] : undefined;
     return (
       <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i, viewTransitionName: `event-${event.id}` }}>
@@ -76,8 +78,10 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
           <span className="event__name" lang="de">{event.name}</span>
           <span className="event__meta">{dates(event)} · {f.pointsLabel(event.points)}</span>
           <span className={`badge badge--${b.kind}`}>{b.text}</span>
+          <span className="event__chevron" aria-hidden="true">▸</span>
         </button>
-        {!compact && !expanded && event.mode === "direct" && event.days[0]?.shifts[0] && <TagRow shift={event.days[0].shifts[0]} ownIds={ownIds} />}
+        {/* Only for a single shift: the badge counts all shifts, one shift's row would contradict it. */}
+        {!compact && !expanded && preview && <TagRow shift={preview} ownIds={ownIds} />}
         {expanded && (
           <div className="event__body">
             {event.link && (
@@ -153,10 +157,15 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
             devicePersons={persons.filter((p) => !signing.shift.mine.some((m) => m.personId === p.id))} siteKey={siteKey}
             submitMember={async (body) => {
               const r = await api.signup({ ...body, shiftId: signing.shift.id });
-              return { title: r.status === "waitlisted" ? t("signup.doneReserve") : t("signup.doneIn"), lines: [], verifyMail: r.verifyMail };
+              return { title: r.status === "waitlisted" ? "signup.doneReserve" : "signup.doneIn", lines: [], verifyMail: r.verifyMail };
             }}
             submitGuest={(body) => api.guest({ ...body, shiftId: signing.shift.id })}
-            onDone={() => { const id = signing.event.id; setSigning(null); setPulse(id); reload(); }} />
+            onDone={(ok) => {
+              const id = signing.event.id;
+              setSigning(null);
+              if (ok) setPulse(id);
+              reload();
+            }} />
         </Sheet>
       )}
       {collecting && (
