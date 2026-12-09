@@ -74,9 +74,22 @@ function PlaceSelect({ r, day, disabled, held, onChange }: Readonly<{ r: Planner
   );
 }
 
+/** Grenzen wie im Server (setShiftNeeds). */
+const MIN_NEED = 1;
+const MAX_NEED = 99;
+
 function NeedsEditor({ shift, tasks, onSaved }: Readonly<{ shift: PlannerShift; tasks: Task[]; onSaved: () => void }>): JSX.Element {
-  const [rows, setRows] = useState(shift.needs.map((n) => ({ taskId: n.taskId, count: n.count })));
-  const { status, busy, run } = useMutation(onSaved);
+  // Anzahl als Text: ein geleertes Feld bleibt leer statt zu 0 zu werden.
+  const [rows, setRows] = useState(shift.needs.map((n) => ({ taskId: n.taskId, count: String(n.count) })));
+  const { status, busy, run, fail } = useMutation(onSaved);
+  const save = (): void => {
+    const needs = rows.map((r) => ({ taskId: r.taskId, count: Number(r.count) }));
+    if (rows.some((r) => !/^\d+$/.test(r.count)) || needs.some((n) => n.count < MIN_NEED || n.count > MAX_NEED)) {
+      fail(`Bitte bei jeder Aufgabe eine Anzahl von ${MIN_NEED} bis ${MAX_NEED} eingeben.`);
+      return;
+    }
+    void run(() => helferApi.setNeeds(shift.id, needs), "Bedarf gespeichert.");
+  };
   const active = tasks.filter((t) => t.active);
   const free = active.filter((t) => !rows.some((r) => r.taskId === t.id));
   return (
@@ -85,20 +98,19 @@ function NeedsEditor({ shift, tasks, onSaved }: Readonly<{ shift: PlannerShift; 
       {rows.map((row, i) => (
         <div key={row.taskId} className="toolbar">
           <span>{tasks.find((t) => t.id === row.taskId)?.name}</span>
-          <input type="number" min={1} max={99} value={row.count} aria-label="Anzahl"
-            onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, count: Number(e.target.value) } : r)))} />
+          <input type="number" min={MIN_NEED} max={MAX_NEED} value={row.count} aria-label="Anzahl"
+            onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, count: e.target.value } : r)))} />
           <button type="button" className="tcw-btn" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Entfernen</button>
         </div>
       ))}
       <div className="toolbar">
         {free.length > 0 && (
-          <select aria-label="Aufgabe hinzufügen" value="" onChange={(e) => setRows([...rows, { taskId: Number(e.target.value), count: 1 }])}>
+          <select aria-label="Aufgabe hinzufügen" value="" onChange={(e) => setRows([...rows, { taskId: Number(e.target.value), count: "1" }])}>
             <option value="">Aufgabe hinzufügen …</option>
             {free.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         )}
-        <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy}
-          onClick={() => void run(() => helferApi.setNeeds(shift.id, rows), "Bedarf gespeichert.")}>Speichern</button>
+        <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy} onClick={save}>Speichern</button>
       </div>
       <StatusMessage status={status} />
     </details>
@@ -239,7 +251,11 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
                 {days.filter((d) => d.id !== day.id).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
               <button type="button" className="tcw-btn" disabled={busy || copyFrom === ""}
-                onClick={() => void run(() => helferApi.copyNeeds(day.id, Number(copyFrom)), "Bedarf übernommen (gleiche Schichtzeiten).")}>Übernehmen</button>
+                onClick={() => {
+                  let copied = 0;
+                  void run(async () => { copied = (await helferApi.copyNeeds(day.id, Number(copyFrom))).copied; },
+                    () => (copied === 0 ? { info: "Nichts übernommen: Der andere Tag hat keine Schicht mit gleichem Namen und gleichen Zeiten, für die Bedarf erfasst ist." } : "Bedarf übernommen (gleiche Schichtzeiten)."));
+                }}>Übernehmen</button>
             </div>
           )}
         </section>
@@ -306,6 +322,7 @@ export function HelferPlanner({ season, picker, editable }: Readonly<{ season: n
           </select>
         </div>
         {events.error && <div className="msg msg--err">{events.error}</div>}
+        {tasks.error && <div className="msg msg--err">Aufgaben konnten nicht geladen werden: {tasks.error}</div>}
         {!events.loading && days.length === 0 && <p className="hint">In dieser Saison gibt es keine Anlässe mit Verfügbarkeiten.</p>}
         {dayId !== null && <DayPlan key={dayId} dayId={dayId} days={days} tasks={tasks.data ?? []} editable={editable} onChanged={events.reload} />}
       </section>

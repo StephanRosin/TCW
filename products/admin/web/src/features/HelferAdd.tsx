@@ -26,10 +26,15 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   const [status, setStatus] = useState<"registered" | "completed">("registered");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ text: string; isError: boolean } | null>(null);
+  // Eine gelöschte Schicht oder ein gelöschter Tag ist keine Auswahl mehr.
+  useEffect(() => { if (place !== "" && !places.some((p) => p.value === place)) setPlace(""); }, [places, place]);
 
   useEffect(() => {
     if (query.trim().length < 2 || person) {
+      // Auch die Antwort vergessen: derselbe Name neu getippt darf nicht vor der Suche als "niemand gefunden" gelten.
       setFound([]);
+      setAnswered("");
+      setSearchError("");
       return undefined;
     }
     let current = true;

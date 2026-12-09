@@ -229,7 +229,8 @@ button.btn:active:not(:disabled) {
 button.btn:hover {
   background: var(--color-btn-hover-bg);
 }
-button.btn:disabled {
+button.btn:disabled,
+button.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -279,8 +280,14 @@ button.btn--danger {
   font-size: 0.95rem;
 }
 .msg--ok,
-.msg--err {
+.msg--err,
+.msg--info {
   border-left: 3px solid;
+}
+/* Neutral: the action ran but changed nothing */
+.msg--info {
+  background: var(--color-surface-2);
+  color: var(--color-text);
 }
 .msg--ok {
   background: var(--color-success-bg);
@@ -442,7 +449,7 @@ button.btn--danger {
 .day-card h4 { margin: 0; }
 .tcw-btn[aria-pressed="true"] { border-color: var(--color-accent, currentColor); font-weight: 700; }
 .event-form label.choice { display: flex; align-items: center; gap: 0.5rem; }
-.grid tr[aria-current="true"] td { background: var(--color-surface-alt, var(--color-surface)); font-weight: 600; }
+.grid tr[aria-current="true"] td { background: var(--color-surface-2); font-weight: 600; }
 .time-field { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
 .time-field select, table.grid .time-field select { width: auto; min-width: 4.4rem; }
 .close-at { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
@@ -478,7 +485,7 @@ button.btn--danger {
 .choice-card:disabled { opacity: 0.55; cursor: not-allowed; }
 .event-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; }
 .event-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.day-card .grid + .grid { margin-top: 0.8rem; }
+.day-card .table-scroll + .table-scroll { margin-top: 0.8rem; }
 .tcw-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 output.msg { display: block; }
 .grid input[type="checkbox"] { width: 1.25rem; height: 1.25rem; min-height: 0; }
@@ -522,6 +529,10 @@ tr.is-picked > td { background: var(--color-own-row); }
 .reg-actions > td { background: var(--color-surface-2); }
 .reg-actions__row { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
 .reg-actions .msg { margin: 0.6rem 0 0; }
+/* Badge and number cell as in the shared app.css (.badge, .numeric) */
+.badge { display: inline-block; padding: 0.08rem 0.5rem; border-radius: 999px; font-family: var(--font-title); font-size: 0.8rem;
+  font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; background: var(--color-surface-2); color: var(--color-text); }
+.num { text-align: right; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .reg__name + .hint + .badge, .reg__name + .badge { margin-left: 0.4rem; }
 .reg-actions .move-control { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0 0; }
 .reg-actions .move-control select { width: auto; max-width: 100%; }

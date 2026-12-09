@@ -50,9 +50,15 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
     setResult(null);
     if (!selected) return;
     void run(async () => {
-      const content = await readAsBase64(selected);
-      setPlan(await personsApi.preview(content));
-      setFile(content);
+      try {
+        const content = await readAsBase64(selected);
+        setPlan(await personsApi.preview(content));
+        setFile(content);
+      } catch (error) {
+        // Feld leeren, sonst löst dieselbe (korrigierte) Datei kein onChange mehr aus.
+        setInputKey((k) => k + 1);
+        throw error;
+      }
     }, "Vorschau erstellt. Noch nichts übernommen.");
   };
 
