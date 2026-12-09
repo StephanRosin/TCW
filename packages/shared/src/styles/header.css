@@ -106,14 +106,20 @@
   gap: 0.5rem;
 }
 /* Link-Buttons übereinander (Spielbetrieb); auf dem Handy löst sich der Block ins 2×2-Raster auf */
+/* So hoch wie der Schalterblock daneben: die Knöpfe teilen sich dessen Höhe, Zeile für Zeile. */
 .site-header__stack {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  align-self: stretch;
   gap: 0.35rem;
 }
 .site-header__stack > .tcw-btn {
+  flex: 1;
   justify-content: center;
+  min-height: 0;
+  padding-block: 0.15rem;
+  font-size: 0.9rem;
 }
 .site-header__switches {
   display: flex;
