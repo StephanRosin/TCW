@@ -97,8 +97,8 @@ export function App(): JSX.Element {
           </a>
         </SiteHeader>
         <main className="content">
-          {/* The page heading; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
-          <h1 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h1>
+          {/* Below the h1 in the shared header; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
+          <h2 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h2>
           {persons.length > 0 && !link && <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>}
           {error && <Message kind="error">{t(error)}</Message>}
           {configFailed && <Message kind="error">{t("app.configError")}</Message>}

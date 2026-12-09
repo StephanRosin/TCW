@@ -55,8 +55,6 @@ export function Auswertung() {
       <SiteHeader title={t("app.title", { season: daten?.saison ?? "" })} />
 
       <main className="inhalt">
-        {/* The brand title is not a heading (same header on every page); the page heading is for screen readers. */}
-        <h1 className="sr">{t("app.title", { season: daten?.saison ?? "" })}</h1>
         <div className="intro">
           <div className="intro-text">
             <p className="intro-lead">
