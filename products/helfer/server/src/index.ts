@@ -1,7 +1,8 @@
 import { buildHelferApp, readHelferConfig } from "./app.js";
 
 const host = process.env.HELFER_HOST?.trim() || "127.0.0.1";
-const port = Number(process.env.HELFER_PORT ?? 3110);
+// `||`: ein leer gesetzter Wert ergibt den Standard, nicht Port 0.
+const port = Number(process.env.HELFER_PORT?.trim() || 3110);
 
 try {
   const app = await buildHelferApp(readHelferConfig());

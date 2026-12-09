@@ -11,8 +11,9 @@ import { resolve } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
+import { clientIp } from "@tcw/auth";
 import { databaseHealth } from "@tcw/core";
-import { auswerten } from "@tcw/shared";
+import { auswerten, MAX_INT4 } from "@tcw/shared";
 import { gleicheAb } from "./abgleich.js";
 import { EingabeFehler, ladeDaten, speichereKonfiguration, type HelferDb, type Konfiguration } from "./db.js";
 
@@ -32,10 +33,11 @@ const LOGGER = { redact: { paths: ["req.remoteAddress", "req.remotePort"], remov
  */
 const ANFRAGEN_PRO_MINUTE = { oeffentlich: 1200, admin: 300 };
 /**
- * Von aussen kommt alles über den Reverse-Proxy; ohne trustProxy teilten sich alle Besucher
- * ein Limit. Vertraut wird nur privaten Adressen (Proxy-Container, Heimnetz).
+ * Von aussen kommt alles über den Reverse-Proxy; ohne dessen X-Real-IP teilten sich alle Besucher
+ * ein Limit. Vertraut wird nur dieser einen Adresse (wie Spielbetrieb und Helfer-Anmeldung), nicht
+ * dem ganzen Heimnetz: sonst koennte jeder im LAN mit X-Forwarded-For ein fremdes Limit waehlen.
  */
-const VERTRAUTE_PROXYS = ["127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
+const VERTRAUTER_PROXY = process.env.TRUSTED_PROXY?.trim() ?? "";
 
 const KONFIG_SCHEMA = {
   type: "object",
@@ -60,18 +62,25 @@ const KONFIG_SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: ["id", "einzel"],
-        properties: { id: { type: "integer" }, einzel: { type: "integer", minimum: 1, maximum: 20 } },
+        properties: { id: { type: "integer", minimum: 1, maximum: MAX_INT4 }, einzel: { type: "integer", minimum: 1, maximum: 20 } },
       },
     },
   },
 } as const;
 
 async function basisApp(db: HelferDb, anfragenProMinute: number): Promise<FastifyInstance> {
-  const app = Fastify({ logger: LOGGER, trustProxy: VERTRAUTE_PROXYS });
+  const app = Fastify({ logger: LOGGER });
   // Vor allen Routen registrieren, sonst gilt das globale Limit für sie nicht.
-  await app.register(rateLimit, { max: anfragenProMinute, timeWindow: "1 minute" });
-  app.addHook("onSend", (_request, reply, payload, done) => {
+  await app.register(rateLimit, {
+    max: anfragenProMinute,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => clientIp(request, VERTRAUTER_PROXY),
+  });
+  app.addHook("onSend", (request, reply, payload, done) => {
     for (const [header, value] of Object.entries(SECURITY_HEADERS)) reply.header(header, value);
+    // Admin-Daten (Einsaetze mit Namen) gehoeren in keinen Cache. Die gefundene Route, nicht die rohe URL:
+    // "/%61pi/…" erreicht eine /api/-Route, beginnt aber nicht damit.
+    if ((request.routeOptions.url ?? "").startsWith("/api/admin/")) reply.header("Cache-Control", "no-store");
     done(null, payload);
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {

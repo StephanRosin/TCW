@@ -71,15 +71,14 @@ export function uebernimmTeams(db: HelferDb, teams: ExternesTeam[]): Promise<Abg
 
     for (const [index, team] of teams.entries()) {
       const captain = team.players.find((s) => s.captainStatus === CAPTAIN)?.name.trim() ?? null;
-      const vorhanden = await trx.selectFrom("teams").select("id").where("extern_id", "=", team.id).executeTakeFirst();
-      if (vorhanden) {
-        await trx.updateTable("teams").set({ name: team.title, captain, sortierung: index }).where("id", "=", vorhanden.id).execute();
-      } else {
-        await trx
-          .insertInto("teams")
-          .values({ name: team.title, einzel: einzelFuerTeam(team.gender, team.category), captain, sortierung: index, extern_id: team.id })
-          .execute();
-      }
+      // Ein Statement statt SELECT + INSERT: laufen der stuendliche und ein manueller Abgleich
+      // gleichzeitig, verletzte das zweite INSERT sonst die UNIQUE-Bedingung auf extern_id.
+      // „einzel“ pflegt der Admin; es wird nur beim Anlegen vorgeschlagen.
+      await trx
+        .insertInto("teams")
+        .values({ name: team.title, einzel: einzelFuerTeam(team.gender, team.category), captain, sortierung: index, extern_id: team.id })
+        .onConflict((oc) => oc.column("extern_id").doUpdateSet({ name: team.title, captain, sortierung: index }))
+        .execute();
     }
 
     const externIds = teams.map((t) => t.id);
@@ -113,7 +112,12 @@ export async function gleicheAb(db: HelferDb, url = TEAMS_URL): Promise<Abgleich
       neuAngelegt: [],
       unscharf: [],
     };
-    await setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
+    try {
+      await setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
+    } catch (speicherFehler) {
+      // Meist dieselbe Ursache (Datenbank weg); der Bericht kommt trotzdem beim Aufrufer an.
+      bericht.fehler += ` Bericht nicht gespeichert: ${(speicherFehler as Error).message}`;
+    }
     return bericht;
   }
 }
