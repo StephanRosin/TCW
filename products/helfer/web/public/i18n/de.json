@@ -219,7 +219,6 @@
   "my.cancelled": "Du bist ausgetragen.",
   "my.toEvents": "Zu den Anlässen",
   "team.forecast": "Prognose mit allen festen Anmeldungen: {n}",
-  "cal.label": "{event} in den Kalender eintragen",
   "cal.ics": "Kalender (.ics)",
   "cal.google": "Google Kalender",
   "server.Kein Einsatz für dieses Gerät.": "Kein Einsatz für dieses Gerät."

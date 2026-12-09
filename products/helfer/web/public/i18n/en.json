@@ -219,7 +219,6 @@
   "my.cancelled": "Your sign-up is cancelled.",
   "my.toEvents": "See the events",
   "team.forecast": "Forecast with all confirmed sign-ups: {n}",
-  "cal.label": "Add {event} to your calendar",
   "cal.ics": "Calendar (.ics)",
   "cal.google": "Google Calendar",
   "server.Kein Einsatz für dieses Gerät.": "No shift for this device."

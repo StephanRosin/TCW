@@ -219,7 +219,6 @@
   "my.cancelled": "Ton inscription est annulée.",
   "my.toEvents": "Voir les événements",
   "team.forecast": "Prévision avec les inscriptions fermes : {n}",
-  "cal.label": "Ajouter {event} à ton agenda",
   "cal.ics": "Agenda (.ics)",
   "cal.google": "Google Agenda",
   "server.Kein Einsatz für dieses Gerät.": "Aucune intervention pour cet appareil."

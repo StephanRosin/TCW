@@ -77,6 +77,20 @@ test("member: lookup, sign-up, verify the device, Meine Einsätze, Mein Team, ca
     assert.deepEqual([my.teams[0].points, my.teams[0].forecast], [0, 1]);
     const team = (await get(app, `/api/team/${leaId}`, cookie)).json().team;
     assert.deepEqual([team.points, team.forecast], [0, 1]);
+
+    // Family on one device: a teammate shows the team once, a person without a team adds none.
+    const { device_id: deviceId } = await admin.selectFrom("device_person").select("device_id").where("person_id", "=", leaId).executeTakeFirstOrThrow();
+    const { id: sister } = await admin.insertInto("person").values({ name: "Mia Muster" }).returning("id").executeTakeFirstOrThrow();
+    const { id: parent } = await admin.insertInto("person").values({ name: "Eva Muster" }).returning("id").executeTakeFirstOrThrow();
+    await admin.insertInto("team_assignment").values({ person_id: sister, team_id: team.id, season: 2027, is_primary: true }).execute();
+    await admin.insertInto("device_person").values([sister, parent].map((person_id) => ({ device_id: deviceId, person_id, verified_at: NOW }))).execute();
+    const family = (await get(app, "/api/my", cookie)).json();
+    assert.deepEqual([family.persons.length, family.teams.length, family.teams[0].players], [3, 1, 2]);
+    await admin.deleteFrom("device_person").where("device_id", "=", deviceId).where("person_id", "!=", parent).execute();
+    assert.deepEqual((await get(app, "/api/my", cookie)).json().teams, [], "no IC player on the device: no points");
+    await admin.insertInto("device_person").values({ device_id: deviceId, person_id: leaId, verified_at: NOW }).execute();
+    await admin.deleteFrom("device_person").where("person_id", "=", parent).execute();
+    await admin.deleteFrom("team_assignment").where("person_id", "=", sister).execute();
     assert.ok(team.target > 0 && team.players === 1 && team.involvedTarget === 1);
     assert.equal((await get(app, `/api/team/${leaId}`)).statusCode, 400, "no device: no team");
 

@@ -38,7 +38,7 @@ export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegi
 function CalendarLinks({ r }: Readonly<{ r: MemberRegistration }>): JSX.Element {
   const { t } = useI18n();
   return (
-    <div className="reg__calendar" role="group" aria-label={t("cal.label", { event: r.event })}>
+    <div className="reg__calendar">
       <a className="tcw-btn" href={`/api/my/calendar/${r.id}`}>{t("cal.ics")}</a>
       <a className="tcw-btn" href={googleCalendarUrl(helferCalendarEntry(r))} target="_blank" rel="noopener noreferrer">{t("cal.google")}</a>
     </div>
