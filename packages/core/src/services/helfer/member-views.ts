@@ -4,10 +4,9 @@
  * Names appear only in the admin. Direct mode only; collect mode (Waidcup) comes in C6.
  */
 import { sql } from "kysely";
-import { STANDARD_REGELN, einzelFuerTeam, prognosePunkte, teamZiel, zielBeteiligte } from "@tcw/shared";
+import { auswerten } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
-import { buildTeamTitle } from "../teams-service.js";
-import { earnedPoints, plannedEvents, teamTotals } from "./points.js";
+import { helferpunkteDaten } from "./helferpunkte-import.js";
 import { OCCUPYING } from "./transitions.js";
 import { urgentEventIds } from "./urgent.js";
 import { ZONE } from "./identity.js";
@@ -210,12 +209,13 @@ export async function memberRegistrations(
   return [...upcoming, ...past];
 }
 
+/** A team's line of the Helferpunkte page (auswerten's TeamStand), in the member app's words. */
 export interface MemberTeam {
-  /** core.team id: the member app lists a family's shared team once. */
+  /** Helferpunkte team id: the member app lists a family's shared team once. */
   id: number;
   name: string;
   points: number;
-  /** points plus the team's firm upcoming registrations (prognosePunkte), as on the Helferpunkte page. */
+  /** points plus the team's firm upcoming registrations (prognosePunkte). */
   forecast: number;
   target: number;
   players: number;
@@ -223,39 +223,21 @@ export interface MemberTeam {
   involvedTarget: number;
 }
 
-/** The person's Hauptteam with its Helferpunkte progress; null for guests and persons without a team. */
-export async function memberTeam(db: TcwDb, personId: number, season: number, now: Date): Promise<MemberTeam | null> {
-  const team = await db.selectFrom("team_assignment").innerJoin("team", "team.id", "team_assignment.team_id")
-    .innerJoin("person", "person.id", "team_assignment.person_id")
-    .select(["team.id", "team.gender", "team.category", "team.liga"])
-    .where("team_assignment.person_id", "=", personId).where("team_assignment.season", "=", season)
-    .where("team_assignment.is_primary", "=", true).where("person.kind", "=", "member").executeTakeFirst();
-  if (!team) return null;
-  let einzel: number;
-  try {
-    // shortcut: the standard singles count per team; the Helferpunkte admin's own count moves into core in C8.
-    einzel = einzelFuerTeam(team.gender, team.category);
-  } catch {
-    return null;
-  }
-  const players = await db.selectFrom("team_assignment").innerJoin("person", "person.id", "team_assignment.person_id")
-    .select("person.id").where("team_assignment.team_id", "=", team.id).where("team_assignment.season", "=", season)
-    .where("team_assignment.is_primary", "=", true).where("person.kind", "=", "member").where("person.active", "=", true).execute();
-  // Same persons as `players`: an inactive member's points no longer count for the team.
-  const active = new Set(players.map((p) => p.id));
-  const earned = (await earnedPoints(db, season)).filter((e) => e.teamId === team.id && active.has(e.personId));
-  const planned = (await plannedEvents(db, season, now)).filter((p) => active.has(p.personId));
-  const pointsOf = new Map([...earned, ...planned].map((r) => [r.eventId, r.points]));
-  const eventsOf = (rows: readonly { personId: number; eventId: number }[], personId: number) =>
-    rows.filter((r) => r.personId === personId).map((r) => r.eventId);
-  return {
-    id: team.id,
-    name: buildTeamTitle(team.gender, team.category, team.liga),
-    points: teamTotals(earned).get(team.id) ?? 0,
-    forecast: [...active].reduce((sum, id) => sum + prognosePunkte(pointsOf, eventsOf(earned, id), eventsOf(planned, id)), 0),
-    target: teamZiel(einzel, STANDARD_REGELN),
-    players: players.length,
-    involved: new Set(earned.map((e) => e.personId)).size,
-    involvedTarget: zielBeteiligte(players.length, STANDARD_REGELN),
-  };
+/**
+ * The Hauptteams of these persons, each once, with exactly the numbers of the Helferpunkte page (same
+ * season, rules, singles and squad, via helferpunkteDaten + auswerten). Persons without a team there add none.
+ */
+export async function memberTeams(db: TcwDb, personIds: readonly number[], now: Date): Promise<MemberTeam[]> {
+  if (personIds.length === 0) return [];
+  const daten = await helferpunkteDaten(db, now);
+  const teamIds = new Set(personIds.map((id) => daten.personen.find((p) => p.id === id)?.teamId).filter((id) => id != null));
+  return auswerten(daten).teams.filter((t) => teamIds.has(t.teamId)).map((t) => ({
+    id: t.teamId, name: t.name, points: t.punkte, forecast: t.prognose, target: t.ziel,
+    players: t.spieler, involved: t.beteiligte, involvedTarget: t.zielBeteiligte,
+  }));
+}
+
+/** "Mein Team" of one person; null for persons without a team on the Helferpunkte page. */
+export async function memberTeam(db: TcwDb, personId: number, now: Date): Promise<MemberTeam | null> {
+  return (await memberTeams(db, [personId], now))[0] ?? null;
 }

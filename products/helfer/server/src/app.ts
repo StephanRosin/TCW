@@ -11,7 +11,7 @@ import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
   cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
-  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, recover, requestAddEmail,
+  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, memberTeams, notMe, openTcwDb, recover, requestAddEmail,
   requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
@@ -264,9 +264,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     const ids = persons.map((p) => p.id);
     const registrations = await memberRegistrations(database, { personIds: ids, season, now: now() });
     // Only IC players have a team; a family in one team sees it once. Team sums only, no teammates.
-    const found = await Promise.all(ids.map((personId) => memberTeam(database, personId, season, now())));
-    const teams = [...new Map(found.filter((t) => t !== null).map((t) => [t.id, t])).values()];
-    return { persons, registrations, teams };
+    return { persons, registrations, teams: await memberTeams(database, ids, now()) };
   });
 
   app.post("/api/my/cancel", async (request) => {
@@ -290,7 +288,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     const personId = Number((request.params as { personId: string }).personId);
     if (!Number.isSafeInteger(personId)) throw new ValidationError("Ungültige Anfrage.");
     await knownPerson(request, personId);
-    return { team: await memberTeam(database, personId, await currentSeason(database), now()) };
+    return { team: await memberTeam(database, personId, now()) };
   });
 
   /** "Diese Adresse künftig auch erkennen?": a link to the typed address, for a person this device knows. */

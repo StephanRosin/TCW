@@ -121,6 +121,27 @@ export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick
   };
 }
 
+/**
+ * Everything the Helferpunkte page evaluates: its season, rules and teams (schema helferpunkte) plus the
+ * helper data of that season. The page (tcw_helfer) and "Meine Einsätze" (tcw_member) both load it here, so
+ * both show the same numbers. Reads only what 0016/0019 grant to both logins.
+ */
+export async function helferpunkteDaten(db: TcwDb, now: Date): Promise<HelferDaten> {
+  const settings = (await sql<{ schluessel: string; wert: string }>`SELECT schluessel, wert FROM helferpunkte.wertung_einstellungen`.execute(db)).rows;
+  const setting = (key: string) => settings.find((s) => s.schluessel === key)?.wert;
+  const regelnRaw = setting("regeln");
+  const regeln: HelferRegeln = regelnRaw ? (JSON.parse(regelnRaw) as HelferRegeln) : STANDARD_REGELN;
+  const saison = setting("saison") ?? String(now.getFullYear());
+  const rows = (await sql<{ id: number; name: string; einzel: number; captain: string | null; extern_id: number | null }>`
+    SELECT id, name, einzel, captain, extern_id FROM helferpunkte.teams ORDER BY sortierung, id`.execute(db)).rows;
+  const teams = rows.map(({ extern_id: _, ...team }) => team);
+  const externToTeam = new Map(rows.filter((t) => t.extern_id !== null).map((t) => [t.extern_id!, t.id]));
+  const base = { saison, regeln, teams };
+  // A season that is not a year (tests, drafts) has no helper data.
+  if (!/^\d{4}$/.test(saison)) return { ...base, events: [], personen: [], abgleich: null };
+  return helferDatenFromCore(db, Number(saison), base, externToTeam, now);
+}
+
 export async function importHelferpunkte(trx: Trx, input: { season: number; now: Date }): Promise<HelferpunkteImportReport> {
   const { season, now } = input;
   const old = await oldData(trx);

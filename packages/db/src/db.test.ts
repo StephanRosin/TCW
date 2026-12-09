@@ -171,7 +171,16 @@ test("tcw_member (Helfer member app): reads the plan, writes only a member's own
     ]) {
       await assert.rejects(client.query(statement), /permission denied/, statement);
     }
+    // 0019: the Helferpunkte page's season, rules and public team columns, nothing else of that schema.
+    await client.query("SELECT schluessel, wert FROM helferpunkte.wertung_einstellungen");
+    await client.query("SELECT id, name, einzel, sortierung, extern_id, captain FROM helferpunkte.teams");
+    for (const statement of ["SELECT 1 FROM helferpunkte.einstellungen", "SELECT 1 FROM helferpunkte.personen", "UPDATE helferpunkte.teams SET einzel = 4"]) {
+      await assert.rejects(client.query(statement), /permission denied/, statement);
+    }
   });
+  await client.query(`INSERT INTO helferpunkte.einstellungen (schluessel, wert) VALUES ('saison', '2027'), ('abgleich', '{"neuAngelegt":["Name"]}')`);
+  const keys = await asRole("tcw_member", () => client.query<{ schluessel: string }>("SELECT schluessel FROM helferpunkte.wertung_einstellungen"));
+  assert.deepEqual(keys.rows.map((r) => r.schluessel), ["saison"], "the sync report names persons: not in the view");
 });
 
 test("person_email: only the admin login reaches the addresses", async () => {

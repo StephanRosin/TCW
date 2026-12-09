@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
-import { openPgKysely, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
+import { sql } from "kysely";
+import { auswerten } from "@tcw/shared";
+import { helferpunkteDaten, openPgKysely, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
 import { openTestDb } from "@tcw/core/test-db";
 import { deliver, tokenIn } from "@tcw/core/test-mail";
 import { buildHelferApp } from "./app.js";
@@ -10,7 +12,7 @@ import { buildHelferApp } from "./app.js";
 const ORIGIN = "http://helfer.local";
 const NOW = new Date("2027-06-01T08:00:00Z");
 
-interface Ctx { app: FastifyInstance; admin: TcwDb; shiftId: number; leaId: number }
+interface Ctx { app: FastifyInstance; admin: TcwDb; url: string; shiftId: number; leaId: number; teamId: number }
 
 async function withApp(run: (ctx: Ctx) => Promise<void>): Promise<void> {
   const { db: admin, url, close } = await openTestDb(2);
@@ -27,7 +29,17 @@ async function withApp(run: (ctx: Ctx) => Promise<void>): Promise<void> {
     await admin.insertInto("person_email").values({ person_id: leaId, email: "lea@example.test" }).execute();
     const team = await admin.insertInto("team").values({ gender: "Damen", category: "Aktive", liga: "2. Liga" }).returning("id").executeTakeFirstOrThrow();
     await admin.insertInto("team_assignment").values({ person_id: leaId, team_id: team.id, season: 2027, is_primary: true }).execute();
-    await run({ app, admin, shiftId, leaId });
+    // The Helferpunkte page's own settings (only its login and the owner write them), with a goal that
+    // differs from the standard rules (12 for 4 singles).
+    const owner = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 1 });
+    try {
+      await sql`INSERT INTO helferpunkte.teams (name, einzel, sortierung, extern_id) VALUES ('Damen Aktiv 2. Liga', 4, 1, ${team.id})`.execute(owner);
+      await sql`INSERT INTO helferpunkte.einstellungen (schluessel, wert) VALUES ('saison', '2027'),
+        ('regeln', '{"basisZiel":12,"basisEinzel":4,"beteiligungProzent":70}'), ('abgleich', '{"neuAngelegt":["Name"]}')`.execute(owner);
+    } finally {
+      await owner.destroy();
+    }
+    await run({ app, admin, url, shiftId, leaId, teamId: team.id });
   } finally {
     await app.close();
     await admin.destroy();
@@ -42,7 +54,7 @@ const get = (app: FastifyInstance, url: string, cookie?: string): Promise<LightM
 const cookieOf = (res: LightMyRequestResponse): string => String(res.headers["set-cookie"]).split(";")[0]!;
 
 test("member: lookup, sign-up, verify the device, Meine Einsätze, Mein Team, cancel, forget", async () => {
-  await withApp(async ({ app, admin, shiftId, leaId }) => {
+  await withApp(async ({ app, admin, url, shiftId, leaId, teamId }) => {
     const events = (await get(app, "/api/events")).json();
     assert.deepEqual(events.persons, []);
     assert.equal(events.events[0].days[0].shifts[0].taken, 0);
@@ -76,13 +88,22 @@ test("member: lookup, sign-up, verify the device, Meine Einsätze, Mein Team, ca
     assert.deepEqual(Object.keys(my.teams[0]).sort(), ["forecast", "id", "involved", "involvedTarget", "name", "players", "points", "target"]);
     assert.deepEqual([my.teams[0].points, my.teams[0].forecast], [0, 1]);
     const team = (await get(app, `/api/team/${leaId}`, cookie)).json().team;
-    assert.deepEqual([team.points, team.forecast], [0, 1]);
+    assert.deepEqual([team.points, team.forecast, team.target], [0, 1, 12], "the Helferpunkte page's rules, not the standard");
+    // Same numbers as the Helferpunkte page, loaded by its own login.
+    const page = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 1, role: "tcw_helfer" });
+    try {
+      const [stand] = auswerten(await helferpunkteDaten(page, NOW)).teams;
+      assert.deepEqual(team, { id: stand!.teamId, name: stand!.name, points: stand!.punkte, forecast: stand!.prognose, target: stand!.ziel,
+        players: stand!.spieler, involved: stand!.beteiligte, involvedTarget: stand!.zielBeteiligte });
+    } finally {
+      await page.destroy();
+    }
 
     // Family on one device: a teammate shows the team once, a person without a team adds none.
     const { device_id: deviceId } = await admin.selectFrom("device_person").select("device_id").where("person_id", "=", leaId).executeTakeFirstOrThrow();
     const { id: sister } = await admin.insertInto("person").values({ name: "Mia Muster" }).returning("id").executeTakeFirstOrThrow();
     const { id: parent } = await admin.insertInto("person").values({ name: "Eva Muster" }).returning("id").executeTakeFirstOrThrow();
-    await admin.insertInto("team_assignment").values({ person_id: sister, team_id: team.id, season: 2027, is_primary: true }).execute();
+    await admin.insertInto("team_assignment").values({ person_id: sister, team_id: teamId, season: 2027, is_primary: true }).execute();
     await admin.insertInto("device_person").values([sister, parent].map((person_id) => ({ device_id: deviceId, person_id, verified_at: NOW }))).execute();
     const family = (await get(app, "/api/my", cookie)).json();
     assert.deepEqual([family.persons.length, family.teams.length, family.teams[0].players], [3, 1, 2]);
@@ -152,7 +173,7 @@ test("headers: strict CSP with Turnstile, no referrer, no caching of API answers
   });
 });
 
-test("review: next season's sign-up in Meine Einsätze; inactive members leave the team; no guest sign-up for a collect-mode shift", async () => {
+test("review: next season's sign-up in Meine Einsätze; inactive members stay in the team like on the Helferpunkte page; no guest sign-up for a collect-mode shift", async () => {
   await withApp(async ({ app, admin, shiftId, leaId }) => {
     await admin.insertInto("season").values({ year: 2028 }).execute();
     const { id: next } = await admin.insertInto("event").values({ season: 2028, name: "Opening 2028", points: 1, visible: true }).returning("id").executeTakeFirstOrThrow();
@@ -177,7 +198,7 @@ test("review: next season's sign-up in Meine Einsätze; inactive members leave t
     assert.equal(old.registration?.event, "Clubturnier");
     await setCurrent(2027, "2027-06-12");
 
-    // A teammate with a done event goes inactive: neither player nor points any more.
+    // A teammate with a done event counts; going inactive changes nothing, as on the Helferpunkte page.
     const { id: ana } = await admin.insertInto("person").values({ name: "Ana Beispiel" }).returning("id").executeTakeFirstOrThrow();
     const team = await admin.selectFrom("team_assignment").select("team_id").where("person_id", "=", leaId).executeTakeFirstOrThrow();
     await admin.insertInto("team_assignment").values({ person_id: ana, team_id: team.team_id, season: 2027, is_primary: true }).execute();
@@ -187,7 +208,7 @@ test("review: next season's sign-up in Meine Einsätze; inactive members leave t
     assert.equal((await get(app, `/api/team/${leaId}`, cookie)).json().team.points, 1);
     await admin.updateTable("person").set({ active: false }).where("id", "=", ana).execute();
     const team2 = (await get(app, `/api/team/${leaId}`, cookie)).json().team;
-    assert.deepEqual([team2.points, team2.involved, team2.players], [0, 0, 1]);
+    assert.deepEqual([team2.points, team2.involved, team2.players], [1, 1, 2]);
 
     const { id: cup } = await admin.insertInto("event").values({ season: 2027, name: "Waidcup", points: 2, visible: true, mode: "collect" }).returning("id").executeTakeFirstOrThrow();
     const { id: cupDay } = await admin.insertInto("event_day").values({ event_id: cup, day: "2027-07-03" }).returning("id").executeTakeFirstOrThrow();

@@ -4,8 +4,8 @@
  * den Helferdaten (Schemas helfer und core, nur die Spalten aus Migration 0016).
  */
 import type { Kysely, Transaction } from "kysely";
-import { helferDatenFromCore, openPgKysely, type TcwDb } from "@tcw/core";
-import { STANDARD_REGELN, type AbgleichBericht, type HelferDaten, type HelferRegeln, type HelferTeam } from "@tcw/shared";
+import { helferpunkteDaten, openPgKysely, type TcwDb } from "@tcw/core";
+import type { AbgleichBericht, HelferDaten, HelferRegeln } from "@tcw/shared";
 import type { HelferSchema } from "./db-types.js";
 
 export type HelferDb = Kysely<HelferSchema>;
@@ -37,19 +37,11 @@ export async function setzeEinstellung(db: HelferDb, schluessel: string, wert: s
     .execute();
 }
 
-/** `now` trennt für die Prognose künftige von vergangenen Anmeldungen. */
+/** Wie „Meine Einsätze“ über helferpunkteDaten (core); `now` trennt für die Prognose künftige von vergangenen Anmeldungen. */
 export async function ladeDaten(db: HelferDb, now = new Date()): Promise<HelferDaten> {
-  const gespeicherteRegeln = await einstellung(db, "regeln");
-  const regeln: HelferRegeln = gespeicherteRegeln ? (JSON.parse(gespeicherteRegeln) as HelferRegeln) : STANDARD_REGELN;
   const abgleich = await einstellung(db, "abgleich");
-  const saison = (await einstellung(db, "saison")) ?? String(new Date().getFullYear());
-  const zeilen = await db.selectFrom("teams").select(["id", "name", "einzel", "captain", "extern_id"]).orderBy("sortierung").orderBy("id").execute();
-  const teams: HelferTeam[] = zeilen.map(({ extern_id: _, ...team }) => team);
-  const externZuTeam = new Map(zeilen.filter((t) => t.extern_id !== null).map((t) => [t.extern_id!, t.id]));
-  const jahr = /^\d{4}$/.test(saison) ? Number(saison) : null;
-  const basis = { saison, regeln, teams };
   // Same database, other schemas: the helper data is typed by @tcw/core.
-  const daten = jahr === null ? { ...basis, events: [], personen: [], abgleich: null } : await helferDatenFromCore(db as unknown as TcwDb, jahr, basis, externZuTeam, now);
+  const daten = await helferpunkteDaten(db as unknown as TcwDb, now);
   return { ...daten, abgleich: abgleich ? (JSON.parse(abgleich) as AbgleichBericht) : null };
 }
 
