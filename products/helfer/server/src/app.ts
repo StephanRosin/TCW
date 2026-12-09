@@ -115,7 +115,8 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   });
   app.addHook("onSend", (request, reply, payload, done) => {
     for (const [header, value] of Object.entries(HELFER_SECURITY_HEADERS)) reply.header(header, value);
-    if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
+    // The matched route, not the raw URL: "/%61pi/…" reaches an /api/ route but does not start with it.
+    if ((request.routeOptions.url ?? "").startsWith("/api/")) reply.header("Cache-Control", "no-store");
     done(null, payload);
   });
   app.addHook("onClose", async () => {

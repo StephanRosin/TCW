@@ -39,6 +39,17 @@ test("Abgleich übernimmt Teams und Captains, auch eines Zweitteams, und meldet 
   }
 });
 
+test("Zwei gleichzeitige Abgleiche legen ein neues Team einmal an, ohne Fehler", async () => {
+  const { db, close } = await openHelferTestDb();
+  try {
+    const teams = [team(21, "Damen Aktiv 1. Liga", [[30, "Anna Muster"]])];
+    await Promise.all([uebernimmTeams(db, teams), uebernimmTeams(db, teams)]);
+    assert.equal((await ladeDaten(db)).teams.length, 1);
+  } finally {
+    await close();
+  }
+});
+
 test("Umbenennungen und doppelte Teamnamen laufen über die Team-ID, Einzel bleiben", async () => {
   const { db, close } = await openHelferTestDb();
   try {
@@ -144,7 +155,11 @@ test("Admin ändert nur Saison, Regeln und Einzel; Anlässe und Einsätze nicht 
     const konfig = { saison: "2027", regeln: REGELN, teams: [{ id: teamId, einzel: 5 }] };
     const ok = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: konfig });
     assert.equal(ok.statusCode, 200);
+    assert.equal(ok.headers["cache-control"], "no-store");
+    assert.equal((await admin.inject({ method: "GET", url: "/%61pi/admin/daten" })).headers["cache-control"], "no-store", "kodierter Pfad");
     assert.deepEqual([ok.json<HelferDaten>().saison, ok.json<HelferDaten>().teams[0]!.einzel], ["2027", 5]);
+    const zuGross = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: { ...konfig, teams: [{ id: 2 ** 31, einzel: 5 }] } });
+    assert.equal(zuGross.statusCode, 400, "Team-ID ausserhalb von int4");
     // Fastify strips unknown fields: mitgeschickte Events ändern nichts.
     const mitEvents = await admin.inject({ method: "PUT", url: "/api/admin/konfiguration", payload: { ...konfig, events: [{ name: "X", datum: "1.1.", punkte: 9 }] } });
     assert.deepEqual([mitEvents.statusCode, mitEvents.json<HelferDaten>().events], [200, []]);

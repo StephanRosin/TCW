@@ -12,12 +12,12 @@ function withClock(run: (config: AppConfig) => Promise<void>): () => Promise<voi
   return async () => {
     day += 1;
     mock.timers.enable({ apis: ["Date"], now: day * 86_400_000 });
-    const repoRoot = mkdtempSync(join(tmpdir(), "webcam-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "webcam-"));
     try {
-      await run({ repoRoot } as AppConfig);
+      await run({ dataDir } as AppConfig);
     } finally {
       mock.timers.reset();
-      rmSync(repoRoot, { recursive: true, force: true });
+      rmSync(dataDir, { recursive: true, force: true });
     }
   };
 }

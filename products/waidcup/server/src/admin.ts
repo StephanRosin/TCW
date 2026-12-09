@@ -19,10 +19,14 @@ import {
   type TcwDb,
   type TournamentConfig,
 } from "@tcw/core";
+import { isBoundedText } from "@tcw/shared";
 
 const COOKIE = "wc_admin";
 const ADMIN_USER = "admin";
 const SESSION_MS = 12 * 60 * 60 * 1000; // 12 h
+/** Schluessel wie "name:<normalisierter Name>"; laengere sind kein Name. */
+const MAX_PERSON_KEY_LENGTH = 200;
+const isValidPersonKey = (value: unknown): value is string => isBoundedText(value, MAX_PERSON_KEY_LENGTH);
 
 /** Heutiges Datum in Serverzeit (CH) als "YYYY-MM-DD" – identisch zum Order of Play. */
 function todayIso(now = new Date()): string {
@@ -66,7 +70,14 @@ function cookieValue(header: string | undefined, name: string): string | undefin
   for (const part of header.split(";")) {
     const trimmed = part.trim();
     const eq = trimmed.indexOf("=");
-    if (eq > 0 && trimmed.slice(0, eq) === name) return decodeURIComponent(trimmed.slice(eq + 1));
+    if (eq > 0 && trimmed.slice(0, eq) === name) {
+      // Ein kaputt kodiertes Cookie ist keine Sitzung, kein Serverfehler.
+      try {
+        return decodeURIComponent(trimmed.slice(eq + 1));
+      } catch {
+        return undefined;
+      }
+    }
   }
   return undefined;
 }
@@ -102,6 +113,13 @@ export function registerWaidcupAdmin(
   // LAN läuft über http (kein Secure-Flag, sonst käme das Cookie nicht mit).
   const setCookie = (token: string, maxAgeSeconds: number): string =>
     `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}`;
+
+  // Admin-Antworten (Zahlungen, Anwesenheit) gehoeren in keinen Cache. Die gefundene Route, nicht die
+  // rohe URL: "/%61pi/…" erreicht eine /api/-Route, beginnt aber nicht damit.
+  app.addHook("onSend", async (request, reply, payload) => {
+    if ((request.routeOptions.url ?? "").startsWith("/api/waidcup/admin/")) reply.header("Cache-Control", "no-store");
+    return payload;
+  });
 
   app.get("/api/waidcup/admin/session", async (request) => ({
     enabled,
@@ -158,18 +176,20 @@ export function registerWaidcupAdmin(
       const body = (request.body ?? {}) as { personKey?: unknown; status?: unknown };
       const status = body.status;
       if (
-        typeof body.personKey !== "string" ||
+        !isValidPersonKey(body.personKey) ||
         (status !== "open" && status !== "paid" && status !== "cancelled")
       ) {
         return reply.code(400).send({ error: "Ungültige Anfrage." });
       }
       const personKey = body.personKey;
       const at = new Date().toISOString();
-      await setWaidcupPayment(database, config.waidcupTournamentId, personKey, status, at);
-      // „bezahlt" setzt die Person für HEUTE automatisch auf anwesend.
-      if (status === "paid") {
-        await setWaidcupCheckin(database, config.waidcupTournamentId, personKey, todayIso(), true, at);
-      }
+      // „bezahlt" setzt die Person für HEUTE automatisch auf anwesend; beides oder keines.
+      await database.transaction().execute(async (trx) => {
+        await setWaidcupPayment(trx, config.waidcupTournamentId, personKey, status, at);
+        if (status === "paid") {
+          await setWaidcupCheckin(trx, config.waidcupTournamentId, personKey, todayIso(), true, at);
+        }
+      });
       return { ok: true };
     },
   );
@@ -181,7 +201,7 @@ export function registerWaidcupAdmin(
       if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
       if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
       const body = (request.body ?? {}) as { personKey?: unknown; present?: unknown };
-      if (typeof body.personKey !== "string" || typeof body.present !== "boolean") {
+      if (!isValidPersonKey(body.personKey) || typeof body.present !== "boolean") {
         return reply.code(400).send({ error: "Ungültige Anfrage." });
       }
       const { personKey, present } = body;

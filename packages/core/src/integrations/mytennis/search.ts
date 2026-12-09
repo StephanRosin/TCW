@@ -115,8 +115,9 @@ async function querySearch(keyword: string, timeoutMs: number): Promise<PlayerSo
     return (payload.hits?.hits ?? [])
       .map((hit) => hit._source)
       .filter((source): source is PlayerSource => source?.type === "player");
-  } catch {
-    // Best-effort: ein fehlgeschlagener Lookup darf den Import nicht abbrechen.
+  } catch (error) {
+    // Best-effort: ein fehlgeschlagener Lookup darf den Import nicht abbrechen, bleibt aber im Log sichtbar.
+    console.warn(`MyTennis-Suche nach „${trimmed}“ fehlgeschlagen: ${(error as Error).message}`);
     return [];
   }
 }

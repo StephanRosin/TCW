@@ -16,10 +16,10 @@ import { registerIcResultRoutes } from "./routes/ic-results.js";
 import { registerWebcamRoute } from "./routes/webcam.js";
 import { registerCourtsRoute } from "./routes/courts.js";
 
-const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/spielbetrieb/web/dist");
 
 export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
+  const webDistDir = resolve(config.repoRoot, "products/spielbetrieb/web/dist");
   const database = openTcwDb(config.databaseUrl);
 
   // Rate limit per visitor; the SwissTennis and GotCourts routes get the small budget.
@@ -32,8 +32,8 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   registerWebcamRoute(app, config);
   registerCourtsRoute(app, config);
 
-  if (existsSync(WEB_DIST_DIR)) {
-    app.register(fastifyStatic, { root: WEB_DIST_DIR });
+  if (existsSync(webDistDir)) {
+    app.register(fastifyStatic, { root: webDistDir });
   }
   // Hash-Routing: Es gibt keine Server-Routen ausser "/" und den Assets.
   // Unbekannte Pfade (DB, Skripte, Logs) liefern strikt 404 – keine SPA-Fallback-

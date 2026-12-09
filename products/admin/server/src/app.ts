@@ -34,11 +34,11 @@ import { registerPersonsRoutes } from "./routes/persons-api.js";
 import { registerHelferRoutes } from "./routes/helfer-api.js";
 import { startBackgroundJobs } from "./jobs.js";
 
-const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/admin/web/dist");
 const DAY_MS = 24 * 3_600_000;
 
 export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS }, bodyLimit: 2 * 1024 * 1024 });
+  const webDistDir = resolve(config.repoRoot, "products/admin/web/dist");
   const database = openTcwDb(config.databaseUrl);
   await assertSwitchedToPostgres(database, "ic");
   const tournamentService = createTournamentService(config, database);
@@ -69,13 +69,16 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
     for (const [header, value] of Object.entries(ADMIN_SECURITY_HEADERS)) {
       reply.header(header, value);
     }
-    // Admin data and auth answers never belong in a cache (browser or proxy).
-    if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
+    // Admin data and auth answers never belong in a cache (browser or proxy). The matched route,
+    // not the raw URL: "/%61pi/…" reaches an /api/ route but does not start with it.
+    if ((request.routeOptions.url ?? "").startsWith("/api/")) reply.header("Cache-Control", "no-store");
     done(null, payload);
   });
 
+  const stopJobs = startBackgroundJobs(config, database, app.log);
   app.addHook("onClose", async () => {
     clearInterval(purge);
+    stopJobs();
     await Promise.all([database.destroy(), authDb.destroy()]);
   });
 
@@ -108,10 +111,8 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
   registerPersonsRoutes(app, { database, authDb, trustedProxy: config.trustedProxy });
   registerHelferRoutes(app, { database, authDb, trustedProxy: config.trustedProxy });
 
-  startBackgroundJobs(config, database, app.log);
-
-  if (existsSync(WEB_DIST_DIR)) {
-    app.register(fastifyStatic, { root: WEB_DIST_DIR });
+  if (existsSync(webDistDir)) {
+    app.register(fastifyStatic, { root: webDistDir });
     // Invite and magic links open /login#…; the SPA reads the fragment.
     app.get("/login", (_request, reply) => reply.sendFile("index.html"));
   }

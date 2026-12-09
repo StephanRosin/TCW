@@ -33,7 +33,8 @@ const str = (value: unknown, label: string): string => {
 };
 const optStr = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 const int = (value: unknown, label: string): number => {
-  if (!Number.isInteger(value)) throw new ValidationError(`${label}: ganze Zahl angeben.`);
+  // Ausserhalb von int4 wuerde PostgreSQL mit einem Serverfehler antworten.
+  if (!Number.isInteger(value) || Math.abs(value as number) > MAX_ID) throw new ValidationError(`${label}: ganze Zahl angeben.`);
   return value as number;
 };
 const optInt = (value: unknown, label: string): number | null => (value === null || value === undefined ? null : int(value, label));
@@ -101,11 +102,13 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
   app.post("/api/helfer/tasks", write, async (request) => {
     const b = body(request);
     if (typeof b.name !== "string") throw new ValidationError("Bitte einen Namen angeben.");
+    // NUL lehnt PostgreSQL in text ab; ohne diese Pruefung waere es ein Serverfehler.
+    if ([b.name, b.description, b.colour].some((v) => typeof v === "string" && v.includes("\0"))) throw new ValidationError("Aufgabe: ungültiges Zeichen.");
     const id = await saveTask(database, {
       id: b.id === undefined ? undefined : idOf(b.id), name: b.name,
       description: typeof b.description === "string" ? b.description.slice(0, 500) : undefined,
       colour: typeof b.colour === "string" ? b.colour.slice(0, 40) : null,
-      active: b.active !== false, sort: Number.isInteger(b.sort) ? (b.sort as number) : 0,
+      active: b.active !== false, sort: sortOf(b.sort),
     });
     await record(request, "helfer.task", `task:${id}`);
     return { id };
