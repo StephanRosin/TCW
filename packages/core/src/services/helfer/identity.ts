@@ -24,8 +24,11 @@ export const DAY_MS = 24 * HOUR_MS;
 /** Verification links (device, extra address, guest, recovery) live 24 h; device cookies 12 months. */
 export const LINK_MS = DAY_MS;
 export const DEVICE_MS = 365 * DAY_MS;
-/** Daily caps for sign-ups from unverified devices, and an hourly cap on lookups per IP. */
-export const LIMITS = { signupPerEmail: 5, signupPerPerson: 5, signupPerIp: 20, lookupPerIpHour: 30 } as const;
+/**
+ * Daily caps for sign-ups from unverified devices, an hourly cap on lookups per IP, and a generous daily
+ * cap on the mails a person's own sign-ups and cancellations queue, also from a verified device.
+ */
+export const LIMITS = { signupPerEmail: 5, signupPerPerson: 5, signupPerIp: 20, lookupPerIpHour: 30, mailsPerPersonDay: 30 } as const;
 export const TOO_MANY = "Zu viele Versuche. Bitte später nochmals oder bei den Organisatoren melden.";
 
 export type TokenPurpose = "verify_device" | "manage" | "not_me" | "add_email" | "guest_verify" | "recovery";
@@ -64,6 +67,11 @@ async function overLimits(db: TcwDb, input: { kind: string; personId: number; em
   if (!input.owned) return false;
   return (await countHit(db, `${input.kind}:email:${input.email}`, input.now, DAY_MS)) > LIMITS.signupPerEmail
     || (await countHit(db, `${input.kind}:person:${input.personId}`, input.now, DAY_MS)) > LIMITS.signupPerPerson;
+}
+
+/** Sign-up and cancel in a loop must not drain the mail provider's daily quota (Brevo). */
+async function assertMailBudget(db: TcwDb | Trx, personId: number, now: Date): Promise<void> {
+  if ((await countHit(db, `mail:person:${personId}`, now, DAY_MS)) > LIMITS.mailsPerPersonDay) throw new ValidationError(TOO_MANY);
 }
 
 /** Fixed-window counter, atomic upsert; returns the hits including this one. */
@@ -180,6 +188,7 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
     if (await overLimits(db, { kind: "signup", personId: req.personId, email, ip: req.ip, now: req.now, owned })) throw new ValidationError(TOO_MANY);
     if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
+  await assertMailBudget(db, req.personId, req.now);
   return db.transaction().execute(async (trx) => {
     const input = { ...req, email, verified };
     const result = req.mode === "direct" ? await signUpDirectIn(trx, input as DirectInput) : await signUpCollectIn(trx, input as CollectInput);
@@ -210,6 +219,8 @@ export async function signUpMemberDays(
   // One day after the other on purpose: each in its own transaction, in the order picked (reserve is FIFO).
   for (const day of req.days) {
     try {
+      // Per day: each day queues its own confirmation.
+      await assertMailBudget(db, req.personId, req.now);
       const result = await db.transaction().execute(async (trx) => {
         const r = await signUpCollectIn(trx, { personId: req.personId, now: req.now, verified, email, note: req.note, ...day });
         await enqueueMail(trx, { kind: "signup_confirmation", personId: req.personId, registrationId: r.id, now: req.now });
@@ -257,6 +268,7 @@ export function cancelAsMember(
   return db.transaction().execute(async (trx) => {
     const reg = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
     if (!reg || !(await mayManage(trx, reg.person_id, input))) throw new ValidationError("Diese Anmeldung gibt es nicht.");
+    await assertMailBudget(trx, reg.person_id, input.now);
     const change = await changeStatusIn(trx, { registrationId: input.registrationId, to: "cancelled", actor: { kind: "member" }, now: input.now });
     // Already cancelled (a racing cancel won under the lock): that one told the helper.
     if (change.from !== "cancelled") await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
