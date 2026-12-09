@@ -173,6 +173,13 @@ test("verified device: sign-up and cancel in a loop stop at the daily mail cap p
       await cancelAsMember(db, { registrationId: result.id, deviceToken: device, now: NOW });
     }
     await assert.rejects(signUp(db, lea, await shift(db, 5, date(20)), { deviceToken: device }), /Zu viele/);
+    // A cancellation over the cap still goes through, only without its mail.
+    const last = await db.selectFrom("registration").select("id").where("person_id", "=", lea).orderBy("id", "desc").executeTakeFirstOrThrow();
+    await db.updateTable("registration").set({ status: "registered" }).where("id", "=", last.id).execute();
+    const mailsBefore = (await db.selectFrom("mail_outbox").select("id").execute()).length;
+    await cancelAsMember(db, { registrationId: last.id, deviceToken: device, now: NOW });
+    assert.equal((await db.selectFrom("registration").select("status").where("id", "=", last.id).executeTakeFirstOrThrow()).status, "cancelled");
+    assert.equal((await db.selectFrom("mail_outbox").select("id").execute()).length, mailsBefore);
     await signUp(db, lea, await shift(db, 5, date(21)), { deviceToken: device, now: new Date("2027-05-02T08:00:00Z") });
   });
 });

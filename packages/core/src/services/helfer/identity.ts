@@ -69,9 +69,9 @@ async function overLimits(db: TcwDb, input: { kind: string; personId: number; em
     || (await countHit(db, `${input.kind}:person:${input.personId}`, input.now, DAY_MS)) > LIMITS.signupPerPerson;
 }
 
-/** Sign-up and cancel in a loop must not drain the mail provider's daily quota (Brevo). */
-async function assertMailBudget(db: TcwDb | Trx, personId: number, now: Date): Promise<void> {
-  if ((await countHit(db, `mail:person:${personId}`, now, DAY_MS)) > LIMITS.mailsPerPersonDay) throw new ValidationError(TOO_MANY);
+/** Sign-up and cancel in a loop must not drain the mail provider's daily quota (Brevo). Counts this mail. */
+async function withinMailBudget(db: TcwDb | Trx, personId: number, now: Date): Promise<boolean> {
+  return (await countHit(db, `mail:person:${personId}`, now, DAY_MS)) <= LIMITS.mailsPerPersonDay;
 }
 
 /** Fixed-window counter, atomic upsert; returns the hits including this one. */
@@ -188,7 +188,7 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
     if (await overLimits(db, { kind: "signup", personId: req.personId, email, ip: req.ip, now: req.now, owned })) throw new ValidationError(TOO_MANY);
     if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
-  await assertMailBudget(db, req.personId, req.now);
+  if (!(await withinMailBudget(db, req.personId, req.now))) throw new ValidationError(TOO_MANY);
   return db.transaction().execute(async (trx) => {
     const input = { ...req, email, verified };
     const result = req.mode === "direct" ? await signUpDirectIn(trx, input as DirectInput) : await signUpCollectIn(trx, input as CollectInput);
@@ -220,7 +220,7 @@ export async function signUpMemberDays(
   for (const day of req.days) {
     try {
       // Per day: each day queues its own confirmation.
-      await assertMailBudget(db, req.personId, req.now);
+      if (!(await withinMailBudget(db, req.personId, req.now))) throw new ValidationError(TOO_MANY);
       const result = await db.transaction().execute(async (trx) => {
         const r = await signUpCollectIn(trx, { personId: req.personId, now: req.now, verified, email, note: req.note, ...day });
         await enqueueMail(trx, { kind: "signup_confirmation", personId: req.personId, registrationId: r.id, now: req.now });
@@ -268,10 +268,10 @@ export function cancelAsMember(
   return db.transaction().execute(async (trx) => {
     const reg = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
     if (!reg || !(await mayManage(trx, reg.person_id, input))) throw new ValidationError("Diese Anmeldung gibt es nicht.");
-    await assertMailBudget(trx, reg.person_id, input.now);
     const change = await changeStatusIn(trx, { registrationId: input.registrationId, to: "cancelled", actor: { kind: "member" }, now: input.now });
-    // Already cancelled (a racing cancel won under the lock): that one told the helper.
-    if (change.from !== "cancelled") await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
+    // Already cancelled (a racing cancel won under the lock): that one told the helper. Over the daily mail
+    // cap the cancellation still stands (the screen confirms it); only its mail is left out.
+    if (change.from !== "cancelled" && await withinMailBudget(trx, reg.person_id, input.now)) await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
     return { promoted: change.promoted };
   });
 }
