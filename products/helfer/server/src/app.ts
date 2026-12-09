@@ -96,7 +96,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   };
   const turnstile = async (request: FastifyRequest): Promise<void> => {
     if (!config.turnstileSecret) return;
-    const ok = await verifyTurnstile(config.turnstileSecret, optStr(request.body, "turnstile", 4096) ?? "", ipOf(request));
+    const ok = await verifyTurnstile(config.turnstileSecret, optStr(request.body, "turnstile", 4096) ?? "", ipOf(request), request.log);
     if (!ok) throw new ValidationError("Bitte die Sicherheitsprüfung wiederholen.");
   };
   /** The persons this device knows; a requested person must be one of them. */
@@ -169,7 +169,13 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     // "Dieses Gerät merken": a 24 h link to the typed address; the sign-up stands either way.
     let verifyMail = false;
     if ((body as { remember?: unknown }).remember === true && email) {
-      verifyMail = await requestDeviceVerification(database, { personId, email, ip: ipOf(request), now: now() }).then(() => true, () => false);
+      // The sign-up stands either way; the answer says no link went out, the log says why.
+      verifyMail = await requestDeviceVerification(database, { personId, email, ip: ipOf(request), now: now() }).then(() => true, (error: unknown) => {
+        const why = `Geräte-Link nach der Anmeldung nicht verschickt: ${error instanceof Error ? error.message : String(error)}`;
+        if (error instanceof ValidationError) request.log.warn(why);
+        else request.log.error(why);
+        return false;
+      });
     }
     return { ...outcome, verifyMail };
   });
@@ -203,9 +209,9 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     if (purpose === "manage") {
       const t = await inspectToken(database, token, "manage", now());
       if (!t?.registrationId) return { valid: false };
-      // Any season: a link for next year's event works too.
-      const regs = await memberRegistrations(database, { personIds: [t.personId], season: await currentSeason(database), now: now() });
-      return { valid: true, label: t.label, registration: regs.find((r) => r.id === t.registrationId) ?? null };
+      // Any season: a link for next year's event works too, and one from before the season change.
+      const [registration] = await memberRegistrations(database, { personIds: [t.personId], registrationId: t.registrationId, now: now() });
+      return { valid: true, label: t.label, registration: registration ?? null };
     }
     if (!PURPOSES.includes(purpose as Purpose)) throw new ValidationError("Ungültige Anfrage.");
     // A guest link has no person yet: the page offers the button, the POST tells whether it worked.
