@@ -34,7 +34,8 @@ async function call<T>(method: "GET" | "POST", url: string, body?: object): Prom
   const response = await fetch(url, {
     method,
     headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
+    // Every POST carries the app language (I18nProvider sets it on <html>): the mails it triggers follow it.
+    body: body ? JSON.stringify({ ...body, language: document.documentElement.lang }) : undefined,
     credentials: "same-origin",
   });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };

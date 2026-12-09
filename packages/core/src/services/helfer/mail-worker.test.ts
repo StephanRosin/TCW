@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { TcwDb } from "../../db/kysely.js";
 import { captureTransport } from "../../mail/transport.js";
 import { mergePersons } from "../admin/persons-admin.js";
-import { startGuest } from "./guests.js";
+import { recover, requestRecovery, startGuest } from "./guests.js";
 import { cancelAsMember, inspectToken, requestDeviceVerification, signUpMember } from "./identity.js";
 import { deliverDue, purgeOutbox } from "./mail-worker.js";
 import { deliver, TEST_ORIGIN, tokenIn, personWithEmail, withDb } from "./test-mail.js";
@@ -113,6 +113,34 @@ test("promotion and cancellation: the freed place mails the person moving up (wi
     const mails = await deliver(db, NOW);
     assert.deepEqual(mails.map((m) => [m.to, m.subject.split(":")[0]]).sort(), [["beat@example.test", "Nachgerückt"], ["lea@example.test", "Abgemeldet"]]);
     assert.ok(await inspectToken(db, tokenIn(mails, "manage", "beat@example.test"), "manage", NOW));
+  });
+});
+
+test("language: the stored language renders mails someone else triggers; a recovery mail follows the guest form, the member's only once redeemed", async () => {
+  await withDb(async (db) => {
+    const language = async (id: number) => (await db.selectFrom("person").select("language").where("id", "=", id).executeTakeFirstOrThrow()).language;
+    const s = await shift(db, 1);
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    const beat = await person(db, "Beat Reserve", "beat@example.test");
+    const own = await signUpMember(db, { mode: "direct", personId: lea, shiftId: s, email: "lea@example.test", language: "it", ip: IP, now: NOW });
+    await signUpMember(db, { mode: "direct", personId: beat, shiftId: s, email: "beat@example.test", language: "en", ip: IP, now: NOW });
+    const first = await deliver(db, NOW);
+    assert.deepEqual(first.map((m) => m.subject.split(":")[0]), ["Iscrizione confermata", "Reserve list"]);
+    // Lea cancels without a language (no change); Beat moves up in English although Lea triggered it.
+    await cancelAsMember(db, { registrationId: own.result.id, manageToken: tokenIn(first, "manage", "lea@example.test"), now: NOW });
+    assert.equal(await language(lea), "it");
+    const mails = await deliver(db, NOW);
+    assert.deepEqual(mails.map((m) => [m.to, m.subject.split(":")[0]]).sort(), [["beat@example.test", "You're in"], ["lea@example.test", "Iscrizione annullata"]]);
+
+    // Someone types Beat's name in French: the recovery mail is French, Beat's stored language stays until he confirms.
+    const { handle } = await startGuest(db, { firstName: "Beat", lastName: "Reserve", email: "neu@example.test", signup: { mode: "direct", shiftId: s }, language: "fr", ip: IP, now: NOW });
+    await requestRecovery(db, { handle, choice: 0, ip: IP, now: NOW });
+    const [link] = await deliver(db, NOW);
+    assert.deepEqual([link?.to, link?.subject], ["beat@example.test", "Confirmer ton inscription comme bénévole"]);
+    assert.ok(link!.html.includes('<html lang="fr">'));
+    assert.equal(await language(beat), "en");
+    await recover(db, { token: tokenIn([link!], "recovery"), deviceToken: null, ip: IP, now: NOW });
+    assert.equal(await language(beat), "fr");
   });
 });
 

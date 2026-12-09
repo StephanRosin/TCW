@@ -13,15 +13,16 @@
  * (as signUpMember does): if the shift is full the person lands on the reserve list as usual; if it has
  * started or closed meanwhile, guest and device stay and the result says why the sign-up failed.
  */
-import { personNameKey } from "@tcw/shared";
+import { personNameKey, type Language } from "@tcw/shared";
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import {
   countHit, DAY_MS, deviceKnows, hashOf, holdsAddress, LINK_MS, linkDevice, lockTokenPerson, newToken, normalEmail,
-  redeem, signUpMember, TOO_MANY, type SignUpRequest,
+  redeem, rememberLanguage, signUpMember, TOO_MANY, type SignUpRequest,
 } from "./identity.js";
+import { mailLanguage } from "./mail-texts.js";
 import { enqueueMail } from "./outbox.js";
 import { lockPerson, type SignUpResult, type Trx } from "./registrations.js";
 
@@ -79,7 +80,7 @@ async function recoveryChoices(db: TcwDb | Trx, name: string): Promise<{ email: 
  * addresses with the same name (never how many persons). Without a match the guest link goes out at once.
  * A known address is refused: it belongs to the normal sign-up (lookupByEmail).
  */
-export async function startGuest(db: TcwDb, input: { firstName: string; lastName: string; email: string; signup: GuestSignup; ip: string; now: Date }):
+export async function startGuest(db: TcwDb, input: { firstName: string; lastName: string; email: string; signup: GuestSignup; language?: Language; ip: string; now: Date }):
   Promise<{ handle: string; choices: string[] }> {
   if ((await countHit(db, `guest:ip:${input.ip}`, input.now, DAY_MS)) > GUEST_LIMITS.startPerIp) throw new ValidationError(TOO_MANY);
   const name = `${input.firstName.trim()} ${input.lastName.trim()}`.replace(/\s+/g, " ");
@@ -105,7 +106,7 @@ export async function startGuest(db: TcwDb, input: { firstName: string; lastName
   }
   const handle = newToken();
   const pending = await db.insertInto("pending_guest").values({
-    handle_hash: hashOf(handle), name, email, signup: JSON.stringify(input.signup),
+    handle_hash: hashOf(handle), name, email, signup: JSON.stringify(input.signup), language: input.language,
     created_at: input.now, expires_at: new Date(input.now.getTime() + LINK_MS),
   }).returning("id").executeTakeFirstOrThrow();
   const choices = (await recoveryChoices(db, name)).map((c) => maskEmail(c.email));
@@ -125,15 +126,25 @@ async function guestLink(db: TcwDb, pendingId: number, email: string, now: Date)
   await enqueueMail(db, { kind: "guest_verify", to: email, pendingId, now });
 }
 
+/**
+ * The language of the guest and recovery mails: the one the browser holding the handle uses now. Only on
+ * the pending sign-up; the person gets it when the link is redeemed (a stranger never sets a member's).
+ */
+async function rememberPendingLanguage(db: TcwDb, pendingId: number, language: Language | undefined): Promise<void> {
+  if (language) await db.updateTable("pending_guest").set({ language }).where("id", "=", pendingId).execute();
+}
+
 /** "Nein, ich bin Gast" (or "nochmals senden"): verification link to the typed address. */
-export async function sendGuestLink(db: TcwDb, input: { handle: string; now: Date }): Promise<void> {
+export async function sendGuestLink(db: TcwDb, input: { handle: string; language?: Language; now: Date }): Promise<void> {
   const pending = await openPending(db, input.handle, input.now);
+  await rememberPendingLanguage(db, pending.id, input.language);
   return guestLink(db, pending.id, pending.email, input.now);
 }
 
 /** "Ja, Link an diese Adresse": recovery link to the chosen member address, never to the typed one. */
-export async function requestRecovery(db: TcwDb, input: { handle: string; choice: number; ip: string; now: Date }): Promise<void> {
+export async function requestRecovery(db: TcwDb, input: { handle: string; choice: number; language?: Language; ip: string; now: Date }): Promise<void> {
   const pending = await openPending(db, input.handle, input.now);
+  await rememberPendingLanguage(db, pending.id, input.language);
   const target = (await recoveryChoices(db, pending.name))[input.choice];
   if (!target) throw new ValidationError("Bitte eine der angezeigten Adressen wählen.");
   const over = (await countHit(db, `recovery:ip:${input.ip}`, input.now, DAY_MS)) > GUEST_LIMITS.recoveryPerIp
@@ -187,6 +198,7 @@ export async function verifyGuest(db: TcwDb, input: { token: string; deviceToken
       await trx.insertInto("person_email").values({ person_id: personId, email: pending.email, source: "guest", verified_at: input.now }).execute();
     }
     await lockPerson(trx, personId);
+    await rememberLanguage(trx, personId, mailLanguage(pending.language));
     const deviceToken = await linkDevice(trx, { deviceToken: input.deviceToken, personId, email: pending.email, now: input.now });
     await trx.updateTable("pending_guest").set({ completed_at: input.now }).where("id", "=", pending.id).execute();
     await trx.insertInto("identity_audit").values({ at: input.now, action: "guest_verified", person_id: personId, ip: input.ip }).execute();
@@ -212,6 +224,8 @@ export async function recover(db: TcwDb, input: { token: string; deviceToken: st
     const pending = await lockOpenPending(trx, tokenRow.pending_id, input.now);
     const t = pending ? await redeem(trx, input.token, "recovery", input.now) : undefined;
     if (!pending || !t?.person_id || !t.email) return null;
+    // The member confirmed it was them: from now on their mails follow the language of the guest form.
+    await rememberLanguage(trx, t.person_id, mailLanguage(pending.language));
     const deviceToken = await linkDevice(trx, { deviceToken: input.deviceToken, personId: t.person_id, email: t.email, now: input.now });
     await trx.updateTable("pending_guest").set({ completed_at: input.now }).where("id", "=", pending.id).execute();
     await trx.insertInto("identity_audit").values({ at: input.now, action: "recovery", person_id: t.person_id, ip: input.ip, detail: `pending ${pending.id}` }).execute();
@@ -224,8 +238,9 @@ export async function recover(db: TcwDb, input: { token: string; deviceToken: st
 }
 
 /** "Diese Adresse künftig auch erkennen?": only from a device verified for the person; link to that address. */
-export async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; now: Date }): Promise<void> {
+export async function requestAddEmail(db: TcwDb, input: { personId: number; email: string; deviceToken: string | null; language?: Language; now: Date }): Promise<void> {
   if (!(await deviceKnows(db, input.deviceToken, input.personId, input.now))) throw new ValidationError("Diese Person gibt es nicht.");
+  await rememberLanguage(db, input.personId, input.language);
   const email = normalEmail(input.email);
   if (!plausibleEmail(email)) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
   if ((await countHit(db, `addemail:person:${input.personId}`, input.now, DAY_MS)) > GUEST_LIMITS.addEmailPerPerson) throw new ValidationError(TOO_MANY);

@@ -17,7 +17,7 @@ import { COUNTS_AS_DONE, type Status } from "./transitions.js";
 export const ANONYMISED = "Anonymisiert";
 
 export interface PersonData {
-  person: { id: number; name: string; kind: string; active: boolean; importedAt: string | null };
+  person: { id: number; name: string; kind: string; active: boolean; importedAt: string | null; language: string };
   emails: { email: string; source: string; verifiedAt: string | null }[];
   teams: { season: number; team: string }[];
   /** points: the event's points on the first registration that earns them (once per event, as on the points page). */
@@ -33,7 +33,7 @@ const iso = (d: Date | string | null): string | null => (d === null ? null : new
 
 /** Auskunft: everything stored about one person in the shared database (not the Helferpunkte app). */
 export async function personData(db: TcwDb, personId: number): Promise<PersonData> {
-  const p = await db.selectFrom("person").select(["id", "name", "kind", "active", "imported_at"]).where("id", "=", personId).executeTakeFirst();
+  const p = await db.selectFrom("person").select(["id", "name", "kind", "active", "imported_at", "language"]).where("id", "=", personId).executeTakeFirst();
   if (!p) throw new ValidationError("Diese Person gibt es nicht.");
   const emails = await db.selectFrom("person_email").select(["email", "source", "verified_at"]).where("person_id", "=", personId).orderBy("email").execute();
   const teams = await db.selectFrom("team_assignment").innerJoin("team", "team.id", "team_assignment.team_id")
@@ -60,7 +60,7 @@ export async function personData(db: TcwDb, personId: number): Promise<PersonDat
   };
   const audit = await db.selectFrom("identity_audit").select(["at", "action", "ip", "detail"]).where("person_id", "=", personId).orderBy("id").execute();
   return {
-    person: { id: p.id, name: p.name, kind: p.kind, active: p.active, importedAt: iso(p.imported_at) },
+    person: { id: p.id, name: p.name, kind: p.kind, active: p.active, importedAt: iso(p.imported_at), language: p.language },
     emails: emails.map((e) => ({ email: e.email, source: e.source, verifiedAt: iso(e.verified_at) })),
     teams: teams.map((t) => ({ season: t.season, team: [t.gender, t.category, t.liga].filter(Boolean).join(" ") })),
     registrations: regs.map((r) => ({
@@ -111,7 +111,7 @@ export function anonymisePerson(db: TcwDb, input: { personId: number; adminId: n
     await trx.deleteFrom("throttle").where(sql<boolean>`right(key, ${`:person:${input.personId}`.length}) = ${`:person:${input.personId}`}`).execute();
     await trx.deleteFrom("person_email").where("person_id", "=", input.personId).execute();
     await trx.updateTable("registration").set({ note: "", signup_email: null }).where("person_id", "=", input.personId).execute();
-    await trx.updateTable("person").set({ name: ANONYMISED, active: false, imported_at: null }).where("id", "=", input.personId).execute();
+    await trx.updateTable("person").set({ name: ANONYMISED, active: false, imported_at: null, language: "de" }).where("id", "=", input.personId).execute();
     return { cancelled: live.length };
   });
 }

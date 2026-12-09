@@ -1,8 +1,9 @@
 # C4: mail outbox, worker and reminder
 
 Code: `packages/core/src/services/helfer/outbox.ts` (queue), `mail-worker.ts` (send), `mail-texts.ts`
-(German texts), `packages/core/src/mail/transport.ts` (Brevo, Mailpit, capture). Migration 0010
-(`helfer.mail_outbox`), rollback `ops/postgres/rollback/0010_helfer_mail_outbox.down.sql`.
+(texts in de/en/fr/it), `packages/core/src/mail/transport.ts` (Brevo, Mailpit, capture). Migration 0010
+(`helfer.mail_outbox`), rollback `ops/postgres/rollback/0010_helfer_mail_outbox.down.sql`; mail language
+migration 0018, rollback `0018_helfer_mail_language.down.sql`.
 
 ## How a mail goes out
 
@@ -34,11 +35,32 @@ else's address therefore never mails that address.
 
 ## Texts
 
-German, du-form, plain text plus simple HTML (admin text is escaped). Mails a stranger can trigger
+German, English, French and Italian, informal (du, tu), plain text plus simple HTML (admin text is escaped;
+`<html lang>` follows the language). Mails a stranger can trigger
 (guest link, recovery, extra address) contain no typed text: no name, note or address from the form,
 only our wording and the admin's event data. Kinds: sign-up confirmation (or reserve list) with
 management link and "Das war ich nicht", promotion with management link, cancellation, device
 verification, guest verification, recovery, extra address, admin login link.
+
+## Language
+
+A mail goes out in the language the person last used in the Helfer app; the worker reads it when it
+renders, so admin-triggered mails (promotion, cancellation, assignment) and reminders use it too.
+
+- Stored in `core.person.language` and `helfer.pending_guest.language` (migration 0018, `de`/`en`/`fr`/`it`,
+  default `de`). The app sends `language` with every POST; the server takes only the four values, anything
+  else is `de` (`mailLanguage`).
+- A person's language changes only once the request speaks for the person: a sign-up after the address or
+  device check, a device link to an address the person holds, a cancellation by device or management link,
+  an extra address from a verified device. Calls without a language (admin, tests) leave it as it is.
+- Guest and recovery mails use the pending sign-up's language (the browser that filled in the guest form,
+  updated by "nochmals senden" and the recovery request). A stranger therefore never changes a member's
+  language; redeeming the guest or recovery link copies it to the person.
+- Dates: de "Samstag, 17. April 2027", en "Saturday, 17 April 2027", fr "samedi 17 avril 2027", it "sabato 17 aprile 2027" (first of the
+  month "1er", "1º"). Times as in the app (`formatTimeRange` in `@tcw/shared`):
+  de "09:00–12:00", en "9:00 AM–12:00 PM", fr "09h00–12h00", it "ore 09:00–12:00".
+- Event, shift, task and window names stay as the admin wrote them. The admin login link stays German.
+- Anonymising resets the language to `de`; the Auskunft lists it.
 
 ## Links (contract with C5)
 
