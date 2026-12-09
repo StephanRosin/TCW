@@ -180,13 +180,11 @@ async function prepareReminder(trx: Trx, row: Row, mint: Mint): Promise<Prepared
   if (regs.length === 0) return { drop: "status" };
   const to = await recipient(trx, person.id, regs[0]!.signup_email);
   if (!to) return { drop: "address" };
-  const items = [];
-  for (const reg of regs) {
-    items.push({
-      assignment: await assignment(trx, person.language, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id }),
-      manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
-    });
-  }
+  // One connection: pg runs these queries one after the other; Promise.all keeps the time order of `regs`.
+  const items = await Promise.all(regs.map(async (reg) => ({
+    assignment: await assignment(trx, person.language, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id }),
+    manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
+  })));
   return texts.reminder(person.language, to, firstName(person.name), items);
 }
 
