@@ -82,6 +82,14 @@ code {
   padding: 0 1rem;
   overflow-x: auto;
 }
+/* The tabs are links (#key in the URL); same look as the shared .tcw-tab button. */
+.admin-tabs a.tcw-tab {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.admin-tabs .tcw-tab[aria-current="page"] { color: var(--color-text); }
+.admin-tabs .tcw-tab[aria-current="page"]::after { transform: scaleX(1); }
 .admin-main {
   max-width: 78rem;
   margin: 0 auto;
@@ -437,6 +445,7 @@ button.btn--danger {
 .plan-row__name { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
 .plan-row__meta { grid-column: 1; font-size: 0.88rem; color: var(--color-text-muted); }
 .plan-row select { grid-column: 2; grid-row: 1 / span 2; max-width: 16rem; min-height: 36px; }
+.plan-row__saving { grid-column: 2; justify-self: end; font-size: 0.85rem; }
 .plan-shift { padding: 0.6rem 0.75rem; margin-bottom: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .plan-shift__head { display: flex; gap: 0.5rem; align-items: baseline; }
 .needs-editor summary { cursor: pointer; font-size: 0.9rem; color: var(--color-link); }
@@ -503,6 +512,7 @@ output.msg { display: block; }
 .combo__list li[aria-selected="true"] { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
 .combo__list li[aria-selected="true"] .hint { color: inherit; }
 .combo__new { border-top: 1px solid var(--color-border); font-weight: 600; }
+.merge-panel { max-width: 36rem; margin: 0 0 1rem; }
 
 /* Registrations: status chips, a bar for the chosen rows, per-row "Ändern" opening the allowed steps. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -526,6 +536,9 @@ output.msg { display: block; }
 .reg-state--waitlisted { background: var(--color-warning-bg); color: var(--color-warning); }
 .reg-state--cancelled { color: var(--color-text-muted); text-decoration: line-through; }
 tr.is-picked > td { background: var(--color-own-row); }
+/* The whole cell (at least 44 px) toggles the pick, not only the small box. */
+.grid .pick-cell { padding: 0; width: 1%; }
+.pick-cell > label { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .reg-actions > td { background: var(--color-surface-2); }
 .reg-actions__row { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; padding: 0; margin: 0; }
 .reg-actions .msg { margin: 0.6rem 0 0; }

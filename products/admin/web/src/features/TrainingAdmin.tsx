@@ -15,7 +15,8 @@ import {
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 const LABEL_PRIORITY = ["12h", "JIC 1", "Freitagsdoppel"];
 const FREE_VALUE = "";
@@ -128,7 +129,7 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
 
   // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
   if ((slotsState.loading && !slotsState.data) || (teamsState.loading && !teamsState.data)) return <p className="muted">Lädt…</p>;
-  if (slotsState.error) return <div className="msg msg--err">{slotsState.error}</div>;
+  if (slotsState.error) return <LoadError text={slotsState.error} onRetry={slotsState.reload} />;
 
   return (
     <div>
@@ -139,6 +140,7 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
             key={day}
             type="button"
             className={`btn${day === activeDay ? " btn--primary" : ""}`}
+            aria-pressed={day === activeDay}
             onClick={() => setActiveDay(day)}
           >
             {day}
@@ -150,9 +152,9 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
           </button>
         )}
       </div>
-      {teamsState.error && <div className="msg msg--err">Teams konnten nicht geladen werden: {teamsState.error}</div>}
+      {teamsState.error && <LoadError text={`Teams konnten nicht geladen werden: ${teamsState.error}`} onRetry={teamsState.reload} />}
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label={`Trainingsraster ${activeDay}`}>
         <table className="grid">
           <thead>
             <tr>
@@ -169,6 +171,7 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
                 {PUBLIC_TRAINING_COURTS.map((court) => (
                   <td key={court}>
                     <select
+                      aria-label={`${activeDay} ${row.from}–${row.to}: Platz ${court}`}
                       value={grid.get(cellKey(activeDay, rowIndex, court)) ?? FREE_VALUE}
                       disabled={!editable}
                       onChange={(e) => setCell(rowIndex, court, e.target.value)}
@@ -193,7 +196,7 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

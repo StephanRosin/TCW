@@ -8,7 +8,8 @@ import { CAPTAIN_STATUS, parseMyTennisId, type AdminTeam } from "@tcw/shared";
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 interface MemberHit {
   id: number;
@@ -40,6 +41,11 @@ function emptyPlayer(teamId: number): NewPlayer {
   return { name: "", klassierung: "", mytennisId: "", teamId, captainStatus: CAPTAIN_STATUS.none, isPrimary: false };
 }
 
+/** True when the row differs from what was loaded: only then "Speichern" does something. */
+function isChanged(draft: PlayerDraft, saved: PlayerDraft | undefined): boolean {
+  return saved === undefined || (Object.keys(draft) as Array<keyof PlayerDraft>).some((key) => draft[key] !== saved[key]);
+}
+
 function toBody(player: NewPlayer): Record<string, unknown> {
   return {
     name: player.name,
@@ -57,6 +63,8 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const { status, busy, run } = useMutation(playersState.reload);
   const [drafts, setDrafts] = useState<PlayerDraft[]>([]);
   const [newPlayer, setNewPlayer] = useState<NewPlayer>(emptyPlayer(0));
+  const [search, setSearch] = useState("");
+  const [teamFilter, setTeamFilter] = useState(0);
   const [memberHits, setMemberHits] = useState<MemberHit[]>([]);
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suggestSeq = useRef(0);
@@ -116,10 +124,18 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
 
   // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
   if ((playersState.loading && !playersState.data) || (teamsState.loading && !teamsState.data)) return <p className="muted">Lädt…</p>;
-  if (playersState.error) return <div className="msg msg--err">{playersState.error}</div>;
+  if (playersState.error) return <LoadError text={playersState.error} onRetry={playersState.reload} />;
 
-  const teamSelect = (value: number, onChange: (teamId: number) => void): JSX.Element => (
-    <select value={value} disabled={!editable} onChange={(e) => onChange(Number(e.target.value))}>
+  // Filter and name the rows by what was loaded, so typing in a row neither hides it nor renames its fields.
+  const saved = new Map((playersState.data ?? []).map((p) => [p.id, p]));
+  const needle = search.trim().toLowerCase();
+  const shown = drafts.filter((draft) => {
+    const p = saved.get(draft.id) ?? draft;
+    return (needle === "" || p.name.toLowerCase().includes(needle)) && (teamFilter === 0 || p.teamId === teamFilter);
+  });
+
+  const teamSelect = (label: string, value: number, onChange: (teamId: number) => void): JSX.Element => (
+    <select aria-label={label} value={value} disabled={!editable} onChange={(e) => onChange(Number(e.target.value))}>
       <option value={0} disabled>– Team –</option>
       {teams.map((team) => (
         <option key={team.id} value={team.id}>{team.captain ? `${team.displayName} · ${team.captain}` : team.displayName}</option>
@@ -132,9 +148,16 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
       <h2>Spieler</h2>
       <p className="hint">Neuer Spieler oder geänderter Name löst automatisch eine MyTennis-Suche aus – das kann einen Moment dauern.</p>
       <p className="hint">Spielt jemand in einem zweiten Team: die Person unten mit gleichem Namen (oder gleicher mytennis-ID) beim zweiten Team hinzufügen. Das Hauptteam zählt für die Helferpunkte.</p>
-      {teamsState.error && <div className="msg msg--err">Teams konnten nicht geladen werden: {teamsState.error}</div>}
+      {teamsState.error && <LoadError text={`Teams konnten nicht geladen werden: ${teamsState.error}`} onRetry={teamsState.reload} />}
+      <div className="toolbar">
+        <input type="search" aria-label="Spieler suchen" placeholder="Name suchen" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select aria-label="Nach Team filtern" value={teamFilter} onChange={(e) => setTeamFilter(Number(e.target.value))}>
+          <option value={0}>alle Teams</option>
+          {teams.map((team) => <option key={team.id} value={team.id}>{team.displayName}</option>)}
+        </select>
+      </div>
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label="Spieler">
         <table className="grid">
           <thead>
             <tr>
@@ -148,43 +171,49 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
             </tr>
           </thead>
           <tbody>
-            {drafts.map((player) => (
-              <tr key={player.id}>
-                <td><input value={player.klassierung} disabled={!editable} onChange={(e) => updateDraft(player.id, "klassierung", e.target.value)} /></td>
-                <td><input value={player.name} disabled={!editable} onChange={(e) => updateDraft(player.id, "name", e.target.value)} /></td>
-                <td><input value={player.mytennisId} disabled={!editable} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => updateDraft(player.id, "mytennisId", e.target.value)} /></td>
-                <td>{teamSelect(player.teamId, (teamId) => updateDraft(player.id, "teamId", teamId))}</td>
-                <td>
-                  <select value={player.captainStatus} disabled={!editable} onChange={(e) => updateDraft(player.id, "captainStatus", Number(e.target.value))}>
-                    {CAPTAIN_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  {(teamCount.get(player.personId) ?? 1) > 1 ? (
-                    <input
-                      type="checkbox"
-                      aria-label={`Hauptteam von ${player.name}`}
-                      checked={player.isPrimary}
-                      // Unchecking alone has no meaning: the Hauptteam moves by checking it at the other team.
-                      disabled={!editable || (playersState.data?.find((p) => p.id === player.id)?.isPrimary ?? false)}
-                      onChange={(e) => updateDraft(player.id, "isPrimary", e.target.checked)}
-                    />
-                  ) : null}
-                </td>
-                {editable && (
-                  <td className="actions-cell">
-                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => adminApi.updatePlayer(player.id, toBody(player)), "Spieler gespeichert.")}>Speichern</button>
-                    <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(player)}>Löschen</button>
+            {shown.map((player) => {
+              const original = saved.get(player.id);
+              const who = original?.name ?? player.name;
+              return (
+                <tr key={player.id}>
+                  <td><input aria-label={`${who}: Klassierung`} value={player.klassierung} disabled={!editable} onChange={(e) => updateDraft(player.id, "klassierung", e.target.value)} /></td>
+                  <td><input aria-label={`${who}: Name`} value={player.name} disabled={!editable} onChange={(e) => updateDraft(player.id, "name", e.target.value)} /></td>
+                  <td><input aria-label={`${who}: mytennis-ID`} value={player.mytennisId} disabled={!editable} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => updateDraft(player.id, "mytennisId", e.target.value)} /></td>
+                  <td>{teamSelect(`${who}: Team`, player.teamId, (teamId) => updateDraft(player.id, "teamId", teamId))}</td>
+                  <td>
+                    <select aria-label={`${who}: Captain`} value={player.captainStatus} disabled={!editable} onChange={(e) => updateDraft(player.id, "captainStatus", Number(e.target.value))}>
+                      {CAPTAIN_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
                   </td>
-                )}
-              </tr>
-            ))}
+                  <td>
+                    {(teamCount.get(player.personId) ?? 1) > 1 ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Hauptteam von ${who}`}
+                        checked={player.isPrimary}
+                        // Unchecking alone has no meaning: the Hauptteam moves by checking it at the other team.
+                        disabled={!editable || (original?.isPrimary ?? false)}
+                        onChange={(e) => updateDraft(player.id, "isPrimary", e.target.checked)}
+                      />
+                    ) : null}
+                  </td>
+                  {editable && (
+                    <td className="actions-cell">
+                      <button type="button" className="btn btn--primary" disabled={busy || !isChanged(player, original)} onClick={() => run(() => adminApi.updatePlayer(player.id, toBody(player)), "Spieler gespeichert.")}>Speichern</button>
+                      <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(player)}>Löschen</button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+            {shown.length === 0 && drafts.length > 0 && <tr><td colSpan={editable ? 7 : 6} className="muted">Keine Spieler gefunden.</td></tr>}
             {editable && <tr>
-              <td><input value={newPlayer.klassierung} onChange={(e) => setNewPlayer({ ...newPlayer, klassierung: e.target.value })} /></td>
+              <td><input aria-label="Neuer Spieler: Klassierung" value={newPlayer.klassierung} onChange={(e) => setNewPlayer({ ...newPlayer, klassierung: e.target.value })} /></td>
               <td className="member-suggest-wrap">
                 <input
+                  aria-label="Neuer Spieler: Name"
                   value={newPlayer.name}
                   autoComplete="off"
                   onChange={(e) => onNameInput(e.target.value)}
@@ -202,10 +231,10 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                   </ul>
                 )}
               </td>
-              <td><input value={newPlayer.mytennisId} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => setNewPlayer({ ...newPlayer, mytennisId: e.target.value })} /></td>
-              <td>{teamSelect(newPlayer.teamId, (teamId) => setNewPlayer({ ...newPlayer, teamId }))}</td>
+              <td><input aria-label="Neuer Spieler: mytennis-ID" value={newPlayer.mytennisId} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => setNewPlayer({ ...newPlayer, mytennisId: e.target.value })} /></td>
+              <td>{teamSelect("Neuer Spieler: Team", newPlayer.teamId, (teamId) => setNewPlayer({ ...newPlayer, teamId }))}</td>
               <td>
-                <select value={newPlayer.captainStatus} onChange={(e) => setNewPlayer({ ...newPlayer, captainStatus: Number(e.target.value) })}>
+                <select aria-label="Neuer Spieler: Captain" value={newPlayer.captainStatus} onChange={(e) => setNewPlayer({ ...newPlayer, captainStatus: Number(e.target.value) })}>
                   {CAPTAIN_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
@@ -221,7 +250,7 @@ export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
             </tr>}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

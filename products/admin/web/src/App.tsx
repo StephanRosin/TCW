@@ -18,6 +18,7 @@ import { UsersAdmin } from "./features/UsersAdmin.js";
 import { AccountAdmin } from "./features/AccountAdmin.js";
 import { Login } from "./features/Login.js";
 import { ThemeSwitch } from "./components/ThemeSwitch.js";
+import { LoadError } from "./components/Status.js";
 
 interface Tab {
   key: string;
@@ -47,7 +48,13 @@ export function App(): JSX.Element {
   // undefined = still checking, null = not logged in
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [active, setActive] = useState<string | null>(null);
+  // The active tab lives in the URL fragment (#players), so reload and back keep it.
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const follow = (): void => setHash(window.location.hash);
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -59,13 +66,13 @@ export function App(): JSX.Element {
   }, []);
   useEffect(load, [load]);
 
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={load} />;
   if (me === undefined) return <p>Lädt…</p>;
   // An invite or login link in the fragment always goes to the login screen first.
   if (me === null || /^#(invite|magic)=/.test(window.location.hash)) return <Login onLoggedIn={load} />;
 
   const tabs = TABS.filter((tab) => tab.visible(me));
-  const activeTab = tabs.find((tab) => tab.key === active) ?? tabs[0]!;
+  const activeTab = tabs.find((tab) => `#${tab.key}` === hash) ?? tabs[0]!;
   const logout = (): void => {
     setLogoutError(null);
     void authApi.logout().then(load, (e: unknown) => setLogoutError(`Abmelden fehlgeschlagen: ${toErrorMessage(e)}`));
@@ -75,7 +82,7 @@ export function App(): JSX.Element {
     <div>
       <header className="admin-header">
         <h1 className="admin-header__title">
-          <img src="/logo-tcw.png" alt="" className="admin-header__logo" />{" "}
+          <img src="/logo-tcw.png" alt="" width={40} height={40} className="admin-header__logo" />{" "}
           TCW Admin
         </h1>
         <div className="admin-header__user">
@@ -84,11 +91,11 @@ export function App(): JSX.Element {
           <ThemeSwitch />
         </div>
       </header>
-      <nav className="admin-tabs" role="tablist">
+      <nav className="admin-tabs" aria-label="Bereiche">
         {tabs.map((tab) => (
-          <button key={tab.key} type="button" className="tcw-tab" role="tab" aria-selected={tab.key === activeTab.key} onClick={() => setActive(tab.key)}>
+          <a key={tab.key} href={`#${tab.key}`} className="tcw-tab" aria-current={tab.key === activeTab.key ? "page" : undefined}>
             {tab.label}
-          </button>
+          </a>
         ))}
       </nav>
       {logoutError && <div className="msg msg--err" role="alert">{logoutError}</div>}

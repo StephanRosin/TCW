@@ -7,7 +7,8 @@ import { GENDERS, type AdminTeam } from "@tcw/shared";
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 type TeamDraft = Pick<AdminTeam, "id" | "displayName" | "gender" | "category" | "liga" | "teamziel" | "trainingstag">;
 
@@ -46,13 +47,13 @@ export function TeamsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.E
 
   // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
   if (loading && !data) return <p className="muted">Lädt…</p>;
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={reload} />;
 
   return (
     <div>
       <h2>Teams</h2>
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label="Teams">
         <table className="grid">
           <thead>
             <tr>
@@ -70,16 +71,16 @@ export function TeamsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.E
               <tr key={team.id}>
                 <td className="muted">{team.displayName}</td>
                 <td>
-                  <select value={team.gender} disabled={!editable} onChange={(e) => updateDraft(team.id, "gender", e.target.value)}>
+                  <select aria-label={`${team.displayName}: Geschlecht`} value={team.gender} disabled={!editable} onChange={(e) => updateDraft(team.id, "gender", e.target.value)}>
                     {GENDERS.map((gender) => (
                       <option key={gender}>{gender}</option>
                     ))}
                   </select>
                 </td>
-                <td><input value={team.category} disabled={!editable} onChange={(e) => updateDraft(team.id, "category", e.target.value)} /></td>
-                <td><input value={team.liga} disabled={!editable} onChange={(e) => updateDraft(team.id, "liga", e.target.value)} /></td>
-                <td><input value={team.teamziel} disabled={!editable} onChange={(e) => updateDraft(team.id, "teamziel", e.target.value)} /></td>
-                <td><input value={team.trainingstag} disabled={!editable} onChange={(e) => updateDraft(team.id, "trainingstag", e.target.value)} /></td>
+                <td><input aria-label={`${team.displayName}: Kategorie`} value={team.category} disabled={!editable} onChange={(e) => updateDraft(team.id, "category", e.target.value)} /></td>
+                <td><input aria-label={`${team.displayName}: Liga`} value={team.liga} disabled={!editable} onChange={(e) => updateDraft(team.id, "liga", e.target.value)} /></td>
+                <td><input aria-label={`${team.displayName}: Teamziel`} value={team.teamziel} disabled={!editable} onChange={(e) => updateDraft(team.id, "teamziel", e.target.value)} /></td>
+                <td><input aria-label={`${team.displayName}: Trainingstag`} value={team.trainingstag} disabled={!editable} onChange={(e) => updateDraft(team.id, "trainingstag", e.target.value)} /></td>
                 {editable && (
                   <td className="actions-cell">
                     <button type="button" className="btn btn--primary" disabled={busy} onClick={() => save(team)}>Speichern</button>
@@ -91,21 +92,21 @@ export function TeamsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.E
             {editable && <tr>
               <td className="muted">neu</td>
               <td>
-                <select value={newTeam.gender} onChange={(e) => setNewTeam({ ...newTeam, gender: e.target.value })}>
+                <select aria-label="Neues Team: Geschlecht" value={newTeam.gender} onChange={(e) => setNewTeam({ ...newTeam, gender: e.target.value })}>
                   {GENDERS.map((gender) => (
                     <option key={gender}>{gender}</option>
                   ))}
                 </select>
               </td>
-              <td><input value={newTeam.category} onChange={(e) => setNewTeam({ ...newTeam, category: e.target.value })} /></td>
-              <td><input value={newTeam.liga} onChange={(e) => setNewTeam({ ...newTeam, liga: e.target.value })} /></td>
-              <td><input value={newTeam.teamziel} onChange={(e) => setNewTeam({ ...newTeam, teamziel: e.target.value })} /></td>
-              <td><input value={newTeam.trainingstag} onChange={(e) => setNewTeam({ ...newTeam, trainingstag: e.target.value })} /></td>
+              <td><input aria-label="Neues Team: Kategorie" value={newTeam.category} onChange={(e) => setNewTeam({ ...newTeam, category: e.target.value })} /></td>
+              <td><input aria-label="Neues Team: Liga" value={newTeam.liga} onChange={(e) => setNewTeam({ ...newTeam, liga: e.target.value })} /></td>
+              <td><input aria-label="Neues Team: Teamziel" value={newTeam.teamziel} onChange={(e) => setNewTeam({ ...newTeam, teamziel: e.target.value })} /></td>
+              <td><input aria-label="Neues Team: Trainingstag" value={newTeam.trainingstag} onChange={(e) => setNewTeam({ ...newTeam, trainingstag: e.target.value })} /></td>
               <td><button type="button" className="btn btn--primary" disabled={busy} onClick={create}>Hinzufügen</button></td>
             </tr>}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }
