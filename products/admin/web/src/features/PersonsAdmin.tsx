@@ -164,7 +164,7 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const intoNeedle = intoQuery.trim().toLowerCase();
   // Anonymised persons are no target (the server refuses them too).
   const targets = intoNeedle.length < MIN_QUERY ? [] : persons.filter((o) => o.id !== from?.id && o.active && matches(o, intoNeedle)).slice(0, MAX_TARGETS);
-  const personText = (o: Person): string => `${o.name}${o.teams > 0 ? " (Team)" : ""}${o.emails[0] ? ` – ${o.emails[0]}` : ""}`;
+  const personText = (o: Person): string => [o.teams > 0 ? `${o.name} (Team)` : o.name, ...o.emails.slice(0, 1)].join(" – ");
   const startMerge = (p: Person): void => {
     setFrom(p);
     setInto(null);

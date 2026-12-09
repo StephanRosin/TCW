@@ -85,7 +85,7 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
                 <td><input aria-label={`Turnier ${index + 1}: Name`} value={row.name} disabled={!editable} onChange={(e) => update(index, { name: e.target.value })} /></td>
                 <td>
                   <input
-                    aria-label={`${row.name || `Turnier ${index + 1}`}: SwissTennis-ID`}
+                    aria-label={`Turnier ${index + 1}: SwissTennis-ID`}
                     type="number"
                     disabled={!editable}
                     value={row.swisstennisTournamentId || ""}
@@ -93,7 +93,7 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
                   />
                 </td>
                 <td>
-                  <select aria-label={`${row.name || `Turnier ${index + 1}`}: aktiv`} value={row.active ? "1" : "0"} disabled={!editable} onChange={(e) => update(index, { active: e.target.value === "1" })}>
+                  <select aria-label={`Turnier ${index + 1}: aktiv`} value={row.active ? "1" : "0"} disabled={!editable} onChange={(e) => update(index, { active: e.target.value === "1" })}>
                     <option value="1">Ja</option>
                     <option value="0">Nein</option>
                   </select>

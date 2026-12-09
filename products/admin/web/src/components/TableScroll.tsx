@@ -3,8 +3,8 @@ import type { JSX, ReactNode } from "react";
 
 export function TableScroll({ label, children }: Readonly<{ label: string; children: ReactNode }>): JSX.Element {
   return (
-    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
+    <section className="table-scroll" aria-label={label} tabIndex={0}>
       {children}
-    </div>
+    </section>
   );
 }
