@@ -85,13 +85,24 @@ export function App(): JSX.Element {
     if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
   };
+  // The phone's help menu closes on Escape and after a guide was opened (native <details> does neither).
+  const helpMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const menu = helpMenu.current;
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") menu.open = false; };
+    const onClick = (e: MouseEvent): void => { if ((e.target as HTMLElement).closest("a")) menu.open = false; };
+    menu.addEventListener("keydown", onKey);
+    menu.addEventListener("click", onClick);
+    return () => { menu.removeEventListener("keydown", onKey); menu.removeEventListener("click", onClick); };
+  }, []);
   const helpLinks = (
     <>
       <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-        <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}<span className="sr">{` (${t("help.pdf")})`}</span>
+        {t("help.short")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
       <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-        {t("help.handbook")}<span className="sr">{` (${t("help.pdf")})`}</span>
+        {t("help.handbook")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
     </>
   );
@@ -101,8 +112,7 @@ export function App(): JSX.Element {
         <SiteHeader title={t("app.title")}>
           {/* Desktop: both guides stacked; phone: one "Hilfe" menu, so the header leaves room for the events. */}
           <div className="site-header__stack help-links">{helpLinks}</div>
-          <details className="help-menu" onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}
-            onClick={(e) => { if ((e.target as HTMLElement).closest("a")) e.currentTarget.open = false; }}>
+          <details className="help-menu" ref={helpMenu}>
             <summary className="tcw-btn"><span className="help-mark" aria-hidden="true">?</span>{t("help.menu")}</summary>
             <div className="help-menu__panel">{helpLinks}</div>
           </details>
