@@ -939,6 +939,11 @@
   width: 1.4rem;
   height: 1.4rem;
 }
+/* Übereinander wie im Spielbetrieb, die Icons linksbündig */
+.site-header__stack > .header-partner,
+.site-header__stack > .header-contact {
+  justify-content: flex-start;
+}
 /* 3D-Tour */
 .tour--intro {
   display: flex;
