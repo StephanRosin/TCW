@@ -7,7 +7,7 @@ import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { waidcupApi } from "../../api/client.js";
 import { DeskPanel } from "./DeskPanel.js";
 
-type Phase = "loading" | "disabled" | "anon" | "authed";
+type Phase = "loading" | "disabled" | "anon" | "authed" | "error";
 type AdminTab = "desk" | "refresh";
 
 interface RefreshInfo {
@@ -115,22 +115,30 @@ function RefreshTab(): JSX.Element {
 export function AdminView(): JSX.Element {
   const [phase, setPhase] = useState<Phase>("loading");
   const [tab, setTab] = useState<AdminTab>("desk");
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const loadSession = (): void => {
+    setPhase("loading");
     waidcupApi.admin
       .session()
       .then((session) => {
         if (!session.enabled) setPhase("disabled");
         else setPhase(session.authenticated ? "authed" : "anon");
       })
-      .catch(() => setPhase("anon"));
+      // Ein Serverfehler ist keine Abmeldung: sonst stuende ein Login da, das nicht helfen kann.
+      .catch(() => setPhase("error"));
   };
 
   useEffect(loadSession, []);
 
   const logout = async (): Promise<void> => {
-    await waidcupApi.admin.logout();
-    setPhase("anon");
+    setLogoutError(null);
+    try {
+      await waidcupApi.admin.logout();
+      setPhase("anon");
+    } catch (err) {
+      setLogoutError(`Abmelden fehlgeschlagen (${err instanceof Error ? err.message : String(err)}).`);
+    }
   };
 
   const authed = phase === "authed";
@@ -183,6 +191,19 @@ export function AdminView(): JSX.Element {
 
       <main className="container wc-admin__main">
         {phase === "loading" ? <div className="wc-admin__note">Lädt …</div> : null}
+        {phase === "error" ? (
+          <div className="wc-admin__error" role="alert">
+            Anmeldestatus konnte nicht geprüft werden.{" "}
+            <button type="button" className="link-btn" onClick={loadSession}>
+              Erneut versuchen
+            </button>
+          </div>
+        ) : null}
+        {logoutError ? (
+          <div className="wc-admin__error" role="alert">
+            {logoutError}
+          </div>
+        ) : null}
         {phase === "disabled" ? (
           <div className="wc-admin__note">Die Adminseite ist auf diesem Server nicht konfiguriert.</div>
         ) : null}

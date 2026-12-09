@@ -6,7 +6,7 @@
  * Geladen werden nur die kleinen Kacheln (nativ lazy), das Grossbild erst beim
  * Öffnen der Lightbox – so bleibt auch ein Tag mit ~100 Bildern leichtgewichtig.
  */
-import { useMemo, useState, type JSX } from "react";
+import { useCallback, useMemo, useState, type JSX } from "react";
 import { ResourceView, useI18n, useResource } from "@tcw/tournament-ui";
 import type { WaidcupGalleryResponse, WaidcupGalleryYear } from "@tcw/shared";
 import { waidcupApi } from "../../api/client.js";
@@ -33,6 +33,13 @@ function YearGallery({ year }: Readonly<{ year: WaidcupGalleryYear }>): JSX.Elem
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const photos = useMemo(() => photosOf(year, day), [year, day]);
+  // Relativ und funktional gerechnet: mehrere Tastendruecke im selben Render-Durchlauf zaehlen dadurch einzeln.
+  // Stabil, damit die Lightbox ihre Tasten- und Wisch-Handler nicht bei jedem Render neu bindet.
+  const step = useCallback(
+    (delta: number) =>
+      setOpenIndex((current) => (current === null ? current : (current + delta + photos.length) % photos.length)),
+    [photos.length],
+  );
   const total = useMemo(() => year.days.reduce((sum, entry) => sum + entry.images.length, 0), [year]);
 
   const selectDay = (next: string | null): void => {
@@ -77,13 +84,7 @@ function YearGallery({ year }: Readonly<{ year: WaidcupGalleryYear }>): JSX.Elem
           photos={photos}
           index={openIndex}
           onClose={() => setOpenIndex(null)}
-          // Relativ und funktional gerechnet: mehrere Tastendrücke im selben
-          // Render-Durchlauf zählen dadurch einzeln.
-          onStep={(delta) =>
-            setOpenIndex((current) =>
-              current === null ? current : (current + delta + photos.length) % photos.length,
-            )
-          }
+          onStep={step}
         />
       ) : null}
     </>

@@ -10,6 +10,7 @@ import { publicApi } from "../../api/client.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
 
 const MIN_CHARS = 3;
+const SUGGEST_DEBOUNCE_MS = 220;
 
 function NameLink({ name, url }: Readonly<{ name: string; url: string | null }>): JSX.Element {
   if (url) {
@@ -89,7 +90,13 @@ export function PlayerMatchesView(): JSX.Element {
   const [selected, setSelected] = useState<PlayerSuggestion | null>(null);
   const [matches, setMatches] = useState<PlayerMatchView[] | null>(null);
   const [loading, setLoading] = useState(false);
+  // Zwischen Eingabe und Antwort (inkl. Entprellzeit) gibt es noch kein Ergebnis.
+  const [suggestPending, setSuggestPending] = useState(false);
+  const [suggestError, setSuggestError] = useState(false);
+  const [matchesError, setMatchesError] = useState(false);
   const skipNextSuggest = useRef(false);
+  // Nur die Antwort der zuletzt gewaehlten Person darf die Liste fuellen.
+  const matchesRequest = useRef(0);
 
   // Autocomplete: debounced ab MIN_CHARS Zeichen.
   useEffect(() => {
@@ -98,10 +105,13 @@ export function PlayerMatchesView(): JSX.Element {
       return;
     }
     const q = query.trim();
+    setSuggestError(false);
     if (q.length < MIN_CHARS) {
       setSuggestions([]);
+      setSuggestPending(false);
       return;
     }
+    setSuggestPending(true);
     let cancelled = false;
     const handle = setTimeout(() => {
       publicApi
@@ -110,9 +120,14 @@ export function PlayerMatchesView(): JSX.Element {
           if (!cancelled) setSuggestions(response.items);
         })
         .catch(() => {
-          if (!cancelled) setSuggestions([]);
+          if (cancelled) return;
+          setSuggestions([]);
+          setSuggestError(true);
+        })
+        .finally(() => {
+          if (!cancelled) setSuggestPending(false);
         });
-    }, 220);
+    }, SUGGEST_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(handle);
@@ -120,17 +135,27 @@ export function PlayerMatchesView(): JSX.Element {
   }, [query]);
 
   const choose = (player: PlayerSuggestion): void => {
-    skipNextSuggest.current = true;
+    const request = ++matchesRequest.current;
+    // Gleicher Text loest keinen Effekt aus; dann darf auch nichts uebersprungen werden.
+    skipNextSuggest.current = player.name !== query;
     setSelected(player);
     setQuery(player.name);
     setSuggestions([]);
+    setSuggestPending(false);
     setMatches(null);
+    setMatchesError(false);
     setLoading(true);
     publicApi
       .playerMatches(player.key, player.name)
-      .then((response) => setMatches(response.matches))
-      .catch(() => setMatches([]))
-      .finally(() => setLoading(false));
+      .then((response) => {
+        if (request === matchesRequest.current) setMatches(response.matches);
+      })
+      .catch(() => {
+        if (request === matchesRequest.current) setMatchesError(true);
+      })
+      .finally(() => {
+        if (request === matchesRequest.current) setLoading(false);
+      });
   };
 
   return (
@@ -144,9 +169,12 @@ export function PlayerMatchesView(): JSX.Element {
           placeholder={t("playerMatches.placeholder")}
           value={query}
           onChange={(event) => {
+            matchesRequest.current++;
             setQuery(event.target.value);
             setSelected(null);
             setMatches(null);
+            setMatchesError(false);
+            setLoading(false);
           }}
           autoComplete="off"
         />
@@ -164,11 +192,19 @@ export function PlayerMatchesView(): JSX.Element {
         ) : null}
       </div>
 
-      {query.trim().length >= MIN_CHARS && suggestions.length === 0 && !selected && !loading ? (
+      {suggestError && !selected ? (
+        <div className="state state--error" role="alert">{t("playerMatches.suggestError")}</div>
+      ) : null}
+
+      {query.trim().length >= MIN_CHARS && suggestions.length === 0 && !selected && !loading && !suggestPending && !suggestError ? (
         <p className="pm-empty">{t("playerMatches.noSuggestions")}</p>
       ) : null}
 
       {loading ? <p className="pm-empty">{t("playerMatches.loading")}</p> : null}
+
+      {selected && matchesError ? (
+        <div className="state state--error" role="alert">{t("playerMatches.loadError")}</div>
+      ) : null}
 
       {selected && matches !== null && !loading && matches.length === 0 ? (
         <p className="pm-empty">{t("playerMatches.noMatches")}</p>

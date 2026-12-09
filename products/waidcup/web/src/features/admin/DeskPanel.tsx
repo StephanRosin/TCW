@@ -264,7 +264,7 @@ export function DeskPanel(): JSX.Element {
         {error ? <div className="wc-admin__error">{error}</div> : null}
 
         <div className="table-wrap wc-pay__scroll">
-          <table className="board">
+          <table className="board wc-pay__table">
             <thead>
               <tr>
                 <SortHeader label="Name" col="name" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />

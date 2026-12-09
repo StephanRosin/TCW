@@ -50,7 +50,7 @@ const waidcup = (view: string): Shot => ({ name: `waidcup-${view}`, url: `http:/
 
 const SHOTS: Shot[] = [
   // training/matches fehlen: in den Einstellungen ausgeblendet, die App zeigt dann Teams.
-  ...["teams", "results", "team-challenge", "player-matches", "ratings", "tournaments", "agenda", "plaetze", "ticker", "impressum"].map((v) => pub(v)),
+  ...["teams", "results", "team-challenge", "player-matches", "ratings", "tournaments", "agenda", "plaetze", "ticker"].map((v) => pub(v)),
   pub("teams", "nacht"),
   pub("ratings", "nacht"),
   ...["location", "infos", "helpers", "brackets", "matches", "orderofplay", "live", "admin"].map(waidcup),
