@@ -131,7 +131,7 @@ export function SideNav({ items, activeView, onSelect }: Readonly<SideNavProps>)
         </a>
         <a
           className="sidenav__cta"
-          href="https://tcwaidberg.ch/helfereinsatz"
+          href="https://helfer.sterostxc.ch/"
           target="_blank"
           rel="noopener noreferrer"
         >
