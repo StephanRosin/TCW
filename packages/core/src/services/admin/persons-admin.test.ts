@@ -82,6 +82,10 @@ test("merge: an imported person goes into a roster person, never the other way r
     assert.equal((await listPersons(db)).find((p) => p.id === old)!.mergeable, false);
     await assert.rejects(mergePersons(db, old, rita), /Nur importierte/);
     await assert.rejects(mergePersons(db, anna.id, anna.id), /mit sich selbst/);
+    // An anonymised person neither takes over nor hands on data.
+    const { id: gone } = await db.insertInto("person").values({ name: "Gone", kind: "guest", active: false }).returning("id").executeTakeFirstOrThrow();
+    await assert.rejects(mergePersons(db, anna.id, gone), /Anonymisierte/);
+    await assert.rejects(mergePersons(db, gone, rita), /Anonymisierte/);
     await mergePersons(db, anna.id, rita);
     const persons = await listPersons(db);
     assert.equal(persons.some((p) => p.id === anna.id), false);
@@ -127,6 +131,11 @@ test("createPlayer takes over an imported member and links it to the registry, n
       .select(["p.id", "p.registry_id", "r.klassierung"]).orderBy("p.id").execute();
     assert.equal(persons.length, 2, "no second person");
     assert.deepEqual(persons.map((p) => [p.id, p.registry_id !== null, p.klassierung]), [[solo, true, "R5"], [withId, true, "R6"]]);
+
+    // A helper guest who joins a team becomes a member (Helferpunkte and "Mein Team" need kind member).
+    const guest = (await db.insertInto("person").values({ name: "Gastlich", kind: "guest" }).returning("id").executeTakeFirstOrThrow()).id;
+    await createPlayer(db, { name: "Gastlich", klassierung: "", mytennisId: "", team_id, captain_status: 0 }, 1000);
+    assert.equal((await db.selectFrom("person").select("kind").where("id", "=", guest).executeTakeFirstOrThrow()).kind, "member");
 
     await imported("Doppel");
     await imported("Doppel");

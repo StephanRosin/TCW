@@ -162,6 +162,28 @@ test("unverified sign-ups are capped per address per day", async () => {
   });
 });
 
+test("verified device: sign-up and cancel in a loop stop at the daily mail cap per person", async () => {
+  await withDb(async (db) => {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    const device = await verifiedDevice(db, lea, "lea@example.test");
+    const date = (i: number) => `2027-07-${String(1 + i).padStart(2, "0")}`;
+    // Each sign-up and each cancellation queues one mail.
+    for (let i = 0; i < LIMITS.mailsPerPersonDay / 2; i++) {
+      const { result } = await signUp(db, lea, await shift(db, 5, date(i)), { deviceToken: device });
+      await cancelAsMember(db, { registrationId: result.id, deviceToken: device, now: NOW });
+    }
+    await assert.rejects(signUp(db, lea, await shift(db, 5, date(20)), { deviceToken: device }), /Zu viele/);
+    // A cancellation over the cap still goes through, only without its mail.
+    const last = await db.selectFrom("registration").select("id").where("person_id", "=", lea).orderBy("id", "desc").executeTakeFirstOrThrow();
+    await db.updateTable("registration").set({ status: "registered" }).where("id", "=", last.id).execute();
+    const mailsBefore = (await db.selectFrom("mail_outbox").select("id").execute()).length;
+    await cancelAsMember(db, { registrationId: last.id, deviceToken: device, now: NOW });
+    assert.equal((await db.selectFrom("registration").select("status").where("id", "=", last.id).executeTakeFirstOrThrow()).status, "cancelled");
+    assert.equal((await db.selectFrom("mail_outbox").select("id").execute()).length, mailsBefore);
+    await signUp(db, lea, await shift(db, 5, date(21)), { deviceToken: device, now: new Date("2027-05-02T08:00:00Z") });
+  });
+});
+
 test("merge moves verified devices; purge removes expired links and devices", async () => {
   await withDb(async (db) => {
     const member = await person(db, "Lea Muster", "lea@example.test");

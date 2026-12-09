@@ -15,6 +15,7 @@ import {
   assertSwitchedToPostgres,
   databaseHealth,
   ADMIN_SECURITY_HEADERS,
+  CapacityError,
   ConflictError,
   createAgendaImporter,
   createMatchesImporter,
@@ -86,7 +87,8 @@ export async function buildAdminApp(config: AppConfig = loadConfig()): Promise<F
       return reply.code(400).send({ error: error.message });
     }
     if (error instanceof ConflictError) {
-      return reply.code(409).send({ error: error.message });
+      // `full`: the screen may offer "Trotzdem eintragen" (overCapacity).
+      return reply.code(409).send({ error: error.message, ...(error instanceof CapacityError ? { full: true } : {}) });
     }
     const status = error.statusCode ?? 500;
     if (status >= 400 && status < 500) {

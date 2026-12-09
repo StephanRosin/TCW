@@ -10,6 +10,9 @@ export class ConflictError extends Error {
   override readonly name = "ConflictError";
 }
 
+/** Shift or day is full: the only conflict an admin may override ("Trotzdem eintragen", `full` in the answer). */
+export class CapacityError extends ConflictError {}
+
 /** PostgreSQL-Fehlerklasse 23: Integritaetsverletzung (unique, foreign key, check, not null). */
 const INTEGRITY_VIOLATION_CLASS = "23";
 

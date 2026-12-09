@@ -36,6 +36,10 @@ the links are minted when the mail goes out (`docs/platform/c4-mail.md`).
   does (otherwise deadlock, tested).
 - **Cancelling** (`cancelAsMember`): only from a device that knows the person, or with that person's
   management link.
+- **Mail cap**: every member sign-up (per day in collect mode) and cancellation counts against 30 mails per
+  person and day (`LIMITS.mailsPerPersonDay`), also from a verified device, so sign-up/cancel loops cannot
+  drain the Brevo quota. Over the cap a sign-up is refused (`TOO_MANY`); a cancellation still goes through,
+  without its mail.
 - **Devices**: `requestDeviceVerification` only to an address the person holds (same limits as sign-up); `verifyDevice` links the
   person to the device (new cookie value when there is none) and marks the address as confirmed.
   "Dieses Gerät vergessen" deletes the device. A merge moves device links.

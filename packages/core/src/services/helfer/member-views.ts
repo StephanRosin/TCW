@@ -163,7 +163,10 @@ function availabilityText(r: { mode: string; whole_day: boolean; windows: string
   return r.whole_day ? "Ganzer Tag" : r.windows;
 }
 
-export async function memberRegistrations(db: TcwDb, input: { personIds: number[]; season: number; now: Date }): Promise<MemberRegistration[]> {
+/** With `registrationId`: only that one, in any season (a manage link stays valid across the season change). */
+export async function memberRegistrations(
+  db: TcwDb, input: { personIds: number[]; now: Date } & ({ season: number } | { registrationId: number }),
+): Promise<MemberRegistration[]> {
   if (input.personIds.length === 0) return [];
   const start = sql`(event_day.day + coalesce(shift.starts, time '00:00')) AT TIME ZONE ${ZONE}`;
   const rows = await db.selectFrom("registration")
@@ -186,7 +189,9 @@ export async function memberRegistrations(db: TcwDb, input: { personIds: number[
         )::int + 1 END`.as("position"),
     ])
     .where("registration.person_id", "in", input.personIds)
-    .where((eb) => eb.or([eb("event.season", "=", input.season), sql<boolean>`${start} > ${input.now}`]))
+    .where((eb) => "registrationId" in input
+      ? eb("registration.id", "=", input.registrationId)
+      : eb.or([eb("event.season", "=", input.season), sql<boolean>`${start} > ${input.now}`]))
     .where("registration.status", "!=", "cancelled")
     .orderBy("event_day.day").orderBy("shift.starts").orderBy("registration.id")
     .execute();

@@ -139,7 +139,7 @@ async function lockDaysForDelete(trx: Trx, mode: string, dayIds: number[]): Prom
 }
 
 /** Collect mode: the day's capacity (need, or the sum of shift minimums) must still hold its helpers. */
-async function assertDayHolds(trx: Trx, dayId: number): Promise<void> {
+export async function assertDayHolds(trx: Trx, dayId: number): Promise<void> {
   const taken = await count(trx, "day_id", dayId, OCCUPYING);
   if (taken > (await capacityOf(trx, { kind: "day", id: dayId }))) {
     throw new ValidationError(`An diesem Tag sind schon ${taken} Personen eingetragen; der Bedarf (oder die Summe der Minima) muss mindestens so gross sein.`);

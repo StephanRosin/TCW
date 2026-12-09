@@ -220,6 +220,33 @@ test("recovery: the member merged away meanwhile gives null, no error", async ()
   });
 });
 
+test("recovery: the token deleted while recover waits for the person lock gives null, no error", async () => {
+  await withDb(async (db) => {
+    const s = await shift(db);
+    const lea = await member(db, "Lea Muster", "lea.alt@example.ch");
+    const { handle } = await start(db, { mode: "direct", shiftId: s }, { first: "Lea", last: "Muster", email: "lea.neu@example.test" });
+    const link = await requestRecovery(db, { handle, choice: 0, ip: IP, now: NOW });
+    // Holds Lea's row lock like anonymisePerson does and deletes her tokens, then lets recover go on.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => { locked = resolve; });
+    const holder = db.transaction().execute(async (trx) => {
+      await trx.selectFrom("person").select("id").where("id", "=", lea).forUpdate().execute();
+      await trx.deleteFrom("member_token").where("person_id", "=", lea).execute();
+      locked();
+      await held;
+    });
+    await isLocked;
+    const recovering = recover(db, { token: tokenOf(link), deviceToken: null, ip: IP, now: NOW });
+    // Gives recover time to read the token and queue on the lock.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    await holder;
+    assert.equal(await recovering, null);
+  }, 3);
+});
+
 test("guest form: implausible addresses and missing names are refused", async () => {
   await withDb(async (db) => {
     const s = await shift(db);

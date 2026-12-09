@@ -92,7 +92,7 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
       try {
         await helferApi.add(input);
       } catch (error) {
-        if (!(error instanceof ApiError && /voll/.test(error.message) && window.confirm(`${error.message} Trotzdem eintragen?`))) throw error;
+        if (!(error instanceof ApiError && error.full && window.confirm(`${error.message} Trotzdem eintragen?`))) throw error;
         await helferApi.add({ ...input, overCapacity: true });
       }
       const created = person.id === null ? " (neu als externe Person angelegt)" : "";
