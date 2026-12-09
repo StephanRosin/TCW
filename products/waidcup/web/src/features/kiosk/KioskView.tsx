@@ -103,9 +103,7 @@ function KioskShell({
         <div className="kiosk__title">{title}</div>
         <div className="kiosk__meta">
           {refreshFailed ? (
-            <span className="kiosk__stale" role="status">
-              {t("kiosk.refreshFailed")}
-            </span>
+            <output className="kiosk__stale">{t("kiosk.refreshFailed")}</output>
           ) : null}
           {showAnimation ? (
             <button
