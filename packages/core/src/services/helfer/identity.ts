@@ -10,6 +10,7 @@
  * - The server never trusts a chosen person id alone: unverified sign-ups need an address that person holds.
  */
 import { createHash, randomBytes } from "node:crypto";
+import type { Language } from "@tcw/shared";
 import { sql, type RawBuilder } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
@@ -32,6 +33,15 @@ export const LIMITS = { signupPerEmail: 5, signupPerPerson: 5, signupPerIp: 20, 
 export const TOO_MANY = "Zu viele Versuche. Bitte später nochmals oder bei den Organisatoren melden.";
 
 export type TokenPurpose = "verify_device" | "manage" | "not_me" | "add_email" | "guest_verify" | "recovery";
+
+/**
+ * The language the person's mails go out in: the one last used in the app (mail-worker.ts reads it). Call
+ * only once the caller knows the request speaks for the person (owned address, verified device, link).
+ * Undefined (callers without a language, e.g. tests and the admin) leaves it as it is.
+ */
+export async function rememberLanguage(db: TcwDb | Trx, personId: number, language: Language | undefined): Promise<void> {
+  if (language) await db.updateTable("person").set({ language }).where("id", "=", personId).execute();
+}
 
 export interface PersonChoice {
   id: number;
@@ -172,8 +182,8 @@ export async function deviceKnows(db: TcwDb | Trx, deviceToken: string | null | 
 }
 
 export type SignUpRequest =
-  | ({ mode: "direct"; ip: string; deviceToken?: string | null } & Omit<DirectInput, "verified">)
-  | ({ mode: "collect"; ip: string; deviceToken?: string | null } & Omit<CollectInput, "verified">);
+  | ({ mode: "direct"; ip: string; deviceToken?: string | null; language?: Language } & Omit<DirectInput, "verified">)
+  | ({ mode: "collect"; ip: string; deviceToken?: string | null; language?: Language } & Omit<CollectInput, "verified">);
 
 /**
  * Sign-up as a member: verified when this device knows the person, otherwise limited per address,
@@ -189,6 +199,7 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
     if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
   if (!(await withinMailBudget(db, req.personId, req.now))) throw new ValidationError(TOO_MANY);
+  await rememberLanguage(db, req.personId, req.language);
   return db.transaction().execute(async (trx) => {
     const input = { ...req, email, verified };
     const result = req.mode === "direct" ? await signUpDirectIn(trx, input as DirectInput) : await signUpCollectIn(trx, input as CollectInput);
@@ -205,7 +216,7 @@ export async function signUpMember(db: TcwDb, req: SignUpRequest): Promise<{ res
  */
 export async function signUpMemberDays(
   db: TcwDb,
-  req: { personId: number; days: { dayId: number; wholeDay: boolean; windowIds: number[] }[]; email?: string | null; note?: string; deviceToken?: string | null; ip: string; now: Date },
+  req: { personId: number; days: { dayId: number; wholeDay: boolean; windowIds: number[] }[]; email?: string | null; note?: string; deviceToken?: string | null; language?: Language; ip: string; now: Date },
 ): Promise<({ dayId: number; status: SignUpResult["status"] } | { dayId: number; error: string })[]> {
   if (req.days.length === 0 || req.days.length > 31) throw new ValidationError("Bitte mindestens einen Tag wählen.");
   const verified = await deviceKnows(db, req.deviceToken, req.personId, req.now);
@@ -215,6 +226,7 @@ export async function signUpMemberDays(
     if (await overLimits(db, { kind: "signup", personId: req.personId, email, ip: req.ip, now: req.now, owned })) throw new ValidationError(TOO_MANY);
     if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
   }
+  await rememberLanguage(db, req.personId, req.language);
   const results = [];
   // One day after the other on purpose: each in its own transaction, in the order picked (reserve is FIFO).
   for (const day of req.days) {
@@ -263,12 +275,14 @@ async function mayManage(trx: Trx, personId: number, input: { deviceToken?: stri
 /** A member cancels: only from a device that knows the person, or with the person's management link. */
 export function cancelAsMember(
   db: TcwDb,
-  input: { registrationId: number; deviceToken?: string | null; manageToken?: string | null; now: Date },
+  input: { registrationId: number; deviceToken?: string | null; manageToken?: string | null; language?: Language; now: Date },
 ): Promise<{ promoted: number[] }> {
   return db.transaction().execute(async (trx) => {
     const reg = await trx.selectFrom("registration").select("person_id").where("id", "=", input.registrationId).executeTakeFirst();
     if (!reg || !(await mayManage(trx, reg.person_id, input))) throw new ValidationError("Diese Anmeldung gibt es nicht.");
     const change = await changeStatusIn(trx, { registrationId: input.registrationId, to: "cancelled", actor: { kind: "member" }, now: input.now });
+    // After changeStatusIn: it took the person lock in the documented order.
+    await rememberLanguage(trx, reg.person_id, input.language);
     // Already cancelled (a racing cancel won under the lock): that one told the helper. Over the daily mail
     // cap the cancellation still stands (the screen confirms it); only its mail is left out.
     if (change.from !== "cancelled" && await withinMailBudget(trx, reg.person_id, input.now)) await enqueueMail(trx, { kind: "cancelled", personId: reg.person_id, registrationId: input.registrationId, now: input.now });
@@ -277,11 +291,12 @@ export function cancelAsMember(
 }
 
 /** Queues a 24 h link that verifies this device for the person; only to an address the person holds. */
-export async function requestDeviceVerification(db: TcwDb, input: { personId: number; email: string; ip: string; now: Date }): Promise<void> {
+export async function requestDeviceVerification(db: TcwDb, input: { personId: number; email: string; language?: Language; ip: string; now: Date }): Promise<void> {
   const email = normalEmail(input.email);
   const owned = await holdsAddress(db, input.personId, email);
   if (await overLimits(db, { kind: "verify", personId: input.personId, email, ip: input.ip, now: input.now, owned })) throw new ValidationError(TOO_MANY);
   if (!owned) throw new ValidationError("Diese Person gibt es nicht.");
+  await rememberLanguage(db, input.personId, input.language);
   await enqueueMail(db, { kind: "verify_device", to: email, personId: input.personId, now: input.now });
 }
 

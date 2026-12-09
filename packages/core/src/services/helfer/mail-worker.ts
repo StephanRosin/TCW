@@ -8,6 +8,7 @@
  * person's confirmed address, else any address of the person (alphabetical). None: the row is dropped.
  * Logs carry the row id and kind only, never an address or content.
  */
+import type { Language } from "@tcw/shared";
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
@@ -31,13 +32,7 @@ export function linkFor(origin: string, purpose: TokenPurpose, token: string): s
 type Row = { id: number; kind: string; to_email: string | null; person_id: number | null; registration_id: number | null; pending_id: number | null; day: string | null; send_by: Date; attempts: number };
 type Prepared = OutgoingMail | { drop: string };
 
-const DATE = new Intl.DateTimeFormat("de-CH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const hhmm = (time: string): string => time.slice(0, 5);
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? "";
-
-function dateText(day: string): string {
-  return DATE.format(new Date(`${day}T00:00:00Z`));
-}
 
 type Window = { label: string; starts: string; ends: string };
 
@@ -51,24 +46,19 @@ function windowsOf(trx: Trx, target: { registrationId?: number; windowIds?: numb
   return trx.selectFrom("availability_window").select(["label", "starts", "ends"]).where("id", "in", target.windowIds).orderBy("sort").execute();
 }
 
-const windowText = (w: Window): string => `${w.label} ${hhmm(w.starts)}–${hhmm(w.ends)}`;
-
-/** What a registration (or a pending sign-up's target) is, as the mail shows it. */
-async function assignment(trx: Trx, target: { shiftId: number | null; taskId?: number | null; dayId: number; registrationId?: number; windowIds?: number[] }): Promise<texts.Assignment> {
+/** What a registration (or a pending sign-up's target) is, as the mail shows it in its language. */
+async function assignment(trx: Trx, lang: Language, target: { shiftId: number | null; taskId?: number | null; dayId: number; registrationId?: number; windowIds?: number[] }): Promise<texts.Assignment> {
   const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id")
     .select(["event.name", "event_day.day"]).where("event_day.id", "=", target.dayId).executeTakeFirstOrThrow();
   let what: string;
   if (target.shiftId === null) {
-    const windows = await windowsOf(trx, target);
-    const when = windows.length === 0 ? "Ganzer Tag" : windows.map(windowText).join(", ");
-    what = `${when}, die Einteilung folgt`;
+    what = texts.reportedText(lang, await windowsOf(trx, target));
   } else {
     const shift = await trx.selectFrom("shift").select(["label", "starts", "ends"]).where("id", "=", target.shiftId).executeTakeFirstOrThrow();
-    what = `${shift.label}, ${hhmm(shift.starts)}–${hhmm(shift.ends)}`;
     const task = target.taskId ? await trx.selectFrom("task").select("name").where("id", "=", target.taskId).executeTakeFirst() : undefined;
-    if (task) what += `, Aufgabe: ${task.name}`;
+    what = texts.shiftText(lang, shift, task?.name);
   }
-  return { event: day.name, date: dateText(day.day), what };
+  return { event: day.name, date: texts.dateText(lang, day.day), what };
 }
 
 async function recipient(trx: Trx, personId: number, typed: string | null): Promise<string | null> {
@@ -77,27 +67,29 @@ async function recipient(trx: Trx, personId: number, typed: string | null): Prom
   return (rows.find((r) => r.verified_at !== null) ?? rows[0])?.email ?? null;
 }
 
-function activePerson(trx: Trx, personId: number | null) {
-  if (personId === null) return Promise.resolve(undefined);
-  return trx.selectFrom("person").select(["id", "name"]).where("id", "=", personId).where("active", "=", true).executeTakeFirst();
+/** The person with the language their mails go out in (last used in the Helfer app). */
+async function activePerson(trx: Trx, personId: number | null) {
+  if (personId === null) return undefined;
+  const person = await trx.selectFrom("person").select(["id", "name", "language"]).where("id", "=", personId).where("active", "=", true).executeTakeFirst();
+  return person && { ...person, language: texts.mailLanguage(person.language) };
 }
 
 function openPending(trx: Trx, pendingId: number | null, now: Date) {
   if (pendingId === null) return Promise.resolve(undefined);
-  return trx.selectFrom("pending_guest").select(["id", "signup", "expires_at"]).where("id", "=", pendingId)
+  return trx.selectFrom("pending_guest").select(["id", "signup", "expires_at", "language"]).where("id", "=", pendingId)
     .where("completed_at", "is", null).where("expires_at", ">", now).executeTakeFirst();
 }
 
-async function pendingAssignment(trx: Trx, signup: string): Promise<texts.Assignment | null> {
+async function pendingAssignment(trx: Trx, lang: Language, signup: string): Promise<texts.Assignment | null> {
   const s = JSON.parse(signup) as { mode: string; shiftId?: number; dayId?: number; windowIds?: number[] };
   if (s.mode === "direct" && s.shiftId !== undefined) {
     const shift = await trx.selectFrom("shift").select("day_id").where("id", "=", s.shiftId).executeTakeFirst();
-    return shift ? assignment(trx, { shiftId: s.shiftId, dayId: shift.day_id }) : null;
+    return shift ? assignment(trx, lang, { shiftId: s.shiftId, dayId: shift.day_id }) : null;
   }
   if (s.dayId === undefined) return null;
   // The day deleted meanwhile: the mail goes without details, as for a deleted shift above (no retries).
   const day = await trx.selectFrom("event_day").select("id").where("id", "=", s.dayId).executeTakeFirst();
-  return day ? assignment(trx, { shiftId: null, dayId: s.dayId, windowIds: s.windowIds }) : null;
+  return day ? assignment(trx, lang, { shiftId: null, dayId: s.dayId, windowIds: s.windowIds }) : null;
 }
 
 type Mint = (purpose: TokenPurpose, t: { personId: number | null; registrationId?: number; pendingId?: number; email?: string; expiresAt: Date | ReturnType<typeof manageExpiry> }) => Promise<string>;
@@ -110,7 +102,7 @@ async function preparePersonLink(trx: Trx, row: Row, mint: Mint, now: Date): Pro
   const holds = await trx.selectFrom("person_email").select("email").where("person_id", "=", person.id).where("email", "=", row.to_email).executeTakeFirst();
   if (row.kind === "verify_device" && !holds) return { drop: "address" };
   const link = await mint(row.kind as TokenPurpose, { personId: person.id, email: row.to_email, expiresAt: new Date(now.getTime() + LINK_MS) });
-  return row.kind === "verify_device" ? texts.verifyDevice(row.to_email, link) : texts.addEmail(row.to_email, link);
+  return row.kind === "verify_device" ? texts.verifyDevice(person.language, row.to_email, link) : texts.addEmail(person.language, row.to_email, link);
 }
 
 /** Guest and recovery links: only while the pending sign-up is open. */
@@ -120,8 +112,11 @@ async function preparePendingLink(trx: Trx, row: Row, mint: Mint, now: Date): Pr
   const person = row.kind === "recovery" ? await activePerson(trx, row.person_id) : null;
   if (row.kind === "recovery" && !person) return { drop: "person" };
   const link = await mint(row.kind as TokenPurpose, { personId: person?.id ?? null, pendingId: pending.id, email: row.to_email, expiresAt: pending.expires_at });
-  const a = await pendingAssignment(trx, pending.signup);
-  return row.kind === "guest_verify" ? texts.guestVerify(row.to_email, a, link) : texts.recovery(row.to_email, a, link);
+  // The language of whoever filled in the guest form, also for a recovery mail to a member: a stranger's
+  // request never changes the member's stored language, redeeming the link does.
+  const lang = texts.mailLanguage(pending.language);
+  const a = await pendingAssignment(trx, lang, pending.signup);
+  return row.kind === "guest_verify" ? texts.guestVerify(lang, row.to_email, a, link) : texts.recovery(lang, row.to_email, a, link);
 }
 
 const WANTED_STATUS: Record<string, string[]> = {
@@ -151,24 +146,25 @@ async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<
   const person = await activePerson(trx, reg.person_id);
   const to = person ? await recipient(trx, person.id, reg.signup_email) : null;
   if (!person || !to) return { drop: "address" };
-  const a = await assignment(trx, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id });
+  const lang = person.language;
+  const a = await assignment(trx, lang, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id });
   const name = firstName(person.name);
-  if (row.kind === "cancelled") return texts.cancelled(to, name, a);
+  if (row.kind === "cancelled") return texts.cancelled(lang, to, name, a);
   const manage = await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
-  if (row.kind === "promoted") return texts.promoted(to, name, a, manage);
-  if (row.kind === "assignment" || row.kind === "assignment_change") return preparePlanMail(trx, row.id, reg, { to, name, a, manage });
+  if (row.kind === "promoted") return texts.promoted(lang, to, name, a, manage);
+  if (row.kind === "assignment" || row.kind === "assignment_change") return preparePlanMail(trx, row.id, reg, { lang, to, name, a, manage });
   const notMe = await mint("not_me", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
-  return texts.signupConfirmation(to, name, a, reg.status === "waitlisted", manage, notMe);
+  return texts.signupConfirmation(lang, to, name, a, reg.status === "waitlisted", manage, notMe);
 }
 
 /** The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say. */
 async function preparePlanMail(
-  trx: Trx, rowId: number, reg: { id: number; shift_id: number | null }, m: { to: string; name: string; a: texts.Assignment; manage: string },
+  trx: Trx, rowId: number, reg: { id: number; shift_id: number | null }, m: { lang: Language; to: string; name: string; a: texts.Assignment; manage: string },
 ): Promise<Prepared> {
   const plan = await planMail(trx, rowId, reg.id);
   if (plan.superseded) return { drop: "superseded" };
-  if (!plan.toldBefore) return reg.shift_id === null ? { drop: "status" } : texts.assignment(m.to, m.name, m.a, m.manage);
-  return texts.assignmentChange(m.to, m.name, m.a, reg.shift_id !== null, m.manage);
+  if (!plan.toldBefore) return reg.shift_id === null ? { drop: "status" } : texts.assignment(m.lang, m.to, m.name, m.a, m.manage);
+  return texts.assignmentChange(m.lang, m.to, m.name, m.a, reg.shift_id !== null, m.manage);
 }
 
 /** Reminder: the person's registered places that day (visible events), in time order; none left drops it. */
@@ -184,14 +180,12 @@ async function prepareReminder(trx: Trx, row: Row, mint: Mint): Promise<Prepared
   if (regs.length === 0) return { drop: "status" };
   const to = await recipient(trx, person.id, regs[0]!.signup_email);
   if (!to) return { drop: "address" };
-  const items = [];
-  for (const reg of regs) {
-    items.push({
-      assignment: await assignment(trx, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id }),
-      manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
-    });
-  }
-  return texts.reminder(to, firstName(person.name), items);
+  // One connection: pg runs these queries one after the other; Promise.all keeps the time order of `regs`.
+  const items = await Promise.all(regs.map(async (reg) => ({
+    assignment: await assignment(trx, person.language, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id }),
+    manage: await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) }),
+  })));
+  return texts.reminder(person.language, to, firstName(person.name), items);
 }
 
 function prepare(trx: Trx, row: Row, origin: string, now: Date): Promise<Prepared> {

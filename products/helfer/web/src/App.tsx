@@ -85,16 +85,27 @@ export function App(): JSX.Element {
     if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
   };
+  const helpLinks = (
+    <>
+      <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+        <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}<span className="sr">{` (${t("help.pdf")})`}</span>
+      </a>
+      <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+        {t("help.handbook")}<span className="sr">{` (${t("help.pdf")})`}</span>
+      </a>
+    </>
+  );
   return (
     <>
       <div id="main">
         <SiteHeader title={t("app.title")}>
-          <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-            <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}<span className="sr">{` (${t("help.pdf")})`}</span>
-          </a>
-          <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-            {t("help.handbook")}<span className="sr">{` (${t("help.pdf")})`}</span>
-          </a>
+          {/* Desktop: both guides stacked; phone: one "Hilfe" menu, so the header leaves room for the events. */}
+          <div className="site-header__stack help-links">{helpLinks}</div>
+          <details className="help-menu" onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}
+            onClick={(e) => { if ((e.target as HTMLElement).closest("a")) e.currentTarget.open = false; }}>
+            <summary className="tcw-btn"><span className="help-mark" aria-hidden="true">?</span>{t("help.menu")}</summary>
+            <div className="help-menu__panel">{helpLinks}</div>
+          </details>
         </SiteHeader>
         <main className="content">
           {/* Below the h1 in the shared header; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}

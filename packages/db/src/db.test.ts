@@ -160,6 +160,9 @@ test("tcw_member (Helfer member app): reads the plan, writes only a member's own
   assert.equal(rows[0]?.ok, true);
   await asRole("tcw_member", async () => {
     await client.query("SELECT 1 FROM helfer.event, helfer.shift, core.person, core.person_email LIMIT 1");
+    // The mail language is the one person column it may change (0018); only the four app languages.
+    await client.query("UPDATE core.person SET language = 'fr' WHERE false");
+    await assert.rejects(client.query("INSERT INTO helfer.pending_guest (handle_hash, name, email, signup, created_at, expires_at, language) VALUES (decode(repeat('00', 32), 'hex'), 'x', 'x', '{}', now(), now(), 'xx')"), /check constraint/);
     for (const table of ["auth.admin_user", "auth.admin_session", "helfer.mail_outbox", "spielbetrieb.settings", "core.player_registry"]) {
       await assert.rejects(client.query(`SELECT 1 FROM ${table}`), /permission denied/, table);
     }

@@ -16,7 +16,7 @@ migration 0012 (it is idempotent).
   it deletes only its own device ("vergessen"); cleaning up tokens, counters and guests is the admin's job;
 - it may only insert into the mail outbox, because the admin process sends;
 - row locks need `UPDATE` on one column, so it has `UPDATE (id)` on `person`, `event_day` and `shift`
-  (foreign keys reference `id`, so a change fails);
+  (foreign keys reference `id`, so a change fails); on `person` also `UPDATE (language)` (0018, mail language);
 - it cannot reach `auth`, `spielbetrieb` or `player_registry`, and cannot change the plan or delete
   persons (`packages/db/src/db.test.ts`).
 
@@ -40,6 +40,11 @@ fails there.
 Every non-GET request must carry the app's own `Origin` (CSRF). Errors: 400 with the German text, 409
 for conflicts, 429 for "Zu viele Versuche". Tokens travel in the POST body (from the URL fragment),
 never in a URL.
+
+Every POST body also carries `language`, the app language (`api.ts` adds it from `<html lang>`). The server
+accepts `de`, `en`, `fr`, `it`, anything else counts as `de`. Routes that queue a mail store it once the
+request is known to speak for the person (sign-up, device link, cancel, extra address) or on the pending guest
+(guest form, resend, recovery request); see the C4 doc.
 
 ## Cookie, headers, client IP
 
