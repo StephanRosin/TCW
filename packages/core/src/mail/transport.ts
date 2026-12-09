@@ -62,6 +62,23 @@ export async function brevoKeyAlive(apiKey: string): Promise<boolean> {
   }
 }
 
+/**
+ * Mailjet Send API v3.1 with text and HTML: click and open tracking are off per message, so the links
+ * with tokens go straight to the Helfer app (Brevo cannot do that, see above).
+ */
+export function mailjetTransport(config: Pick<MailConfig, "mailjetApiKey" | "mailjetSecretKey" | "from" | "fromName">): MailTransport {
+  const auth = `Basic ${Buffer.from(`${config.mailjetApiKey}:${config.mailjetSecretKey}`).toString("base64")}`;
+  return {
+    send: (mail) => post("https://api.mailjet.com/v3.1/send", { Authorization: auth }, {
+      Messages: [{
+        From: { Email: config.from, Name: config.fromName }, To: [{ Email: mail.to }],
+        Subject: mail.subject, TextPart: mail.text, HTMLPart: mail.html,
+        TrackClicks: "disabled", TrackOpens: "disabled",
+      }],
+    }),
+  };
+}
+
 /** Mailpit (dev): POST /api/v1/send. */
 export function mailpitTransport(config: Pick<MailConfig, "mailpitUrl" | "from" | "fromName">): MailTransport {
   return {
@@ -88,6 +105,7 @@ export function captureTransport(): MailTransport & { sent: OutgoingMail[]; fail
 /** The transport for the configured mode; null when mail is off. */
 export function transportFor(config: MailConfig): MailTransport | null {
   if (config.mode === "brevo") return brevoTransport(config);
+  if (config.mode === "mailjet") return mailjetTransport(config);
   if (config.mode === "mailpit") return mailpitTransport(config);
   return null;
 }
