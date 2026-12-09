@@ -86,6 +86,8 @@ test("merge: an imported person goes into a roster person, never the other way r
     const { id: gone } = await db.insertInto("person").values({ name: "Gone", kind: "guest", active: false }).returning("id").executeTakeFirstOrThrow();
     await assert.rejects(mergePersons(db, anna.id, gone), /Anonymisierte/);
     await assert.rejects(mergePersons(db, gone, rita), /Anonymisierte/);
+    const goneRow = (await listPersons(db)).find((p) => p.id === gone)!;
+    assert.deepEqual([goneRow.active, goneRow.mergeable], [false, false]);
     await mergePersons(db, anna.id, rita);
     const persons = await listPersons(db);
     assert.equal(persons.some((p) => p.id === anna.id), false);

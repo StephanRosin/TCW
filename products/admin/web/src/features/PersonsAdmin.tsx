@@ -7,7 +7,9 @@ import { useRef, useState, type JSX } from "react";
 import { personsApi, readAsBase64, type ImportRow, type Person } from "../api/personsClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
+import { Combobox } from "../components/Combobox.js";
 
 const ACTION_LABEL: Record<ImportRow["action"], string> = {
   known: "schon bekannt",
@@ -21,19 +23,25 @@ function ImportRows({ rows, title }: Readonly<{ rows: ImportRow[]; title: string
   return (
     <details>
       <summary>{title} ({rows.length})</summary>
-      <table className="grid">
-        <thead><tr><th>Zeile</th><th>Name</th><th>E-Mail</th><th>Person</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.row}><td>{r.row}</td><td>{r.name}</td><td>{r.email ?? "–"}</td><td>{r.persons.map((p) => p.name).join(", ")}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <TableScroll label={title}>
+        <table className="grid">
+          <thead><tr><th>Zeile</th><th>Name</th><th>E-Mail</th><th>Person</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.row}><td>{r.row}</td><td>{r.name}</td><td>{r.email ?? "–"}</td><td>{r.persons.map((p) => p.name).join(", ")}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </details>
   );
 }
 
 type Choice = "skip" | "create" | "link";
+
+/** The merge target search starts at two letters and offers at most this many persons. */
+const MIN_QUERY = 2;
+const MAX_TARGETS = 20;
 
 function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Element {
   const [file, setFile] = useState<string | null>(null);
@@ -99,7 +107,7 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
           {of("decide").length > 0 && (
             <>
               <h3>Unklar – ohne Auswahl wird nichts übernommen</h3>
-              <div className="table-scroll">
+              <TableScroll label="Unklare Zeilen">
                 <table className="grid">
                   <thead><tr><th>Zeile</th><th>Name</th><th>E-Mail</th><th>Grund</th><th>Übernehmen als</th></tr></thead>
                   <tbody>
@@ -119,7 +127,7 @@ function FairgateImport({ onDone }: Readonly<{ onDone: () => void }>): JSX.Eleme
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             </>
           )}
           <div className="toolbar toolbar--top-gap">
@@ -139,16 +147,31 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   const { status, busy, run } = useMutation(reload);
   const [filter, setFilter] = useState("");
   const [from, setFrom] = useState<Person | null>(null);
-  const [into, setInto] = useState("");
+  const [into, setInto] = useState<Person | null>(null);
+  const [intoQuery, setIntoQuery] = useState("");
+  const [intoOpen, setIntoOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  const intoField = useRef<HTMLInputElement>(null);
 
   // Only the first load replaces the page: a reload after the import must keep its message.
   if (loading && !data) return <p className="muted">Lädt…</p>;
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={reload} />;
 
   const persons = data ?? [];
   const needle = filter.trim().toLowerCase();
-  const shown = needle === "" ? persons : persons.filter((p) => p.name.toLowerCase().includes(needle) || p.emails.some((e) => e.includes(needle)));
+  const matches = (p: Person, text: string): boolean => p.name.toLowerCase().includes(text) || p.emails.some((e) => e.includes(text));
+  const shown = needle === "" ? persons : persons.filter((p) => matches(p, needle));
+  const intoNeedle = intoQuery.trim().toLowerCase();
+  // Anonymised persons are no target (the server refuses them too).
+  const targets = intoNeedle.length < MIN_QUERY ? [] : persons.filter((o) => o.id !== from?.id && o.active && matches(o, intoNeedle)).slice(0, MAX_TARGETS);
+  const personText = (o: Person): string => `${o.name}${o.teams > 0 ? " (Team)" : ""}${o.emails[0] ? ` – ${o.emails[0]}` : ""}`;
+  const startMerge = (p: Person): void => {
+    setFrom(p);
+    setInto(null);
+    setIntoQuery("");
+    setTimeout(() => intoField.current?.focus());
+  };
+  const stopMerge = (): void => { setFrom(null); search.current?.focus(); };
 
   const exportData = (p: Person): void => {
     if (busy) return;
@@ -179,13 +202,13 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
   };
 
   const merge = (): void => {
-    if (!from || into === "") return;
-    const target = persons.find((p) => p.id === Number(into));
-    if (!window.confirm(`${from.name} in ${target?.name ?? "die gewählte Person"} übergehen lassen? Das lässt sich nicht rückgängig machen.`)) return;
+    if (!from || !into) return;
+    if (!window.confirm(`${from.name} in ${personText(into)} übergehen lassen? Das lässt sich nicht rückgängig machen.`)) return;
     void run(async () => {
-      await personsApi.merge(from.id, Number(into));
+      await personsApi.merge(from.id, into.id);
       setFrom(null);
-      setInto("");
+      setInto(null);
+      search.current?.focus();
     }, "Zusammengeführt.");
   };
 
@@ -196,20 +219,37 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
       <div className="toolbar">
         <input ref={search} type="search" placeholder="Name oder E-Mail suchen" aria-label="Personen suchen" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
+      {/* Outside the table: its scroll box would cut off the suggestion list. */}
+      {from && (
+        <div className="combo merge-panel">
+          <label htmlFor="merge-into-person">{from.name} übergeht in</label>
+          <Combobox id="merge-into" inputRef={intoField} placeholder="Name oder E-Mail eingeben" describedBy="merge-into-hint"
+            value={intoQuery} onType={(text) => { setIntoQuery(text); setInto(null); }}
+            options={targets} optionKey={(o) => o.id} renderOption={personText}
+            onChoose={(o) => { setInto(o); setIntoQuery(personText(o)); }}
+            shown={intoOpen && into === null && intoNeedle.length >= MIN_QUERY} setOpen={setIntoOpen} listLabel="Zielperson"
+            empty="Niemand gefunden." />
+          <span id="merge-into-hint" className="hint">Die Person, die bleibt. Anonymisierte Personen stehen nicht zur Wahl.</span>
+          <div className="toolbar">
+            <button type="button" className="btn btn--primary" disabled={busy || into === null} onClick={merge}>Zusammenführen</button>
+            <button type="button" className="btn" onClick={stopMerge}>Abbrechen</button>
+          </div>
+        </div>
+      )}
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label="Personen">
         <table className="grid">
-          <thead><tr><th>Name</th><th>E-Mail</th><th>Teams (Saison)</th>{editable && <th />}</tr></thead>
+          <thead><tr><th>Name</th><th>E-Mail</th><th>Teams (Saison)</th>{editable && <th><span className="sr-only">Aktionen</span></th>}</tr></thead>
           <tbody>
             {shown.map((p) => (
-              <tr key={p.id}>
+              <tr key={p.id} aria-current={from?.id === p.id ? "true" : undefined}>
                 <td>{p.name}</td>
                 <td>{p.emails.join(", ") || "–"}</td>
                 <td>{p.teams}</td>
                 {editable && (
                   <td className="actions-cell">
                     {p.mergeable && from?.id !== p.id && (
-                      <button type="button" className="btn" disabled={busy} onClick={() => { setFrom(p); setInto(""); }}>
+                      <button type="button" className="btn" disabled={busy} onClick={() => startMerge(p)}>
                         Zusammenführen…
                       </button>
                     )}
@@ -217,28 +257,16 @@ export function PersonsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX
                       <button type="button" className="btn" aria-disabled={busy} aria-label={`Auskunft für ${p.name}`} onClick={() => exportData(p)}>Auskunft</button>
                     )}
                     {p.anonymisable && from?.id !== p.id && (
-                      <button type="button" className="btn" aria-disabled={busy} aria-label={`${p.name} anonymisieren`} onClick={() => anonymise(p)}>Anonymisieren…</button>
+                      <button type="button" className="btn btn--danger" aria-disabled={busy} aria-label={`${p.name} anonymisieren`} onClick={() => anonymise(p)}>Anonymisieren…</button>
                     )}
-                    {from?.id === p.id && (
-                      <span className="toolbar">
-                        <span>übergeht in</span>
-                        <select value={into} onChange={(e) => setInto(e.target.value)} aria-label="Zielperson">
-                          <option value="">– Person wählen –</option>
-                          {persons.filter((o) => o.id !== p.id).map((o) => (
-                            <option key={o.id} value={o.id}>{o.name}{o.teams > 0 ? " (Team)" : ""}{o.emails[0] ? ` – ${o.emails[0]}` : ""}</option>
-                          ))}
-                        </select>
-                        <button type="button" className="btn btn--primary" disabled={busy || into === ""} onClick={merge}>Zusammenführen</button>
-                        <button type="button" className="btn" onClick={() => setFrom(null)}>Abbrechen</button>
-                      </span>
-                    )}
+                    {from?.id === p.id && <span className="muted">wird zusammengeführt (oben)</span>}
                   </td>
                 )}
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }
