@@ -323,7 +323,7 @@ a { color: var(--color-link); }
   min-width: 100%; padding: 0.5rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   background: var(--color-surface); box-shadow: var(--shadow);
 }
-.help-menu__panel .tcw-btn { min-height: 44px; white-space: nowrap; }
+.help-menu__panel .tcw-btn { min-height: 44px; white-space: nowrap; justify-content: space-between; }
 @media (max-width: 640px) {
   .site-header__stack.help-links { display: none; }
   .help-menu { display: block; grid-column: 1; grid-row: 1 / span 2; }

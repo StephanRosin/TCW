@@ -114,9 +114,10 @@
   align-self: stretch;
   gap: 0.35rem;
 }
+/* Text links, Pfeil rechtsbündig: so stehen die Pfeile übereinander. */
 .site-header__stack > .tcw-btn {
   flex: 1;
-  justify-content: center;
+  justify-content: space-between;
   min-height: 0;
   padding-block: 0.15rem;
   font-size: 0.9rem;
@@ -167,8 +168,10 @@
   }
   .site-header__controls > .tcw-btn,
   .site-header__stack > .tcw-btn {
-    justify-content: center;
     padding-inline: 0.7rem;
+  }
+  .site-header__controls > .tcw-btn {
+    justify-content: center;
   }
   .site-header__switches .tcw-theme-switch button {
     flex: 1;
