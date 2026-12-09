@@ -160,7 +160,12 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
               return { title: r.status === "waitlisted" ? "signup.doneReserve" : "signup.doneIn", lines: [], verifyMail: r.verifyMail };
             }}
             submitGuest={(body) => api.guest({ ...body, shiftId: signing.shift.id })}
-            onDone={(ok) => { const id = signing.event.id; setSigning(null); if (ok) setPulse(id); reload(); }} />
+            onDone={(ok) => {
+              const id = signing.event.id;
+              setSigning(null);
+              if (ok) setPulse(id);
+              reload();
+            }} />
         </Sheet>
       )}
       {collecting && (
