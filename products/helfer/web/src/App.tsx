@@ -76,7 +76,11 @@ export function App(): JSX.Element {
 
   const content = (): JSX.Element | null => {
     if (link) return <LinkPage purpose={link.purpose} token={link.token} />;
-    if (tab === "einsaetze") return <My onForget={() => { setTeams([]); go("events"); }} />;
+    if (tab === "einsaetze") {
+      // The button that switched is gone with the page: focus the page heading, as Sheet does.
+      const toEvents = (): void => { go("events"); setTimeout(() => document.querySelector<HTMLElement>("h1")?.focus()); };
+      return <My onForget={() => { setTeams([]); go("events"); }} onEvents={toEvents} />;
+    }
     if (tab === "team" && teams.length > 0) return <Team teams={teams} />;
     if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
@@ -104,7 +108,12 @@ export function App(): JSX.Element {
       <nav className="bottom-nav" aria-label={t("nav.label")}>
         {tabs.map((t) => (
           <a key={t.id} href={PATHS[t.id]} className="tcw-tab" aria-current={!link && tab === t.id ? "page" : undefined}
-            onClick={(e) => { e.preventDefault(); go(t.id); }}>{t.label}</a>
+            onClick={(e) => {
+              // Ctrl/Cmd/Shift/middle click keep the browser's own meaning (new tab, new window).
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              go(t.id);
+            }}>{t.label}</a>
         ))}
       </nav>
     </>

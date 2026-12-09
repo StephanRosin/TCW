@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { api, type MemberRegistration } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat } from "./format.js";
@@ -33,13 +33,15 @@ export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegi
 }
 
 /** "Meine Einsätze": only on a device that knows the person. */
-export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Element {
+export function My({ onForget, onEvents }: Readonly<{ onForget: () => void; onEvents: () => void }>): JSX.Element {
   const { t, locale } = useI18n();
   const { pointsLabel } = useFormat();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
-  const load = (): void => void api.my().then(setData, () => setFailed(true));
-  useEffect(load, []);
+  const [cancelled, setCancelled] = useState(false);
+  const upcomingTitle = useRef<HTMLHeadingElement>(null);
+  const load = (): Promise<void> => api.my().then(setData, () => setFailed(true));
+  useEffect(() => { void load(); }, []);
 
   if (failed) return <Message kind="error">{t("my.loadError")}</Message>;
   if (!data) return <div className="skeleton" aria-busy="true" />;
@@ -48,9 +50,17 @@ export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Elemen
       <div className="empty">
         <p>{t("my.unknown")}</p>
         <p>{t("my.unknownHelp")}</p>
+        <button type="button" className="tcw-btn tcw-btn--arrow" onClick={onEvents}>{t("my.toEvents")}</button>
       </div>
     );
   }
+  // The "Austragen" button is gone with its row: the message says what happened, focus goes to the list heading.
+  const cancel = async (id: number): Promise<void> => {
+    await api.cancel(id);
+    await load();
+    setCancelled(true);
+    upcomingTitle.current?.focus();
+  };
   const name = (id: number): string | undefined => (data.persons.length > 1 ? data.persons.find((p) => p.id === id)?.label : undefined);
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
   const upcoming = data.registrations.filter((r) => r.day >= today && (r.status === "registered" || r.status === "waitlisted"));
@@ -58,13 +68,14 @@ export function My({ onForget }: Readonly<{ onForget: () => void }>): JSX.Elemen
   return (
     <>
       <section>
-        <h2 className="section-title">{t("my.upcoming")}</h2>
+        <h2 className="section-title" ref={upcomingTitle} tabIndex={-1}>{t("my.upcoming")}</h2>
+        {cancelled && <Message kind="success">{t("my.cancelled")}</Message>}
         {upcoming.length === 0 ? <p className="empty">{t("my.noUpcoming")}</p> : (
           <ul className="regs is-entering">
             {upcoming.map((r, i) => (
                 <Registration key={r.id} index={i} r={r} who={name(r.personId)} action={r.cancellable
                   ? <ConfirmButton label={r.status === "waitlisted" ? t("reg.leaveReserve") : t("reg.cancel")} confirm={t("reg.cancelConfirm")} danger
-                      onConfirm={async () => { await api.cancel(r.id); load(); }} />
+                      onConfirm={() => cancel(r.id)} />
                   : <span className="hint">{t("reg.cancelTooLate")}</span>} />
             ))}
           </ul>
