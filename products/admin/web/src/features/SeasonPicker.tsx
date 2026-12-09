@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import { helferApi } from "../api/helferClient.js";
 import { useAsync } from "../useAsync.js";
 
-export function useSeasonPicker(): { season: number | null; picker: JSX.Element; error: string | null } {
+export function useSeasonPicker(): { season: number | null; picker: JSX.Element; error: string | null; reload: () => void } {
   const seasons = useAsync(() => helferApi.seasons());
   const [chosen, setChosen] = useState<number | null>(null);
   const list = seasons.data ?? [];
@@ -19,5 +19,5 @@ export function useSeasonPicker(): { season: number | null; picker: JSX.Element;
       </select>
     </label>
   );
-  return { season, picker, error: seasons.error };
+  return { season, picker, error: seasons.error, reload: seasons.reload };
 }

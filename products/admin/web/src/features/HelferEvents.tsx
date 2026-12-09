@@ -6,7 +6,8 @@
  */
 import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 import { EyeIcon, EyeOffIcon, LockIcon, LockOpenIcon, PencilIcon } from "../components/Icons.js";
 import { TimeField } from "../components/TimeField.js";
 import { HelferAdd } from "./HelferAdd.js";
@@ -116,7 +117,7 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
       </details>
       <div className="toolbar event-form__wide">
         <button type="submit" className="tcw-btn tcw-btn--primary">{e.id ? "Speichern" : "Anlegen"}</button>
-        {e.id && onDeleted && <button type="button" className="tcw-btn" onClick={remove}>Anlass löschen</button>}
+        {e.id && onDeleted && <button type="button" className="tcw-btn tcw-btn--danger" onClick={remove}>Anlass löschen</button>}
       </div>
       <StatusMessage status={status} />
     </form>
@@ -179,7 +180,7 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
         {editable && (
           <td className="toolbar">
             <button type="button" className="tcw-btn" aria-label={`${slot ? "Speichern" : "Hinzufügen"}: ${name}`} aria-disabled={!ready} onClick={save}>{slot ? "Speichern" : "Hinzufügen"}</button>
-            {slot && <button type="button" className="tcw-btn" aria-label={`Löschen: ${name}`} onClick={remove}>Löschen</button>}
+            {slot && <button type="button" className="tcw-btn tcw-btn--danger" aria-label={`Löschen: ${name}`} onClick={remove}>Löschen</button>}
           </td>
         )}
       </tr>
@@ -209,13 +210,13 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
     void run(async () => { await helferApi.deleteDay(day.id); onDeleted(`${label} gelöscht.`); }, `${label} gelöscht.`);
   };
   const slots = (kind: "shift" | "window", list: (AdminShift | AdminWindow)[]): JSX.Element => (
-    <div className="table-scroll">
+    <TableScroll label={`${label}: ${kind === "shift" ? "Schichten" : "Zeitfenster"}`}>
       <table className="grid">
         <thead>
           <tr>
             <th>{kind === "shift" ? "Schicht" : "Zeitfenster"}</th><th>Beginn</th><th>Ende</th>
             {kind === "shift" && <><th>Min.</th><th>Max.</th></>}
-            <th>{kind === "shift" ? "Belegt" : "Gemeldet"}</th>{editable && <th />}
+            <th>{kind === "shift" ? "Belegt" : "Gemeldet"}</th>{editable && <th><span className="sr-only">Aktionen</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -223,7 +224,7 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
           {editable && <SlotRow slot={null} kind={kind} dayId={day.id} editable onChanged={onChanged} onDeleted={rowDeleted} />}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   );
   return (
     <details className="day-card" open={initiallyOpen}>
@@ -238,7 +239,7 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
           <label>Datum <input type="date" value={date} onChange={(x) => setDate(x.target.value)} /></label>
           {collect && <label>Bedarf an diesem Tag <input type="number" min={0} max={999} value={need} placeholder="Summe der Minima" onChange={(x) => setNeed(x.target.value)} /></label>}
           <button type="button" className="tcw-btn" onClick={saveDay}>Tag speichern</button>
-          <button type="button" className="tcw-btn" onClick={removeDay}>Tag löschen</button>
+          <button type="button" className="tcw-btn tcw-btn--danger" onClick={removeDay}>Tag löschen</button>
         </div>
       )}
       <StatusMessage status={status} />
@@ -521,8 +522,12 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readon
   );
 }
 
-export function HelferEvents({ season, picker, editable }: Readonly<{ season: number; picker: JSX.Element; editable: boolean }>): JSX.Element {
-  const [selected, setSelected] = useState<number | "new" | null>(null);
+export type EventPick = number | "new" | null;
+
+/** `selected` lives in Helfer.tsx, so switching to the planner and back keeps the open event. */
+export function HelferEvents({ season, picker, editable, selected, setSelected }: Readonly<{
+  season: number; picker: JSX.Element; editable: boolean; selected: EventPick; setSelected: (pick: EventPick) => void;
+}>): JSX.Element {
   const events = useAsync(() => helferApi.events(season));
   // Messages that outlive the form they came from (created, deleted).
   const [notice, setNotice] = useState("");
@@ -537,9 +542,9 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
         {picker}
         {editable && <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => open("new")}>Neuer Anlass</button>}
       </div>
-      {events.error && <div className="msg msg--err" role="alert">{events.error}</div>}
+      {events.error && <LoadError text={events.error} onRetry={events.reload} />}
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
-      <div className="table-scroll">
+      <TableScroll label="Anlässe">
         <table className="grid">
           <thead><tr><th className="icon-col"><span className="sr-only">{editable ? "Bearbeiten" : "Ansehen"}</span></th><th>Anlass</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th></tr></thead>
           <tbody>
@@ -563,7 +568,7 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
             {list.length === 0 && !events.loading && <tr><td colSpan={5} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {selected !== null && (
         <h3 id={TITLE_ID} tabIndex={-1}>{selected === "new" ? "Neuer Anlass" : current?.name}</h3>
       )}

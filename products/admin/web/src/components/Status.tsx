@@ -31,3 +31,13 @@ export function StatusMessage({ status }: Readonly<{ status: StatusInfo | null }
   if (status.isError) return <div className="msg msg--err" role="alert">{status.text}</div>;
   return <output className={status.info ? "msg msg--info" : "msg msg--ok"}>{status.text}</output>;
 }
+
+/** A failed load: announced at once, with a retry where the caller can reload. */
+export function LoadError({ text, onRetry }: Readonly<{ text: string; onRetry?: () => void }>): JSX.Element {
+  return (
+    <div className="msg msg--err" role="alert">
+      {text}{" "}
+      {onRetry && <button type="button" className="btn" onClick={onRetry}>Erneut laden</button>}
+    </div>
+  );
+}

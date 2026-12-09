@@ -8,6 +8,9 @@ import { Fragment, useEffect, useRef, useState, type JSX } from "react";
 import { ApiError } from "../api/adminClient.js";
 import { helferApi, type EventRegistration, type StatusResult } from "../api/helferClient.js";
 import { useAsync } from "../useAsync.js";
+import { MailIcon, MailMark } from "../components/Icons.js";
+import { LoadError } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 const STATUS_TEXT: Record<string, string> = {
   registered: "eingetragen", waitlisted: "Reserve", cancelled: "abgemeldet", completed: "erledigt", not_needed: "nicht gebraucht", no_show: "nicht erschienen",
@@ -116,10 +119,13 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       .filter(([k, , n]) => n > 0 || k === status),
   ];
 
+  // Only a promotion from the reserve and a cancellation send mail.
+  const mails = (to: string, ids: number[]): number =>
+    ids.filter((id) => to === "cancelled" || (to === "registered" && rows.find((r) => r.id === id)?.status === "waitlisted")).length;
   const apply = (to: string, label: string, ids: number[], overCapacity = false, row?: number): void => {
     if (busy || ids.length === 0) return;
-    // Only a promotion from the reserve and a cancellation send mail; ask only when one goes out.
-    const mailed = ids.filter((id) => to === "cancelled" || (to === "registered" && rows.find((r) => r.id === id)?.status === "waitlisted")).length;
+    // Ask only when a mail goes out.
+    const mailed = mails(to, ids);
     const mail = ACTIONS.find((a) => a.to === to)?.mail;
     if (mail && mailed > 0 && !overCapacity && !window.confirm(`${label}: ${ids.length} ${ids.length === 1 ? "Anmeldung" : "Anmeldungen"}. ${mail}`)) return;
     setBusy(true);
@@ -159,7 +165,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         await helferApi.move(r.id, toShiftId);
       } catch (e) {
         // Only a full shift may be overridden; a clash with another shift of the helper may not.
-        if (!(e instanceof ApiError && /voll/.test(e.message) && window.confirm(`${target}: ${e.message} Trotzdem verschieben?`))) throw e;
+        if (!(e instanceof ApiError && e.full && window.confirm(`${target}: ${e.message} Trotzdem verschieben?`))) throw e;
         await helferApi.move(r.id, toShiftId, true);
       }
       setOutcome({ text: `${r.name} verschoben nach ${target}. Die Mail ist unterwegs.`, isError: false, full: [], row: r.id });
@@ -195,12 +201,16 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         ))}
       </fieldset>
       <output className="sr-only">{editable && chosen.length > 0 ? `${chosen.length} ausgewählt; die Aktionen stehen unter der Tabelle.` : ""}</output>
-      {regs.error && <div className="msg msg--err" role="alert">{regs.error}</div>}
-      <div className="table-scroll">
+      {regs.error && <LoadError text={regs.error} onRetry={regs.reload} />}
+      <TableScroll label="Anmeldungen">
         <table className="grid">
           <thead>
             <tr>
-              {editable && <th><input ref={all} type="checkbox" aria-label="Alle angezeigten auswählen" checked={allPicked} onChange={toggleAll} /></th>}
+              {editable && (
+                <th className="pick-cell">
+                  <label><input ref={all} type="checkbox" aria-label="Alle angezeigten auswählen" checked={allPicked} onChange={toggleAll} /></label>
+                </th>
+              )}
               <th>Name und Status</th><th className="wide-only">Einsatz</th><th className="wide-only">Notiz</th>
               {editable && <th><span className="sr-only">Ändern</span></th>}
             </tr>
@@ -212,7 +222,11 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
               return (
                 <Fragment key={r.id}>
                   <tr className={picked.has(r.id) ? "is-picked" : undefined}>
-                    {editable && <td><input type="checkbox" aria-label={`${r.name} auswählen`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /></td>}
+                    {editable && (
+                      <td className="pick-cell">
+                        <label><input type="checkbox" aria-label={`${r.name} auswählen`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /></label>
+                      </td>
+                    )}
                     <td>
                       <span className="reg__name">{r.name}</span>{r.team && <span className="hint"> · {r.team}</span>}
                       {!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}
@@ -234,8 +248,10 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                         <fieldset className="reg-actions__row">
                           <legend className="sr-only">{r.name}: Status setzen</legend>
                           {NEXT[r.status]?.map((to, i) => (
-                            <button key={to} type="button" className={`tcw-btn${i === 0 ? " tcw-btn--primary" : ""}`}
-                              onClick={() => apply(to, rowLabel(r.status, to), [r.id], false, r.id)}>{rowLabel(r.status, to)}</button>
+                            <button key={to} type="button" className={`tcw-btn${i === 0 ? " tcw-btn--primary" : ""}${to === "cancelled" ? " tcw-btn--danger" : ""}`}
+                              onClick={() => apply(to, rowLabel(r.status, to), [r.id], false, r.id)}>
+                              {rowLabel(r.status, to)}{mails(to, [r.id]) > 0 && <MailMark />}
+                            </button>
                           ))}
                         </fieldset>
                         {outcome?.row === r.id && message(outcome)}
@@ -251,7 +267,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
             {shown.length === 0 && !regs.loading && <tr><td colSpan={COLS} className="hint">Keine Anmeldungen.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {/* Sticky under the table: the bar and its message stay in view while scrolling the rows. */}
       <div className="bulk-dock" ref={dock}>
         {editable && chosen.length > 0 && (
@@ -260,8 +276,8 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
             {ACTIONS.map((a) => {
               const ids = fitting(a.to);
               return ids.length > 0 && (
-                <button key={a.to} type="button" className="tcw-btn" onClick={() => apply(a.to, a.label, ids)}>
-                  {a.label}{ids.length < chosen.length && ` (${ids.length})`}
+                <button key={a.to} type="button" className={`tcw-btn${a.to === "cancelled" ? " tcw-btn--danger" : ""}`} onClick={() => apply(a.to, a.label, ids)}>
+                  {a.label}{ids.length < chosen.length && ` (${ids.length})`}{mails(a.to, ids) > 0 && <MailMark />}
                 </button>
               );
             })}
@@ -284,9 +300,9 @@ function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets
         <option value="">Verschieben nach …</option>
         {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
-      <button type="button" className="tcw-btn" aria-label={`${name} verschieben`} aria-disabled={to === ""}
+      <button type="button" className="tcw-btn" aria-label={`${name} verschieben, schickt Mail`} aria-disabled={to === ""}
         onClick={() => { if (to) void onMove(Number(to)).then((done) => { if (done) setTo(""); }); }}>
-        Verschieben
+        Verschieben<MailIcon />
       </button>
     </span>
   );

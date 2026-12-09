@@ -8,7 +8,8 @@ import type { AdminTournament } from "@tcw/shared";
 import { adminApi } from "../api/adminClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
+import { TableScroll } from "../components/TableScroll.js";
 
 type TournamentDraft = Pick<
   AdminTournament,
@@ -60,14 +61,14 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
   };
 
   if (loading && !data) return <p className="muted">Lädt…</p>;
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={reload} />;
 
   return (
     <div>
       <h2>Turniere</h2>
       <p className="hint">Der Anmeldelink (mytennis.ch) und die Kategorien werden automatisch ermittelt.</p>
       <StatusMessage status={status} />
-      <div className="table-scroll">
+      <TableScroll label="Turniere">
         <table className="grid">
           <thead>
             <tr>
@@ -81,9 +82,10 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
           <tbody>
             {drafts.map((row, index) => (
               <tr key={`${row.id}-${index}`}>
-                <td><input value={row.name} disabled={!editable} onChange={(e) => update(index, { name: e.target.value })} /></td>
+                <td><input aria-label={`Turnier ${index + 1}: Name`} value={row.name} disabled={!editable} onChange={(e) => update(index, { name: e.target.value })} /></td>
                 <td>
                   <input
+                    aria-label={`Turnier ${index + 1}: SwissTennis-ID`}
                     type="number"
                     disabled={!editable}
                     value={row.swisstennisTournamentId || ""}
@@ -91,7 +93,7 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
                   />
                 </td>
                 <td>
-                  <select value={row.active ? "1" : "0"} disabled={!editable} onChange={(e) => update(index, { active: e.target.value === "1" })}>
+                  <select aria-label={`Turnier ${index + 1}: aktiv`} value={row.active ? "1" : "0"} disabled={!editable} onChange={(e) => update(index, { active: e.target.value === "1" })}>
                     <option value="1">Ja</option>
                     <option value="0">Nein</option>
                   </select>
@@ -110,7 +112,7 @@ export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>):
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       {editable && (
         <div className="toolbar toolbar--top-gap">
           <button type="button" className="btn" onClick={() => setDrafts((c) => [...c, emptyDraft(c.length)])}>Turnier hinzufügen</button>

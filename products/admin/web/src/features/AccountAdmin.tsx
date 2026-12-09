@@ -7,7 +7,7 @@ import { useState, type JSX } from "react";
 import { authApi } from "../api/authClient.js";
 import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
-import { StatusMessage } from "../components/Status.js";
+import { LoadError, StatusMessage } from "../components/Status.js";
 
 const date = (iso: string | null): string => (iso ? new Date(iso).toLocaleString("de-CH") : "–");
 
@@ -27,14 +27,14 @@ export function AccountAdmin({ onSignedOut }: Readonly<{ onSignedOut: () => void
   };
 
   if (loading && !data) return <p>Lädt…</p>;
-  if (error) return <div className="msg msg--err">{error}</div>;
+  if (error) return <LoadError text={error} onRetry={reload} />;
 
   return (
     <section>
       <h2>Passkeys</h2>
       <table className="grid">
         <thead>
-          <tr><th>Angelegt</th><th>Zuletzt benutzt</th><th>Art</th><th /></tr>
+          <tr><th>Angelegt</th><th>Zuletzt benutzt</th><th>Art</th><th><span className="sr-only">Aktionen</span></th></tr>
         </thead>
         <tbody>
           {(data ?? []).map((k) => (
@@ -44,7 +44,8 @@ export function AccountAdmin({ onSignedOut }: Readonly<{ onSignedOut: () => void
               <td>{k.deviceType === "multiDevice" ? "synchronisiert" : "nur ein Gerät"}</td>
               <td className="actions-cell">
                 <button type="button" className="btn btn--danger" disabled={busy || (data ?? []).length < 2}
-                  onClick={() => void run(() => authApi.removePasskey(k.id), "Passkey entfernt.")}>
+                  onClick={() => window.confirm(`Passkey vom ${date(k.createdAt)} entfernen? Mit ihm kann man sich danach nicht mehr anmelden.`)
+                    && void run(() => authApi.removePasskey(k.id), "Passkey entfernt.")}>
                   Entfernen
                 </button>
               </td>
