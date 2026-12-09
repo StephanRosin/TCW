@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX, type KeyboardEvent } from "react";
 import { helferApi, type AdminDay, type AdminEvent, type AdminShift, type AdminWindow, type EventInput } from "../api/helferClient.js";
 import { StatusMessage } from "../components/Status.js";
+import { EyeIcon, EyeOffIcon, LockIcon, LockOpenIcon, PencilIcon } from "../components/Icons.js";
 import { TimeField } from "../components/TimeField.js";
 import { HelferAdd } from "./HelferAdd.js";
 import { HelferRegistrations } from "./HelferRegistrations.js";
@@ -272,6 +273,22 @@ function shortfallSteps(event: AdminEvent): Step[] {
 /** What is missing before the event works, each with the tab that fixes it. */
 const nextSteps = (event: AdminEvent): Step[] => [...setupSteps(event), ...shortfallSteps(event)];
 
+/**
+ * A state with its icon; for editors a switch (tap toggles, the tooltip names the action). The word stays next to
+ * the icon: the icon alone is not enough (crossed eye vs. eye, closed vs. open lock).
+ */
+function StateToggle({ on, editable, label, icon, text, action, onToggle }: Readonly<{
+  on: boolean; editable: boolean; label: string; icon: JSX.Element; text: string; action: string; onToggle: () => void;
+}>): JSX.Element {
+  const cls = `state-toggle${on ? " state-toggle--on" : ""}`;
+  if (!editable) return <span className={cls}>{icon}{text}</span>;
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={`${label}: ${text}, ${action}`} title={action} className={`tcw-btn ${cls}`} onClick={onToggle}>
+      {icon}{text}<span className="state-toggle__action" aria-hidden="true">{action}</span>
+    </button>
+  );
+}
+
 function EventOverview({ event, editable, onChanged, go }: Readonly<{
   event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab) => void;
 }>): JSX.Element {
@@ -291,24 +308,19 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
         <div>
           <dt>Für Mitglieder</dt>
           <dd>
-            <span className={event.visible ? "state state--on" : "state"}>{event.visible ? "sichtbar" : "verborgen"}</span>
-            {editable && (
-              <button type="button" className="tcw-btn" onClick={() => save({ visible: !event.visible }, event.visible ? "Anlass ausgeblendet." : "Anlass ist jetzt sichtbar.")}>
-                {event.visible ? "Ausblenden" : "Sichtbar schalten"}
-              </button>
-            )}
+            <StateToggle on={event.visible} editable={editable} label="Für Mitglieder"
+              icon={event.visible ? <EyeIcon /> : <EyeOffIcon />} text={event.visible ? "sichtbar" : "verborgen"}
+              action={event.visible ? "Ausblenden" : "Sichtbar schalten"}
+              onToggle={() => save({ visible: !event.visible }, event.visible ? "Anlass ausgeblendet." : "Anlass ist jetzt sichtbar.")} />
           </dd>
         </div>
         <div>
           <dt>Anmeldung</dt>
           <dd>
-            <span className={closed ? "state" : "state state--on"}>{closed ? "geschlossen" : "offen"}</span>
-            {editable && (
-              <button type="button" className="tcw-btn" onClick={() => save(
-                { signupsCloseAt: closed ? null : new Date().toISOString() }, closed ? "Anmeldung wieder offen." : "Anmeldung geschlossen.")}>
-                {closed ? "Wieder öffnen" : "Jetzt schliessen"}
-              </button>
-            )}
+            <StateToggle on={!closed} editable={editable} label="Anmeldung"
+              icon={closed ? <LockIcon /> : <LockOpenIcon />} text={closed ? "geschlossen" : "offen"}
+              action={closed ? "Wieder öffnen" : "Jetzt schliessen"}
+              onToggle={() => save({ signupsCloseAt: closed ? null : new Date().toISOString() }, closed ? "Anmeldung wieder offen." : "Anmeldung geschlossen.")} />
           </dd>
         </div>
       </dl>
@@ -515,19 +527,26 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
       <div className="table-scroll">
         <table className="grid">
-          <thead><tr><th>Anlass</th><th>Modus</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th><th /></tr></thead>
+          <thead><tr><th className="icon-col"><span className="sr-only">{editable ? "Bearbeiten" : "Ansehen"}</span></th><th>Anlass</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th></tr></thead>
           <tbody>
             {list.map((e) => (
               <tr key={e.id} aria-current={e.id === selected ? "true" : undefined}>
+                {/* First, so it is on screen on a phone too; the name says what it opens. */}
+                <td>
+                  <button type="button" className="tcw-btn icon-btn" aria-label={`${editable ? "Bearbeiten" : "Ansehen"}: ${e.name}`}
+                    title={editable ? "Bearbeiten" : "Ansehen"} onClick={() => open(e.id)}>
+                    {editable ? <PencilIcon /> : <EyeIcon />}
+                  </button>
+                </td>
                 <td>{e.name}</td>
-                <td>{e.mode === "collect" ? "Verfügbarkeit" : "direkt"}</td>
                 <td className="num">{e.days.length}</td>
                 <td className="num">{e.registrations}</td>
-                <td>{e.visible ? "ja" : "nein"}</td>
-                <td><button type="button" className="tcw-btn" aria-label={`${editable ? "Bearbeiten" : "Ansehen"}: ${e.name}`} onClick={() => open(e.id)}>{editable ? "Bearbeiten" : "Ansehen"}</button></td>
+                <td className={e.visible ? "list-state list-state--on" : "list-state"} title={e.visible ? "sichtbar" : "verborgen"}>
+                  {e.visible ? <EyeIcon /> : <EyeOffIcon />}<span className="sr-only">{e.visible ? "sichtbar" : "verborgen"}</span>
+                </td>
               </tr>
             ))}
-            {list.length === 0 && !events.loading && <tr><td colSpan={6} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
+            {list.length === 0 && !events.loading && <tr><td colSpan={5} className="hint">Keine Anlässe in dieser Saison.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -548,3 +567,4 @@ export function HelferEvents({ season, picker, editable }: Readonly<{ season: nu
     </section>
   );
 }
+
