@@ -1,5 +1,5 @@
 /**
- * Mehrsprachigkeit der öffentlichen Seite (DE/EN/FR).
+ * Mehrsprachigkeit der öffentlichen Seite (DE/EN/FR/IT).
  *
  * Lädt die Übersetzungsressourcen als JSON, merkt die Sprache im Local Storage
  * und aktualisiert die UI ohne Full Page Reload. Bietet `t` (Schlüssel →
@@ -46,8 +46,18 @@ function normalizeLanguage(value: string | null | undefined): Language | null {
   return SUPPORTED_LANGUAGES.includes(candidate as Language) ? (candidate as Language) : null;
 }
 
+/** Local Storage kann fehlen oder werfen (Privatmodus, gesperrte Cookies); dann gilt die Browsersprache. */
+function readStoredLanguage(): string | null {
+  try {
+    return localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  } catch (error) {
+    console.warn("Gespeicherte Sprache nicht lesbar:", error);
+    return null;
+  }
+}
+
 function detectInitialLanguage(): Language {
-  const stored = normalizeLanguage(localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  const stored = normalizeLanguage(readStoredLanguage());
   if (stored) return stored;
   for (const candidate of [navigator.language, ...(navigator.languages ?? [])]) {
     const detected = normalizeLanguage(candidate);
@@ -73,9 +83,28 @@ async function loadTranslations(language: Language): Promise<Translations> {
   return (await response.json()) as Translations;
 }
 
+/** Fest im Code: Ohne Übersetzungsdatei gibt es keine Texte, nur diesen Hinweis mit Neuladen. */
+const LOAD_FAILED: Record<Language, { text: string; button: string }> = {
+  de: { text: "Die Seite konnte nicht geladen werden.", button: "Neu laden" },
+  en: { text: "The page could not be loaded.", button: "Reload" },
+  fr: { text: "Impossible de charger la page.", button: "Recharger" },
+  it: { text: "Impossibile caricare la pagina.", button: "Ricarica" },
+};
+
+function LoadFailed({ language }: Readonly<{ language: Language }>): JSX.Element {
+  const { text, button } = LOAD_FAILED[language];
+  return (
+    <div role="alert" lang={language} style={{ padding: "1rem" }}>
+      <p>{text}</p>
+      <button type="button" className="tcw-btn" onClick={() => location.reload()}>{button}</button>
+    </div>
+  );
+}
+
 export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): JSX.Element | null {
   const [language, setLanguageState] = useState<Language>(() => detectInitialLanguage());
   const [translations, setTranslations] = useState<Translations | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -83,17 +112,26 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
       .then((loaded) => {
         if (active) {
           setTranslations(loaded);
+          setLoadFailed(false);
           document.documentElement.lang = language;
         }
       })
-      .catch((error) => console.error(error));
+      .catch((error: unknown) => {
+        console.error(error);
+        if (active) setLoadFailed(true);
+      });
     return () => {
       active = false;
     };
   }, [language]);
 
   const setLanguage = useCallback((next: Language) => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    } catch (error) {
+      // Die Wahl gilt dann nur bis zum Neuladen.
+      console.warn("Sprache nicht speicherbar:", error);
+    }
     setLanguageState(next);
   }, []);
 
@@ -116,10 +154,16 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
   }, [language, translations, setLanguage]);
 
   if (!translations) {
-    return null;
+    return loadFailed ? <LoadFailed language={language} /> : null;
   }
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  // Sprachwechsel gescheitert: die alten Texte bleiben, der Hinweis sagt es.
+  return (
+    <I18nContext.Provider value={value}>
+      {loadFailed && <LoadFailed language={language} />}
+      {children}
+    </I18nContext.Provider>
+  );
 }
 
 export function useI18n(): I18nContextValue {
