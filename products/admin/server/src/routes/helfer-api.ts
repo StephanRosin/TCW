@@ -120,8 +120,10 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
 
   app.post("/api/helfer/days/:dayId/copy-needs", write, async (request) => {
     const dayId = param(request, "dayId");
-    const copied = await copyNeeds(database, idOf(body(request).fromDayId), dayId);
-    await record(request, "helfer.needs", `day:${dayId}`, `copied=${copied}`);
+    const fromDayId = idOf(body(request).fromDayId);
+    // One transaction: either all matching shifts got their needs (recorded here) or none did.
+    const copied = await copyNeeds(database, fromDayId, dayId);
+    await record(request, "helfer.needs", `day:${dayId}`, `from=day:${fromDayId} copied=${copied}`);
     return { copied };
   });
 
