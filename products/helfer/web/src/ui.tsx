@@ -5,7 +5,7 @@ import { ApiError, GENERIC_ERROR, type MemberShift } from "./api.js";
 import { useServerText } from "./format.js";
 
 /** Schilder-Reihe: one tag per place. Taken = filled (never a name), own = "Du", free below the minimum = dashed accent. */
-export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string }>): JSX.Element {
+export function TagRow({ shift, ownIds, label: spoken, count = true }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string; count?: boolean }>): JSX.Element {
   const { t, tp } = useI18n();
   const own = shift.mine.filter((m) => m.status === "registered" && ownIds.has(m.personId)).length;
   const others = Math.max(0, shift.taken - own);
@@ -20,6 +20,7 @@ export function TagRow({ shift, ownIds, label: spoken }: Readonly<{ shift: Pick<
   return (
     <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
       {tags.map((tag, i) => <span key={i} className={`tag tag--${tag.kind}`}>{tag.kind === "own" ? t("tags.you") : ""}</span>)}
+      {count && <span className="tags__count num">{t("tags.count", { n: shift.taken, max: shift.max })}</span>}
       {shift.waitlist > 0 && <span className="tags__reserve">{t("tags.reserve", { n: shift.waitlist })}</span>}
     </div>
   );
@@ -33,12 +34,14 @@ export function focusFirst(root: HTMLElement | null | undefined): void {
 /** Longer than --dur-exit (160 ms): closes the sheet even when no animationend comes (animation: none, hidden tab). */
 const CLOSE_FALLBACK_MS = 400;
 
-/** Bottom sheet: the page behind is dimmed and inert (rule 5); closes with Escape or the backdrop; focus returns to the opener. */
+/** Bottom sheet: the page behind is dimmed and inert (rule 5); closes with Escape or the backdrop; focus returns to the opener.
+ *  Once something was typed or ticked, a stray tap on the backdrop no longer closes it; Escape and × still do. */
 export function Sheet({ title, onClose, children }: Readonly<{ title: string; onClose: () => void; children: ReactNode }>): JSX.Element {
   const { t } = useI18n();
   const [closing, setClosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const closed = useRef(false);
+  const dirty = useRef(false);
   const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const finish = (): void => {
     if (closed.current) return;
@@ -71,8 +74,8 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
   return createPortal(
     <div className={`sheet-layer${closing ? " is-closing" : ""}`} onAnimationEnd={(e) => { if (closing && e.target === ref.current) finish(); }}>
       {/* Mouse convenience only: Escape and the × button close it for keyboards and screen readers. */}
-      <button type="button" className="sheet-backdrop" tabIndex={-1} aria-hidden="true" onClick={close} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
+      <button type="button" className="sheet-backdrop" tabIndex={-1} aria-hidden="true" onClick={() => { if (!dirty.current) close(); }} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref} onInput={() => { dirty.current = true; }}>
         <div className="sheet__head">
           <h2 id="sheet-title">{title}</h2>
           <button type="button" className="sheet__close" onClick={close} aria-label={t("common.close")}>×</button>
@@ -144,6 +147,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
   const serverText = useServerText();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The server's German text, translated at render so a language switch reaches it.
   const [failed, setFailed] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const back = (): void => { setAsking(false); setTimeout(() => trigger.current?.focus()); };
@@ -151,7 +155,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
     setBusy(true);
     setFailed(null);
     void onConfirm().catch((e: unknown) => {
-      setFailed(serverText(e instanceof ApiError ? e.message : GENERIC_ERROR));
+      setFailed(e instanceof ApiError ? e.message : GENERIC_ERROR);
       back();
     }).finally(() => setBusy(false));
   };
@@ -159,7 +163,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
     return (
       <span className="confirm">
         <button ref={trigger} type="button" className={`tcw-btn${danger ? " tcw-btn--danger" : ""}`} onClick={() => setAsking(true)}>{label}</button>
-        {failed && <Message kind="error">{failed}</Message>}
+        {failed && <Message kind="error">{serverText(failed)}</Message>}
       </span>
     );
   }

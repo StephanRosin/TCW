@@ -213,5 +213,9 @@
   "leagues.second": "2nd League",
   "leagues.third": "3rd League",
   "event.more": "More about this event",
-  "link.newWindow": "opens in a new window"
+  "link.newWindow": "opens in a new window",
+  "common.back": "Back",
+  "tags.count": "{n} of {max}",
+  "my.cancelled": "Your sign-up is cancelled.",
+  "my.toEvents": "See the events"
 }

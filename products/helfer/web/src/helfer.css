@@ -68,7 +68,7 @@ a { color: var(--color-link); }
 .panel { padding: 1rem; margin-top: 1rem; }
 .event__head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0.15rem 0.75rem;
   width: 100%;
   min-height: 56px;
@@ -83,8 +83,11 @@ a { color: var(--color-link); }
 .event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading);
   overflow-wrap: anywhere; hyphens: auto; } /* long one-word names must not push a 320 px page sideways; lang="de" on the span hyphenates them */
 /* The meta line runs under the badge too, so small phones keep it on one line */
-.event__meta { grid-row: 2; grid-column: 2 / -1; color: var(--color-text-muted); font-size: 0.92rem; }
+.event__meta { grid-row: 2; grid-column: 2 / 4; color: var(--color-text-muted); font-size: 0.92rem; }
 .event__head .badge { grid-row: 1; grid-column: 3; align-self: center; }
+/* Open/closed marker, as in Helferpunkte ("So wird gerechnet"); --dur is 0 with reduced motion. */
+.event__chevron { grid-row: 1 / span 2; grid-column: 4; align-self: center; font-size: 1.2rem; color: var(--color-accent); transition: transform var(--dur) var(--ease); }
+.event__head[aria-expanded="true"] .event__chevron { transform: rotate(90deg); }
 /* Event symbol: line icon on a tint tile */
 .event-icon {
   grid-row: 1 / span 2; grid-column: 1; align-self: center;
@@ -123,7 +126,8 @@ a { color: var(--color-link); }
 .tag--own { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
 .tag--need { border: 2px dashed var(--color-accent); }
 .tag--free { border: 2px dashed var(--color-border); }
-.tags__reserve { font-size: 0.85rem; color: var(--color-text-muted); }
+.tags__reserve, .tags__count { font-size: 0.85rem; color: var(--color-text-muted); }
+.tags__count { margin-left: 0.2rem; }
 
 .badge {
   display: inline-block;
@@ -192,7 +196,8 @@ a { color: var(--color-link); }
   font-size: 1.8rem;
   cursor: pointer;
 }
-.sheet__bar { position: sticky; bottom: 0; padding-top: 0.75rem; background: var(--color-surface); }
+.sheet__bar { position: sticky; bottom: 0; display: flex; gap: 0.5rem; padding-top: 0.75rem; background: var(--color-surface); }
+.sheet__bar > .tcw-btn:not(.big) { min-height: 48px; white-space: nowrap; }
 .tcw-btn.big { width: 100%; justify-content: center; min-height: 48px; font-size: 1.1rem; }
 .match .tcw-btn.big { margin-top: 0.5rem; }
 

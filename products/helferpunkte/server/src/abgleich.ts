@@ -114,9 +114,9 @@ export async function gleicheAb(db: HelferDb, url = TEAMS_URL): Promise<Abgleich
     };
     try {
       await setzeEinstellung(db, "abgleich", JSON.stringify(bericht));
-    } catch (speicherFehler) {
-      // Meist dieselbe Ursache (Datenbank weg); der Bericht kommt trotzdem beim Aufrufer an.
-      bericht.fehler += ` Bericht nicht gespeichert: ${(speicherFehler as Error).message}`;
+    } catch (error_) {
+      // Fehler beim Speichern des Berichts, meist dieselbe Ursache (Datenbank weg); der Bericht kommt trotzdem beim Aufrufer an.
+      bericht.fehler += ` Bericht nicht gespeichert: ${(error_ as Error).message}`;
     }
     return bericht;
   }

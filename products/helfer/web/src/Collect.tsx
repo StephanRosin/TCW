@@ -1,22 +1,22 @@
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { api, type DayReport, type MemberCollectDay, type MemberEvent, type PersonChoice } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat, useServerText } from "./format.js";
 import { SignUp, type Done, type MemberBody } from "./SignUp.js";
-import { TagRow } from "./ui.js";
+import { focusFirst, TagRow } from "./ui.js";
 
 type Day = MemberEvent["days"][number] & { collect: MemberCollectDay };
 type T = Pick<ReturnType<typeof useI18n>, "t" | "tp">;
 
 /** The day as a tag strip: registered against the need (no need yet: only the registered). */
-export function DayStrip({ c, ownIds }: Readonly<{ c: MemberCollectDay; ownIds: Set<number> }>): JSX.Element {
+export function DayStrip({ c, ownIds, count = true }: Readonly<{ c: MemberCollectDay; ownIds: Set<number>; count?: boolean }>): JSX.Element {
   const { t } = useI18n();
   const need = c.need ?? c.taken;
   // No need yet: the day takes everyone, so not "voll".
   const parts = [t("collect.reported", { n: c.taken }), t("collect.needFollows")];
   if (c.waitlist > 0) parts.push(t("tags.onReserve", { n: c.waitlist }));
   const label = c.need === null ? parts.join(", ") : undefined;
-  return <TagRow shift={{ taken: c.taken, max: need, min: need, waitlist: c.waitlist, mine: c.mine }} ownIds={ownIds} label={label} />;
+  return <TagRow shift={{ taken: c.taken, max: need, min: need, waitlist: c.waitlist, mine: c.mine }} ownIds={ownIds} label={label} count={count && c.need !== null} />;
 }
 
 export function dayState(c: MemberCollectDay, { t, tp }: T): string {
@@ -40,6 +40,9 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
   const [active, setActive] = useState(startDay);
   const [picked, setPicked] = useState<Map<number, DayReport>>(new Map());
   const [signing, setSigning] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  // Back from the sign-up: its button is gone, so focus goes to the day tabs (the page behind is inert).
+  useEffect(() => { if (!signing) focusFirst(root.current); }, [signing]);
   const day = days.find((d) => d.id === active) ?? days[0]!;
   const c = day.collect;
   const report = picked.get(day.id);
@@ -71,7 +74,9 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
         return `${f.shortDate(d.day)}: ${"error" in x ? serverText(x.error) : dayStatus(x.status, t)}`;
       });
       const ok = r.days.filter((x) => !("error" in x)).length;
-      return { title: ok === 0 ? t("collect.failed") : tp("collect.doneDays", ok), lines, verifyMail: r.verifyMail, failed: ok === 0 };
+      return ok === 0
+        ? { title: "collect.failed", lines, verifyMail: r.verifyMail, failed: true }
+        : { title: "collect.doneDays", count: ok, lines, verifyMail: r.verifyMail };
     };
     return (
       <SignUp
@@ -80,12 +85,13 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
         devicePersons={persons} siteKey={siteKey}
         submitMember={submitMember}
         submitGuest={(body) => api.guest({ ...body, day: reports[0]! })}
-        onDone={onDone} />
+        onDone={onDone}
+        onBack={() => setSigning(false)} />
     );
   }
 
   return (
-    <div className="collect">
+    <div className="collect" ref={root}>
       <div className="day-tabs" role="tablist" aria-label={t("collect.days")} tabIndex={-1} onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const i = days.findIndex((d) => d.id === day.id) + (e.key === "ArrowRight" ? 1 : -1);
@@ -96,12 +102,13 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
         {days.map((d) => (
           <button key={d.id} type="button" role="tab" aria-selected={d.id === day.id} tabIndex={d.id === day.id ? 0 : -1} className="tcw-tab" onClick={() => setActive(d.id)}>
             {f.shortDate(d.day)}
-            {(picked.has(d.id) || d.collect.mine.some((m) => ownIds.has(m.personId))) && <span className="dot" aria-label={t("collect.status.reported")} />}
+            {(picked.has(d.id) || d.collect.mine.some((m) => ownIds.has(m.personId))) && <><span className="dot" aria-hidden="true" /><span className="sr">{` (${t("collect.status.reported")})`}</span></>}
           </button>
         ))}
       </div>
       <h3>{f.dateText(day.day)}</h3>
-      <DayStrip c={c} ownIds={ownIds} />
+      {/* The line below already says "n von m gebraucht". */}
+      <DayStrip c={c} ownIds={ownIds} count={false} />
       <p className="need num">
         {c.need === null ? `${t("collect.reported", { n: c.taken })}, ${t("collect.needFollows")}` : t("collect.ofNeeded", { n: Math.min(c.taken, c.need), need: c.need })}
         {c.waitlist > 0 ? ` · ${t("tags.onReserve", { n: c.waitlist })}` : ""}

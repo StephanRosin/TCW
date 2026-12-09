@@ -6,15 +6,15 @@ import { focusFirst, Message, Turnstile } from "./ui.js";
 
 type Step =
   | { kind: "who" }
-  | { kind: "email" }
+  | { kind: "email"; email?: string }
   | { kind: "pick"; email: string; persons: PersonChoice[] }
   | { kind: "guest"; email: string }
   | { kind: "match"; handle: string; choices: string[] }
   | { kind: "mailbox"; handle: string | null; recovery: boolean }
   | { kind: "done"; done: Done };
 
-/** What the sign-up says afterwards; failed: nothing was registered (no mail follows). */
-export interface Done { title: string; lines: string[]; verifyMail: boolean; failed?: boolean }
+/** What the sign-up says afterwards. title: a language key, plural when count is set; failed: nothing was registered (no mail follows). */
+export interface Done { title: string; count?: number; lines: string[]; verifyMail: boolean; failed?: boolean }
 export interface MemberBody { personId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }
 export interface GuestBody { firstName: string; lastName: string; email: string; note?: string; turnstile?: string }
 
@@ -30,14 +30,17 @@ interface Props {
   submitGuest: (body: GuestBody) => Promise<{ handle: string; choices: string[] }>;
   /** ok: at least one registration went through. */
   onDone: (ok: boolean) => void;
+  /** Back from the first step, e.g. to the day choice in collect mode. */
+  onBack?: () => void;
 }
 
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
-export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, submitMember, submitGuest, onDone }: Readonly<Props>): JSX.Element {
-  const { t } = useI18n();
+export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, submitMember, submitGuest, onDone, onBack }: Readonly<Props>): JSX.Element {
+  const { t, tp } = useI18n();
   const serverText = useServerText();
   const [step, setStep] = useState<Step>(devicePersons.length > 0 ? { kind: "who" } : { kind: "email" });
-  const [error, setError] = useState<string | null>(null);
+  // Translated at render: a server text (German) or a language key.
+  const [error, setError] = useState<{ text: string; server: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<string | undefined>();
   // A Turnstile answer is good for one request: a new widget after each try.
@@ -54,7 +57,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
     try {
       await action();
     } catch (e) {
-      setError(e instanceof ApiError ? serverText(e.message) : t("common.offline"));
+      setError(e instanceof ApiError ? { text: e.message, server: true } : { text: "common.offline", server: false });
     } finally {
       setBusy(false);
       setToken(undefined);
@@ -81,8 +84,28 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   const note = (
     <details className="note">
       <summary>{t("signup.note")}</summary>
-      <textarea name="note" maxLength={500} rows={2} />
+      <textarea name="note" maxLength={500} rows={2} aria-label={t("signup.note")} />
     </details>
+  );
+  // Back keeps what was typed: the address goes back into its field. Steps after a request have no way back.
+  const previous = (): (() => void) | undefined => {
+    if (step.kind === "pick" || step.kind === "guest") {
+      const email = step.email;
+      return () => setStep({ kind: "email", email });
+    }
+    if (step.kind === "email" && devicePersons.length > 0) return () => setStep({ kind: "who" });
+    return step.kind === "who" || step.kind === "email" ? onBack : undefined;
+  };
+  const back = previous();
+  const bar = (label: string, disabled: boolean): JSX.Element => (
+    <div className="sheet__bar">
+      {back && (
+        <button type="button" className="tcw-btn" disabled={busy} onClick={() => { setError(null); back(); }}>
+          <span aria-hidden="true">← </span>{t("common.back")}
+        </button>
+      )}
+      <button type="submit" className="tcw-btn tcw-btn--primary big" disabled={disabled}>{label}</button>
+    </div>
   );
 
   const root = useRef<HTMLDivElement>(null);
@@ -102,18 +125,18 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
             <label className="choice"><input type="radio" name="person" value="" /> {t("signup.someoneElse")}</label>
           </fieldset>
           {note}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy}>{t("signup.submit")}</button></div>
+          {bar(t("signup.submit"), busy)}
         </form>
       )}
 
       {step.kind === "email" && (
         <form onSubmit={(e) => { e.preventDefault(); const email = field(e, "email"); void run(async () => { const r = await api.lookup(email, token); setStep(r.persons.length ? { kind: "pick", email, persons: r.persons } : { kind: "guest", email }); }); }}>
           <label className="field"><span>{t("signup.email")}</span>
-            <input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={200} />
+            <input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={200} defaultValue={step.email} />
           </label>
           <p className="hint">{t("signup.emailHint")}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("common.next")}</button></div>
+          {bar(t("common.next"), busy || needsCheck)}
         </form>
       )}
 
@@ -129,7 +152,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
           {note}
           <p className="hint">{t("signup.confirmTo", { email: step.email })}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("signup.submit")}</button></div>
+          {bar(t("signup.submit"), busy || needsCheck)}
         </form>
       )}
 
@@ -151,7 +174,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
           {note}
           <p className="hint">{t("signup.guestPrivacy")}</p>
           {check}
-          <div className="sheet__bar"><button type="submit" className="tcw-btn tcw-btn--primary big" disabled={busy || needsCheck}>{t("common.next")}</button></div>
+          {bar(t("common.next"), busy || needsCheck)}
         </form>
       )}
 
@@ -171,11 +194,12 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
         </div>
       )}
 
-      {step.kind === "mailbox" && <Mailbox handle={step.handle} recovery={step.recovery} />}
+      {/* Not registered yet: the link in the mail does that. */}
+      {step.kind === "mailbox" && <Mailbox handle={step.handle} recovery={step.recovery} onClose={() => onDone(false)} />}
 
       {step.kind === "done" && (
         <div className="done reveal">
-          <p className="done__title" tabIndex={-1}>{step.done.title}</p>
+          <p className="done__title" tabIndex={-1}>{step.done.count === undefined ? t(step.done.title) : tp(step.done.title, step.done.count)}</p>
           {step.done.lines.map((line) => <p key={line}>{line}</p>)}
           {!step.done.failed && <p>{t("signup.mailFollows")}</p>}
           {!step.done.failed && step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
@@ -183,13 +207,13 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
         </div>
       )}
 
-      {error && <Message kind="error">{error}</Message>}
+      {error && <Message kind="error">{error.server ? serverText(error.text) : t(error.text)}</Message>}
     </div>
   );
 }
 
 /** "Schau in dein Postfach", with a resend after 60 s for the guest link. */
-function Mailbox({ handle, recovery }: { handle: string | null; recovery: boolean }): JSX.Element {
+function Mailbox({ handle, recovery, onClose }: Readonly<{ handle: string | null; recovery: boolean; onClose: () => void }>): JSX.Element {
   const { t } = useI18n();
   const [wait, setWait] = useState(60);
   const [sent, setSent] = useState<boolean | null>(null);
@@ -211,6 +235,7 @@ function Mailbox({ handle, recovery }: { handle: string | null; recovery: boolea
       {sent === true && <p className="hint">{t("mailbox.sent")}</p>}
       {sent === false && <Message kind="error">{t("mailbox.sendFailed")}</Message>}
       <p className="hint">{t("mailbox.nothing")}</p>
+      <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onClose}>{t("common.close")}</button></div>
     </div>
   );
 }
