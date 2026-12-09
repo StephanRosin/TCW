@@ -70,25 +70,29 @@ function isInterclubPreseason(date = new Date()): boolean {
   return INTERCLUB_PRESEASON_MONTHS.has(date.getMonth());
 }
 
-function scheduleRecurring(task: () => Promise<void>, intervalMs: number, jitterMs: number): void {
+function scheduleRecurring(task: () => Promise<void>, intervalMs: number, jitterMs: number, signal: AbortSignal): void {
+  let timer: NodeJS.Timeout | undefined;
   const run = (): void => {
     // The tasks catch and log their own errors; finally only reschedules.
     void task().finally(() => {
-      setTimeout(run, intervalMs + jitter(jitterMs)).unref();
+      if (!signal.aborted) timer = setTimeout(run, intervalMs + jitter(jitterMs)).unref();
     });
   };
-  setTimeout(run, INITIAL_DELAY_MS + jitter(jitterMs)).unref();
+  timer = setTimeout(run, INITIAL_DELAY_MS + jitter(jitterMs)).unref();
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
 }
 
+/** Startet die Jobs; die zurueckgegebene Funktion stoppt sie (onClose). */
 export function startBackgroundJobs(
   config: AppConfig,
   database: TcwDb,
   logger: FastifyBaseLogger,
-): void {
+): () => void {
   if (!config.enableBackgroundJobs) {
     logger.info("Hintergrund-Jobs sind deaktiviert (IC_ENABLE_JOBS=false).");
-    return;
+    return () => {};
   }
+  const stop = new AbortController();
 
   const matchesImporter = createMatchesImporter(config, database);
   const tournamentService = createTournamentService(config, database);
@@ -102,22 +106,28 @@ export function startBackgroundJobs(
         if (!isInterclubPreseason()) return;
         const today = new Date().toDateString();
         if (today === lastPreseasonDay) return; // Vorsaison: einmal am Tag
-        lastPreseasonDay = today;
       }
+      // Erst nach einer Antwort von SwissTennis als erledigt merken: ein Netzfehler wird in der naechsten Stunde wiederholt.
+      const markDone = (): void => {
+        if (!isInterclubSeason()) lastPreseasonDay = new Date().toDateString();
+      };
       try {
         const count = await matchesImporter.importMatches();
+        markDone();
         logger.info(`Spieltermine importiert: ${count} Einträge.`);
       } catch (error) {
         // In der Saison (Mai/Juni) ist ein leerer ClubResult auffällig: Warnung, aber kein Datenverlust.
         if (error instanceof MatchesNotPublishedError) {
+          markDone();
           if (isInterclubSeason()) logger.warn(error.message);
           else logger.info(error.message); // März/April: der Normalfall vor der Veröffentlichung
         }
-        else logger.error({ error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        else logger.error({ err: error }, "Spieltermin-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     HOUR_MS,
     MATCHES_JITTER_MS,
+    stop.signal,
   );
 
   scheduleRecurring(
@@ -142,14 +152,15 @@ export function startBackgroundJobs(
             );
           }
         } catch (error) {
-          logger.error({ error }, "CM-Termin-Übernahme fehlgeschlagen – Turnierdaten bleiben erhalten.");
+          logger.error({ err: error }, "CM-Termin-Übernahme fehlgeschlagen – Turnierdaten bleiben erhalten.");
         }
       } catch (error) {
-        logger.error({ error }, "Turnier-Polling fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        logger.error({ err: error }, "Turnier-Polling fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     TOURNAMENT_INTERVAL_MS,
     TOURNAMENT_JITTER_MS,
+    stop.signal,
   );
 
   scheduleRecurring(
@@ -158,11 +169,12 @@ export function startBackgroundJobs(
         const count = await agendaImporter.importAgenda();
         logger.info(`Agenda importiert: ${count} Events.`);
       } catch (error) {
-        logger.error({ error }, "Agenda-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        logger.error({ err: error }, "Agenda-Import fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     DAY_MS,
     AGENDA_JITTER_MS,
+    stop.signal,
   );
 
   // Spielermatches inkrementell: nur neue/geänderte Begegnungen, gedeckelt und
@@ -180,11 +192,12 @@ export function startBackgroundJobs(
         });
         logger.info("Spielermatches synchronisiert.");
       } catch (error) {
-        logger.error({ error }, "Spielermatches-Sync fehlgeschlagen – bestehende Daten bleiben erhalten.");
+        logger.error({ err: error }, "Spielermatches-Sync fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }
     },
     HOUR_MS,
     PLAYER_MATCHES_JITTER_MS,
+    stop.signal,
   );
 
   // Webcam-Poller: rund um die Uhr, kein Nachtruhe-/Saison-Gate (lokale Kamera,
@@ -195,11 +208,12 @@ export function startBackgroundJobs(
         const frame = await fetchWebcamSnapshot();
         writeWebcamSnapshot(config, frame.body);
       } catch (error) {
-        logger.debug({ error }, "Webcam-Snapshot fehlgeschlagen – letztes Bild bleibt erhalten.");
+        logger.debug({ err: error }, "Webcam-Snapshot fehlgeschlagen – letztes Bild bleibt erhalten.");
       }
     },
     WEBCAM_INTERVAL_MS,
     0,
+    stop.signal,
   );
 
   // Helfer: reserve entries end with their day (no external load, so no quiet hours).
@@ -213,11 +227,12 @@ export function startBackgroundJobs(
         const mails = await purgeOutbox(database, new Date());
         if (mails > 0) logger.info(`Helfer: ${mails} alte Mails aus dem Postausgang entfernt.`);
       } catch (error) {
-        logger.error({ error }, "Helfer: Aufräumen (Reserve, Links, Geräte) fehlgeschlagen.");
+        logger.error({ err: error }, "Helfer: Aufräumen (Reserve, Links, Geräte) fehlgeschlagen.");
       }
     },
     DAY_MS,
     0,
+    stop.signal,
   );
 
   // Helfer reminders: hourly, queued from 08:00 Zurich for the day after tomorrow (idempotent per person and day).
@@ -227,11 +242,12 @@ export function startBackgroundJobs(
         const queued = await queueReminders(database, new Date());
         if (queued > 0) logger.info(`Helfer: ${queued} Erinnerungen in den Postausgang gelegt.`);
       } catch (error) {
-        logger.error({ error }, "Helfer: Erinnerungen nicht erstellt.");
+        logger.error({ err: error }, "Helfer: Erinnerungen nicht erstellt.");
       }
     },
     HOUR_MS,
     0,
+    stop.signal,
   );
 
   // Helfer mails: the outbox every 30 s. Mail off: nothing goes out, the daily purge drops what expires.
@@ -243,11 +259,12 @@ export function startBackgroundJobs(
           const report = await deliverDue(database, { transport, origin: config.mail.helferOrigin, now: new Date(), log: (message) => logger.warn(message) });
           if (report.sent + report.dropped + report.failed > 0) logger.info(`Helfer-Mails: ${report.sent} gesendet, ${report.dropped} verworfen, ${report.failed} fehlgeschlagen.`);
         } catch (error) {
-          logger.error({ error }, "Helfer-Mails: Postausgang nicht lesbar.");
+          logger.error({ err: error }, "Helfer-Mails: Postausgang nicht lesbar.");
         }
       },
       MAIL_INTERVAL_MS,
       0,
+      stop.signal,
     );
   }
 
@@ -255,4 +272,5 @@ export function startBackgroundJobs(
     "Hintergrund-Jobs gestartet (Spieltermine + Turniere + Spielermatches stündlich, Agenda täglich, " +
       "Webcam alle 10 s, Helfer-Reserve täglich; Swisstennis-Jobs pausieren 23–09 Uhr, Interclub nur Mai–Juni).",
   );
+  return () => stop.abort();
 }

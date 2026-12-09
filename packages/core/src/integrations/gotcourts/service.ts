@@ -60,6 +60,10 @@ export class GotCourtsService {
       return cached.list;
     }
     const list = await fetchReservationList(this.credentials!, date);
+    // Abgelaufene Tage entfernen, sonst waechst der Cache mit jedem Kalendertag.
+    for (const [key, entry] of this.cache) {
+      if (now - entry.fetchedAt >= CACHE_TTL_MS) this.cache.delete(key);
+    }
     this.cache.set(date, { fetchedAt: now, list });
     return list;
   }
@@ -86,7 +90,8 @@ export class GotCourtsService {
     try {
       const list = await this.listForDate(date);
       return { date, available: true, blocks: buildCourtBlocks(list, nowSec) };
-    } catch {
+    } catch (error) {
+      console.warn(`GotCourts: Belegung für ${date} nicht abrufbar: ${(error as Error).message}`);
       return { date, available: false, blocks: [] };
     }
   }

@@ -27,7 +27,6 @@ import {
 } from "@tcw/core";
 import { registerWaidcupAdmin } from "./admin.js";
 
-const WEB_DIST_DIR = resolve(loadConfig().repoRoot, "products/waidcup/web/dist");
 const GALLERY_CACHE_MS = 60_000;
 
 /** Merkt sich das Ergebnis für `ttlMs`, damit jeder Aufruf nicht die Platte liest. */
@@ -46,6 +45,7 @@ function cached<T>(read: () => T, ttlMs: number): () => T {
 
 export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
   const app = Fastify({ logger: { ...SERVER_LOGGER_OPTIONS } });
+  const webDistDir = resolve(config.repoRoot, "products/waidcup/web/dist");
   const database = openTcwDb(config.databaseUrl);
   // Waidcup writes payments, check-ins and the order of play.
   await assertSwitchedToPostgres(database, "ic");
@@ -96,8 +96,8 @@ export async function buildWaidcupApp(config: AppConfig = loadConfig()): Promise
       .send(frame.body);
   });
 
-  if (existsSync(WEB_DIST_DIR)) {
-    app.register(fastifyStatic, { root: WEB_DIST_DIR });
+  if (existsSync(webDistDir)) {
+    app.register(fastifyStatic, { root: webDistDir });
   }
   // Galeriebilder liegen ausserhalb des Repos; unveränderliche Dateinamen je
   // Jahrgang, daher lange cachebar.

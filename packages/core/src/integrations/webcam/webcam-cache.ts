@@ -3,7 +3,7 @@
  *
  * Statt dass jeder Client (und jede Seite) alle 10 s ein Bild direkt von der
  * Kamera zieht, holt EIN Poller im Admin-Prozess das Standbild alle 10 s und
- * legt es atomar unter data/webcam-latest.jpg ab. Public- und Waidcup-Server
+ * legt es atomar unter $IC_DATA_DIR/webcam-latest.jpg (Standard data/) ab. Public- und Waidcup-Server
  * liefern dieses Bild same-origin aus – die Kamera-Last ist damit 1 Abruf/10 s,
  * unabhängig von der Zuschauerzahl.
  *
@@ -24,7 +24,7 @@ export interface WebcamFrame {
 }
 
 export function webcamCacheFile(config: AppConfig): string {
-  return resolve(config.repoRoot, "data/webcam-latest.jpg");
+  return resolve(config.dataDir, "webcam-latest.jpg");
 }
 
 /** Holt ein frisches Standbild direkt von der Kamera. */

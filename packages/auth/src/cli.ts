@@ -15,7 +15,7 @@
  *   purge                                           deletes expired sessions, tokens, challenges
  */
 import { CLI_ACTOR, openAuthDb, type AuthDb } from "./context.js";
-import { parsePermissions, type Permissions } from "./permissions.js";
+import { MODULES, parsePermissions, type Module, type Permissions } from "./permissions.js";
 import { permissionsOf, purgeExpired } from "./sessions.js";
 import { createUser, endSessions, findUserByEmail, listUsers, reinvite, replacePermissions, setDisabled } from "./users.js";
 
@@ -59,9 +59,15 @@ async function run(db: AuthDb, [command, ...args]: string[], origin: string): Pr
       return;
     }
     case "user:revoke": {
+      const modules = args.slice(1);
+      // A typo would otherwise "succeed" silently and leave the permission in place.
+      const unknown = modules.filter((m) => !(MODULES as readonly string[]).includes(m));
+      if (modules.length === 0 || unknown.length > 0) {
+        throw new Error(`Unbekannte oder fehlende Module: ${unknown.join(" ") || "(keine)"} (erwartet: ${MODULES.join(", ")})`);
+      }
       const id = await userId(db, args[0]);
       const permissions = await permissionsOf(db, id);
-      for (const module of args.slice(1)) delete permissions[module as keyof Permissions];
+      for (const module of modules) delete permissions[module as Module];
       await replacePermissions(db, now, CLI_ACTOR, id, permissions, force);
       return;
     }
