@@ -5,7 +5,9 @@
  * - the points go to the person's Hauptteam (is_primary) in the event's season, or to no team.
  * Guests (person.kind = 'guest') never count for a team, even with a team assignment.
  */
+import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
+import { ZONE } from "./identity.js";
 import { COUNTS_AS_DONE } from "./transitions.js";
 
 export interface EarnedPoints {
@@ -34,6 +36,33 @@ export function earnedPoints(db: TcwDb, season: number): Promise<EarnedPoints[]>
     .orderBy("registration.person_id")
     .orderBy("event.id")
     .execute();
+}
+
+export interface PlannedEvent {
+  personId: number;
+  eventId: number;
+  points: number;
+}
+
+/**
+ * Forecast input: one row per person and event of the season with a registration still `registered`
+ * (not on the reserve, not cancelled) on a day from today on (Europe/Zurich). Reads only columns granted
+ * to tcw_helfer (0016, 0019), because the Helferpunkte page uses it too. The rule itself is prognosePunkte.
+ */
+export function plannedEvents(db: TcwDb, season: number, now: Date): Promise<PlannedEvent[]> {
+  return db
+    .selectFrom("registration")
+    .innerJoin("event", "event.id", "registration.event_id")
+    .innerJoin("event_day", "event_day.id", "registration.day_id")
+    .select(["registration.person_id as personId", "event.id as eventId", "event.points"])
+    .distinct()
+    .where("event.season", "=", season)
+    .where("registration.status", "=", "registered")
+    .where(sql<boolean>`event_day.day >= (${now}::timestamptz AT TIME ZONE ${ZONE})::date`)
+    .orderBy("registration.person_id")
+    .orderBy("event.id")
+    .execute()
+    .then((rows) => rows.map((r) => ({ ...r, points: Number(r.points) })));
 }
 
 /** Points per Hauptteam; persons without a team are left out. Halves add up exactly in doubles. */

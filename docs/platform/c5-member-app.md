@@ -32,8 +32,9 @@ fails there.
 | `POST /api/signup` | Turnstile unless the device knows the person | `shiftId` (direct) or `days: [{dayId, wholeDay, windowIds}]` (collect, one result per day: a day that fails does not stop the others); `remember` queues a device link to the typed address |
 | `POST /api/guest`, `/guest/send`, `/guest/recover` | Turnstile (start) | guest form (`shiftId`, or `day` for collect: one day per guest link), its link, or the name-match link to the stored address |
 | `POST /api/link/inspect`, `/link/redeem`, `/link/cancel` | the link's token | link pages: what the link is for, the action (POST only), "Austragen" by management link |
-| `GET /api/my`, `POST /api/my/cancel` | verified device | "Meine Einsätze" with points; cancel |
-| `GET /api/team/:personId` | verified device for that person | "Mein Team": Hauptteam progress, null for guests and persons without a team |
+| `GET /api/my`, `POST /api/my/cancel` | verified device | "Meine Einsätze" with the IC teams of the device's persons (team sums and forecast only, each team once); cancel |
+| `GET /api/my/calendar/:registrationId` | verified device | `.ics` of an own `registered` shift (UTC; all-day while "Einteilung folgt") |
+| `GET /api/team/:personId` | verified device for that person | "Mein Team": the team's line of the Helferpunkte page (same season, rules, squad; `memberTeams`), null without a team there |
 | `POST /api/add-email`, `POST /api/forget` | verified device | extra address; "Dieses Gerät vergessen" |
 
 Every non-GET request must carry the app's own `Origin` (CSRF). Errors: 400 with the German text, 409

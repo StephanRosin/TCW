@@ -47,6 +47,8 @@ export interface HelferPerson {
   /** War einem Team zugeordnet, ist beim letzten Abgleich aber auf tcw.sterostxc.ch nicht mehr aufgetaucht. */
   teamVerloren: boolean;
   eventIds: number[];
+  /** Fest angemeldete künftige Events (Status „eingetragen“, nicht Reserve): Grundlage der Prognose. */
+  geplantIds?: number[];
 }
 
 /** Ergebnis des letzten Abgleichs mit den Teams auf tcw.sterostxc.ch. */
@@ -78,6 +80,8 @@ export interface TeamStand {
   einzel: number;
   ziel: number;
   punkte: number;
+  /** Punkte plus die der festen künftigen Anmeldungen (prognosePunkte); gleich punkte, wenn nichts ansteht. */
+  prognose: number;
   /** punkte / ziel, kann über 1 liegen. */
   anteil: number;
   spieler: number;
@@ -106,16 +110,21 @@ export function zielBeteiligte(spieler: number, regeln: HelferRegeln): number {
   return Math.ceil((spieler * regeln.beteiligungProzent) / 100);
 }
 
+/**
+ * Punkte einer Person, jedes Event einmal (Set: auch wenn es doppelt erfasst wäre). Mit `geplant` die
+ * Prognose: ein Event, für das sie schon Punkte hat oder mehrfach angemeldet ist, zählt trotzdem nur einmal.
+ * Einzige Stelle der Regel; die Auswertung und „Mein Team“ der Helfer-Anmeldung rechnen beide hiermit.
+ */
+export function prognosePunkte(punkteJeEvent: ReadonlyMap<number, number>, erledigt: readonly number[], geplant: readonly number[] = []): number {
+  return [...new Set([...erledigt, ...geplant])].reduce((summe, id) => summe + (punkteJeEvent.get(id) ?? 0), 0);
+}
+
 export function auswerten(daten: HelferDaten): HelferAuswertung {
   const punkteJeEvent = new Map(daten.events.map((event) => [event.id, event.punkte]));
   const teams = daten.teams.map((team): TeamStand => {
     const mitglieder = daten.personen.filter((person) => person.teamId === team.id);
-    // Set: ein Event zählt pro Person nur einmal, auch wenn es doppelt erfasst wäre.
-    const punkte = mitglieder.reduce(
-      (summe, person) =>
-        summe + [...new Set(person.eventIds)].reduce((s, id) => s + (punkteJeEvent.get(id) ?? 0), 0),
-      0,
-    );
+    const punkte = mitglieder.reduce((summe, person) => summe + prognosePunkte(punkteJeEvent, person.eventIds), 0);
+    const prognose = mitglieder.reduce((summe, person) => summe + prognosePunkte(punkteJeEvent, person.eventIds, person.geplantIds), 0);
     const ziel = teamZiel(team.einzel, daten.regeln);
     return {
       teamId: team.id,
@@ -124,6 +133,7 @@ export function auswerten(daten: HelferDaten): HelferAuswertung {
       einzel: team.einzel,
       ziel,
       punkte,
+      prognose,
       anteil: ziel > 0 ? punkte / ziel : 0,
       spieler: mitglieder.length,
       beteiligte: mitglieder.filter((person) => person.eventIds.length > 0).length,

@@ -56,5 +56,7 @@
   "leagues.first": "1. Liga",
   "leagues.second": "2. Liga",
   "leagues.third": "3. Liga",
-  "intro.cta": "Einsatz übernehmen"
+  "intro.cta": "Einsatz übernehmen",
+  "team.forecast": "Prognose {n}",
+  "standForecast": "Gestrichelt: wohin die festen Anmeldungen das Team bringen."
 }

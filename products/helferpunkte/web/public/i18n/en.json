@@ -56,5 +56,7 @@
   "leagues.first": "1st League",
   "leagues.second": "2nd League",
   "leagues.third": "3rd League",
-  "intro.cta": "Lend a hand"
+  "intro.cta": "Lend a hand",
+  "team.forecast": "Forecast {n}",
+  "standForecast": "Dashed: where the team's confirmed sign-ups will take it."
 }

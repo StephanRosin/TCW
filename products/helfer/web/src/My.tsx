@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type JSX } from "react";
+import { googleCalendarUrl, helferCalendarEntry } from "@tcw/shared";
 import { api, type MemberRegistration } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat } from "./format.js";
+import { PointsMeter } from "./Team.js";
 import { ConfirmButton, Message } from "./ui.js";
 
 type Data = Awaited<ReturnType<typeof api.my>>;
@@ -32,10 +34,20 @@ export function Registration({ r, who, action, index }: Readonly<{ r: MemberRegi
   );
 }
 
+/** "In den Kalender": .ics from the server (a plain link, so iOS opens Calendar) and Google Calendar. */
+function CalendarLinks({ r }: Readonly<{ r: MemberRegistration }>): JSX.Element {
+  const { t } = useI18n();
+  return (
+    <div className="reg__calendar">
+      <a className="tcw-btn" href={`/api/my/calendar/${r.id}`}>{t("cal.ics")}</a>
+      <a className="tcw-btn" href={googleCalendarUrl(helferCalendarEntry(r))} target="_blank" rel="noopener noreferrer">{t("cal.google")}</a>
+    </div>
+  );
+}
+
 /** "Meine Einsätze": only on a device that knows the person. */
 export function My({ onForget, onEvents }: Readonly<{ onForget: () => void; onEvents: () => void }>): JSX.Element {
-  const { t, locale } = useI18n();
-  const { pointsLabel } = useFormat();
+  const { t, locale, translateKnown } = useI18n();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [cancelled, setCancelled] = useState(false);
@@ -73,10 +85,13 @@ export function My({ onForget, onEvents }: Readonly<{ onForget: () => void; onEv
         {upcoming.length === 0 ? <p className="empty">{t("my.noUpcoming")}</p> : (
           <ul className="regs is-entering">
             {upcoming.map((r, i) => (
-                <Registration key={r.id} index={i} r={r} who={name(r.personId)} action={r.cancellable
-                  ? <ConfirmButton label={r.status === "waitlisted" ? t("reg.leaveReserve") : t("reg.cancel")} confirm={t("reg.cancelConfirm")} danger
-                      onConfirm={() => cancel(r.id)} />
-                  : <span className="hint">{t("reg.cancelTooLate")}</span>} />
+                <Registration key={r.id} index={i} r={r} who={name(r.personId)} action={<>
+                  {r.status === "registered" && <CalendarLinks r={r} />}
+                  {r.cancellable
+                    ? <ConfirmButton label={r.status === "waitlisted" ? t("reg.leaveReserve") : t("reg.cancel")} confirm={t("reg.cancelConfirm")} danger
+                        onConfirm={() => cancel(r.id)} />
+                    : <span className="hint">{t("reg.cancelTooLate")}</span>}
+                </>} />
             ))}
           </ul>
         )}
@@ -87,12 +102,18 @@ export function My({ onForget, onEvents }: Readonly<{ onForget: () => void; onEv
           <ul className="regs">{done.map((r) => <Registration key={r.id} r={r} who={name(r.personId)} />)}</ul>
         </section>
       )}
-      <section className="panel">
-        <h2 className="section-title">{t("my.points")}</h2>
-        {data.points.map((p) => (
-          <p key={p.personId} className="points-line"><span>{data.persons.find((x) => x.id === p.personId)?.label}</span> <strong className="num">{pointsLabel(p.points)}</strong></p>
-        ))}
-      </section>
+      {/* Only IC players have a team; the server lists a family's shared team once. */}
+      {data.teams.length > 0 && (
+        <section className="panel">
+          <h2 className="section-title">{t("my.points")}</h2>
+          {data.teams.map((team) => (
+            <div key={team.id} className="my-team">
+              <h3 className="my-team__name">{translateKnown(team.name)}</h3>
+              <PointsMeter team={team} />
+            </div>
+          ))}
+        </section>
+      )}
       <section className="panel">
         <h2 className="section-title">{t("my.device")}</h2>
         <p>{t("app.knownAs", { names: new Intl.ListFormat(locale, { type: "conjunction" }).format(data.persons.map((p) => p.label)) })}</p>

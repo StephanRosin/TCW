@@ -125,7 +125,7 @@
   "my.upcoming": "Kommende Einsätze",
   "my.noUpcoming": "Keine. Schau bei den Events, wo es dich braucht.",
   "my.season": "Diese Saison",
-  "my.points": "Bestätigte Punkte",
+  "my.points": "Teampunkte",
   "my.device": "Dieses Gerät",
   "my.forget": "Dieses Gerät vergessen",
   "my.forgetConfirm": "Ja, vergessen",
@@ -218,5 +218,9 @@
   "common.back": "Zurück",
   "tags.count": "{n} von {max}",
   "my.cancelled": "Du bist ausgetragen.",
-  "my.toEvents": "Zu den Anlässen"
+  "my.toEvents": "Zu den Anlässen",
+  "team.forecast": "Prognose mit allen festen Anmeldungen: {n}",
+  "cal.ics": "Kalender (.ics)",
+  "cal.google": "Google Kalender",
+  "server.Kein Einsatz für dieses Gerät.": "Kein Einsatz für dieses Gerät."
 }

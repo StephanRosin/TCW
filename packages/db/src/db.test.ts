@@ -85,6 +85,8 @@ test("Helferpunkte and the TCW apps cannot reach each other's tables", async () 
     await client.query("SELECT id, name FROM core.person");
     await client.query("SELECT person_id, team_id, season, is_primary FROM core.team_assignment");
     await client.query("SELECT e.id, e.season, e.name, e.points, e.visible, d.day, r.person_id, r.status FROM helfer.event e JOIN helfer.event_day d ON d.event_id = e.id JOIN helfer.registration r ON r.event_id = e.id");
+    // 0019: the forecast joins a registration to its day.
+    await client.query("SELECT r.person_id FROM helfer.registration r JOIN helfer.event_day d ON d.id = r.day_id");
     for (const column of ["core.person.registry_id", "core.person.active", "core.person.kind", "helfer.registration.note", "helfer.registration.signup_email", "helfer.event.description"]) {
       const [schema, table, name] = column.split(".");
       await assert.rejects(client.query(`SELECT ${name} FROM ${schema}.${table}`), /permission denied/, column);
@@ -172,7 +174,16 @@ test("tcw_member (Helfer member app): reads the plan, writes only a member's own
     ]) {
       await assert.rejects(client.query(statement), /permission denied/, statement);
     }
+    // 0019: the Helferpunkte page's season, rules and public team columns, nothing else of that schema.
+    await client.query("SELECT schluessel, wert FROM helferpunkte.wertung_einstellungen");
+    await client.query("SELECT id, name, einzel, sortierung, extern_id, captain FROM helferpunkte.teams");
+    for (const statement of ["SELECT 1 FROM helferpunkte.einstellungen", "SELECT 1 FROM helferpunkte.personen", "UPDATE helferpunkte.teams SET einzel = 4"]) {
+      await assert.rejects(client.query(statement), /permission denied/, statement);
+    }
   });
+  await client.query(`INSERT INTO helferpunkte.einstellungen (schluessel, wert) VALUES ('saison', '2027'), ('abgleich', '{"neuAngelegt":["Name"]}')`);
+  const keys = await asRole("tcw_member", () => client.query<{ schluessel: string }>("SELECT schluessel FROM helferpunkte.wertung_einstellungen"));
+  assert.deepEqual(keys.rows.map((r) => r.schluessel), ["saison"], "the sync report names persons: not in the view");
 });
 
 test("person_email: only the admin login reaches the addresses", async () => {

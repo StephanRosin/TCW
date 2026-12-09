@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { HelferAuswertung, HelferDaten } from "@tcw/shared";
+import { auswerten, type HelferAuswertung, type HelferDaten } from "@tcw/shared";
 import { openPgKysely, saveDay, saveEvent, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
 import { pruefeTeams, uebernimmTeams, type ExternesTeam } from "./abgleich.js";
 import { buildAdminApp, buildPublicApp } from "./app.js";
@@ -94,11 +94,14 @@ async function seedHelferdaten(url: string) {
     const cupDay = await saveDay(core, { eventId: cup, day: "2027-07-17", need: null }, now);
     await saveDay(core, { eventId: cup, day: "2027-07-18", need: null }, now);
     const reg = async (personId: number, eventId: number, dayId: number, status: string) =>
-      core.insertInto("registration").values({ person_id: personId, event_id: eventId, day_id: dayId, whole_day: true, status, verified: true, created_at: now, updated_at: now }).execute();
+      core.insertInto("registration").values({ person_id: personId, event_id: eventId, day_id: dayId, whole_day: true, status, verified: true, created_at: now, updated_at: now, waitlisted_at: status === "waitlisted" ? now : null }).execute();
     await reg(anna, opening, openingDay, "completed");
     await reg(anna, cup, cupDay, "completed");
     await reg(gast, cup, cupDay, "completed");
     await reg(weg, cup, cupDay, "cancelled");
+    // Prognose: Ben ist für den Waidcup fest eingetragen (zählt), Gustav steht nur auf der Reserve (zählt nicht).
+    await reg(ben, cup, cupDay, "registered");
+    await reg(gustav, cup, cupDay, "waitlisted");
     const entwurf = await saveEvent(core, { ...base, visible: false, name: "Entwurf", points: 5 });
     await saveDay(core, { eventId: entwurf, day: "2027-09-01", need: null }, now);
     const vorjahr = await saveEvent(core, { ...base, season: 2026, visible: false, name: "Vorjahr", points: 1 });
@@ -115,12 +118,15 @@ test("Auswertung zählt aus den Helferdaten (als tcw_helfer), öffentlich nur Su
     const ids = await seedHelferdaten(url);
     await uebernimmTeams(db, [team(ids.coreTeam, "Damen Aktiv 2. Liga", [[ids.anna, "Anna Muster"], [ids.ben, "Ben Kader"]])]);
     await setzeEinstellung(db, "saison", "2027");
-    const daten = await ladeDaten(db);
+    const daten = await ladeDaten(db, new Date("2027-03-01T08:00:00Z"));
     const teamId = daten.teams[0]!.id;
     assert.deepEqual(daten.events.map((e) => [e.name, e.datum, e.punkte]), [["Opening", "4.4.", 1], ["Waidcup", "17./18.7.", 2]]);
     const von = (id: number) => daten.personen.find((p) => p.id === id);
     assert.deepEqual([von(ids.anna)?.teamId, von(ids.anna)?.eventIds.sort()], [teamId, [ids.opening, ids.cup].sort()]);
-    assert.deepEqual([von(ids.ben)?.teamId, von(ids.ben)?.eventIds], [teamId, []], "Kader ohne Einsatz");
+    assert.deepEqual([von(ids.ben)?.teamId, von(ids.ben)?.eventIds, von(ids.ben)?.geplantIds], [teamId, [], [ids.cup]], "Kader ohne Einsatz, fest angemeldet");
+    assert.deepEqual(von(ids.gustav)?.geplantIds, [], "Reserve zählt nicht für die Prognose");
+    assert.deepEqual([auswerten(daten).teams[0]!.punkte, auswerten(daten).teams[0]!.prognose], [3, 5]);
+    assert.deepEqual((await ladeDaten(db, new Date("2027-07-19T08:00:00Z"))).personen.find((p) => p.id === ids.ben)?.geplantIds, [], "vorbei: keine Prognose mehr");
     assert.deepEqual([von(ids.gast)?.teamId, von(ids.gast)?.eventIds], [null, [ids.cup]], "Helfer ohne Hauptteam zählt für kein Team");
     assert.equal(von(ids.gustav)?.teamId, teamId, "Hauptteam zählt, egal ob Mitglied oder Gast (wie bisher)");
     assert.equal(von(ids.nora)?.teamId, null, "Team ohne Helferpunkte-Team: gelistet, für kein Team");

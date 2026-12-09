@@ -56,5 +56,7 @@
   "leagues.first": "1ère ligue",
   "leagues.second": "2ème ligue",
   "leagues.third": "3ème ligue",
-  "intro.cta": "Donner un coup de main"
+  "intro.cta": "Donner un coup de main",
+  "team.forecast": "Prévision {n}",
+  "standForecast": "En pointillé : où mèneront les inscriptions fermes de l’équipe."
 }

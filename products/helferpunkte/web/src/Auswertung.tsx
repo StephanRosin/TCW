@@ -84,7 +84,10 @@ export function Auswertung() {
                   </button>
                 ))}
               </div>
-              <p className="stand">{t("stand")}</p>
+              <p className="stand">
+                {t("stand")}
+                {daten.teams.some((team) => team.prognose > team.punkte) && ` ${t("standForecast")}`}
+              </p>
             </div>
             <section className="platz" aria-label={t("chart.label")}>
               <div className="achse" aria-hidden>
@@ -114,6 +117,9 @@ function TeamZeile({ team, index }: Readonly<{ team: TeamStand; index: number }>
   const { t, tp, translateKnown } = useI18n();
   const zahl = useZahl();
   const ballPos = (Math.min(team.anteil, SKALA) / SKALA) * 100;
+  // Prognose: feste Anmeldungen, die noch anstehen; eine helle Spur vom Ball bis dorthin.
+  const prognose = team.prognose > team.punkte && team.ziel > 0 ? t("team.forecast", { n: zahl(team.prognose) }) : null;
+  const prognosePos = (Math.min(team.prognose / team.ziel, SKALA) / SKALA) * 100;
   const differenz = team.punkte - team.ziel;
   const beteiligungOk = team.beteiligte >= team.zielBeteiligte;
   const abstand = differenz >= 0 ? `+${zahl(differenz)}` : tp("team.gap", -differenz, { n: zahl(-differenz) });
@@ -130,9 +136,10 @@ function TeamZeile({ team, index }: Readonly<{ team: TeamStand; index: number }>
       <div
         className="bahn"
         role="img"
-        aria-label={t("team.bar", { points: zahl(team.punkte), target: zahl(team.ziel), status: stand })}
+        aria-label={[t("team.bar", { points: zahl(team.punkte), target: zahl(team.ziel), status: stand }), prognose].filter(Boolean).join(", ")}
       >
         <div className="bahn-spur" style={{ width: `${ballPos}%` }} />
+        {prognose && <div className="bahn-prognose" style={{ left: `${ballPos}%`, width: `${prognosePos - ballPos}%` }} />}
         <div className="bahn-netz" />
         <div className="bahn-ball" style={{ left: `${ballPos}%` }} />
       </div>
@@ -143,6 +150,7 @@ function TeamZeile({ team, index }: Readonly<{ team: TeamStand; index: number }>
         <span className={differenz >= 0 ? "plus" : "fehlt"}>
           {abstand}
         </span>
+        {prognose && <span className="team-prognose">{prognose}</span>}
       </div>
     </li>
   );
