@@ -117,7 +117,7 @@ export function TournamentBracket({
   return (
     <>
       <ChampionBanner names={bracket.championNames} discipline={discipline} playerUrls={playerUrls} />
-      <div className="tbracket-wrap">
+      <section className="tbracket-wrap" aria-label={t("tournaments.tableau")} tabIndex={0}>
         <div className="tbracket">
           {bracket.rounds.map((round) => (
             <div key={round.roundName} className="tbracket-round">
@@ -143,7 +143,7 @@ export function TournamentBracket({
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </>
   );
 }

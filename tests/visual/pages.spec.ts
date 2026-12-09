@@ -105,7 +105,6 @@ async function prepare(page: Page, shot: Shot, projectName: string): Promise<voi
   await page.clock.setFixedTime(FIXED_NOW);
   await page.addInitScript((theme) => {
     localStorage.setItem("tcw_language", "de");
-    localStorage.setItem("tcw-layout", "classic");
     if (theme) localStorage.setItem("tcw-theme", theme);
   }, shot.theme ?? null);
   await page.routeFromHAR(`${import.meta.dirname}/__baseline__/har/${projectName}/${shot.name}.har`, {

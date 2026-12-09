@@ -139,13 +139,13 @@ function OrderOfPlayBoard({
           target="_blank"
           rel="noopener noreferrer"
         >
-          {t("orderOfPlay.openKiosk")} ↗
+          {t("orderOfPlay.openKiosk")} <span aria-hidden="true">↗</span>
         </a>
       </div>
       {activeGrid.times.length > 0 ? (
-        <div className="oop__scroll">
+        <section className="oop__scroll" aria-label={t("nav.orderOfPlay")} tabIndex={0}>
           <ScheduleTable grid={activeGrid} email={false} playerUrls={playerUrls} currentTime={currentTime} />
-        </div>
+        </section>
       ) : (
         <div className="state">{day === "today" ? t("orderOfPlay.empty") : t("orderOfPlay.emptyTomorrow")}</div>
       )}

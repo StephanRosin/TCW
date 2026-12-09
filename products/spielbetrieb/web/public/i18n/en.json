@@ -1,6 +1,7 @@
 {
   "app.title": "TCW Club Programme 2026",
   "app.documentTitle": "TCW Club Programme 2026 | TC Waidberg",
+  "app.skipToContent": "Skip to content",
   "app.stand": "Updated {value}",
   "nav.teams": "Teams",
   "nav.training": "Training schedule",
@@ -191,9 +192,7 @@
   "plaetze.noPlay": "Nobody is playing right now.",
   "plaetze.occupancyError": "Court occupancy could not be loaded.",
   "plaetze.occupancyUnavailable": "Court occupancy currently unavailable.",
-  "layout.label": "Layout",
-  "layout.classic": "Classic",
-  "layout.studio": "Studio",
+  "plaetze.occupancyHint": "Court bookings for the club championship still go through the CM booking.",
   "nav.ticker": "Ticker",
   "ticker.competition": "Competition",
   "ticker.empty": "No matches played yet.",

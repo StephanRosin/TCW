@@ -1,12 +1,10 @@
 /**
- * Fussbereich: Impressum links, Layout-Schalter mittig, Datenstand rechts.
- * Der Schalter sitzt in beiden Layouts an derselben Stelle, damit er beim
- * Umschalten nicht springt.
+ * Fussbereich: Impressum links, Datenstand rechts.
  */
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import { useI18n } from "../i18n/I18nProvider.js";
 
-export function SiteFooter({ stand, extraControl }: Readonly<{ stand: string; extraControl?: ReactNode }>): JSX.Element {
+export function SiteFooter({ stand }: Readonly<{ stand: string }>): JSX.Element {
   const { t } = useI18n();
   return (
     <footer className="site-footer">
@@ -14,7 +12,6 @@ export function SiteFooter({ stand, extraControl }: Readonly<{ stand: string; ex
         <span className="site-footer__side">
           {t("footer.imprint")}
         </span>
-        {extraControl}
         {/* Ohne geladenen Datenstand bleibt die rechte Seite leer, statt ein festes Datum vorzutäuschen. */}
         <span className={`${stand ? "stand-badge " : ""}site-footer__side site-footer__side--right`}>
           {stand ? t("app.stand", { value: stand }) : null}

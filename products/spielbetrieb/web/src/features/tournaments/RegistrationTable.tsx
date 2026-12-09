@@ -65,6 +65,11 @@ export function RegistrationTable({ players }: Readonly<{ players: RegistrationP
     }
   };
 
+  const ariaSort = (key: SortKey): "ascending" | "descending" | undefined => {
+    if (key !== sortKey) return undefined;
+    return sortDir === "asc" ? "ascending" : "descending";
+  };
+
   const arrow = (key: SortKey): string => {
     if (key !== sortKey) return "";
     return sortDir === "asc" ? " ▲" : " ▼";
@@ -86,10 +91,10 @@ export function RegistrationTable({ players }: Readonly<{ players: RegistrationP
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} className={column.className}>
+              <th key={column.key} className={column.className} aria-sort={ariaSort(column.key)}>
                 <button type="button" className="sort-header" onClick={() => toggleSort(column.key)}>
                   {t(column.labelKey)}
-                  {arrow(column.key)}
+                  <span aria-hidden="true">{arrow(column.key)}</span>
                 </button>
               </th>
             ))}

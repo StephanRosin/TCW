@@ -11,6 +11,7 @@ import { formatTimeSpan, type CourtBlock } from "@tcw/shared";
 import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
+import { CM_RESERVATION_URL } from "../../components/SiteHeader.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
 
@@ -36,7 +37,7 @@ function OccupancyBlock({ block }: Readonly<{ block: CourtBlock }>): JSX.Element
     <div className={block.live ? "courts-block courts-block--live" : "courts-block"}>
       <div className="courts-block__head">
         <span className="courts-block__label">
-          {block.live ? `🎾 ${t("plaetze.now")}` : t("plaetze.next")}
+          {block.live ? <><span aria-hidden="true">🎾</span> {t("plaetze.now")}</> : t("plaetze.next")}
         </span>
         <span className="courts-block__time">{formatTimeSpan(block.label, language)}</span>
       </div>
@@ -62,6 +63,7 @@ export function PlaetzeView(): JSX.Element {
   const [failed, setFailed] = useState(false);
   const [modalSrc, setModalSrc] = useState<string | null>(null);
   const occupancy = useResource(() => publicApi.courts(testAt()), []);
+  const openWebcam = (): void => setModalSrc(webcamSrc(Date.now()));
 
   useEffect(() => {
     // Jeder Takt versucht es neu, damit ein einzelner Fehlschlag die Webcam nicht dauerhaft ausblendet.
@@ -76,23 +78,25 @@ export function PlaetzeView(): JSX.Element {
     <section className="plaetze">
       <div className="plaetze__grid">
         <figure className="plaetze__cam">
-          <figcaption className="plaetze__caption">{t("plaetze.webcam")}</figcaption>
+          <figcaption className="plaetze__caption">
+            {t("plaetze.webcam")}
+            {failed ? null : (
+              <button type="button" className="tcw-btn plaetze__cam-open" onClick={openWebcam}>
+                {t("plaetze.webcamOpen")}
+              </button>
+            )}
+          </figcaption>
           {failed ? (
             <div className="plaetze__cam-error state">{t("plaetze.webcamError")}</div>
           ) : (
-            <button
-              type="button"
-              className="plaetze__cam-btn"
-              onClick={() => setModalSrc(webcamSrc(Date.now()))}
-              aria-label={t("plaetze.webcamOpen")}
-            >
+            // Klick aufs Bild als Abkürzung für die Maus; für die Tastatur ist der Knopf im Kartenkopf da.
+            <button type="button" className="plaetze__cam-btn" onClick={openWebcam} tabIndex={-1}>
               <img
                 className="plaetze__cam-img"
                 src={webcamSrc(tick)}
                 alt={t("plaetze.webcam")}
                 onError={() => setFailed(true)}
               />
-              <span className="plaetze__cam-hint">{t("plaetze.webcamOpen")}</span>
             </button>
           )}
         </figure>
@@ -103,7 +107,13 @@ export function PlaetzeView(): JSX.Element {
             <ResourceView state={occupancy} errorKey="plaetze.occupancyError">
               {(data) =>
                 !data.available ? (
-                  <div className="state">{t("plaetze.occupancyUnavailable")}</div>
+                  <div className="state plaetze__unavailable">
+                    <p>{t("plaetze.occupancyUnavailable")}</p>
+                    <p>{t("plaetze.occupancyHint")}</p>
+                    <a className="tcw-btn" href={CM_RESERVATION_URL} target="_blank" rel="noopener noreferrer">
+                      {t("nav.cmReservation")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
+                    </a>
+                  </div>
                 ) : (
                   <>
                     {data.blocks.map((block) => (

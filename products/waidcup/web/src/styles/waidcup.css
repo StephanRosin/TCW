@@ -38,6 +38,23 @@
     transition: none;
   }
 }
+/* Anhalten/Starten des Bildwechsels (WCAG 2.2.2), oben rechts auf dem Foto */
+.loc__hero-toggle {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-scrim);
+  color: var(--color-on-photo);
+  font-size: 0.95rem;
+  line-height: 1;
+}
 .loc__hero-overlay {
   position: relative;
   margin-top: auto;
@@ -1523,11 +1540,40 @@
 .wc-pay__table tbody tr.is-paid td {
   color: var(--color-text-muted);
 }
+/* 44-px-Klickfläche um die kleine Checkbox; der negative Rand hält die Zeile niedrig. */
+.wc-pay__hit {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -0.38rem;
+  cursor: pointer;
+}
 .wc-pay__check {
   width: 1.15rem;
   height: 1.15rem;
+  margin: 0;
   accent-color: var(--color-success);
   cursor: pointer;
+}
+/* „Rückgängig" nach einem Haken im Heute-Filter, unten mittig über der Liste */
+.wc-undo {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 50;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.75rem 0.6rem 1.1rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .wc-pay__empty {
   padding: 1.4rem;

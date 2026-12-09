@@ -18,7 +18,35 @@
   box-sizing: border-box;
 }
 html {
-  scroll-behavior: smooth;
+  /* Anker und Fokus nicht unter der sticky Tableiste verstecken */
+  scroll-padding-top: 4.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* „Zum Inhalt“ (SkipLink): erst beim Tastaturfokus sichtbar */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-150%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* main bekommt den Fokus nur als Sprungziel, ohne Ring um die ganze Seite */
+main[tabindex="-1"]:focus {
+  outline: none;
 }
 
 body {
@@ -75,7 +103,6 @@ a.pm-name:hover {
 /* Fokusring nach innen, wo der Rahmen (overflow) ihn sonst abschneidet */
 .lang-switch__btn:focus-visible,
 .tcw-theme-switch button:focus-visible,
-.sidenav__item:focus-visible,
 .scroll-row .chip:focus-visible {
   outline-offset: -3px;
 }
@@ -411,7 +438,13 @@ main.container {
   flex-direction: column;
 }
 .plaetze__caption {
-  padding: 0.7rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* Gleich hoch mit und ohne „Vergrössern“-Knopf, damit beide Kartenköpfe bündig sind. */
+  min-height: 3.25rem;
+  padding: 0.35rem 1rem;
   background: var(--color-surface-2);
   color: var(--color-heading);
   border-bottom: 1px solid var(--color-border);
@@ -436,19 +469,11 @@ main.container {
   height: auto;
   object-fit: cover;
 }
-.plaetze__cam-hint {
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.6rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: var(--scrim);
-  color: var(--on-scrim);
-  font-family: var(--font-title);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  pointer-events: none;
+.plaetze__cam-open {
+  font-size: 0.95rem;
+}
+.plaetze__unavailable p {
+  margin: 0 0 0.75rem;
 }
 .plaetze__cam-error {
   padding: 2.5rem 1rem;
@@ -741,8 +766,7 @@ table.board .player-row td {
 
 /* ---------- Footer ---------- */
 .site-footer {
-  /* Fixiert am unteren Rand: dadurch in Classic UND Studio exakt an derselben
-     Stelle, unabhängig von Bildschirmbreite und Inhaltshöhe. */
+  /* Fixiert am unteren Rand, unabhängig von Bildschirmbreite und Inhaltshöhe. */
   position: fixed;
   left: 0;
   right: 0;
@@ -757,7 +781,7 @@ table.board .player-row td {
 .site-footer__inner {
   display: flex;
   align-items: center;
-  /* Impressum links, Schalter mittig, Stand rechts. */
+  /* Impressum links, Stand rechts. */
   justify-content: space-between;
   gap: 1rem;
   padding-inline: 1.5rem;
@@ -1057,9 +1081,15 @@ table.board .player-row td {
   max-width: 26rem;
 }
 .board thead .sort-header {
+  /* Füllt die Kopfzelle aus: Touch-Ziel mindestens 44 px, die Zeile wächst dabei kaum. */
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 44px;
+  margin: -0.5rem -0.8rem;
+  padding: 0 0.8rem;
   background: none;
   border: 0;
-  padding: 0;
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -1460,254 +1490,6 @@ a.pm-name {
   }
 }
 
-/* ==========================================================================
-   Studio-Layout: App-Shell mit Seitennavigation + Seitenkopf
-   ========================================================================== */
-.shell {
-  display: flex;
-  min-height: 100vh;
-}
-.shell__main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.shell__content {
-  flex: 1;
-  width: 100%;
-  padding: 0 clamp(1.2rem, 3.5vw, 3rem) clamp(1.5rem, 3.5vw, 2.5rem);
-  color: var(--color-text);
-}
-
-/* --- Seitennavigation --- */
-.sidenav {
-  width: 250px;
-  flex-shrink: 0;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  gap: 1.4rem;
-  padding: 1.4rem 1rem 1.2rem;
-  background: var(--color-header-bg);
-  color: var(--color-header-text);
-  border-right: 1px solid var(--color-border);
-}
-.sidenav__brand {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding-inline: 0.4rem;
-}
-.sidenav__logo {
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-}
-.sidenav__eyebrow {
-  font-family: var(--font-title);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--color-text-muted);
-}
-.sidenav__title {
-  font-family: var(--font-title);
-  font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--color-header-text);
-}
-.sidenav__nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  overflow-y: auto;
-}
-.sidenav__item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font-family: var(--font-title);
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--radius-sm);
-  text-align: left;
-  transition: color var(--dur-fast) var(--ease);
-}
-.sidenav__item:hover {
-  color: var(--color-text);
-}
-.sidenav__item[aria-selected="true"] {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-.sidenav__item[aria-selected="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 22%;
-  bottom: 22%;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--color-tab-active);
-}
-.sidenav__icon {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.sidenav__item[aria-selected="true"] .sidenav__icon {
-  color: var(--color-accent);
-}
-.sidenav__foot {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-.sidenav__cta {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  white-space: nowrap;
-  min-height: 40px;
-  padding: 0.35rem 0.8rem;
-  border: 1px solid var(--color-btn-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-btn-bg);
-  color: var(--color-btn-text);
-  font-family: var(--font-title);
-  font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0.03em;
-  transition: background var(--dur-fast) var(--ease);
-}
-.sidenav__cta:hover {
-  background: var(--color-btn-hover-bg);
-  text-decoration: none;
-}
-.sidenav__cta span {
-  margin-left: 0.4rem;
-  color: var(--color-btn-icon);
-  font-weight: 700;
-}
-.sidenav .lang-switch,
-.sidenav .tcw-theme-switch,
-.sidenav .layout-switch {
-  width: 100%;
-  justify-content: center;
-}
-.sidenav .lang-switch__btn,
-.sidenav .tcw-theme-switch button {
-  flex: 1;
-  justify-content: center;
-}
-/* Platzsparend: in der Sidebar nur die Flaggen zeigen */
-.sidenav .lang-switch__label {
-  display: none;
-}
-
-/* --- Seitenkopf --- */
-.pagehead {
-  padding: clamp(0.9rem, 1.6vw, 1.2rem) clamp(1.2rem, 3.5vw, 3rem) 0.7rem;
-}
-.pagehead__eyebrow {
-  font-family: var(--font-title);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  color: var(--color-text-muted);
-  margin-bottom: 0.45rem;
-}
-.pagehead__title {
-  font-family: var(--font-title);
-  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
-  font-weight: 700;
-  color: var(--color-heading);
-  position: relative;
-  display: inline-block;
-}
-
-/* Footer im Content-Strom */
-.shell__main .site-footer {
-  margin-top: auto;
-}
-
-/* --- Mobil: Sidebar wird zur Kopfzeile mit scrollender Navigation --- */
-@media (max-width: 940px) {
-  .shell {
-    flex-direction: column;
-  }
-  .sidenav {
-    width: 100%;
-    height: auto;
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    flex-direction: column;
-    gap: 0.7rem;
-    padding: 0.75rem 1rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-    box-shadow: var(--shadow-sm);
-  }
-  .sidenav__nav {
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 0.25rem;
-  }
-  .sidenav__nav::-webkit-scrollbar {
-    display: none;
-  }
-  .sidenav__item {
-    white-space: nowrap;
-    padding: 0.45rem 0.8rem;
-  }
-  .sidenav__item[aria-selected="true"]::before {
-    top: auto;
-    left: 0.6rem;
-    right: 0.6rem;
-    bottom: 0;
-    width: auto;
-    height: 3px;
-  }
-  /* Sprache, Design und Links bleiben erreichbar: eine eigene, seitlich scrollende Zeile */
-  .sidenav__foot {
-    margin-top: 0;
-    flex-direction: row;
-    align-items: center;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 0.4rem;
-  }
-  .sidenav__foot::-webkit-scrollbar {
-    display: none;
-  }
-  .sidenav__foot > * {
-    flex-shrink: 0;
-  }
-  .sidenav .sidenav__foot .lang-switch,
-  .sidenav .sidenav__foot .tcw-theme-switch {
-    width: auto;
-  }
-  .pagehead {
-    padding-top: 0.8rem;
-  }
-}
-
 @media (max-width: 640px) {
   /* Teamtitel öffnet das Foto: auf dem Handy ein volles Touch-Ziel */
   .card__title--photo {
@@ -1721,27 +1503,9 @@ a.pm-name {
   }
 }
 
-
-/* --- Footer: Layout-Schalter mit fester Breite --- */
-.site-footer .layout-switch {
-  width: 218px;
-  flex-shrink: 0;
-  justify-content: center;
-}
-.site-footer .layout-switch .lang-switch__btn {
-  flex: 1;
-  justify-content: center;
-}
-
 /* --- Freiraum für die fixierte Footer-Leiste --- */
 .layout main.container {
   padding-bottom: 4.25rem;
-}
-.shell__content {
-  padding-bottom: 4.25rem;
-}
-.sidenav {
-  padding-bottom: 4rem;
 }
 
 /* --- Mobil: fixierte Leiste wäre zu aufdringlich -> zurück in den Seitenfluss --- */
@@ -1755,12 +1519,8 @@ a.pm-name {
     gap: 0.9rem;
     padding-inline: 1rem;
   }
-  .layout main.container,
-  .shell__content {
+  .layout main.container {
     padding-bottom: 1.5rem;
-  }
-  .sidenav {
-    padding-bottom: 0.75rem;
   }
 }
 
@@ -1842,8 +1602,6 @@ a.player-link:focus-visible {
    Scroll-Timeline (Firefox) und ohne Überlauf bleibt der Rand wie bisher. */
 @supports (animation-timeline: scroll()) {
   .tabbar__inner,
-  .sidenav__nav,
-  .sidenav__foot,
   .scroll-row,
   .table-wrap {
     animation: edge-fade linear both;

@@ -21,9 +21,9 @@ export function LiveView(): JSX.Element {
           ) : (
             <>
               <div className="live-section-head">
-                <h3 className="results-subtitle">🎾 {t("live.nowTitle")}</h3>
+                <h3 className="results-subtitle"><span aria-hidden="true">🎾</span> {t("live.nowTitle")}</h3>
                 <a className="link-btn" href={`#${KIOSK_HASH}`} target="_blank" rel="noopener noreferrer">
-                  {t("live.openKiosk")} ↗
+                  {t("live.openKiosk")} <span aria-hidden="true">↗</span>
                 </a>
               </div>
               {data.now.length === 0 ? (

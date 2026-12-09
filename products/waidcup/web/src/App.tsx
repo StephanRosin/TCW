@@ -4,7 +4,7 @@
  * chromelos nur das Live-Board.
  */
 import { useEffect, type JSX } from "react";
-import { I18nProvider, useHashRoute, useI18n } from "@tcw/tournament-ui";
+import { I18nProvider, MAIN_ID, SkipLink, useHashRoute, useI18n } from "@tcw/tournament-ui";
 import { isAdminHash, parseKioskTarget, viewFromHash, type MainView } from "./app/navigation.js";
 import { SiteFooter, SiteHeader, TabBar } from "./components/SiteChrome.js";
 import { BracketsView } from "./features/brackets/BracketsView.js";
@@ -65,9 +65,10 @@ function Layout(): JSX.Element {
   const view = viewFromHash(hash);
   return (
     <div className="layout">
+      <SkipLink />
       <SiteHeader />
       <TabBar activeView={view} onSelect={(next) => navigate(next)} />
-      <main className="container">
+      <main id={MAIN_ID} tabIndex={-1} className="container">
         <ActiveView view={view} />
       </main>
       <SiteFooter />
