@@ -203,6 +203,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
           {step.done.lines.map((line) => <p key={line}>{line}</p>)}
           {!step.done.failed && <p>{t("signup.mailFollows")}</p>}
           {!step.done.failed && step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
+          {!step.done.failed && <p className="hint">{t("mailbox.nothing")}</p>}
           <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={() => onDone(!step.done.failed)}>{t("signup.finish")}</button></div>
         </div>
       )}
