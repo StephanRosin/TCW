@@ -30,12 +30,26 @@ export function focusFirst(root: HTMLElement | null | undefined): void {
   root?.querySelector<HTMLElement>("input, textarea, button:not(.sheet__close):not(:disabled):not([tabindex=\"-1\"]), .done__title")?.focus();
 }
 
+/** Longer than --dur-exit (160 ms): closes the sheet even when no animationend comes (animation: none, hidden tab). */
+const CLOSE_FALLBACK_MS = 400;
+
 /** Bottom sheet: the page behind is dimmed and inert (rule 5); closes with Escape or the backdrop; focus returns to the opener. */
 export function Sheet({ title, onClose, children }: Readonly<{ title: string; onClose: () => void; children: ReactNode }>): JSX.Element {
   const { t } = useI18n();
   const [closing, setClosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const close = (): void => setClosing(true);
+  const closed = useRef(false);
+  const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const finish = (): void => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose();
+  };
+  const close = (): void => {
+    setClosing(true);
+    clearTimeout(fallback.current);
+    fallback.current = setTimeout(finish, CLOSE_FALLBACK_MS);
+  };
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const layer = ref.current?.parentElement;
@@ -46,6 +60,7 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
     const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     return () => {
+      clearTimeout(fallback.current);
       for (const el of behind) el.removeAttribute("inert");
       document.removeEventListener("keydown", onKey);
       // After the re-render the closing caused: the opener may be gone (signed up: it became a badge).
@@ -54,7 +69,7 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
   }, []);
   // A portal next to the page, which is inert while the sheet is open.
   return createPortal(
-    <div className={`sheet-layer${closing ? " is-closing" : ""}`} onAnimationEnd={(e) => { if (closing && e.target === ref.current) onClose(); }}>
+    <div className={`sheet-layer${closing ? " is-closing" : ""}`} onAnimationEnd={(e) => { if (closing && e.target === ref.current) finish(); }}>
       {/* Mouse convenience only: Escape and the × button close it for keyboards and screen readers. */}
       <button type="button" className="sheet-backdrop" tabIndex={-1} aria-hidden="true" onClick={close} />
       <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
@@ -71,31 +86,51 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
 
 let turnstileScript: Promise<void> | null = null;
 declare global {
-  interface Window { turnstile?: { render(el: HTMLElement, o: { sitekey: string; callback(token: string): void; "expired-callback"(): void; language: string }): string; remove(id: string): void } }
+  interface Window { turnstile?: { render(el: HTMLElement, o: { sitekey: string; callback(token: string): void; "expired-callback"(): void; "error-callback"(): void; language: string }): string; remove(id: string): void } }
 }
 
-/** Cloudflare Turnstile; renders nothing without a site key (development, or before the keys exist). */
-export function Turnstile({ siteKey, onToken }: Readonly<{ siteKey: string | null; onToken: (token: string | undefined) => void }>): JSX.Element | null {
+/** Loads the script once; a failed load forgets the promise, so the next widget tries again. */
+function loadTurnstile(): Promise<void> {
+  turnstileScript ??= new Promise<void>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.onload = () => (window.turnstile ? resolve() : reject(new Error("Turnstile: script loaded without window.turnstile")));
+    s.onerror = () => { s.remove(); reject(new Error("Turnstile: script failed to load")); };
+    document.head.append(s);
+  }).catch((e: unknown) => {
+    turnstileScript = null;
+    throw e;
+  });
+  return turnstileScript;
+}
+
+/** Cloudflare Turnstile; renders nothing without a site key (development, or before the keys exist). onError: script or challenge failed. */
+export function Turnstile({ siteKey, onToken, onError }: Readonly<{ siteKey: string | null; onToken: (token: string | undefined) => void; onError: () => void }>): JSX.Element | null {
   const { language } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!siteKey || !ref.current) return;
+    // A language switch or StrictMode runs the cleanup before the script is there: no widget for a dead effect.
+    let active = true;
     let id: string | undefined;
-    turnstileScript ??= new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error("Turnstile"));
-      document.head.append(s);
-    });
-    void turnstileScript.then(() => {
-      if (ref.current && window.turnstile) {
-        id = window.turnstile.render(ref.current, { sitekey: siteKey, callback: onToken, "expired-callback": () => onToken(undefined), language });
+    loadTurnstile().then(() => {
+      if (active && ref.current && window.turnstile) {
+        id = window.turnstile.render(ref.current, {
+          sitekey: siteKey, callback: onToken, language,
+          "expired-callback": () => onToken(undefined),
+          "error-callback": () => { onToken(undefined); onError(); },
+        });
       }
+    }, (e: unknown) => {
+      console.error(e);
+      if (active) onError();
     });
-    return () => { if (id) window.turnstile?.remove(id); };
-  }, [siteKey, onToken, language]);
+    return () => {
+      active = false;
+      if (id) window.turnstile?.remove(id);
+    };
+  }, [siteKey, onToken, onError, language]);
   return siteKey ? <div className="turnstile" ref={ref} /> : null;
 }
 

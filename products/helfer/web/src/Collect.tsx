@@ -28,7 +28,7 @@ export function dayState(c: MemberCollectDay, { t, tp }: T): string {
 /** "eingetragen" / "auf Reserve" for one day; anything else counts as reported. */
 const dayStatus = (status: string, t: T["t"]): string => (status === "registered" || status === "waitlisted" ? t(`collect.status.${status}`) : t("collect.status.reported"));
 
-interface Props { event: MemberEvent; startDay: number; persons: PersonChoice[]; siteKey: string | null; onDone: () => void }
+interface Props { event: MemberEvent; startDay: number; persons: PersonChoice[]; siteKey: string | null; onDone: (ok: boolean) => void }
 
 /** Collect mode (Waidcup): per day "Wann kannst du?", several days, then one sign-up. Shifts come later by mail. */
 export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Readonly<Props>): JSX.Element {
@@ -71,7 +71,7 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
         return `${f.shortDate(d.day)}: ${"error" in x ? serverText(x.error) : dayStatus(x.status, t)}`;
       });
       const ok = r.days.filter((x) => !("error" in x)).length;
-      return { title: ok === 0 ? t("collect.failed") : tp("collect.doneDays", ok), lines, verifyMail: r.verifyMail };
+      return { title: ok === 0 ? t("collect.failed") : tp("collect.doneDays", ok), lines, verifyMail: r.verifyMail, failed: ok === 0 };
     };
     return (
       <SignUp
