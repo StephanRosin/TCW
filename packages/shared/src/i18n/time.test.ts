@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatTimeBand, formatTimeRange } from "./time.js";
+import { formatClock, formatTimeBand, formatTimeRange, formatTimeSpan } from "./time.js";
 
 test("formatTimeBand per language", () => {
   assert.equal(formatTimeBand("18:00", "de"), "18:00 Uhr");
@@ -18,4 +18,19 @@ test("formatTimeRange per language", () => {
   assert.equal(formatTimeRange("11:00", "13:00", "en"), "11:00 AM–1:00 PM");
   assert.equal(formatTimeRange("18:00", "20:00", "fr"), "18h00–20h00");
   assert.equal(formatTimeRange("18:00", "20:00", "it"), "ore 18:00–20:00");
+});
+
+test("formatClock without Uhr/ore", () => {
+  assert.equal(formatClock("18:00", "de"), "18:00");
+  assert.equal(formatClock("18:00", "en"), "6:00 PM");
+  assert.equal(formatClock("18:00", "fr"), "18h00");
+  assert.equal(formatClock("18:00", "it"), "18:00");
+  assert.equal(formatClock("", "en"), "");
+});
+
+test("formatTimeSpan with hyphen or en dash", () => {
+  assert.equal(formatTimeSpan("18:30-19:00", "en"), "6:30–7:00 PM");
+  assert.equal(formatTimeSpan("08:30–09:30", "fr"), "08h30–09h30");
+  assert.equal(formatTimeSpan("18:00–19:00", "de"), "18:00–19:00");
+  assert.equal(formatTimeSpan("ganztags", "it"), "ganztags");
 });
