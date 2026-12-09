@@ -579,10 +579,6 @@
   .live-board__event {
     display: none;
   }
-  .header-partner__logo {
-    width: 5.5rem;
-    height: 1.3rem;
-  }
 }
 
 .waidcup-search {
@@ -929,15 +925,20 @@
   -webkit-mask: var(--wc-mask) center / contain no-repeat;
   mask: var(--wc-mask) center / contain no-repeat;
 }
+/* Kleines Icon links, Text in der Knopfschrift daneben – wie „CM-Reservation ↗“ im Spielbetrieb. */
 .header-partner__logo {
-  --wc-mask: url("/stadt-zuerich-maske.png");
-  width: 6.7rem;
-  height: 1.6rem;
+  --wc-mask: url("/stadt-zuerich-wappen.png");
 }
 .header-contact__icon {
   --wc-mask: url("/whatsapp.png");
-  width: 1.4rem;
-  height: 1.4rem;
+}
+.header-partner__logo,
+.header-contact__icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.header-arrow {
+  margin-left: auto;
 }
 /* Übereinander wie im Spielbetrieb, die Icons linksbündig */
 .site-header__stack > .header-partner,
