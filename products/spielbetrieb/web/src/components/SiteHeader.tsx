@@ -9,12 +9,14 @@ export function SiteHeader(): JSX.Element {
   const { t } = useI18n();
   return (
     <SharedHeader title={t("app.title")}>
-      <a className="tcw-btn" href="https://tcw-cm.sterostxc.ch/" target="_blank" rel="noopener noreferrer">
-        {t("nav.cmReservation")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
-      </a>
-      <a className="tcw-btn" href="https://tcwaidberg.ch/helfereinsatz" target="_blank" rel="noopener noreferrer">
-        {t("nav.helfereinsatz")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
-      </a>
+      <div className="site-header__stack">
+        <a className="tcw-btn" href="https://tcw-cm.sterostxc.ch/" target="_blank" rel="noopener noreferrer">
+          {t("nav.cmReservation")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
+        </a>
+        <a className="tcw-btn" href="https://helfer.sterostxc.ch/" target="_blank" rel="noopener noreferrer">
+          {t("nav.helfereinsatz")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
+        </a>
+      </div>
     </SharedHeader>
   );
 }

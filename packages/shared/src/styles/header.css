@@ -102,6 +102,16 @@
   align-items: center;
   gap: 0.5rem;
 }
+/* Link-Buttons übereinander (Spielbetrieb); auf dem Handy löst sich der Block ins 2×2-Raster auf */
+.site-header__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.site-header__stack > .tcw-btn {
+  justify-content: center;
+}
 .site-header__switches {
   display: flex;
   flex-direction: column;
@@ -138,14 +148,16 @@
     gap: 0.35rem 0.4rem;
     width: 100%;
   }
-  .site-header__switches {
+  .site-header__switches,
+  .site-header__stack {
     display: contents;
   }
   .site-header__controls--plain .lang-switch,
   .site-header__controls--plain .tcw-theme-switch {
     grid-column: 2;
   }
-  .site-header__controls > .tcw-btn {
+  .site-header__controls > .tcw-btn,
+  .site-header__stack > .tcw-btn {
     justify-content: center;
     padding-inline: 0.7rem;
   }
@@ -164,7 +176,8 @@
   .site-header__controls {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .site-header__controls > .tcw-btn {
+  .site-header__controls > .tcw-btn,
+  .site-header__stack > .tcw-btn {
     padding-inline: 0.4rem;
     font-size: 0.9rem;
     gap: 0.3rem;
