@@ -14,15 +14,19 @@ const date = (iso: string | null): string => (iso ? new Date(iso).toLocaleString
 export function AccountAdmin({ onSignedOut }: Readonly<{ onSignedOut: () => void }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(authApi.passkeys);
   const { status, busy, run } = useMutation(reload);
+  // Eigene Mutation ohne Neuladen: nach dem Beenden wäre die Passkey-Liste ein 401 und würde die Seite neu laden.
+  const ending = useMutation();
   const [link, setLink] = useState<string | null>(null);
 
   const endAll = async (): Promise<void> => {
     if (!window.confirm("Alle Sitzungen beenden, auch auf diesem Gerät?")) return;
-    await run(authApi.endAllSessions, "Alle Sitzungen beendet.");
-    onSignedOut();
+    await ending.run(async () => {
+      await authApi.endAllSessions();
+      onSignedOut();
+    }, "Alle Sitzungen beendet.");
   };
 
-  if (loading) return <p>Lädt…</p>;
+  if (loading && !data) return <p>Lädt…</p>;
   if (error) return <div className="msg msg--err">{error}</div>;
 
   return (
@@ -71,10 +75,11 @@ export function AccountAdmin({ onSignedOut }: Readonly<{ onSignedOut: () => void
       <h2>Sitzungen</h2>
       <p>Eine Anmeldung gilt ein Jahr. Gerät verloren oder fremd angemeldet? Hier alle Sitzungen beenden; den Passkey des verlorenen Geräts oben entfernen.</p>
       <div className="toolbar">
-        <button type="button" className="btn btn--danger" disabled={busy} onClick={() => void endAll()}>
+        <button type="button" className="btn btn--danger" disabled={busy || ending.busy} onClick={() => void endAll()}>
           Alle meine Sitzungen beenden
         </button>
       </div>
+      <StatusMessage status={ending.status} />
       <StatusMessage status={status} />
     </section>
   );

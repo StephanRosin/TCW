@@ -64,7 +64,7 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
     void run(async () => setLink((await action()).inviteLink), message);
   };
 
-  if (users.loading) return <p>Lädt…</p>;
+  if (users.loading && !users.data) return <p>Lädt…</p>;
   if (users.error) return <div className="msg msg--err">{users.error}</div>;
 
   const row = (u: AdminUser): JSX.Element => {
@@ -143,6 +143,7 @@ export function UsersAdmin({ permissions, myId }: Readonly<{ permissions: Permis
       )}
       <StatusMessage status={status} />
       <h2>Protokoll</h2>
+      {audit.error && <div className="msg msg--err">Protokoll konnte nicht geladen werden: {audit.error}</div>}
       <AuditTable rows={audit.data?.items ?? []} />
       <h2>Fehlversuche und Sperren</h2>
       <AuditTable rows={audit.data?.failures ?? []} />
