@@ -62,8 +62,8 @@ async function setShiftNeedsIn(trx: Trx, shiftId: number, needs: { taskId: numbe
     .where((eb) => eb.or([eb("shift_id", "=", shiftId), eb("planned_shift_id", "=", shiftId)])).executeTakeFirstOrThrow();
   if (n > max) throw new ValidationError(`In dieser Schicht sind schon ${n} Personen; der Bedarf muss mindestens so gross sein.`);
   await trx.updateTable("shift").set({ max, min: Math.min(shift.min, max) }).where("id", "=", shiftId).execute();
-  // A lower minimum shrinks the day's capacity while the day has no need of its own.
-  await assertDayHolds(trx, shift.day_id);
+  // A lower minimum shrinks the day's capacity while the day has no need of its own (an overbooked day keeps its needs editable).
+  if (max < shift.min) await assertDayHolds(trx, shift.day_id);
 }
 
 /**
@@ -74,7 +74,8 @@ async function setShiftNeedsIn(trx: Trx, shiftId: number, needs: { taskId: numbe
 export async function copyNeeds(db: TcwDb, fromDayId: number, toDayId: number): Promise<number> {
   if (fromDayId === toDayId) throw new ValidationError("Bitte einen anderen Tag wählen.");
   return db.transaction().execute(async (trx) => {
-    const shiftsOf = (dayId: number) => trx.selectFrom("shift").select(["id", "label", "starts", "ends"]).where("day_id", "=", dayId).execute();
+    // Shifts locked in id order, as everywhere two shifts are held at once.
+    const shiftsOf = (dayId: number) => trx.selectFrom("shift").select(["id", "label", "starts", "ends"]).where("day_id", "=", dayId).orderBy("id").execute();
     const [from, to] = [await shiftsOf(fromDayId), await shiftsOf(toDayId)];
     let copied = 0;
     for (const target of to) {
