@@ -17,6 +17,7 @@ import {
   purgeOutbox,
   queueReminders,
   transportFor,
+  brevoKeyAlive,
   createAgendaImporter,
   createMatchesImporter,
   createTournamentService,
@@ -263,6 +264,18 @@ export function startBackgroundJobs(
         }
       },
       MAIL_INTERVAL_MS,
+      0,
+      stop.signal,
+    );
+  }
+
+  // Brevo: a key unused for 90 days is deleted (winter without events), so touch it daily.
+  if (config.mail.mode === "brevo") {
+    scheduleRecurring(
+      async () => {
+        if (!(await brevoKeyAlive(config.mail.brevoApiKey))) logger.error("Brevo: API-Schlüssel abgelehnt oder nicht erreichbar – Helfer-Mails gehen nicht raus.");
+      },
+      DAY_MS,
       0,
       stop.signal,
     );

@@ -50,6 +50,17 @@ export function brevoTransport(config: Pick<MailConfig, "brevoApiKey" | "from" |
   };
 }
 
+/** Brevo deletes an API key after 90 days without use: a daily call keeps it alive. False = key rejected. */
+export async function brevoKeyAlive(apiKey: string): Promise<boolean> {
+  try {
+    const response = await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": apiKey, accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Mailpit (dev): POST /api/v1/send. */
 export function mailpitTransport(config: Pick<MailConfig, "mailpitUrl" | "from" | "fromName">): MailTransport {
   return {
