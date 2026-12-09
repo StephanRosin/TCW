@@ -102,24 +102,27 @@ export interface AppConfig {
   cmPlatzDbPath: string;
   /** Wurzel der Waidcup-Fotogalerie (<jahr>/<tag>/{thumb,large}); fehlt sie, bleibt der Tab leer. */
   waidcupGalleryDir: string;
-  /** Mail (C4a): off | mailpit | brevo. off queues and drops after the deadline; never logs mail content. */
+  /** Mail (C4a): off | mailpit | brevo | mailjet. off queues and drops after the deadline; never logs mail content. */
   mail: MailConfig;
 }
 
 export interface MailConfig {
-  mode: "off" | "mailpit" | "brevo";
+  mode: "off" | "mailpit" | "brevo" | "mailjet";
   from: string;
   fromName: string;
   /** Origin of the Helfer app; the links in mails point there. Required unless mode is off. */
   helferOrigin: string;
   /** Brevo API key from the env only (never in a file in the repo). */
   brevoApiKey: string;
+  /** Mailjet API key and secret, from the env only. */
+  mailjetApiKey: string;
+  mailjetSecretKey: string;
   mailpitUrl: string;
 }
 
 function readMailConfig(): MailConfig {
   const raw = process.env.MAIL_MODE?.trim() || "off";
-  if (raw !== "off" && raw !== "mailpit" && raw !== "brevo") throw new Error(`MAIL_MODE: unbekannter Wert ${raw} (off, mailpit, brevo)`);
+  if (raw !== "off" && raw !== "mailpit" && raw !== "brevo" && raw !== "mailjet") throw new Error(`MAIL_MODE: unbekannter Wert ${raw} (off, mailpit, brevo, mailjet)`);
   const origin = process.env.HELFER_ORIGIN?.trim() ?? "";
   const config: MailConfig = {
     mode: raw,
@@ -128,11 +131,14 @@ function readMailConfig(): MailConfig {
     // Only parsed when mail is on: a broken value must not stop a process that sends nothing.
     helferOrigin: raw !== "off" && origin ? new URL(origin).origin : "",
     brevoApiKey: process.env.BREVO_API_KEY?.trim() ?? "",
+    mailjetApiKey: process.env.MAILJET_API_KEY?.trim() ?? "",
+    mailjetSecretKey: process.env.MAILJET_SECRET_KEY?.trim() ?? "",
     mailpitUrl: process.env.MAILPIT_URL?.trim() || "http://127.0.0.1:8025",
   };
   if (config.mode !== "off" && (!config.from || !config.helferOrigin)) throw new Error("MAIL_MODE verlangt MAIL_FROM und HELFER_ORIGIN.");
   if (config.mode === "brevo" && !config.brevoApiKey) throw new Error("MAIL_MODE=brevo verlangt BREVO_API_KEY.");
-  if (config.mode === "brevo" && !config.helferOrigin.startsWith("https://")) throw new Error("MAIL_MODE=brevo verlangt HELFER_ORIGIN mit https.");
+  if (config.mode === "mailjet" && (!config.mailjetApiKey || !config.mailjetSecretKey)) throw new Error("MAIL_MODE=mailjet verlangt MAILJET_API_KEY und MAILJET_SECRET_KEY.");
+  if ((config.mode === "brevo" || config.mode === "mailjet") && !config.helferOrigin.startsWith("https://")) throw new Error(`MAIL_MODE=${config.mode} verlangt HELFER_ORIGIN mit https.`);
   return config;
 }
 

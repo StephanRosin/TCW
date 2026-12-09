@@ -50,10 +50,11 @@ and changes state only on POST.
 
 | Variable | Meaning |
 |---|---|
-| `MAIL_MODE` | `off` (default), `mailpit`, `brevo` |
+| `MAIL_MODE` | `off` (default), `mailpit`, `brevo`, `mailjet` |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | sender; required unless off (name default "TC Waidberg") |
 | `HELFER_ORIGIN` | origin of the Helfer app for links; required unless off |
 | `BREVO_API_KEY` | only from the env of the service, never in the repo |
+| `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | the same |
 | `MAILPIT_URL` | default `http://127.0.0.1:8025` |
 
 The process refuses to start when a sending mode lacks sender or origin. Logs name the row id, kind and
@@ -67,14 +68,14 @@ auth mints its own 15-minute token. Without a transport the route answers 503 as
 Mailpit as catcher, for example `podman run -d --rm -p 127.0.0.1:8025:8025 docker.io/axllent/mailpit`
 and `MAIL_MODE=mailpit`. Sending uses Mailpit's HTTP API (`POST /api/v1/send`, checked with 1.34.1).
 
-## Go-live with Brevo (open)
+## Provider
 
-- Brevo cannot switch off click and open tracking per message (API reference checked 07.12.2026).
-  Switch it off in the account, then send a test mail and check that the links arrive unchanged:
-  rewritten links would break the tokens.
-- Sender domain: add the records Brevo shows for the domain (`sterostxc.ch` first, later the club's
-  domain): domain verification, DKIM, SPF include, and a DMARC record (start with `p=none` and a report
-  address, tighten later). Use the values from the Brevo account; they are not copied here.
+- Live: Mailjet (`MAIL_MODE=mailjet`), text and HTML, with click and open tracking off per message, so
+  the token links reach the Helfer app unchanged.
+- Brevo cannot switch tracking off per message or in a free account (checked 09.12.2026): its HTML links
+  run through Brevo's click counter. The Brevo transport therefore sends the text part only.
+- Sender domain `sterostxc.ch`: verification and DKIM records from the provider account, SPF include,
+  DMARC `p=none`. Values are in the provider accounts, not here.
 
 ## Reminder (C4b, migration 0011)
 
