@@ -9,7 +9,7 @@
  */
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
-import { ConflictError, ValidationError } from "../admin/errors.js";
+import { CapacityError, ConflictError, ValidationError } from "../admin/errors.js";
 import { personNameKey } from "@tcw/shared";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import { buildTeamTitle } from "../teams-service.js";
@@ -110,8 +110,9 @@ export async function adminChangeStatus(db: TcwDb, input: AdminStatusInput): Pro
       });
       results.push({ id, ok: true, status: done.status, promoted: done.promoted });
     } catch (error) {
-      if (error instanceof ConflictError) results.push({ id, ok: false, error: error.message, full: true });
-      else if (error instanceof ValidationError) results.push({ id, ok: false, error: error.message });
+      // Only a full shift or day may be overridden; a clash or a second sign-up on the day may not.
+      if (error instanceof CapacityError) results.push({ id, ok: false, error: error.message, full: true });
+      else if (error instanceof ConflictError || error instanceof ValidationError) results.push({ id, ok: false, error: error.message });
       else throw error;
     }
   }
@@ -149,7 +150,7 @@ export function moveRegistration(
       .where("shift_id", "=", target.id).where("status", "in", OCCUPYING as string[]).executeTakeFirstOrThrow();
     const waiting = await trx.selectFrom("registration").select("id").where("shift_id", "=", target.id).where("status", "=", "waitlisted").limit(1).executeTakeFirst();
     // Like a sign-up: no place while the shift is full or others wait for it, unless the admin insists.
-    if ((Number(taken.n) >= target.max || waiting) && !input.overCapacity) throw new ConflictError("Diese Schicht ist voll.");
+    if ((Number(taken.n) >= target.max || waiting) && !input.overCapacity) throw new CapacityError("Diese Schicht ist voll.");
     await assertNoClash(trx, reg.person_id, { day: target.day, starts: target.starts, ends: target.ends }, reg.id);
     const old = await trx.selectFrom("shift").select(["label", "starts", "ends"]).where("id", "=", reg.shift_id!).executeTakeFirstOrThrow();
     await trx.updateTable("registration").set({ shift_id: target.id, day_id: target.day_id, task_id: null, updated_at: input.now })
@@ -233,7 +234,7 @@ export async function adminAddRegistration(db: TcwDb, input: {
       .executeTakeFirst();
     if (twin) throw new ConflictError(direct ? "Diese Person ist für diese Schicht schon eingetragen." : "Diese Person ist für diesen Tag schon gemeldet.");
     if (input.status === "registered") {
-      if (!(await placeFree(trx, scope)) && !input.overCapacity) throw new ConflictError(direct ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
+      if (!(await placeFree(trx, scope)) && !input.overCapacity) throw new CapacityError(direct ? "Diese Schicht ist voll." : "Dieser Tag ist voll.");
       if (direct) {
         const shift = await trx.selectFrom("shift").innerJoin("event_day", "event_day.id", "shift.day_id")
           .select(["shift.starts", "shift.ends", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])

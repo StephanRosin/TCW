@@ -206,7 +206,9 @@ export async function recover(db: TcwDb, input: { token: string; deviceToken: st
   Promise<(Completed & { typedEmail: string | null }) | null> {
   const first = await db.transaction().execute(async (trx) => {
     if (!(await lockTokenPerson(trx, input.token))) return null;
-    const tokenRow = await trx.selectFrom("member_token").select("pending_id").where("token_hash", "=", hashOf(input.token)).executeTakeFirstOrThrow();
+    // Gone while we waited for the person lock (anonymised, identity purged): like an unknown link.
+    const tokenRow = await trx.selectFrom("member_token").select("pending_id").where("token_hash", "=", hashOf(input.token)).executeTakeFirst();
+    if (!tokenRow) return null;
     const pending = await lockOpenPending(trx, tokenRow.pending_id, input.now);
     const t = pending ? await redeem(trx, input.token, "recovery", input.now) : undefined;
     if (!pending || !t?.person_id || !t.email) return null;

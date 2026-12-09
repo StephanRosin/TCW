@@ -138,6 +138,19 @@ test("review: next season's sign-up in Meine Einsätze; inactive members leave t
     assert.deepEqual((await get(app, "/api/my", cookie)).json().registrations.map((r: { event: string }) => r.event), ["Opening 2028"]);
     assert.ok((await post(app, "/api/link/inspect", { purpose: "manage", token: tokenIn(mails, "manage") })).json().registration);
 
+    // After the season change a still valid link to a past event of the old season shows its registration.
+    await post(app, "/api/signup", { personId: leaId, shiftId, email: "lea@example.test" });
+    const oldLink = tokenIn(await deliver(admin, NOW), "manage");
+    const setCurrent = async (year: number, day: string) => {
+      await admin.updateTable("event_day").set({ day }).where("id", "=", (await admin.selectFrom("shift").select("day_id").where("id", "=", shiftId).executeTakeFirstOrThrow()).day_id).execute();
+      await admin.updateTable("season").set({ is_current: false }).execute();
+      await admin.updateTable("season").set({ is_current: true }).where("year", "=", year).execute();
+    };
+    await setCurrent(2028, "2027-05-25");
+    const old = (await post(app, "/api/link/inspect", { purpose: "manage", token: oldLink })).json();
+    assert.equal(old.registration?.event, "Clubturnier");
+    await setCurrent(2027, "2027-06-12");
+
     // A teammate with a done event goes inactive: neither player nor points any more.
     const { id: ana } = await admin.insertInto("person").values({ name: "Ana Beispiel" }).returning("id").executeTakeFirstOrThrow();
     const team = await admin.selectFrom("team_assignment").select("team_id").where("person_id", "=", leaId).executeTakeFirstOrThrow();

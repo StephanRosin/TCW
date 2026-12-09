@@ -33,8 +33,10 @@ Plan mails expire after two days in the outbox (mail off or an outage): by then 
 ## Tasks
 
 Catalogue with unique names, description, colour, active flag and order. `setShiftNeeds` replaces a
-shift's needs, sets its `max` to their sum and refuses to drop below the helpers already in the shift.
-`copyNeeds` copies needs from another day shift by shift (same start, end and label).
+shift's needs, sets its `max` to their sum and refuses to drop below the helpers already in the shift;
+when that lowers the shift's `min`, the day's capacity must still hold its helpers (as `saveShift`).
+`copyNeeds` copies needs from another day shift by shift (same start, end and label), all in one
+transaction: one refused shift leaves the whole day unchanged.
 
 ## Routes (module `helfer`)
 

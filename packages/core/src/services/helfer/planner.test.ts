@@ -126,6 +126,33 @@ test("tasks: unique names, needs cannot drop below the planned helpers, copy nee
   });
 });
 
+test("needs: a lower minimum keeps the day's capacity; copy needs changes all shifts or none", async () => {
+  await withDb(async (db) => {
+    const { id: event } = await db.insertInto("event").values({ season: 2027, name: "Clubtag", points: 1, visible: true, mode: "collect" }).returning("id").executeTakeFirstOrThrow();
+    const dayOf = async (date: string) => {
+      // No need of its own: the shift minimums (2 + 2) are the day's capacity.
+      const { id } = await db.insertInto("event_day").values({ event_id: event, day: date, need: null }).returning("id").executeTakeFirstOrThrow();
+      const shift = async (label: string, starts: string, ends: string) =>
+        (await db.insertInto("shift").values({ day_id: id, label, starts, ends, min: 2, max: 5 }).returning("id").executeTakeFirstOrThrow()).id;
+      return { id, early: await shift("Früh", "09:00", "13:00"), late: await shift("Spät", "17:00", "21:00") };
+    };
+    const source = await dayOf("2027-08-07");
+    const target = await dayOf("2027-08-08");
+    const kasse = await saveTask(db, { name: "Kasse" });
+    for (const name of ["Lea", "Tom", "Ana", "Ben"]) await report(db, `${name} Muster`, target.id, []);
+
+    await assert.rejects(setShiftNeeds(db, target.late, [{ taskId: kasse, count: 1 }]), /An diesem Tag sind schon 4 Personen/);
+    assert.equal((await db.selectFrom("shift").select("min").where("id", "=", target.late).executeTakeFirstOrThrow()).min, 2);
+
+    // The early shift alone would fit; the late one lowers the capacity, so neither keeps its needs.
+    await setShiftNeeds(db, source.early, [{ taskId: kasse, count: 2 }]);
+    await setShiftNeeds(db, source.late, [{ taskId: kasse, count: 1 }]);
+    await assert.rejects(copyNeeds(db, source.id, target.id), /An diesem Tag sind schon 4 Personen/);
+    const copied = await db.selectFrom("shift_task_need").select("shift_id").where("shift_id", "in", [target.early, target.late]).execute();
+    assert.deepEqual(copied, []);
+  });
+});
+
 test("covers: windows together must cover the whole shift", () => {
   const w = (starts: string, ends: string) => ({ starts: `${starts}:00`, ends: `${ends}:00` });
   const shift = (starts: string, ends: string) => w(starts, ends);

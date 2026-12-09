@@ -165,6 +165,19 @@ test("worker: rows that cannot be prepared back off and never block the queue; b
   });
 });
 
+test("collect mode: a guest link whose day was deleted meanwhile goes without details, no retry", async () => {
+  await withDb(async (db) => {
+    const { id: event } = await db.insertInto("event").values({ season: 2027, name: "Waidcup", points: 2, visible: true, mode: "collect" }).returning("id").executeTakeFirstOrThrow();
+    const { id: day } = await db.insertInto("event_day").values({ event_id: event, day: "2027-08-14", need: 10 }).returning("id").executeTakeFirstOrThrow();
+    await startGuest(db, { firstName: "Gina", lastName: "Gast", email: "gina@example.test", signup: { mode: "collect", dayId: day, wholeDay: true, windowIds: [] }, ip: IP, now: NOW });
+    await db.deleteFrom("event_day").where("id", "=", day).execute();
+    const mails = await deliver(db, NOW);
+    assert.deepEqual(mails.map((m) => m.to), ["gina@example.test"]);
+    assert.ok(!mails[0]!.text.includes("Waidcup"));
+    assert.equal((await outbox(db))[0]!.attempts, 1);
+  });
+});
+
 test("worker: confirmed address preferred; inactive person, closed pending and a removed address drop the mail", async () => {
   await withDb(async (db) => {
     const s = await shift(db);

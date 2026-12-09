@@ -62,7 +62,8 @@ Code: `packages/core/src/services/helfer/manage.ts`; screen `products/admin/web/
 
 - Every row goes through `changeStatusIn` (transition table, capacity, reserve, plan reset) in its own
   transaction, in the order given; the answer lists per row `ok` or the reason. A full shift or day comes
-  back with `full: true`, and the screen offers "Trotzdem eintragen" (`overCapacity`).
+  back with `full: true` (only for `CapacityError`; a clash or a second sign-up on the day never), and the
+  screen offers "Trotzdem eintragen" (`overCapacity`).
 - Mails: an admin cancel queues the same `cancelled` mail as a member cancel, except after the day (then it
   is a correction); a manual move up from the reserve queues `promoted`, like an automatic one; places freed
   by a cancel promote the reserve as usual. Outcomes (erledigt, nicht gebraucht, nicht erschienen),
@@ -160,4 +161,5 @@ audited as `helfer.add`); form "Helfer eintragen" in the event detail.
 - Direct mode: a shift; collect mode: a day ("Ganzer Tag", assigned in the planner).
 - `registered` needs a free place with nobody waiting (or the confirmed override) and no clash; `completed`
   skips both. A person already live on that shift or day is refused, an inactive (anonymised) person too. No mail; history "vom Admin eingetragen".
+  A full place answers 409 with `full: true` (`CapacityError`); only then the form asks "Trotzdem eintragen?".
 - Locks as a sign-up: person, then shift or day.
