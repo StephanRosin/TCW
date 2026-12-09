@@ -157,13 +157,8 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
     return loadFailed ? <LoadFailed language={language} /> : null;
   }
 
-  // Sprachwechsel gescheitert: die alten Texte bleiben, der Hinweis sagt es.
-  return (
-    <I18nContext.Provider value={value}>
-      {loadFailed && <LoadFailed language={language} />}
-      {children}
-    </I18nContext.Provider>
-  );
+  // Abkuerzung: Scheitert erst ein Sprachwechsel, bleiben die alten Texte (nur in der Konsole gemeldet).
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18nContextValue {
