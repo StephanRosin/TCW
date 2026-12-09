@@ -2,7 +2,7 @@
  * Anmeldung: Passkey, Einladung oder Link für ein weiteres Gerät (#invite=… richtet hier einen Passkey ein) oder Anmeldelink
  * (#magic=…). Die Token stehen nur im Fragment, damit sie in keinem Serverlog landen.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import { toErrorMessage } from "@tcw/shared";
 import { authApi, passkeyLogin } from "../api/authClient.js";
 import { ThemeSwitch } from "../components/ThemeSwitch.js";
@@ -21,13 +21,14 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
   const [magic] = useState(() => takeFragment("magic"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // StrictMode ruft den Effekt zweimal auf; der Einmal-Link darf nur einmal eingelöst werden.
+  const consumed = useRef(false);
 
   const attempt = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
     setError(null);
     try {
       await action();
-      clearFragment();
       onLoggedIn();
     } catch (e) {
       setError(toErrorMessage(e));
@@ -36,8 +37,13 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
     }
   };
 
+  // Token sofort aus der Adresse nehmen, auch wenn die Anmeldung danach scheitert: es steht im State.
   useEffect(() => {
-    if (magic) void attempt(() => authApi.consumeMagicLink(magic));
+    // Wie App.tsx prüfen: auch ein kaputtes Token muss aus der Adresse, sonst bleibt der Login stehen.
+    if (/^#(invite|magic)=/.test(window.location.hash)) clearFragment();
+    if (!magic || consumed.current) return;
+    consumed.current = true;
+    void attempt(() => authApi.consumeMagicLink(magic));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

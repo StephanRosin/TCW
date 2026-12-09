@@ -10,7 +10,7 @@ import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 import { StatusMessage } from "../components/Status.js";
 
-export function RankingAdmin(): JSX.Element {
+export function RankingAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.rankingChanges);
   const { status, busy, run } = useMutation(reload);
   const [drafts, setDrafts] = useState<AdminRankingPlayer[]>([]);
@@ -43,7 +43,7 @@ export function RankingAdmin(): JSX.Element {
     }
   };
 
-  if (loading) return <p className="muted">Lädt…</p>;
+  if (loading && !data) return <p className="muted">Lädt…</p>;
   if (error) return <div className="msg msg--err">{error}</div>;
 
   return (
@@ -60,7 +60,7 @@ export function RankingAdmin(): JSX.Element {
               <th>Klassierung neu</th>
               <th>Klassierung alt</th>
               <th>Datum</th>
-              <th>Aktion</th>
+              {editable && <th>Aktion</th>}
             </tr>
           </thead>
           <tbody>
@@ -73,22 +73,24 @@ export function RankingAdmin(): JSX.Element {
                   <td>{player.klassierung ?? "–"}</td>
                   {row ? (
                     <>
-                      <td><input aria-label={`${player.playerName}: Klassierung neu`} value={row.newKlassierung} onChange={(e) => update(row.id, "newKlassierung", e.target.value)} /></td>
-                      <td><input aria-label={`${player.playerName}: Klassierung alt`} value={row.oldKlassierung} onChange={(e) => update(row.id, "oldKlassierung", e.target.value)} /></td>
+                      <td><input aria-label={`${player.playerName}: Klassierung neu`} value={row.newKlassierung} disabled={!editable} onChange={(e) => update(row.id, "newKlassierung", e.target.value)} /></td>
+                      <td><input aria-label={`${player.playerName}: Klassierung alt`} value={row.oldKlassierung} disabled={!editable} onChange={(e) => update(row.id, "oldKlassierung", e.target.value)} /></td>
                       <td className="muted">{row.changedAt}</td>
-                      <td className="actions-cell">
-                        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => save(row)}>Speichern</button>
-                        <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(row)}>Löschen</button>
-                      </td>
+                      {editable && (
+                        <td className="actions-cell">
+                          <button type="button" className="btn btn--primary" disabled={busy} onClick={() => save(row)}>Speichern</button>
+                          <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(row)}>Löschen</button>
+                        </td>
+                      )}
                     </>
                   ) : (
-                    <td colSpan={4} className="muted">keine Änderung</td>
+                    <td colSpan={editable ? 4 : 3} className="muted">keine Änderung</td>
                   )}
                 </tr>
               );
             })}
             {drafts.length === 0 ? (
-              <tr><td colSpan={6} className="muted">Keine TCW-Spieler im Spielerregister.</td></tr>
+              <tr><td colSpan={editable ? 6 : 5} className="muted">Keine TCW-Spieler im Spielerregister.</td></tr>
             ) : null}
           </tbody>
         </table>

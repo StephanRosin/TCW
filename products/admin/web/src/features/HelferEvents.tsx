@@ -23,7 +23,13 @@ function toLocalInput(iso: string | null): string {
   const d = new Date(iso);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
-const fromLocalInput = (value: string): string | null => (value ? new Date(value).toISOString() : null);
+const MAX_YEAR = 9999;
+/** undefined: kein gültiges Datum (z. B. fünfstelliges Jahr); toISOString würde einen RangeError werfen. */
+function fromLocalInput(value: string): string | null | undefined {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) || d.getFullYear() > MAX_YEAR ? undefined : d.toISOString();
+}
 /** Number fields keep their text, so they can be emptied while typing; "" goes to the server as NaN and is refused there. */
 const num = (text: string): number => (text.trim() === "" ? Number.NaN : Number(text));
 const TITLE_ID = "helfer-event-title";
@@ -49,6 +55,13 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
   const closeTime = useRef("23:59");
   const closeLocal = toLocalInput(e.signupsCloseAt);
   useEffect(() => { if (closeLocal) closeTime.current = closeLocal.slice(11); }, [closeLocal]);
+  const [closeError, setCloseError] = useState("");
+  /** "" leert den Anmeldeschluss; ein ungültiges Datum ändert nichts und meldet sich am Feld. */
+  const setClose = (local: string): void => {
+    const iso = fromLocalInput(local);
+    setCloseError(iso === undefined ? "Bitte ein gültiges Datum eingeben." : "");
+    if (iso !== undefined) set("signupsCloseAt", iso);
+  };
   const submit = (ev: FormEvent): void => {
     ev.preventDefault();
     if (busy) return;
@@ -94,9 +107,10 @@ function EventForm({ initial, locked, onSaved, onDeleted }: Readonly<{
           <fieldset className="close-at">
             <legend>Anmeldeschluss</legend>
             <input type="date" aria-label="Anmeldeschluss, Datum" value={closeLocal.slice(0, 10)}
-              onChange={(x) => set("signupsCloseAt", x.target.value ? fromLocalInput(`${x.target.value}T${closeTime.current}`) : null)} />
+              onChange={(x) => setClose(x.target.value && `${x.target.value}T${closeTime.current}`)} />
             <TimeField label="Anmeldeschluss" value={closeLocal.slice(11)}
-              disabled={!e.signupsCloseAt} onChange={(v) => v && set("signupsCloseAt", fromLocalInput(`${closeLocal.slice(0, 10)}T${v}`))} />
+              disabled={!e.signupsCloseAt} onChange={(v) => setClose(v && `${closeLocal.slice(0, 10)}T${v}`)} />
+            {closeError && <div className="msg msg--err" role="alert">{closeError}</div>}
           </fieldset>
         </div>
       </details>

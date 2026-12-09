@@ -9,7 +9,7 @@ import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 import { StatusMessage } from "../components/Status.js";
 
-export function SettingsAdmin(): JSX.Element {
+export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.settings);
   const { status, busy, run } = useMutation(reload);
   const [draft, setDraft] = useState<SiteSettings>({ showTraining: false, showMatches: false });
@@ -22,7 +22,7 @@ export function SettingsAdmin(): JSX.Element {
     void run(() => adminApi.saveSettings(draft), "Anzeige gespeichert.");
   };
 
-  if (loading) {
+  if (loading && !data) {
     return <p>Lädt…</p>;
   }
   if (error) {
@@ -37,6 +37,7 @@ export function SettingsAdmin(): JSX.Element {
         <input
           type="checkbox"
           checked={draft.showTraining}
+          disabled={!editable}
           onChange={(event) => setDraft((current) => ({ ...current, showTraining: event.target.checked }))}
         />{" "}
         Trainingsplan anzeigen
@@ -45,15 +46,18 @@ export function SettingsAdmin(): JSX.Element {
         <input
           type="checkbox"
           checked={draft.showMatches}
+          disabled={!editable}
           onChange={(event) => setDraft((current) => ({ ...current, showMatches: event.target.checked }))}
         />{" "}
         Spieltermine anzeigen
       </label>
-      <div className="toolbar toolbar--top-gap">
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>
-          Speichern
-        </button>
-      </div>
+      {editable && (
+        <div className="toolbar toolbar--top-gap">
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>
+            Speichern
+          </button>
+        </div>
+      )}
       <StatusMessage status={status} />
     </section>
   );

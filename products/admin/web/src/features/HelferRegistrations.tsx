@@ -88,7 +88,14 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
   const all = useRef<HTMLInputElement>(null);
   const rows = regs.data ?? [];
   const days = [...new Map(rows.map((r) => [r.dayId, r.day])).entries()];
-  const shown = rows.filter((r) => (day === "" || String(r.dayId) === day) && (status === "" || r.status === status));
+  const matches = (r: EventRegistration, d: string, s: string): boolean => (d === "" || String(r.dayId) === d) && (s === "" || r.status === s);
+  const shown = rows.filter((r) => matches(r, day, status));
+  /** Neuer Filter: was er verbirgt, fällt aus der Auswahl, damit es nicht später unbemerkt wieder ausgewählt auftaucht. */
+  const filter = (d: string, s: string): void => {
+    setDay(d);
+    setStatus(s);
+    setPicked((p) => new Set(rows.filter((r) => p.has(r.id) && matches(r, d, s)).map((r) => r.id)));
+  };
   // Only what is on screen is acted on, in the order shown (with one free place the first shown gets it).
   const chosen = shown.filter((r) => picked.has(r.id)).map((r) => r.id);
   const allPicked = shown.length > 0 && chosen.length === shown.length;
@@ -173,7 +180,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       <p><a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Als CSV herunterladen</a></p>
       <div className="toolbar">
         <label><span>Tag</span>
-          <select value={day} onChange={(e) => setDay(e.target.value)}>
+          <select value={day} onChange={(e) => filter(e.target.value, status)}>
             <option value="">alle Tage</option>
             {days.map(([id, d]) => <option key={id} value={id}>{shortDay(d)}</option>)}
           </select>
@@ -182,7 +189,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
       <fieldset className="status-chips">
         <legend className="sr-only">Status</legend>
         {chips.map(([key, text, n]) => (
-          <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => setStatus(key)}>
+          <button key={key} type="button" className="chip" aria-pressed={status === key} onClick={() => filter(day, key)}>
             {text} <span className="chip__n">{n}</span>
           </button>
         ))}

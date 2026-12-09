@@ -20,7 +20,14 @@ export function Admin() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [reiter, setReiter] = useState<Reiter>("einsaetze");
 
-  const laden = () => api<HelferDaten>("/api/admin/daten").then(setDaten, (e: Error) => setFehler(e.message));
+  const laden = () =>
+    api<HelferDaten>("/api/admin/daten").then(
+      (neu) => {
+        setDaten(neu);
+        setFehler(null);
+      },
+      (e: Error) => setFehler(e.message),
+    );
   useEffect(() => {
     void laden();
   }, []);
@@ -198,9 +205,16 @@ function Abgleich({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden: 
 
 /* ---------- Punkte, Teams und Ziele ---------- */
 
-/** Zahlfeld mit Punkt als Dezimaltrenner (Komma wird angenommen), passend zur Anzeige „12.5“. */
-function ZahlFeld({ wert, setzen, label, ganz = false }: Readonly<{ wert: number; setzen: (n: number) => void; label: string; ganz?: boolean }>) {
+/**
+ * Zahlfeld mit Punkt als Dezimaltrenner (Komma wird angenommen), passend zur Anzeige „12.5“.
+ * `positiv`: 0 ist ungültig (der Wert ist ein Teiler); das Feld meldet es und der alte Wert bleibt.
+ */
+function ZahlFeld({ wert, setzen, label, ganz = false, positiv = false }: Readonly<{
+  wert: number; setzen: (n: number) => void; label: string; ganz?: boolean; positiv?: boolean;
+}>) {
   const [text, setText] = useState(String(wert));
+  let muster = ganz ? String.raw`\d+` : String.raw`\d+([.,]\d+)?`;
+  if (positiv) muster = String.raw`0*[1-9]\d*`;
   return (
     <input
       className="zahlfeld"
@@ -208,11 +222,11 @@ function ZahlFeld({ wert, setzen, label, ganz = false }: Readonly<{ wert: number
       aria-label={label}
       value={text}
       required
-      pattern={ganz ? String.raw`\d+` : String.raw`\d+([.,]\d+)?`}
+      pattern={muster}
       onChange={(e) => {
         setText(e.target.value);
         const zahlWert = Number(e.target.value.replace(",", "."));
-        if (e.target.value.trim() !== "" && Number.isFinite(zahlWert)) setzen(zahlWert);
+        if (e.target.value.trim() !== "" && Number.isFinite(zahlWert) && (!positiv || zahlWert > 0)) setzen(zahlWert);
       }}
       onBlur={() => setText(String(wert))}
     />
@@ -246,6 +260,8 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
     try {
       const neu = await api<HelferDaten>("/api/admin/konfiguration", { method: "PUT", json: entwurf });
       gespeichert(neu);
+      setSaison(neu.saison);
+      setRegeln(neu.regeln);
       setTeams(neu.teams);
       setMeldung({ text: "Gespeichert. Die Auswertung rechnet ab sofort damit.", fehler: false });
     } catch (err) {
@@ -267,7 +283,7 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
         </label>
         <label>
           <span>Einzel des Basisteams</span>
-          <ZahlFeld wert={regeln.basisEinzel} setzen={(n) => setRegeln({ ...regeln, basisEinzel: n })} label="Einzel des Basisteams" ganz />
+          <ZahlFeld wert={regeln.basisEinzel} setzen={(n) => setRegeln({ ...regeln, basisEinzel: n })} label="Einzel des Basisteams" ganz positiv />
         </label>
         <label>
           <span>Beteiligungs-Soll (% des Kaders)</span>

@@ -51,7 +51,7 @@ function toBody(player: NewPlayer): Record<string, unknown> {
   };
 }
 
-export function PlayersAdmin(): JSX.Element {
+export function PlayersAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const playersState = useAsync(adminApi.players);
   const teamsState = useAsync(adminApi.teams);
   const { status, busy, run } = useMutation(playersState.reload);
@@ -114,11 +114,12 @@ export function PlayersAdmin(): JSX.Element {
   const teamCount = new Map<number, number>();
   for (const p of playersState.data ?? []) teamCount.set(p.personId, (teamCount.get(p.personId) ?? 0) + 1);
 
-  if (playersState.loading || teamsState.loading) return <p className="muted">Lädt…</p>;
+  // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
+  if ((playersState.loading && !playersState.data) || (teamsState.loading && !teamsState.data)) return <p className="muted">Lädt…</p>;
   if (playersState.error) return <div className="msg msg--err">{playersState.error}</div>;
 
   const teamSelect = (value: number, onChange: (teamId: number) => void): JSX.Element => (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+    <select value={value} disabled={!editable} onChange={(e) => onChange(Number(e.target.value))}>
       <option value={0} disabled>– Team –</option>
       {teams.map((team) => (
         <option key={team.id} value={team.id}>{team.captain ? `${team.displayName} · ${team.captain}` : team.displayName}</option>
@@ -131,6 +132,7 @@ export function PlayersAdmin(): JSX.Element {
       <h2>Spieler</h2>
       <p className="hint">Neuer Spieler oder geänderter Name löst automatisch eine MyTennis-Suche aus – das kann einen Moment dauern.</p>
       <p className="hint">Spielt jemand in einem zweiten Team: die Person unten mit gleichem Namen (oder gleicher mytennis-ID) beim zweiten Team hinzufügen. Das Hauptteam zählt für die Helferpunkte.</p>
+      {teamsState.error && <div className="msg msg--err">Teams konnten nicht geladen werden: {teamsState.error}</div>}
       <StatusMessage status={status} />
       <div className="table-scroll">
         <table className="grid">
@@ -142,18 +144,18 @@ export function PlayersAdmin(): JSX.Element {
               <th>Team</th>
               <th>Captain</th>
               <th>Hauptteam</th>
-              <th>Aktion</th>
+              {editable && <th>Aktion</th>}
             </tr>
           </thead>
           <tbody>
             {drafts.map((player) => (
               <tr key={player.id}>
-                <td><input value={player.klassierung} onChange={(e) => updateDraft(player.id, "klassierung", e.target.value)} /></td>
-                <td><input value={player.name} onChange={(e) => updateDraft(player.id, "name", e.target.value)} /></td>
-                <td><input value={player.mytennisId} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => updateDraft(player.id, "mytennisId", e.target.value)} /></td>
+                <td><input value={player.klassierung} disabled={!editable} onChange={(e) => updateDraft(player.id, "klassierung", e.target.value)} /></td>
+                <td><input value={player.name} disabled={!editable} onChange={(e) => updateDraft(player.id, "name", e.target.value)} /></td>
+                <td><input value={player.mytennisId} disabled={!editable} inputMode="numeric" placeholder="z. B. 177712" onChange={(e) => updateDraft(player.id, "mytennisId", e.target.value)} /></td>
                 <td>{teamSelect(player.teamId, (teamId) => updateDraft(player.id, "teamId", teamId))}</td>
                 <td>
-                  <select value={player.captainStatus} onChange={(e) => updateDraft(player.id, "captainStatus", Number(e.target.value))}>
+                  <select value={player.captainStatus} disabled={!editable} onChange={(e) => updateDraft(player.id, "captainStatus", Number(e.target.value))}>
                     {CAPTAIN_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
@@ -166,18 +168,20 @@ export function PlayersAdmin(): JSX.Element {
                       aria-label={`Hauptteam von ${player.name}`}
                       checked={player.isPrimary}
                       // Unchecking alone has no meaning: the Hauptteam moves by checking it at the other team.
-                      disabled={playersState.data?.find((p) => p.id === player.id)?.isPrimary ?? false}
+                      disabled={!editable || (playersState.data?.find((p) => p.id === player.id)?.isPrimary ?? false)}
                       onChange={(e) => updateDraft(player.id, "isPrimary", e.target.checked)}
                     />
                   ) : null}
                 </td>
-                <td className="actions-cell">
-                  <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => adminApi.updatePlayer(player.id, toBody(player)), "Spieler gespeichert.")}>Speichern</button>
-                  <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(player)}>Löschen</button>
-                </td>
+                {editable && (
+                  <td className="actions-cell">
+                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(() => adminApi.updatePlayer(player.id, toBody(player)), "Spieler gespeichert.")}>Speichern</button>
+                    <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(player)}>Löschen</button>
+                  </td>
+                )}
               </tr>
             ))}
-            <tr>
+            {editable && <tr>
               <td><input value={newPlayer.klassierung} onChange={(e) => setNewPlayer({ ...newPlayer, klassierung: e.target.value })} /></td>
               <td className="member-suggest-wrap">
                 <input
@@ -214,7 +218,7 @@ export function PlayersAdmin(): JSX.Element {
                   setNewPlayer(emptyPlayer(newPlayer.teamId));
                 }, "Spieler angelegt.")}>Hinzufügen</button>
               </td>
-            </tr>
+            </tr>}
           </tbody>
         </table>
       </div>
