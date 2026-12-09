@@ -1091,6 +1091,9 @@ table.board .player-row td {
   background: none;
   border: 0;
   font: inherit;
+  /* Gleiche Schreibweise wie die übrigen Spaltenköpfe (Versalien, Sperrung) */
+  text-transform: inherit;
+  letter-spacing: inherit;
   color: inherit;
   cursor: pointer;
 }
