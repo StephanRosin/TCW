@@ -1,4 +1,4 @@
-import { useState, type JSX } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 import type { MemberEvent, MemberShift, PersonChoice } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat } from "./format.js";
@@ -10,11 +10,14 @@ import { Sheet, TagRow } from "./ui.js";
 
 interface Props { events: MemberEvent[]; persons: PersonChoice[]; siteKey: string | null; reload: () => void }
 
-/** Expand the same element (rule 2): View Transitions where available, instant otherwise. */
-function transition(update: () => void): void {
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) update();
-  else doc.startViewTransition(update);
+/** Opens and closes by animating the grid row from 0 to its content height (rule 2). Always mounted, so
+ *  closing animates too; `inert` keeps the hidden part out of tab order and screen readers. */
+function Fold({ open, children }: Readonly<{ open: boolean; children: ReactNode }>): JSX.Element {
+  return (
+    <div className={`fold${open ? " is-open" : ""}`} inert={!open}>
+      <div className="fold__inner">{children}</div>
+    </div>
+  );
 }
 
 type T = Pick<ReturnType<typeof useI18n>, "t" | "tp">;
@@ -63,7 +66,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     if (persons.length <= 1) return waitlisted ? t("badge.youReserve") : t("badge.in");
     return `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${t(waitlisted ? "collect.status.waitlisted" : "collect.status.registered")}`;
   };
-  const toggle = (id: number): void => transition(() => setOpen((o) => (o === id ? null : id)));
+  const toggle = (id: number): void => setOpen((o) => (o === id ? null : id));
 
   const card = (event: MemberEvent, i: number, compact: boolean): JSX.Element => {
     const b = badge(event, ownIds, i18n);
@@ -72,7 +75,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     const preview = shifts.length === 1 ? shifts[0] : undefined;
     return (
       <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
-        style={{ ["--i" as string]: i, viewTransitionName: `event-${event.id}` }}>
+        style={{ ["--i" as string]: i }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
           <EventIcon name={event.name} />
           <span className="event__name" lang="de">{event.name}</span>
@@ -81,8 +84,8 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
           <span className="event__chevron" aria-hidden="true">▸</span>
         </button>
         {/* Only for a single shift: the badge counts all shifts, one shift's row would contradict it. */}
-        {!compact && !expanded && preview && <TagRow shift={preview} ownIds={ownIds} />}
-        {expanded && (
+        {!compact && preview && <Fold open={!expanded}><TagRow shift={preview} ownIds={ownIds} /></Fold>}
+        <Fold open={expanded}>
           <div className="event__body">
             {event.link && (
               <a className="event__link" href={event.link} target="_blank" rel="noopener noreferrer">
@@ -127,7 +130,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
               </section>
             ))}
           </div>
-        )}
+        </Fold>
       </li>
     );
   };
