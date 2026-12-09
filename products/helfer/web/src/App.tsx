@@ -99,10 +99,10 @@ export function App(): JSX.Element {
   const helpLinks = (
     <>
       <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-        <span className="help-mark" aria-hidden="true">?</span>{t("help.short")}<span className="sr">{` (${t("help.pdf")})`}</span>
+        {t("help.short")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
       <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
-        {t("help.handbook")}<span className="sr">{` (${t("help.pdf")})`}</span>
+        {t("help.handbook")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
     </>
   );
