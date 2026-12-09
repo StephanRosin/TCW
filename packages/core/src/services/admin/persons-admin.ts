@@ -274,10 +274,12 @@ export async function mergePersons(db: TcwDb, fromId: number, intoId: number, by
   await db.transaction().execute(async (trx) => {
     await lockPersons(trx);
     // Row locks as in the player writes: a team added to `fromId` meanwhile waits and then fails.
-    const both = await trx.selectFrom("person").select(["id", "registry_id", "imported_at", "kind"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
+    const both = await trx.selectFrom("person").select(["id", "registry_id", "imported_at", "kind", "active"]).where("id", "in", [fromId, intoId]).orderBy("id").forUpdate().execute();
     const from = both.find((p) => p.id === fromId);
     const into = both.find((p) => p.id === intoId);
     if (!from || !into) throw new ValidationError("Diese Person gibt es nicht.");
+    // An anonymised person must neither take over data nor hand it on.
+    if (!from.active || !into.active) throw new ValidationError("Anonymisierte Personen können nicht zusammengeführt werden.");
     const assigned = await trx.selectFrom("team_assignment").select("id").where("person_id", "=", fromId).executeTakeFirst();
     // A guest (C3) never has a team or registry link: merging it into the member who later shows up is the point.
     if ((from.imported_at === null && from.kind !== "guest") || from.registry_id !== null || assigned) {

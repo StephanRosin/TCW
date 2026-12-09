@@ -229,6 +229,8 @@ export async function createPlayer(
       await runDatabaseWrite(() => trx.updateTable("person").set({ registry_id: regId }).where("id", "=", id).execute());
       known = { id, registry_id: regId };
     }
+    // A helper guest (C3) who joins a team is a club member from now on, as in mergePersons.
+    if (known) await trx.updateTable("person").set({ kind: "member" }).where("id", "=", known.id).where("kind", "=", "guest").execute();
     const person = known ?? await runDatabaseWrite(() =>
       trx.insertInto("person").values({ name: player.name, registry_id: regId > 0 ? regId : null }).returning("id").executeTakeFirstOrThrow(),
     );
