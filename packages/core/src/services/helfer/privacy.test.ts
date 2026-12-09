@@ -47,7 +47,7 @@ test("privacy: Auskunft lists everything; anonymising keeps the points, cancels 
 
     assert.deepEqual(await anonymisePerson(db, { personId: lea, adminId: 7, now: NOW }), { cancelled: 1 });
     const after = await personData(db, lea);
-    assert.deepEqual(after.person, { id: lea, name: "Anonymisiert", kind: "member", active: false, importedAt: null });
+    assert.deepEqual(after.person, { id: lea, name: "Anonymisiert", kind: "member", active: false, importedAt: null, language: "de" });
     assert.deepEqual(after.emails, []);
     assert.deepEqual(after.identityAudit, []);
     assert.deepEqual(after.registrations.map((r) => [r.status, r.points, r.note, r.signupEmail]),

@@ -51,7 +51,8 @@ Rollback: `ops/postgres/rollback/0008_helfer_identity.down.sql` (all links and d
 ## Guests and recovery (C3c, migration 0009)
 
 `packages/core/src/services/helfer/guests.ts`. Table `pending_guest`: the sign-up intent of the guest
-form (name, typed address, shift or day as JSON). It holds **no capacity**, lives 24 h and is removed by
+form (name, typed address, shift or day as JSON, and since migration 0018 the app language of the browser
+holding the handle, for the guest and recovery mails). It holds **no capacity**, lives 24 h and is removed by
 the daily job. `member_token` gains the purposes `guest_verify` (no person yet) and `recovery`, both
 pointing to the pending row.
 

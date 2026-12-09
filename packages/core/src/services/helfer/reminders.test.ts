@@ -101,3 +101,18 @@ test("worker: one mail lists the day's shifts in time order with a manage link e
     assert.equal(dropped.last_status, "status");
   });
 });
+
+test("worker: the reminder goes out in the language the person last used in the app", async () => {
+  await withDb(async (db) => {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    await db.updateTable("person").set({ language: "en" }).where("id", "=", lea).execute();
+    const [bar] = await day(db, "2027-06-12", [["Bar", "09:00", "13:00"]]);
+    await register(db, lea, bar!);
+    const now = new Date("2027-06-10T07:00:00Z");
+    await queueReminders(db, now);
+    const [mail] = await deliver(db, now);
+    assert.equal(mail?.subject, "Reminder: Clubturnier, Saturday, 12 June 2027");
+    assert.ok(mail!.text.includes("On Saturday, 12 June 2027 you're helping out here:\n\nClubturnier\nSaturday, 12 June 2027\nBar, 9:00 AM–1:00 PM"));
+    assert.ok(mail!.html.includes('<html lang="en">'));
+  });
+});

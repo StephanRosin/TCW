@@ -113,6 +113,30 @@ test("guest: form, verification link, the device knows the guest; 'Das war ich n
   });
 });
 
+test("language: mails follow the language the app sends; anything else is German; a guest takes the form's language", async () => {
+  await withApp(async ({ app, admin, shiftId, leaId }) => {
+    const language = async (id: number) => (await admin.selectFrom("person").select("language").where("id", "=", id).executeTakeFirstOrThrow()).language;
+    await post(app, "/api/signup", { personId: leaId, shiftId, email: "lea@example.test", remember: true, language: "it" });
+    assert.equal(await language(leaId), "it");
+    const mails = await deliver(admin, NOW);
+    assert.deepEqual(mails.map((m) => m.subject).sort(), ["Conferma il dispositivo", "Iscrizione confermata: Clubturnier, sabato 12 giugno 2027"]);
+    assert.ok(mails.every((m) => m.html.includes('<html lang="it">')));
+
+    const cookie = cookieOf(await post(app, "/api/link/redeem", { purpose: "verify_device", token: tokenIn(mails, "verify_device") }));
+    const [reg] = (await get(app, "/api/my", cookie)).json().registrations;
+    await post(app, "/api/my/cancel", { registrationId: reg.id, language: "<script>" }, cookie);
+    assert.equal(await language(leaId), "de", "invalid input falls back to German");
+    assert.deepEqual((await deliver(admin, NOW)).map((m) => m.subject), ["Abgemeldet: Clubturnier, Samstag, 12. Juni 2027"]);
+
+    await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina@example.test", shiftId, language: "fr" });
+    const [link] = await deliver(admin, NOW);
+    assert.equal(link?.subject, "Confirmer ton adresse");
+    const done = (await post(app, "/api/link/redeem", { purpose: "guest_verify", token: tokenIn([link!], "guest_verify"), language: "en" })).json();
+    assert.equal(await language(done.personId), "fr", "the guest form's language, set as tcw_member");
+    assert.match((await deliver(admin, NOW))[0]!.subject, /^Inscription confirmée/);
+  });
+});
+
 test("headers: strict CSP with Turnstile, no referrer, no caching of API answers", async () => {
   await withApp(async ({ app }) => {
     const res = await get(app, "/api/config");

@@ -48,7 +48,7 @@ export * from "./services/helfer/manage.js";
 export * from "./services/helfer/privacy.js";
 export * from "./services/helfer/export.js";
 export * from "./services/helfer/helferpunkte-import.js";
-export { adminMagicLink } from "./services/helfer/mail-texts.js";
+export { adminMagicLink, mailLanguage } from "./services/helfer/mail-texts.js";
 export { brevoKeyAlive, transportFor, type MailTransport } from "./mail/transport.js";
 export * from "./services/player-registry.js";
 export * from "./services/player-registry-backfill.js";

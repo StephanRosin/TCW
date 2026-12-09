@@ -11,7 +11,7 @@ import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
   cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
-  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, personPoints, recover, requestAddEmail,
+  listMemberEvents, lookupByEmail, mailLanguage, memberRegistrations, memberTeam, notMe, openTcwDb, personPoints, recover, requestAddEmail,
   requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
@@ -66,6 +66,8 @@ function dayReport(value: unknown): { dayId: number; wholeDay: boolean; windowId
     || !windowIds.every((w) => typeof w === "number" && Number.isInteger(w) && w > 0 && w <= 2_147_483_647)) throw new ValidationError("Ungültige Anfrage.");
   return { dayId: id(v, "dayId"), wholeDay: v.wholeDay, windowIds: windowIds as number[] };
 }
+/** The app language the client sends with every POST: mails follow it; anything else is German. */
+const language = (body: unknown) => mailLanguage((body as Record<string, unknown> | null)?.language);
 function id(body: unknown, key: string): number {
   const value = (body as Record<string, unknown> | null)?.[key];
   // ids are int4: larger values would reach PostgreSQL as an error (500).
@@ -163,15 +165,15 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     const days = (body as { days?: unknown }).days;
     // Collect mode: several days at once, one result per day.
     const outcome = Array.isArray(days)
-      ? { days: await signUpMemberDays(database, { personId, days: days.map(dayReport), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now() }) }
+      ? { days: await signUpMemberDays(database, { personId, days: days.map(dayReport), email, note: optStr(body, "note"), deviceToken, language: language(body), ip: ipOf(request), now: now() }) }
       : { status: (await signUpMember(database, {
-        mode: "direct", personId, shiftId: id(body, "shiftId"), email, note: optStr(body, "note"), deviceToken, ip: ipOf(request), now: now(),
+        mode: "direct", personId, shiftId: id(body, "shiftId"), email, note: optStr(body, "note"), deviceToken, language: language(body), ip: ipOf(request), now: now(),
       })).result.status };
     // "Dieses Gerät merken": a 24 h link to the typed address; the sign-up stands either way.
     let verifyMail = false;
     if ((body as { remember?: unknown }).remember === true && email) {
       // The sign-up stands either way; the answer says no link went out, the log says why.
-      verifyMail = await requestDeviceVerification(database, { personId, email, ip: ipOf(request), now: now() }).then(() => true, (error: unknown) => {
+      verifyMail = await requestDeviceVerification(database, { personId, email, language: language(body), ip: ipOf(request), now: now() }).then(() => true, (error: unknown) => {
         const why = `Geräte-Link nach der Anmeldung nicht verschickt: ${error instanceof Error ? error.message : String(error)}`;
         if (error instanceof ValidationError) request.log.warn(why);
         else request.log.error(why);
@@ -189,17 +191,17 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
       signup: (body as { day?: unknown }).day === undefined
         ? { mode: "direct", shiftId: id(body, "shiftId"), note: optStr(body, "note") }
         : { mode: "collect", ...dayReport((body as { day: unknown }).day), note: optStr(body, "note") },
-      ip: ipOf(request), now: now(),
+      language: language(body), ip: ipOf(request), now: now(),
     });
   });
   app.post("/api/guest/send", async (request) => {
-    await sendGuestLink(database, { handle: str(request.body, "handle", 100), now: now() });
+    await sendGuestLink(database, { handle: str(request.body, "handle", 100), language: language(request.body), now: now() });
     return { ok: true };
   });
   app.post("/api/guest/recover", async (request) => {
     const choice = (request.body as { choice?: unknown } | null)?.choice;
     if (typeof choice !== "number" || !Number.isSafeInteger(choice) || choice < 0) throw new ValidationError("Ungültige Anfrage.");
-    await requestRecovery(database, { handle: str(request.body, "handle", 100), choice, ip: ipOf(request), now: now() });
+    await requestRecovery(database, { handle: str(request.body, "handle", 100), choice, language: language(request.body), ip: ipOf(request), now: now() });
     return { ok: true };
   });
 
@@ -251,7 +253,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
 
   /** "Austragen" from a management link (no verified device needed). */
   app.post("/api/link/cancel", async (request) => {
-    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), manageToken: str(request.body, "token", 100), now: now() });
+    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), manageToken: str(request.body, "token", 100), language: language(request.body), now: now() });
     return { ok: true };
   });
 
@@ -267,7 +269,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   });
 
   app.post("/api/my/cancel", async (request) => {
-    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), deviceToken: readDevice(request), now: now() });
+    await cancelAsMember(database, { registrationId: id(request.body, "registrationId"), deviceToken: readDevice(request), language: language(request.body), now: now() });
     return { ok: true };
   });
 
@@ -282,7 +284,7 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   app.post("/api/add-email", async (request) => {
     const personId = id(request.body, "personId");
     await knownPerson(request, personId);
-    await requestAddEmail(database, { personId, email: str(request.body, "email"), deviceToken: readDevice(request), now: now() });
+    await requestAddEmail(database, { personId, email: str(request.body, "email"), deviceToken: readDevice(request), language: language(request.body), now: now() });
     return { ok: true };
   });
 

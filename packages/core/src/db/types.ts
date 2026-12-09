@@ -149,6 +149,7 @@ export interface PendingGuestTable {
   created_at: Date;
   expires_at: Date;
   completed_at: Date | null;
+  language: Generated<string>;
 }
 
 export interface PersonTable {
@@ -159,6 +160,7 @@ export interface PersonTable {
   imported_at: Date | null;
   kind: Generated<string>;
   active: Generated<boolean>;
+  language: Generated<string>;
 }
 
 export interface PersonEmailTable {

@@ -14,6 +14,8 @@ Central admin, tab **Personen** (permission module `persons`; `read` sees the li
 - Names in `core.person` stay readable by `tcw_reader` as before (the public site needs the roster);
   no public endpoint lists persons without a team assignment. `person.imported_at` marks persons the
   import created.
+- `core.person.language` (migration 0018) is the language the person last used in the Helfer app (`de`,
+  `en`, `fr`, `it`; default `de`); Helfer mails go out in it (C4).
   Rollback: `ops/postgres/rollback/0007_person_kind_shared_email.down.sql` (fails while an address has
   several owners), then `0005_person_email.down.sql` (drops the addresses, imported persons stay).
 
