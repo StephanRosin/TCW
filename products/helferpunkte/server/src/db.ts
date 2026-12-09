@@ -37,7 +37,8 @@ export async function setzeEinstellung(db: HelferDb, schluessel: string, wert: s
     .execute();
 }
 
-export async function ladeDaten(db: HelferDb): Promise<HelferDaten> {
+/** `now` trennt für die Prognose künftige von vergangenen Anmeldungen. */
+export async function ladeDaten(db: HelferDb, now = new Date()): Promise<HelferDaten> {
   const gespeicherteRegeln = await einstellung(db, "regeln");
   const regeln: HelferRegeln = gespeicherteRegeln ? (JSON.parse(gespeicherteRegeln) as HelferRegeln) : STANDARD_REGELN;
   const abgleich = await einstellung(db, "abgleich");
@@ -48,7 +49,7 @@ export async function ladeDaten(db: HelferDb): Promise<HelferDaten> {
   const jahr = /^\d{4}$/.test(saison) ? Number(saison) : null;
   const basis = { saison, regeln, teams };
   // Same database, other schemas: the helper data is typed by @tcw/core.
-  const daten = jahr === null ? { ...basis, events: [], personen: [], abgleich: null } : await helferDatenFromCore(db as unknown as TcwDb, jahr, basis, externZuTeam);
+  const daten = jahr === null ? { ...basis, events: [], personen: [], abgleich: null } : await helferDatenFromCore(db as unknown as TcwDb, jahr, basis, externZuTeam, now);
   return { ...daten, abgleich: abgleich ? (JSON.parse(abgleich) as AbgleichBericht) : null };
 }
 

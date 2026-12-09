@@ -10,6 +10,7 @@ import { auswerten, playerNameKey, type HelferDaten, type HelferRegeln, STANDARD
 import type { TcwDb } from "../../db/kysely.js";
 import { ValidationError } from "../admin/errors.js";
 import { COUNTS_AS_DONE } from "./transitions.js";
+import { plannedEvents } from "./points.js";
 
 type Trx = TcwDb;
 
@@ -87,7 +88,7 @@ export function datumOf(days: readonly string[]): string {
 }
 
 /** The same evaluation input, built from core and helfer for one season (what the page will read in C8b). */
-export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick<HelferDaten, "saison" | "regeln" | "teams">, externToTeam: Map<number, number>): Promise<HelferDaten> {
+export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick<HelferDaten, "saison" | "regeln" | "teams">, externToTeam: Map<number, number>, now: Date): Promise<HelferDaten> {
   const events = await trx.selectFrom("event").innerJoin("event_day", "event_day.event_id", "event.id")
     .select(["event.id", "event.name", "event.points", sql<string>`min(event_day.day)::text`.as("first"),
       sql<string[]>`array_agg(event_day.day::text ORDER BY event_day.day)`.as("days")])
@@ -107,11 +108,13 @@ export async function helferDatenFromCore(trx: TcwDb, season: number, base: Pick
   const others = [...new Set(done.map((d) => d.person_id).filter((id) => !onRoster.has(id)))];
   const otherNames = others.length === 0 ? [] : await trx.selectFrom("person").select(["id", "name"]).where("id", "in", others).execute();
   const eventIdsOf = (personId: number) => done.filter((d) => d.person_id === personId).map((d) => d.event_id);
+  const planned = await plannedEvents(trx, season, now);
+  const plannedIdsOf = (personId: number) => planned.filter((p) => p.personId === personId).map((p) => p.eventId);
   return {
     ...base,
     events: events.map((e) => ({ id: e.id, name: e.name, datum: datumOf(e.days), tage: e.days, punkte: Number(e.points) })),
     personen: [
-      ...roster.map((r) => ({ id: r.id, nachname: r.name, vorname: "", spielerId: r.id, teamVerloren: false, teamId: externToTeam.get(r.team_id) ?? null, eventIds: eventIdsOf(r.id) })),
+      ...roster.map((r) => ({ id: r.id, nachname: r.name, vorname: "", spielerId: r.id, teamVerloren: false, teamId: externToTeam.get(r.team_id) ?? null, eventIds: eventIdsOf(r.id), geplantIds: plannedIdsOf(r.id) })),
       ...otherNames.map((p) => ({ id: p.id, nachname: p.name, vorname: "", spielerId: null, teamVerloren: false, teamId: null, eventIds: eventIdsOf(p.id) })),
     ],
     abgleich: null,
@@ -212,7 +215,7 @@ export async function importHelferpunkte(trx: Trx, input: { season: number; now:
   // Parity: what the page shows today against the same evaluation over the new data.
   const before = auswerten(old).teams;
   const externToTeam = new Map(old.raw.teams.filter((t) => t.extern_id !== null).map((t) => [t.extern_id!, t.id]));
-  const after = auswerten(await helferDatenFromCore(trx, season, old, externToTeam)).teams;
+  const after = auswerten(await helferDatenFromCore(trx, season, old, externToTeam, now)).teams;
   const parity = before.map((b): TeamParity => {
     const a = after.find((t) => t.teamId === b.teamId);
     return { teamId: b.teamId, name: b.name, old: [b.punkte, b.spieler, b.beteiligte], new: a ? [a.punkte, a.spieler, a.beteiligte] : [NaN, NaN, NaN] };

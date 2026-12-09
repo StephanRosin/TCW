@@ -124,7 +124,7 @@
   "my.upcoming": "Prossimi turni",
   "my.noUpcoming": "Nessuno. Guarda negli eventi dove c’è bisogno di te.",
   "my.season": "Questa stagione",
-  "my.points": "Punti confermati",
+  "my.points": "Punti squadra",
   "my.device": "Questo dispositivo",
   "my.forget": "Dimentica questo dispositivo",
   "my.forgetConfirm": "Sì, dimentica",
@@ -217,5 +217,10 @@
   "common.back": "Indietro",
   "tags.count": "{n} su {max}",
   "my.cancelled": "La tua iscrizione è annullata.",
-  "my.toEvents": "Vedi gli eventi"
+  "my.toEvents": "Vedi gli eventi",
+  "team.forecast": "Previsione con le iscrizioni confermate: {n}",
+  "cal.label": "Aggiungi {event} al calendario",
+  "cal.ics": "Calendario (.ics)",
+  "cal.google": "Google Calendar",
+  "server.Kein Einsatz für dieses Gerät.": "Nessun turno per questo dispositivo."
 }

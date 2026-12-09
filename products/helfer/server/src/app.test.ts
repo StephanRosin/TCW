@@ -71,11 +71,23 @@ test("member: lookup, sign-up, verify the device, Meine Einsätze, Mein Team, ca
     assert.equal(mine.events[0].days[0].shifts[0].taken, 1);
     const my = (await get(app, "/api/my", cookie)).json();
     assert.equal(my.registrations.length, 1);
-    assert.deepEqual(my.points, [{ personId: leaId, points: 0 }]);
+    // Team sums only: the firm sign-up counts for the forecast, no teammate ids or names.
+    assert.equal(my.teams.length, 1);
+    assert.deepEqual(Object.keys(my.teams[0]).sort(), ["forecast", "id", "involved", "involvedTarget", "name", "players", "points", "target"]);
+    assert.deepEqual([my.teams[0].points, my.teams[0].forecast], [0, 1]);
     const team = (await get(app, `/api/team/${leaId}`, cookie)).json().team;
-    assert.equal(team.points, 0);
+    assert.deepEqual([team.points, team.forecast], [0, 1]);
     assert.ok(team.target > 0 && team.players === 1 && team.involvedTarget === 1);
     assert.equal((await get(app, `/api/team/${leaId}`)).statusCode, 400, "no device: no team");
+
+    // Calendar: 09:00–13:00 Zurich summer time is 07:00–11:00 UTC; only for this device.
+    assert.deepEqual(my.registrations[0].shift, { label: "Bar", starts: "09:00", ends: "13:00", startsAt: "2027-06-12T07:00:00.000Z", endsAt: "2027-06-12T11:00:00.000Z" });
+    const ics = await get(app, `/api/my/calendar/${my.registrations[0].id}`, cookie);
+    assert.equal(ics.statusCode, 200, ics.body);
+    assert.match(String(ics.headers["content-type"]), /^text\/calendar/);
+    assert.match(ics.body, /\r\nDTSTART:20270612T070000Z\r\nDTEND:20270612T110000Z\r\nSUMMARY:Clubturnier: Bar\r\n/);
+    assert.equal((await get(app, `/api/my/calendar/${my.registrations[0].id}`)).statusCode, 404, "no device: no calendar");
+    assert.equal((await get(app, "/api/my/calendar/abc", cookie)).statusCode, 400);
 
     assert.equal((await post(app, "/api/my/cancel", { registrationId: my.registrations[0].id })).statusCode, 400, "no device: no cancel");
     assert.equal((await post(app, "/api/my/cancel", { registrationId: my.registrations[0].id }, cookie)).statusCode, 200);

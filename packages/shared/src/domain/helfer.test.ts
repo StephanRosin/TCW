@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auswerten, einzelFuerTeam, STANDARD_REGELN, teamZiel, zielBeteiligte, type HelferDaten } from "./helfer.js";
+import { auswerten, einzelFuerTeam, prognosePunkte, STANDARD_REGELN, teamZiel, zielBeteiligte, type HelferDaten } from "./helfer.js";
 
 test("Teamziel wächst mit den Einzeln und rundet auf halbe Punkte auf", () => {
   assert.equal(teamZiel(4, STANDARD_REGELN), 10);
@@ -53,4 +53,27 @@ test("Auswertung zählt Punkte pro Person und Event einmal, Nicht-IC gar nicht",
   assert.equal(damen.anteil, 0.3);
   assert.equal(herren.punkte, 2);
   assert.equal(herren.ziel, 15);
+  assert.equal(herren.prognose, 2, "ohne geplante Einsätze gleich den Punkten");
+});
+
+test("Prognose: erledigt plus geplant, jedes Event einmal pro Person", () => {
+  const punkte = new Map([[1, 1], [2, 2], [3, 1.5]]);
+  assert.equal(prognosePunkte(punkte, [1]), 1, "ohne Anmeldungen gleich den Punkten");
+  assert.equal(prognosePunkte(punkte, [1], [2, 3]), 4.5);
+  assert.equal(prognosePunkte(punkte, [], [2, 2]), 2, "zwei Waidcup-Schichten zählen einmal");
+  assert.equal(prognosePunkte(punkte, [2], [2]), 2, "schon erledigt: nicht doppelt");
+});
+
+test("Prognose im Team: Nicht-IC zählt nicht, das Ranking bleibt nach erledigten Punkten", () => {
+  const person = (id: number, teamId: number | null, eventIds: number[], geplantIds: number[]) =>
+    ({ id, nachname: "", vorname: "", teamId, eventIds, geplantIds, spielerId: null, teamVerloren: false });
+  const daten: HelferDaten = {
+    saison: "2027",
+    regeln: STANDARD_REGELN,
+    events: [{ id: 1, name: "Opening", datum: "", punkte: 1 }, { id: 2, name: "Waidcup", datum: "", punkte: 2 }],
+    teams: [{ id: 10, name: "A", einzel: 4, captain: null }, { id: 20, name: "B", einzel: 4, captain: null }],
+    personen: [person(1, 10, [1], [2]), person(2, 20, [1, 2], []), person(3, null, [], [1, 2])],
+    abgleich: null,
+  };
+  assert.deepEqual(auswerten(daten).teams.map((t) => [t.name, t.punkte, t.prognose]), [["B", 3, 3], ["A", 1, 3]]);
 });

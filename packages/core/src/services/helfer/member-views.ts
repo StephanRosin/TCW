@@ -4,11 +4,11 @@
  * Names appear only in the admin. Direct mode only; collect mode (Waidcup) comes in C6.
  */
 import { sql } from "kysely";
-import { STANDARD_REGELN, einzelFuerTeam, teamZiel, zielBeteiligte } from "@tcw/shared";
+import { STANDARD_REGELN, einzelFuerTeam, prognosePunkte, teamZiel, zielBeteiligte } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
 import { buildTeamTitle } from "../teams-service.js";
-import { earnedPoints, teamTotals } from "./points.js";
-import { COUNTS_AS_DONE, OCCUPYING } from "./transitions.js";
+import { earnedPoints, plannedEvents, teamTotals } from "./points.js";
+import { OCCUPYING } from "./transitions.js";
 import { urgentEventIds } from "./urgent.js";
 import { ZONE } from "./identity.js";
 
@@ -146,8 +146,8 @@ export interface MemberRegistration {
   event: string;
   points: number;
   day: string;
-  /** Null in collect mode until the shift is assigned ("Einteilung folgt"). */
-  shift: { label: string; starts: string; ends: string } | null;
+  /** Null in collect mode until the shift is assigned ("Einteilung folgt"). startsAt/endsAt: ISO instants (UTC) for calendars. */
+  shift: { label: string; starts: string; ends: string; startsAt: string; endsAt: string } | null;
   /** Collect mode: what the person reported ("Ganzer Tag", "Vormittag, Abend"). */
   availability: string | null;
   status: string;
@@ -179,6 +179,8 @@ export async function memberRegistrations(
       sql<string | null>`(SELECT string_agg(w.label, ', ' ORDER BY w.sort, w.starts) FROM helfer.registration_window rw
         JOIN helfer.availability_window w ON w.id = rw.window_id WHERE rw.registration_id = registration.id)`.as("windows"),
       sql<boolean>`${start} > ${input.now}`.as("ahead"),
+      sql<Date | null>`(event_day.day + shift.starts) AT TIME ZONE ${ZONE}`.as("startsAt"),
+      sql<Date | null>`(event_day.day + shift.ends) AT TIME ZONE ${ZONE}`.as("endsAt"),
       sql<boolean>`CASE registration.status
         WHEN 'registered' THEN ${start} - make_interval(hours => event.cancel_cutoff_hours) > ${input.now}
         WHEN 'waitlisted' THEN ${start} > ${input.now}
@@ -197,7 +199,9 @@ export async function memberRegistrations(
     .execute();
   const toItem = (r: (typeof rows)[number]): MemberRegistration => ({
     id: r.id, personId: r.person_id, event: r.name, points: Number(r.points), day: r.day,
-    shift: r.label && r.starts && r.ends ? { label: r.label, starts: hhmm(r.starts), ends: hhmm(r.ends) } : null,
+    shift: r.label && r.starts && r.ends && r.startsAt && r.endsAt
+      ? { label: r.label, starts: hhmm(r.starts), ends: hhmm(r.ends), startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString() }
+      : null,
     availability: availabilityText(r),
     status: r.status, waitlistPosition: r.position, cancellable: r.cancellable,
   });
@@ -206,18 +210,13 @@ export async function memberRegistrations(
   return [...upcoming, ...past];
 }
 
-/** Confirmed points of a person in the season (each event once). */
-export async function personPoints(db: TcwDb, personId: number, season: number): Promise<number> {
-  const rows = await db.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
-    .select(["event.id", "event.points"]).distinct()
-    .where("registration.person_id", "=", personId).where("event.season", "=", season).where("registration.status", "in", COUNTS_AS_DONE)
-    .execute();
-  return rows.reduce((sum, r) => sum + Number(r.points), 0);
-}
-
 export interface MemberTeam {
+  /** core.team id: the member app lists a family's shared team once. */
+  id: number;
   name: string;
   points: number;
+  /** points plus the team's firm upcoming registrations (prognosePunkte), as on the Helferpunkte page. */
+  forecast: number;
   target: number;
   players: number;
   involved: number;
@@ -225,7 +224,7 @@ export interface MemberTeam {
 }
 
 /** The person's Hauptteam with its Helferpunkte progress; null for guests and persons without a team. */
-export async function memberTeam(db: TcwDb, personId: number, season: number): Promise<MemberTeam | null> {
+export async function memberTeam(db: TcwDb, personId: number, season: number, now: Date): Promise<MemberTeam | null> {
   const team = await db.selectFrom("team_assignment").innerJoin("team", "team.id", "team_assignment.team_id")
     .innerJoin("person", "person.id", "team_assignment.person_id")
     .select(["team.id", "team.gender", "team.category", "team.liga"])
@@ -245,9 +244,15 @@ export async function memberTeam(db: TcwDb, personId: number, season: number): P
   // Same persons as `players`: an inactive member's points no longer count for the team.
   const active = new Set(players.map((p) => p.id));
   const earned = (await earnedPoints(db, season)).filter((e) => e.teamId === team.id && active.has(e.personId));
+  const planned = (await plannedEvents(db, season, now)).filter((p) => active.has(p.personId));
+  const pointsOf = new Map([...earned, ...planned].map((r) => [r.eventId, r.points]));
+  const eventsOf = (rows: readonly { personId: number; eventId: number }[], personId: number) =>
+    rows.filter((r) => r.personId === personId).map((r) => r.eventId);
   return {
+    id: team.id,
     name: buildTeamTitle(team.gender, team.category, team.liga),
     points: teamTotals(earned).get(team.id) ?? 0,
+    forecast: [...active].reduce((sum, id) => sum + prognosePunkte(pointsOf, eventsOf(earned, id), eventsOf(planned, id)), 0),
     target: teamZiel(einzel, STANDARD_REGELN),
     players: players.length,
     involved: new Set(earned.map((e) => e.personId)).size,

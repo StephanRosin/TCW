@@ -17,11 +17,11 @@ export interface MemberEvent {
 }
 export interface MemberRegistration {
   id: number; personId: number; event: string; points: number; day: string;
-  shift: { label: string; starts: string; ends: string } | null;
+  shift: { label: string; starts: string; ends: string; startsAt: string; endsAt: string } | null;
   availability: string | null;
   status: string; waitlistPosition: number | null; cancellable: boolean;
 }
-export interface MemberTeam { name: string; points: number; target: number; players: number; involved: number; involvedTarget: number }
+export interface MemberTeam { id: number; name: string; points: number; forecast: number; target: number; players: number; involved: number; involvedTarget: number }
 
 /** Fallback when the server sends no message; translated like the server's own messages. */
 export const GENERIC_ERROR = "Das hat nicht geklappt. Bitte nochmals versuchen.";
@@ -59,7 +59,7 @@ export const api = {
   redeem: (purpose: string, token: string) =>
     call<{ ok: boolean; personId?: number; signup?: { status?: string; error?: string }; offerEmail?: string | null }>("POST", "/api/link/redeem", { purpose, token }),
   linkCancel: (token: string, registrationId: number) => call<{ ok: true }>("POST", "/api/link/cancel", { token, registrationId }),
-  my: () => call<{ persons: PersonChoice[]; registrations: MemberRegistration[]; points: { personId: number; points: number }[] }>("GET", "/api/my"),
+  my: () => call<{ persons: PersonChoice[]; registrations: MemberRegistration[]; teams: MemberTeam[] }>("GET", "/api/my"),
   cancel: (registrationId: number) => call<{ ok: true }>("POST", "/api/my/cancel", { registrationId }),
   team: (personId: number) => call<{ team: MemberTeam | null }>("GET", `/api/team/${personId}`),
   addEmail: (personId: number, email: string) => call<{ ok: true }>("POST", "/api/add-email", { personId, email }),

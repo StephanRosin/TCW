@@ -124,7 +124,7 @@
   "my.upcoming": "Upcoming shifts",
   "my.noUpcoming": "None. Have a look at the events to see where help is needed.",
   "my.season": "This season",
-  "my.points": "Confirmed points",
+  "my.points": "Team points",
   "my.device": "This device",
   "my.forget": "Forget this device",
   "my.forgetConfirm": "Yes, forget",
@@ -217,5 +217,10 @@
   "common.back": "Back",
   "tags.count": "{n} of {max}",
   "my.cancelled": "Your sign-up is cancelled.",
-  "my.toEvents": "See the events"
+  "my.toEvents": "See the events",
+  "team.forecast": "Forecast with all confirmed sign-ups: {n}",
+  "cal.label": "Add {event} to your calendar",
+  "cal.ics": "Calendar (.ics)",
+  "cal.google": "Google Calendar",
+  "server.Kein Einsatz für dieses Gerät.": "No shift for this device."
 }

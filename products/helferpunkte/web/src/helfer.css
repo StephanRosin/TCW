@@ -87,6 +87,7 @@ a { color: var(--color-link); }
 .team-punkte b { font-size: 1.9rem; font-weight: 700; color: var(--color-heading); }
 .team-zahlen .fehlt { color: var(--color-accent-text); font-weight: 600; font-size: 1rem; }
 .team-zahlen .plus { color: var(--color-success); font-weight: 700; font-size: 1rem; }
+.team-zahlen .team-prognose { color: var(--color-text-muted); font-size: .9rem; }
 
 .bahn {
   position: relative;
@@ -99,6 +100,15 @@ a { color: var(--color-link); }
 .team:first-child .bahn { border-top-width: 3px; }
 .team:last-child .bahn { border-bottom-width: 3px; }
 .bahn-spur { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .2)); }
+.bahn-prognose {
+  /* Prognose: gestrichelte helle Spur bis zu einem Umriss-Ball, unter Netz und Ball */
+  position: absolute; top: 50%; height: 4px; margin-top: -2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .6) 0 6px, transparent 6px 11px);
+}
+.bahn-prognose::after {
+  content: ""; position: absolute; right: -10px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%;
+  border: 2px dashed var(--ball); box-sizing: border-box; background: color-mix(in srgb, var(--ball) 20%, transparent);
+}
 .bahn-netz {
   position: absolute; left: 50%; top: -2px; bottom: 0; width: 4px; margin-left: -2px; background: var(--kreide-linie);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .2);

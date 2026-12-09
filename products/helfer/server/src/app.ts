@@ -11,11 +11,12 @@ import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
   cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
-  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, personPoints, recover, requestAddEmail,
+  listMemberEvents, lookupByEmail, memberRegistrations, memberTeam, notMe, openTcwDb, recover, requestAddEmail,
   requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
 import { clientIp, publicRateLimit } from "@tcw/auth";
+import { helferCalendarEntry, icsCalendar } from "@tcw/shared";
 import { HELFER_SECURITY_HEADERS, verifyTurnstile } from "./security.js";
 
 export interface HelferConfig {
@@ -258,12 +259,14 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
   /** "Meine Einsätze": only with a verified device. */
   app.get("/api/my", async (request) => {
     const persons = await devicePersons(database, readDevice(request), now());
-    if (persons.length === 0) return { persons, registrations: [], points: [] };
+    if (persons.length === 0) return { persons, registrations: [], teams: [] };
     const season = await currentSeason(database);
     const ids = persons.map((p) => p.id);
     const registrations = await memberRegistrations(database, { personIds: ids, season, now: now() });
-    const points = await Promise.all(ids.map(async (personId) => ({ personId, points: await personPoints(database, personId, season) })));
-    return { persons, registrations, points };
+    // Only IC players have a team; a family in one team sees it once. Team sums only, no teammates.
+    const found = await Promise.all(ids.map((personId) => memberTeam(database, personId, season, now())));
+    const teams = [...new Map(found.filter((t) => t !== null).map((t) => [t.id, t])).values()];
+    return { persons, registrations, teams };
   });
 
   app.post("/api/my/cancel", async (request) => {
@@ -271,11 +274,23 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     return { ok: true };
   });
 
+  /** "In den Kalender": a plain GET serving text/calendar, so iOS offers "Add to Calendar" (a blob download lands in Files). */
+  app.get("/api/my/calendar/:registrationId", async (request, reply) => {
+    const registrationId = id({ registrationId: Number((request.params as { registrationId: string }).registrationId) }, "registrationId");
+    const persons = await devicePersons(database, readDevice(request), now());
+    const [registration] = persons.length === 0 ? [] : await memberRegistrations(database, { personIds: persons.map((p) => p.id), registrationId, now: now() });
+    if (registration?.status !== "registered") return reply.code(404).send({ error: "Kein Einsatz für dieses Gerät." });
+    return reply
+      .type("text/calendar; charset=utf-8")
+      .header("content-disposition", `attachment; filename="tcw-helfereinsatz-${registrationId}.ics"`)
+      .send(icsCalendar(helferCalendarEntry(registration), now()));
+  });
+
   app.get("/api/team/:personId", async (request) => {
     const personId = Number((request.params as { personId: string }).personId);
     if (!Number.isSafeInteger(personId)) throw new ValidationError("Ungültige Anfrage.");
     await knownPerson(request, personId);
-    return { team: await memberTeam(database, personId, await currentSeason(database)) };
+    return { team: await memberTeam(database, personId, await currentSeason(database), now()) };
   });
 
   /** "Diese Adresse künftig auch erkennen?": a link to the typed address, for a person this device knows. */

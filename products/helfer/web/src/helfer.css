@@ -152,20 +152,25 @@ a { color: var(--color-link); }
 .reg__when, .reg__who { color: var(--color-text-muted); font-size: 0.92rem; }
 .reg > .tcw-btn, .reg > .confirm, .reg > .hint { grid-column: 1 / -1; justify-self: start; }
 .confirm { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
-.points-line { display: flex; justify-content: space-between; margin: 0.25rem 0; }
+.reg__calendar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.reg__calendar .tcw-btn { min-height: 44px; }
+.my-team + .my-team { margin-top: 1rem; }
+.my-team__name { font-size: 1.15rem; margin: 0.5rem 0 0; }
 
 /* Team */
 .team__name { font-size: 1.4rem; margin-bottom: 1rem; }
 .meter { margin: 0.75rem 0; }
 .meter__label { display: flex; justify-content: space-between; gap: 1rem; }
-.meter__bar { height: 0.75rem; margin-top: 0.3rem; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; }
+.meter__bar { position: relative; height: 0.75rem; margin-top: 0.3rem; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; }
 .meter__bar span {
-  display: block;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   background: var(--color-accent);
   transform-origin: left;
   transition: transform var(--dur-move) var(--ease-in-out);
 }
+.meter__bar .meter__forecast { background: color-mix(in srgb, var(--color-accent) 35%, transparent); }
+.meter__note { margin: 0.25rem 0 0; color: var(--color-text-muted); font-size: 0.92rem; }
 .person-switch { margin-bottom: 0.5rem; }
 
 /* Sheet (rule 5, 7, 8): dims and blocks the page, enters with ease-out, leaves faster with ease-in. */

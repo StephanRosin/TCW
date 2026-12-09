@@ -124,7 +124,7 @@
   "my.upcoming": "Engagements à venir",
   "my.noUpcoming": "Aucun. Regarde les événements pour voir où on a besoin de toi.",
   "my.season": "Cette saison",
-  "my.points": "Points confirmés",
+  "my.points": "Points d’équipe",
   "my.device": "Cet appareil",
   "my.forget": "Oublier cet appareil",
   "my.forgetConfirm": "Oui, oublier",
@@ -217,5 +217,10 @@
   "common.back": "Retour",
   "tags.count": "{n} sur {max}",
   "my.cancelled": "Ton inscription est annulée.",
-  "my.toEvents": "Voir les événements"
+  "my.toEvents": "Voir les événements",
+  "team.forecast": "Prévision avec les inscriptions fermes : {n}",
+  "cal.label": "Ajouter {event} à ton agenda",
+  "cal.ics": "Agenda (.ics)",
+  "cal.google": "Google Agenda",
+  "server.Kein Einsatz für dieses Gerät.": "Aucune intervention pour cet appareil."
 }
