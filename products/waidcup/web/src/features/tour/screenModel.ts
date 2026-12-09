@@ -40,7 +40,7 @@ export interface OopBlock {
 export interface OopGrid {
   subtitle: string;
   courts: number[];
-  /** Spaltenkoepfe in der Sprache („Platz 1", „Campo 1" …). */
+  /** Spaltenköpfe in der Sprache („Platz 1", „Campo 1" …). */
   courtLabels: string[];
   blocks: OopBlock[];
   empty?: string;

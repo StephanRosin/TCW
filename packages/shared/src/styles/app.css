@@ -1703,10 +1703,6 @@ a.pm-name {
   .sidenav .sidenav__foot .tcw-theme-switch {
     width: auto;
   }
-  .sidenav__cta {
-    min-height: 36px;
-    font-size: 0.95rem;
-  }
   .pagehead {
     padding-top: 0.8rem;
   }

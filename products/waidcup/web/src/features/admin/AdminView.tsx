@@ -125,7 +125,7 @@ export function AdminView(): JSX.Element {
         if (!session.enabled) setPhase("disabled");
         else setPhase(session.authenticated ? "authed" : "anon");
       })
-      // Ein Serverfehler ist keine Abmeldung: sonst stuende ein Login da, das nicht helfen kann.
+      // Ein Serverfehler ist keine Abmeldung: sonst stünde ein Login da, das nicht helfen kann.
       .catch(() => setPhase("error"));
   };
 

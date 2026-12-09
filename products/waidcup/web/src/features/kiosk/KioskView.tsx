@@ -307,7 +307,7 @@ export function KioskView({ target }: Readonly<{ target: KioskTarget }>): JSX.El
             setFailed(false);
           })
           .catch(() => {
-            // Letzter Stand bleibt sichtbar, mit Hinweis; naechster Versuch beim naechsten Takt.
+            // Letzter Stand bleibt sichtbar, mit Hinweis; nächster Versuch beim nächsten Takt.
             if (active) setFailed(true);
           });
       } else {

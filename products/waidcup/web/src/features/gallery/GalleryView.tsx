@@ -33,7 +33,7 @@ function YearGallery({ year }: Readonly<{ year: WaidcupGalleryYear }>): JSX.Elem
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const photos = useMemo(() => photosOf(year, day), [year, day]);
-  // Relativ und funktional gerechnet: mehrere Tastendruecke im selben Render-Durchlauf zaehlen dadurch einzeln.
+  // Relativ und funktional gerechnet: mehrere Tastendrücke im selben Render-Durchlauf zählen dadurch einzeln.
   // Stabil, damit die Lightbox ihre Tasten- und Wisch-Handler nicht bei jedem Render neu bindet.
   const step = useCallback(
     (delta: number) =>

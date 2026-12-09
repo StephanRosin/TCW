@@ -95,7 +95,7 @@ export function PlayerMatchesView(): JSX.Element {
   const [suggestError, setSuggestError] = useState(false);
   const [matchesError, setMatchesError] = useState(false);
   const skipNextSuggest = useRef(false);
-  // Nur die Antwort der zuletzt gewaehlten Person darf die Liste fuellen.
+  // Nur die Antwort der zuletzt gewählten Person darf die Liste füllen.
   const matchesRequest = useRef(0);
 
   // Autocomplete: debounced ab MIN_CHARS Zeichen.
@@ -136,7 +136,7 @@ export function PlayerMatchesView(): JSX.Element {
 
   const choose = (player: PlayerSuggestion): void => {
     const request = ++matchesRequest.current;
-    // Gleicher Text loest keinen Effekt aus; dann darf auch nichts uebersprungen werden.
+    // Gleicher Text löst keinen Effekt aus; dann darf auch nichts übersprungen werden.
     skipNextSuggest.current = player.name !== query;
     setSelected(player);
     setQuery(player.name);
@@ -171,6 +171,8 @@ export function PlayerMatchesView(): JSX.Element {
           onChange={(event) => {
             matchesRequest.current++;
             setQuery(event.target.value);
+            // Schon im selben Render als wartend markieren, sonst blitzt „Keine Spieler gefunden" auf.
+            setSuggestPending(event.target.value.trim().length >= MIN_CHARS);
             setSelected(null);
             setMatches(null);
             setMatchesError(false);

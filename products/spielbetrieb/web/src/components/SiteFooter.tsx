@@ -15,7 +15,7 @@ export function SiteFooter({ stand, extraControl }: Readonly<{ stand: string; ex
           {t("footer.imprint")}
         </span>
         {extraControl}
-        {/* Ohne geladenen Datenstand bleibt die rechte Seite leer, statt ein festes Datum vorzutaeuschen. */}
+        {/* Ohne geladenen Datenstand bleibt die rechte Seite leer, statt ein festes Datum vorzutäuschen. */}
         <span className={`${stand ? "stand-badge " : ""}site-footer__side site-footer__side--right`}>
           {stand ? t("app.stand", { value: stand }) : null}
         </span>
