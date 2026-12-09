@@ -30,6 +30,10 @@ export function SiteHeader(): JSX.Element {
             className="wc-mask-icon header-partner__logo"
             aria-hidden="true"
           />
+          <span>Stadt Zürich</span>
+          <span className="tcw-btn__icon header-arrow" aria-hidden="true">
+            ↗
+          </span>
         </a>
         <a
           className="tcw-btn header-contact"
@@ -42,6 +46,9 @@ export function SiteHeader(): JSX.Element {
             aria-hidden="true"
           />
           <span>{t("app.contactDirector")}</span>
+          <span className="tcw-btn__icon header-arrow" aria-hidden="true">
+            ↗
+          </span>
         </a>
       </div>
     </SharedHeader>
