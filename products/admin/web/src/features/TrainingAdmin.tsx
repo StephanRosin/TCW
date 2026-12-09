@@ -100,7 +100,7 @@ function gridToItems(grid: Map<string, string>): BulkItem[] {
   return items;
 }
 
-export function TrainingAdmin(): JSX.Element {
+export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const slotsState = useAsync(adminApi.trainingSlots);
   const teamsState = useAsync(adminApi.teams);
   const { status, busy, run } = useMutation(slotsState.reload);
@@ -126,7 +126,8 @@ export function TrainingAdmin(): JSX.Element {
     void run(() => adminApi.saveTrainingGrid(gridToItems(grid)), "Trainingsraster gespeichert.");
   };
 
-  if (slotsState.loading || teamsState.loading) return <p className="muted">Lädt…</p>;
+  // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
+  if ((slotsState.loading && !slotsState.data) || (teamsState.loading && !teamsState.data)) return <p className="muted">Lädt…</p>;
   if (slotsState.error) return <div className="msg msg--err">{slotsState.error}</div>;
 
   return (
@@ -143,10 +144,13 @@ export function TrainingAdmin(): JSX.Element {
             {day}
           </button>
         ))}
-        <button type="button" className="btn btn--primary btn--push-right" disabled={busy} onClick={save}>
-          Alles speichern
-        </button>
+        {editable && (
+          <button type="button" className="btn btn--primary btn--push-right" disabled={busy} onClick={save}>
+            Alles speichern
+          </button>
+        )}
       </div>
+      {teamsState.error && <div className="msg msg--err">Teams konnten nicht geladen werden: {teamsState.error}</div>}
       <StatusMessage status={status} />
       <div className="table-scroll">
         <table className="grid">
@@ -166,6 +170,7 @@ export function TrainingAdmin(): JSX.Element {
                   <td key={court}>
                     <select
                       value={grid.get(cellKey(activeDay, rowIndex, court)) ?? FREE_VALUE}
+                      disabled={!editable}
                       onChange={(e) => setCell(rowIndex, court, e.target.value)}
                     >
                       <option value={FREE_VALUE}>– Frei –</option>

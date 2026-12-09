@@ -28,7 +28,13 @@ export async function request<TResponse>(url: string, init?: RequestInit): Promi
   }
   const response = await fetch(url, { ...init, headers });
   const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: unknown = {};
+  try {
+    if (text) data = JSON.parse(text);
+  } catch {
+    // Eine HTML-Fehlerseite vom Proxy (502, 504, 413) ist kein JSON: bei einem Fehler zählt dann nur der Status.
+    if (response.ok) throw new ApiError(`Unerwartete Antwort vom Server (HTTP ${response.status}, kein JSON).`, response.status, false);
+  }
   if (!response.ok) {
     // Session ended elsewhere (logout on another device, locked, expired): back to the login screen.
     // Not for the login calls themselves (a failed login is a 401) and /me (the app shows the login screen).

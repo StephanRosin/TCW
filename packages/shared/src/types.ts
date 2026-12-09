@@ -2,7 +2,7 @@
  * Datentransfer-Objekte (DTOs) der öffentlichen und administrativen API.
  *
  * Das Backend normalisiert alle externen Swisstennis-/MyTennis-Antworten in
- * diese sauberen, stabil benannten Strukturen. Das Frontend kennt ausschließlich
+ * diese sauberen, stabil benannten Strukturen. Das Frontend kennt ausschliesslich
  * diese Typen und nie das Rohformat von Swisstennis.
  */
 import type {
@@ -20,7 +20,7 @@ export interface HealthResponse {
   ok: boolean;
   service: string;
   time: string;
-  database: "postgres" | "sqlite";
+  database: "postgres";
 }
 
 // ---------------------------------------------------------------------------

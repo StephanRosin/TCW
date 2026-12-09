@@ -28,7 +28,7 @@ test("cleanPlayerName ist auch bei vielen '(' schnell (kein ReDoS)", () => {
   const start = process.hrtime.bigint();
   const out = cleanPlayerName(evil);
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
-  assert.equal(out, evil); // keine schließende Klammer -> nichts zu entfernen
+  assert.equal(out, evil); // keine schliessende Klammer -> nichts zu entfernen
   assert.ok(ms < 100, `zu langsam (${ms.toFixed(1)} ms) – Regex-Backtracking?`);
 });
 

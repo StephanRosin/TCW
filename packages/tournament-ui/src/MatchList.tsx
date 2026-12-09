@@ -4,21 +4,19 @@
  * (siehe matchOrder.ts); Partien ohne Datum stehen immer zuletzt.
  */
 import { useMemo, type JSX } from "react";
-import type { TournamentMatch } from "@tcw/shared";
+import { formatClock, formatDay, type TournamentMatch } from "@tcw/shared";
 import { useI18n } from "./I18nProvider.js";
 import { sortTournamentMatches, type MatchListOrder } from "./matchOrder.js";
 import { PlayerLink } from "./PlayerLink.js";
 import { translateRound } from "./roundLabel.js";
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function formatDate(match: TournamentMatch, noDateLabel: string): string {
+function formatSchedule(match: TournamentMatch, noDateLabel: string, language: string, locale: string): string {
   if (match.scheduledDate === "") {
     return noDateLabel;
   }
-  const match2 = match.scheduledDate.match(ISO_DATE);
-  const date = match2 ? `${match2[3]}.${match2[2]}.${match2[1]}` : match.scheduledDate;
-  return [date, match.scheduledTime, match.court].filter((part) => part !== "").join(" · ");
+  return [formatDay(match.scheduledDate, locale), formatClock(match.scheduledTime, language), match.court]
+    .filter((part) => part !== "")
+    .join(" · ");
 }
 
 function SideCell({
@@ -50,7 +48,7 @@ export function MatchList({
   order?: MatchListOrder;
   playerUrls?: Record<string, string>;
 }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language, locale } = useI18n();
   const sorted = useMemo(() => sortTournamentMatches(matches, order), [matches, order]);
 
   if (matches.length === 0) {
@@ -86,7 +84,7 @@ export function MatchList({
                 <td>
                   <SideCell names={match.side2Names} isWinner={match.winnerSide === 2} playerUrls={playerUrls} />
                 </td>
-                <td className="numeric stack-end">{match.result || formatDate(match, t("tournaments.noDate"))}</td>
+                <td className="numeric stack-end">{match.result || formatSchedule(match, t("tournaments.noDate"), language, locale)}</td>
               </tr>
             );
           })}

@@ -154,7 +154,7 @@ function StandingsTable({ standings }: Readonly<{ standings: TeamResultsResponse
           </thead>
           <tbody>
             {standings.map((row) => (
-              <tr key={row.rank} className={row.isOwn ? "is-own" : ""}>
+              <tr key={`${row.rank}-${row.teamName}`} className={row.isOwn ? "is-own" : ""}>
                 <td className="numeric">{row.rank}</td>
                 <td>
                   <ClubName name={row.teamName} />
@@ -302,11 +302,17 @@ export function ResultsView({
 
   const teamsState = useResource(() => api.teams(year), [api, year]);
 
+  // Mit dem Jahr wechselt auch die Teamliste; die alte Team-ID darf nicht mit dem neuen Jahr angefragt werden.
+  const changeYear = (next: string): void => {
+    setYear(next);
+    setActiveTeamId(null);
+  };
+
   // Vor dem Saisonstart (IC bis etwa April, Team Challenge über den Jahreswechsel) hat das neue Jahr
   // noch keine Teams: dann das Vorjahr zeigen, solange niemand selbst ein Jahr gewählt hat.
   useEffect(() => {
     const empty = teamsState.status === "ready" && teamsState.data.items.length === 0;
-    if (!yearPicked && empty && year === YEARS[0] && YEARS[1] !== undefined) setYear(YEARS[1]);
+    if (!yearPicked && empty && year === YEARS[0] && YEARS[1] !== undefined) changeYear(YEARS[1]);
   }, [teamsState, year, yearPicked]);
 
   useEffect(() => {
@@ -352,27 +358,28 @@ export function ResultsView({
         year={year}
         onSelect={(picked) => {
           setYearPicked(true);
-          setYear(picked);
+          changeYear(picked);
         }}
       />
       <ResourceView state={teamsState} errorKey="results.loadError">
-        {(data) =>
-          data.items.length === 0 ? (
-            <div className="state">{t("results.noTeams")}</div>
-          ) : (
+        {(data) => {
+          if (data.items.length === 0) return <div className="state">{t("results.noTeams")}</div>;
+          // Die Auswahl kann kurz noch aus der vorherigen Liste stammen; nur IDs der angezeigten Liste anfragen.
+          const teamId = data.items.some((team) => team.teamId === activeTeamId) ? activeTeamId : null;
+          return (
             <>
               <TeamPicker teams={data.items} activeTeamId={activeTeamId} onSelect={setActiveTeamId} />
-              {activeTeamId !== null ? (
+              {teamId !== null ? (
                 <TeamResultsPanel
                   api={api}
-                  teamId={activeTeamId}
+                  teamId={teamId}
                   year={year}
                   onOpenEncount={openEncount}
                 />
               ) : null}
             </>
-          )
-        }
+          );
+        }}
       </ResourceView>
     </section>
   );

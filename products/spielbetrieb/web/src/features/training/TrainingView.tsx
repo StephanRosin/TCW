@@ -3,7 +3,7 @@
  * für die Abendstunden und mehrsprachige Legende.
  */
 import { useState, type JSX } from "react";
-import { PUBLIC_TRAINING_COURTS, TRAINING_DAYS, type TrainingDay } from "@tcw/shared";
+import { PUBLIC_TRAINING_COURTS, TRAINING_DAYS, formatTimeSpan, type TrainingDay } from "@tcw/shared";
 import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
@@ -26,7 +26,7 @@ const LEGEND_ITEMS: ReadonlyArray<{ labelKey: string; textKey?: string }> = [
 ];
 
 export function TrainingView(): JSX.Element {
-  const { t, translateKnown } = useI18n();
+  const { t, translateKnown, language } = useI18n();
   const state = useResource(() => publicApi.trainingPlan(), []);
   const [activeDay, setActiveDay] = useState<TrainingDay>("Montag");
 
@@ -48,7 +48,7 @@ export function TrainingView(): JSX.Element {
         ))}
       </div>
 
-      <ResourceView state={state} errorKey="teams.loadError">
+      <ResourceView state={state} errorKey="training.loadError">
         {(data) => {
           const rows = data.days[activeDay] ?? [];
           return (
@@ -68,7 +68,7 @@ export function TrainingView(): JSX.Element {
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.time}>
-                        <td className="numeric">{row.time}</td>
+                        <td className="numeric">{formatTimeSpan(row.time, language)}</td>
                         {row.courts.map((court, index) => (
                           <td key={PUBLIC_TRAINING_COURTS[index]} className="court-cell">
                             {court ? (

@@ -56,7 +56,7 @@ export const COMPARE_LEVELS = [
   "R9",
 ] as const;
 
-/** Farbe je Niveau: Grünton (stark) → Clay (schwächer), gleichmäßig interpoliert. */
+/** Farbe je Niveau: Grünton (stark) → Clay (schwächer), gleichmässig interpoliert. */
 export function levelColor(level: string): string {
   const index = COMPARE_LEVELS.indexOf(level as (typeof COMPARE_LEVELS)[number]);
   if (index < 0) {

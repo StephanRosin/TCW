@@ -13,7 +13,7 @@ type TeamDraft = Pick<AdminTeam, "id" | "displayName" | "gender" | "category" | 
 
 const EMPTY_TEAM = { gender: "Damen", category: "", liga: "", teamziel: "", trainingstag: "" };
 
-export function TeamsAdmin(): JSX.Element {
+export function TeamsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.teams);
   const { status, busy, run } = useMutation(reload);
   const [drafts, setDrafts] = useState<TeamDraft[]>([]);
@@ -44,7 +44,8 @@ export function TeamsAdmin(): JSX.Element {
     }, "Team angelegt.");
   };
 
-  if (loading) return <p className="muted">Lädt…</p>;
+  // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
+  if (loading && !data) return <p className="muted">Lädt…</p>;
   if (error) return <div className="msg msg--err">{error}</div>;
 
   return (
@@ -61,7 +62,7 @@ export function TeamsAdmin(): JSX.Element {
               <th>Liga</th>
               <th>Teamziel</th>
               <th>Trainingstag</th>
-              <th>Aktion</th>
+              {editable && <th>Aktion</th>}
             </tr>
           </thead>
           <tbody>
@@ -69,23 +70,25 @@ export function TeamsAdmin(): JSX.Element {
               <tr key={team.id}>
                 <td className="muted">{team.displayName}</td>
                 <td>
-                  <select value={team.gender} onChange={(e) => updateDraft(team.id, "gender", e.target.value)}>
+                  <select value={team.gender} disabled={!editable} onChange={(e) => updateDraft(team.id, "gender", e.target.value)}>
                     {GENDERS.map((gender) => (
                       <option key={gender}>{gender}</option>
                     ))}
                   </select>
                 </td>
-                <td><input value={team.category} onChange={(e) => updateDraft(team.id, "category", e.target.value)} /></td>
-                <td><input value={team.liga} onChange={(e) => updateDraft(team.id, "liga", e.target.value)} /></td>
-                <td><input value={team.teamziel} onChange={(e) => updateDraft(team.id, "teamziel", e.target.value)} /></td>
-                <td><input value={team.trainingstag} onChange={(e) => updateDraft(team.id, "trainingstag", e.target.value)} /></td>
-                <td className="actions-cell">
-                  <button type="button" className="btn btn--primary" disabled={busy} onClick={() => save(team)}>Speichern</button>
-                  <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(team)}>Löschen</button>
-                </td>
+                <td><input value={team.category} disabled={!editable} onChange={(e) => updateDraft(team.id, "category", e.target.value)} /></td>
+                <td><input value={team.liga} disabled={!editable} onChange={(e) => updateDraft(team.id, "liga", e.target.value)} /></td>
+                <td><input value={team.teamziel} disabled={!editable} onChange={(e) => updateDraft(team.id, "teamziel", e.target.value)} /></td>
+                <td><input value={team.trainingstag} disabled={!editable} onChange={(e) => updateDraft(team.id, "trainingstag", e.target.value)} /></td>
+                {editable && (
+                  <td className="actions-cell">
+                    <button type="button" className="btn btn--primary" disabled={busy} onClick={() => save(team)}>Speichern</button>
+                    <button type="button" className="btn btn--danger" disabled={busy} onClick={() => remove(team)}>Löschen</button>
+                  </td>
+                )}
               </tr>
             ))}
-            <tr>
+            {editable && <tr>
               <td className="muted">neu</td>
               <td>
                 <select value={newTeam.gender} onChange={(e) => setNewTeam({ ...newTeam, gender: e.target.value })}>
@@ -99,7 +102,7 @@ export function TeamsAdmin(): JSX.Element {
               <td><input value={newTeam.teamziel} onChange={(e) => setNewTeam({ ...newTeam, teamziel: e.target.value })} /></td>
               <td><input value={newTeam.trainingstag} onChange={(e) => setNewTeam({ ...newTeam, trainingstag: e.target.value })} /></td>
               <td><button type="button" className="btn btn--primary" disabled={busy} onClick={create}>Hinzufügen</button></td>
-            </tr>
+            </tr>}
           </tbody>
         </table>
       </div>

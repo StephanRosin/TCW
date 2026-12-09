@@ -162,7 +162,7 @@ test("suggestPlayers liest Klassierung + mytennis-URL aus dem Register, nicht au
     const registryUrl = "https://www.mytennis.ch/de/spieler/177712";
     const regId = await upsertPlayer(db, { name: "Markus Rauch", url: registryUrl, klassierung: "R7" });
     // Der Spieler wird nur noch über registry_id mit dem Register verknüpft; Klassierung
-    // und URL liegen ausschließlich im Register (players-Spalten wurden gedroppt).
+    // und URL liegen ausschliesslich im Register (players-Spalten wurden gedroppt).
     await addRosterPlayer(db, { name: "Markus Rauch", team_id: 1, registry_id: regId });
     const hits = await suggestPlayers(db, "Rauch");
     assert.equal(hits.length, 1);

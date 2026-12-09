@@ -639,6 +639,13 @@
   color: var(--color-text-muted);
   font-size: min(2.6vw, 4.5vh);
 }
+.kiosk__empty--error {
+  color: var(--color-danger);
+}
+.kiosk__stale {
+  color: var(--color-warning);
+  font-size: min(1.3vw, 2.4vh);
+}
 
 /* Hauptliste: fuellt den Restplatz, Zeilen teilen sich die Hoehe gleichmaessig */
 .kiosk > .live-board {

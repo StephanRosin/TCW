@@ -13,8 +13,8 @@ type Step =
   | { kind: "mailbox"; handle: string | null; recovery: boolean }
   | { kind: "done"; done: Done };
 
-/** What the sign-up says afterwards. */
-export interface Done { title: string; lines: string[]; verifyMail: boolean }
+/** What the sign-up says afterwards; failed: nothing was registered (no mail follows). */
+export interface Done { title: string; lines: string[]; verifyMail: boolean; failed?: boolean }
 export interface MemberBody { personId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }
 export interface GuestBody { firstName: string; lastName: string; email: string; note?: string; turnstile?: string }
 
@@ -28,7 +28,8 @@ interface Props {
   siteKey: string | null;
   submitMember: (body: MemberBody) => Promise<Done>;
   submitGuest: (body: GuestBody) => Promise<{ handle: string; choices: string[] }>;
-  onDone: () => void;
+  /** ok: at least one registration went through. */
+  onDone: (ok: boolean) => void;
 }
 
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
@@ -41,7 +42,11 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   const [token, setToken] = useState<string | undefined>();
   // A Turnstile answer is good for one request: a new widget after each try.
   const [widget, setWidget] = useState(0);
-  const onToken = useCallback((t: string | undefined) => setToken(t), []);
+  // Kept apart from error: run() clears that one, but a failed check stays until a new widget.
+  const [checkFailed, setCheckFailed] = useState(false);
+  const onToken = useCallback((t: string | undefined) => { setToken(t); if (t) setCheckFailed(false); }, []);
+  const onCheckError = useCallback(() => setCheckFailed(true), []);
+  const newWidget = (): void => { setCheckFailed(false); setWidget((w) => w + 1); };
 
   const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true);
@@ -53,7 +58,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
     } finally {
       setBusy(false);
       setToken(undefined);
-      setWidget((w) => w + 1);
+      newWidget();
     }
   };
   const field = (e: FormEvent<HTMLFormElement>, name: string): string => {
@@ -63,7 +68,16 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   const signUp = (body: MemberBody): Promise<void> =>
     run(async () => setStep({ kind: "done", done: await submitMember({ ...body, turnstile: token }) }));
   const needsCheck = siteKey !== null && token === undefined;
-  const check = <Turnstile key={widget} siteKey={siteKey} onToken={onToken} />;
+  const check = (
+    <>
+      <Turnstile key={widget} siteKey={siteKey} onToken={onToken} onError={onCheckError} />
+      {checkFailed && (
+        <Message kind="error">
+          {t("signup.checkFailed")} <button type="button" className="tcw-btn" onClick={newWidget}>{t("signup.checkRetry")}</button>
+        </Message>
+      )}
+    </>
+  );
   const note = (
     <details className="note">
       <summary>{t("signup.note")}</summary>
@@ -163,9 +177,9 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
         <div className="done reveal">
           <p className="done__title" tabIndex={-1}>{step.done.title}</p>
           {step.done.lines.map((line) => <p key={line}>{line}</p>)}
-          <p>{t("signup.mailFollows")}</p>
-          {step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
-          <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onDone}>{t("signup.finish")}</button></div>
+          {!step.done.failed && <p>{t("signup.mailFollows")}</p>}
+          {!step.done.failed && step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
+          <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={() => onDone(!step.done.failed)}>{t("signup.finish")}</button></div>
         </div>
       )}
 

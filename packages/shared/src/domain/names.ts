@@ -5,7 +5,7 @@
  * " - offen" / " - bestätigt" dürfen nicht Teil des gespeicherten Namens sein.
  * Sonderzeichen (Umlaute, Akzente, Apostrophe) müssen erhalten bleiben.
  */
-// `[^()]` (statt `[^)]`) schließt auch die öffnende Klammer aus. Das verhindert
+// `[^()]` (statt `[^)]`) schliesst auch die öffnende Klammer aus. Das verhindert
 // quadratisches Backtracking (polynomiales ReDoS) bei Eingaben mit vielen „(",
 // ohne das Verhalten für echte Namens-Suffixe wie „(R4)"/„(neu)" zu ändern.
 const TRAILING_PARENTHESES = /\([^()]*\)$/;

@@ -22,7 +22,7 @@ test("getPublicTeams liest Klassierung + mytennis-URL aus dem Register, nicht au
     });
 
     // Spieler nur noch über registry_id ans Register gebunden: Klassierung/URL kommen
-    // ausschließlich aus dem Register (die früheren players-Spalten wurden gedroppt).
+    // ausschliesslich aus dem Register (die früheren players-Spalten wurden gedroppt).
     await addRosterPlayer(db, { name: "Markus Rauch", team_id: teamId, registry_id: registryId });
 
     const result = await getPublicTeams(db);

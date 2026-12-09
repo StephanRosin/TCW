@@ -2,6 +2,7 @@
  * Zentraler TCW-Admin: Anmeldung per Passkey, danach die Reiter, die die Rechte erlauben.
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { toErrorMessage } from "@tcw/shared";
 import { ApiError } from "./api/adminClient.js";
 import { authApi, canRead, canWrite, type Me } from "./api/authClient.js";
 import { TeamsAdmin } from "./features/TeamsAdmin.js";
@@ -26,15 +27,16 @@ interface Tab {
 }
 
 const ic = (me: Me): boolean => canRead(me.permissions, "ic_teams");
+const icWrite = (me: Me): boolean => canWrite(me.permissions, "ic_teams");
 
 const TABS: Tab[] = [
-  { key: "teams", label: "Teams", visible: ic, render: () => <TeamsAdmin /> },
-  { key: "players", label: "Spieler", visible: ic, render: () => <PlayersAdmin /> },
-  { key: "training", label: "Trainingsraster", visible: ic, render: () => <TrainingAdmin /> },
-  { key: "ranking", label: "Klassierungen", visible: ic, render: () => <RankingAdmin /> },
-  { key: "tournaments", label: "Turniere", visible: ic, render: () => <TournamentsAdmin /> },
-  { key: "anzeige", label: "Anzeige", visible: ic, render: () => <SettingsAdmin /> },
-  { key: "actions", label: "Aktionen", visible: ic, render: () => <ActionsAdmin /> },
+  { key: "teams", label: "Teams", visible: ic, render: (me) => <TeamsAdmin editable={icWrite(me)} /> },
+  { key: "players", label: "Spieler", visible: ic, render: (me) => <PlayersAdmin editable={icWrite(me)} /> },
+  { key: "training", label: "Trainingsraster", visible: ic, render: (me) => <TrainingAdmin editable={icWrite(me)} /> },
+  { key: "ranking", label: "Klassierungen", visible: ic, render: (me) => <RankingAdmin editable={icWrite(me)} /> },
+  { key: "tournaments", label: "Turniere", visible: ic, render: (me) => <TournamentsAdmin editable={icWrite(me)} /> },
+  { key: "anzeige", label: "Anzeige", visible: ic, render: (me) => <SettingsAdmin editable={icWrite(me)} /> },
+  { key: "actions", label: "Aktionen", visible: ic, render: (me) => <ActionsAdmin editable={icWrite(me)} /> },
   { key: "persons", label: "Personen", visible: (me) => canRead(me.permissions, "persons"), render: (me) => <PersonsAdmin editable={canWrite(me.permissions, "persons")} /> },
   { key: "helfer", label: "Helfer", visible: (me) => canRead(me.permissions, "helfer"), render: (me) => <Helfer editable={canWrite(me.permissions, "helfer")} /> },
   { key: "users", label: "Benutzer", visible: (me) => canRead(me.permissions, "users"), render: (me) => <UsersAdmin permissions={me.permissions} myId={me.userId} /> },
@@ -46,6 +48,7 @@ export function App(): JSX.Element {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -63,7 +66,10 @@ export function App(): JSX.Element {
 
   const tabs = TABS.filter((tab) => tab.visible(me));
   const activeTab = tabs.find((tab) => tab.key === active) ?? tabs[0]!;
-  const logout = (): void => void authApi.logout().finally(load);
+  const logout = (): void => {
+    setLogoutError(null);
+    void authApi.logout().then(load, (e: unknown) => setLogoutError(`Abmelden fehlgeschlagen: ${toErrorMessage(e)}`));
+  };
 
   return (
     <div>
@@ -85,6 +91,7 @@ export function App(): JSX.Element {
           </button>
         ))}
       </nav>
+      {logoutError && <div className="msg msg--err" role="alert">{logoutError}</div>}
       <main className="admin-main">{activeTab.render(me, load)}</main>
     </div>
   );

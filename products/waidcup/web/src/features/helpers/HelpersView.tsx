@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useI18n } from "@tcw/tournament-ui";
+import { formatDay, formatDayMonth, formatTimeSpan } from "@tcw/shared";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
 import { currentDayKey } from "./today.js";
 import {
@@ -67,7 +68,7 @@ function PlanGrid({
   matchedDays,
   todayKey,
 }: Readonly<{ query: string; matchedDays: ReadonlySet<string>; todayKey: string | null }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language, locale } = useI18n();
   const hasQuery = query.trim() !== "";
   const scrollRef = useRef<HTMLElement>(null);
   const todayRef = useRef<HTMLTableCellElement>(null);
@@ -116,7 +117,7 @@ function PlanGrid({
                   }${isToday ? " helpers-grid__dayhead--today" : ""}`}
                 >
                   <span className="helpers-grid__weekday">{t(day.weekdayKey)}</span>
-                  <span className="helpers-grid__date">{day.date}</span>
+                  <span className="helpers-grid__date">{formatDay(day.date, locale)}</span>
                   <span className="helpers-grid__daylabel">{formatDayLabel(t, day.label)}</span>
                   {isToday ? <span className="helpers-grid__todaytag">{t("helpers.today")}</span> : null}
                 </th>
@@ -128,7 +129,7 @@ function PlanGrid({
           {SLOTS.map((slot) => (
             <tr key={slot}>
               <th className="helpers-grid__time" scope="row">
-                {slot}
+                {formatTimeSpan(slot, language)}
               </th>
               {DAYS.map((day) => {
                 const cell = day.cells[slot];
@@ -155,7 +156,7 @@ function PlanDayList({
   matchedDays,
   todayKey,
 }: Readonly<{ query: string; matchedDays: ReadonlySet<string>; todayKey: string | null }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, language, locale } = useI18n();
   // Am Turniertag startet die Ansicht beim heutigen Tag statt beim ersten.
   const [dayKey, setDayKey] = useState<string>(todayKey ?? DAYS[0]!.key);
   const day: PlanDay = DAYS.find((d) => d.key === dayKey) ?? DAYS[0]!;
@@ -186,14 +187,14 @@ function PlanDayList({
             onClick={() => setDayKey(d.key)}
           >
             <span className="helpers-daypicker__wd">{t(d.weekdayKey).slice(0, 2)}</span>
-            <span className="helpers-daypicker__dt">{d.date.slice(0, 5)}</span>
+            <span className="helpers-daypicker__dt">{formatDayMonth(d.date, locale)}</span>
           </button>
         ))}
       </div>
 
       <div className="helpers-daylist__head">
         <strong>
-          {t(day.weekdayKey)}, {day.date}
+          {t(day.weekdayKey)}, {formatDay(day.date, locale)}
         </strong>
         <span className="helpers-daylist__label">{formatDayLabel(t, day.label)}</span>
         {day.key === todayKey ? <span className="helpers-daylist__today">{t("helpers.today")}</span> : null}
@@ -204,7 +205,7 @@ function PlanDayList({
       ) : (
         filledSlots.map((slot) => (
           <div key={slot} className="helpers-slotcard">
-            <div className="helpers-slotcard__time">{slot}</div>
+            <div className="helpers-slotcard__time">{formatTimeSpan(slot, language)}</div>
             <div className="helpers-slotcard__body">
               <CellBody cell={day.cells[slot]!} query={query} />
             </div>
@@ -216,7 +217,7 @@ function PlanDayList({
 }
 
 export function HelpersView(): JSX.Element {
-  const { t } = useI18n();
+  const { t, tp, language, locale } = useI18n();
   const isMobile = useIsMobile();
   const [query, setQuery] = useState("");
 
@@ -258,13 +259,13 @@ export function HelpersView(): JSX.Element {
               <p className="helpers__noresults">{t("helpers.noResults")}</p>
             ) : (
               <>
-                <p className="helpers__resultcount">{t("helpers.resultCount").replace("{n}", String(matches.length))}</p>
+                <p className="helpers__resultcount">{tp("helpers.resultCount", matches.length)}</p>
                 <ul className="helpers__resultlist">
                   {matches.map((match, index) => (
                     <li key={`${match.dayKey}-${match.slot}-${match.roleKey}-${index}`}>
                       <span className="helpers__resultname">{match.name}</span>
                       <span className="helpers__resultmeta">
-                        {t(match.weekdayKey)} {match.date} · {match.slot} · {t(`helpers.role.${match.roleKey}`)}
+                        {t(match.weekdayKey)} {formatDay(match.date, locale)} · {formatTimeSpan(match.slot, language)} · {t(`helpers.role.${match.roleKey}`)}
                       </span>
                     </li>
                   ))}

@@ -12,7 +12,7 @@ import { StatusMessage, useStatus } from "../components/Status.js";
 
 const POLL_INTERVAL_MS = 3000;
 
-export function ActionsAdmin(): JSX.Element {
+export function ActionsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { status, showOk, showError } = useStatus();
   const [busy, setBusy] = useState<"" | "ranking" | "matches">("");
   const [klJob, setKlJob] = useState<KlassierungStatus | null>(null);
@@ -49,14 +49,16 @@ export function ActionsAdmin(): JSX.Element {
   }, [polling, showOk, showError]);
 
   const updateRanking = async (): Promise<void> => {
+    // Vor dem Warten sperren: ein Doppelklick würde sonst zwei Starts schicken.
+    setBusy("ranking");
     try {
       const result = await adminApi.startKlassierungUpdate();
       if (result.alreadyRunning) {
         showError("Eine Aktualisierung läuft bereits.");
       }
-      setBusy("ranking");
       setPolling(true);
     } catch (error) {
+      setBusy("");
       showError(toErrorMessage(error));
     }
   };
@@ -79,14 +81,15 @@ export function ActionsAdmin(): JSX.Element {
     <div>
       <h2>Aktionen / Importe</h2>
       <p className="hint">Die Aktionen rufen Swisstennis bzw. MyTennis serverseitig auf und können einen Moment dauern.</p>
-      <div className="toolbar">
+      {!editable && <p className="hint">Die Aktionen brauchen Schreibrechte für den Spielbetrieb.</p>}
+      {editable && <div className="toolbar">
         <button type="button" className="btn btn--primary" disabled={busy !== ""} onClick={updateRanking}>
           {busy === "ranking" ? "Aktualisiere…" : "Klassierungen aktualisieren"}
         </button>
         <button type="button" className="btn btn--primary" disabled={busy !== ""} onClick={importMatches}>
           {busy === "matches" ? "Importiere…" : "Spieltermine importieren"}
         </button>
-      </div>
+      </div>}
       {busy === "ranking" && klJob?.running ? (
         <div>
           <div

@@ -19,7 +19,7 @@ function emptyDraft(sortOrder: number): TournamentDraft {
   return { id: 0, name: "", swisstennisTournamentId: 0, active: true, sortOrder, updatedAt: "", lastError: "" };
 }
 
-export function TournamentsAdmin(): JSX.Element {
+export function TournamentsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.tournaments);
   const { status, busy, run, fail } = useMutation(reload);
   const [drafts, setDrafts] = useState<TournamentDraft[]>([]);
@@ -59,7 +59,7 @@ export function TournamentsAdmin(): JSX.Element {
     void run(() => adminApi.refreshTournament(row.swisstennisTournamentId), "Turnier aktualisiert.");
   };
 
-  if (loading) return <p className="muted">Lädt…</p>;
+  if (loading && !data) return <p className="muted">Lädt…</p>;
   if (error) return <div className="msg msg--err">{error}</div>;
 
   return (
@@ -75,22 +75,23 @@ export function TournamentsAdmin(): JSX.Element {
               <th>SwissTennis-ID</th>
               <th>Aktiv</th>
               <th>Status</th>
-              <th>Aktion</th>
+              {editable && <th>Aktion</th>}
             </tr>
           </thead>
           <tbody>
             {drafts.map((row, index) => (
               <tr key={`${row.id}-${index}`}>
-                <td><input value={row.name} onChange={(e) => update(index, { name: e.target.value })} /></td>
+                <td><input value={row.name} disabled={!editable} onChange={(e) => update(index, { name: e.target.value })} /></td>
                 <td>
                   <input
                     type="number"
+                    disabled={!editable}
                     value={row.swisstennisTournamentId || ""}
                     onChange={(e) => update(index, { swisstennisTournamentId: Number(e.target.value) })}
                   />
                 </td>
                 <td>
-                  <select value={row.active ? "1" : "0"} onChange={(e) => update(index, { active: e.target.value === "1" })}>
+                  <select value={row.active ? "1" : "0"} disabled={!editable} onChange={(e) => update(index, { active: e.target.value === "1" })}>
                     <option value="1">Ja</option>
                     <option value="0">Nein</option>
                   </select>
@@ -99,19 +100,23 @@ export function TournamentsAdmin(): JSX.Element {
                   {row.updatedAt ? `Stand: ${row.updatedAt.slice(0, 16).replace("T", " ")}` : "noch kein Import"}
                   {row.lastError ? <div className="msg--err">Fehler: {row.lastError}</div> : null}
                 </td>
-                <td className="actions-cell">
-                  <button type="button" className="btn" disabled={busy} onClick={() => refresh(row)}>Refresh</button>
-                  <button type="button" className="btn btn--danger" onClick={() => removeDraft(index)}>Entfernen</button>
-                </td>
+                {editable && (
+                  <td className="actions-cell">
+                    <button type="button" className="btn" disabled={busy} onClick={() => refresh(row)}>Refresh</button>
+                    <button type="button" className="btn btn--danger" onClick={() => removeDraft(index)}>Entfernen</button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="toolbar toolbar--top-gap">
-        <button type="button" className="btn" onClick={() => setDrafts((c) => [...c, emptyDraft(c.length)])}>Turnier hinzufügen</button>
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={saveAll}>Alles speichern</button>
-      </div>
+      {editable && (
+        <div className="toolbar toolbar--top-gap">
+          <button type="button" className="btn" onClick={() => setDrafts((c) => [...c, emptyDraft(c.length)])}>Turnier hinzufügen</button>
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={saveAll}>Alles speichern</button>
+        </div>
+      )}
     </div>
   );
 }

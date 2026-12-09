@@ -79,7 +79,8 @@ export const waidcupApi = {
       if (!response.ok) throw new Error(response.status === 401 ? "invalid" : `HTTP ${response.status}`);
     },
     logout: async (): Promise<void> => {
-      await fetch("/api/waidcup/admin/logout", { method: "POST" });
+      const response = await fetch("/api/waidcup/admin/logout", { method: "POST" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
     },
     refreshOrderOfPlay: async (): Promise<{
       dates: string[];

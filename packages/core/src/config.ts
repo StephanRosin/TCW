@@ -153,7 +153,7 @@ export function loadConfig(): AppConfig {
     // IC-Ergebnisse werden nur einmal täglich neu von Swisstennis geladen (86400 s).
     resultsCacheTtlSeconds: readNumber("IC_RESULTS_CACHE_TTL", 86_400),
     enableBackgroundJobs: readBoolean("IC_ENABLE_JOBS", true),
-    // Link-Auflösung standardmäßig aus (schont MyTennis); in Produktion aktivierbar.
+    // Link-Auflösung standardmässig aus (schont MyTennis); in Produktion aktivierbar.
     resolvePlayerUrls: readBoolean("IC_RESOLVE_PLAYER_URLS", false),
     // Normalised (no trailing slash or path): the Origin check and the passkey origin compare exactly.
     adminOrigin: new URL(process.env.ADMIN_ORIGIN?.trim() || "http://localhost:5174").origin,

@@ -20,7 +20,11 @@ export function WebcamView(): JSX.Element {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const id = setInterval(() => setTick(Date.now()), REFRESH_MS);
+    // Jeder Takt versucht es neu, damit ein einzelner Fehlschlag die Webcam nicht dauerhaft ausblendet.
+    const id = setInterval(() => {
+      setTick(Date.now());
+      setFailed(false);
+    }, REFRESH_MS);
     return () => clearInterval(id);
   }, []);
 
