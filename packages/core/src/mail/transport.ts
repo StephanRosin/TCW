@@ -37,14 +37,15 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
 }
 
 /**
- * Brevo transactional API. Click and open tracking cannot be switched off per message (checked
- * 07.12.2026): it must be off in the Brevo account, or links with tokens get rewritten. Go-live step.
+ * Brevo transactional API, text only: Brevo rewrites the links of the HTML part through its click
+ * tracker (token links via a third party, and GMX files it as spam) and the free account has no switch
+ * to turn that off (checked 09.12.2026). The text part is sent unchanged.
  */
 export function brevoTransport(config: Pick<MailConfig, "brevoApiKey" | "from" | "fromName">): MailTransport {
   return {
     send: (mail) => post("https://api.brevo.com/v3/smtp/email", { "api-key": config.brevoApiKey, accept: "application/json" }, {
       sender: { email: config.from, name: config.fromName }, to: [{ email: mail.to }],
-      subject: mail.subject, textContent: mail.text, htmlContent: mail.html,
+      subject: mail.subject, textContent: mail.text,
     }),
   };
 }
