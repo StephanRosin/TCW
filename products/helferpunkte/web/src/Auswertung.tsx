@@ -6,6 +6,7 @@ import { api } from "./api";
 /** Das Netz steht in der Mitte: die Bahn reicht bis zum doppelten Ziel, darüber klemmt der Ball an der Grundlinie. */
 const SKALA = 2;
 const CLUB_SEITE = "https://tcw.sterostxc.ch";
+const HELFER_APP = "https://helfer.sterostxc.ch/";
 const SCHMAL = "(max-width: 760px)";
 
 type Filter = "alle" | "Damen" | "Herren";
@@ -57,9 +58,12 @@ export function Auswertung() {
         {/* The brand title is not a heading (same header on every page); the page heading is for screen readers. */}
         <h1 className="sr">{t("app.title", { season: daten?.saison ?? "" })}</h1>
         <div className="intro">
-          <p className="intro-lead">
-            {t("intro.lead")}
-          </p>
+          <div className="intro-text">
+            <p className="intro-lead">
+              {t("intro.lead")}
+            </p>
+            <a className="tcw-btn tcw-btn--primary tcw-btn--arrow" href={HELFER_APP}>{t("intro.cta")}</a>
+          </div>
           {daten && daten.teams.length > 0 && (
             <p className="kopf-zahl">
               <b>

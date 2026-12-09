@@ -5,6 +5,7 @@ import { ThemaSchalter } from "./ThemaSchalter";
 
 type Reiter = "einsaetze" | "punkte";
 const OEFFENTLICHE_SEITE = "https://tcwhelfer.sterostxc.ch";
+const TCW_ADMIN = "https://tcwadmin.sterostxc.ch";
 const KEIN_TEAM = "";
 const FILTER_ALLE = "alle";
 const FILTER_IC = "ic";
@@ -79,7 +80,8 @@ function Einsaetze({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden:
     <>
       <Abgleich daten={daten} neuLaden={neuLaden} />
       <p className="hinweis">
-        Anlässe, Punkte und Einsätze pflegt man im TCW-Admin unter „Helfer“ (eintragen, erledigt markieren). Diese Liste zeigt, was
+        Anlässe, Punkte und Einsätze pflegt man im{" "}
+        <a href={TCW_ADMIN} target="_blank" rel="noreferrer">TCW-Admin ↗</a> unter „Helfer“ (eintragen, erledigt markieren). Diese Liste zeigt, was
         daraus zählt: Kader aus der Teamzuordnung der Saison, dazu alle, die geholfen haben.
       </p>
       <div className="filter">
@@ -104,7 +106,8 @@ function Einsaetze({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden:
           {sichtbar.length} von {daten.personen.length} Personen.
         </p>
       </div>
-      <div className="raster-rahmen">
+      {/* Scrolls on its own: focusable so the keyboard can scroll it too. */}
+      <section className="raster-rahmen" tabIndex={0} aria-label="Personen und Einsätze">
         <table className="tabelle raster">
           <thead>
             <tr>
@@ -120,13 +123,13 @@ function Einsaetze({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden:
             </tr>
             <tr className="summen">
               <th className="ecke">Helfer je Event</th>
-              <th />
+              <th><span className="sr">keine Summe</span></th>
               {daten.events.map((e) => (
                 <th key={e.id} className="zahl-mitte">
                   {sichtbar.filter((p) => p.eventIds.includes(e.id)).length}
                 </th>
               ))}
-              <th />
+              <th><span className="sr">keine Summe</span></th>
             </tr>
           </thead>
           <tbody>
@@ -136,7 +139,7 @@ function Einsaetze({ daten, neuLaden }: Readonly<{ daten: HelferDaten; neuLaden:
           </tbody>
         </table>
         {sichtbar.length === 0 && <p className="leer">Keine Person passt zu Suche und Filter.</p>}
-      </div>
+      </section>
     </>
   );
 }

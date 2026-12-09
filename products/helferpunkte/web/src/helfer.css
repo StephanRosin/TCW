@@ -23,7 +23,8 @@ a { color: var(--color-link); }
 
 /* ---------- Einleitung mit Zähler über der Rangliste ---------- */
 .intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; padding-top: 1.5rem; }
-.intro-lead { margin: 0; max-width: 34rem; font-size: 1.05rem; color: var(--color-text-muted); }
+.intro-text { display: grid; gap: .75rem; justify-items: start; max-width: 34rem; }
+.intro-lead { margin: 0; font-size: 1.05rem; color: var(--color-text-muted); }
 .kopf-zahl { margin: 0; text-align: right; font-family: var(--font-title); text-transform: uppercase; animation: auftauchen .5s var(--ease) 1.4s both; }
 .kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent); font-variant-numeric: tabular-nums; }
 .kopf-zahl span { font-weight: 600; letter-spacing: .12em; font-size: .9rem; color: var(--color-text-muted); }
@@ -163,7 +164,9 @@ a { color: var(--color-link); }
   .leiste { position: sticky; top: 0; z-index: 5; background: var(--color-surface); padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
   .umschalter button { min-height: 44px; }
   .stand { font-size: .85rem; }
-  .achse { display: none; }
+  /* The lane spans the full width under each team: the axis runs over that width once at the top. */
+  .achse { grid-template-columns: 1fr; font-size: .75rem; }
+  .achse > span { grid-column: 1; }
   .team { grid-template-columns: 1fr auto; grid-template-areas: "name zahlen" "bahn bahn"; padding: .5rem 0 .75rem; min-height: 0; }
   .team-name { grid-area: name; border: 0; padding: 0; }
   .team-zahlen { grid-area: zahlen; border: 0; }
@@ -217,7 +220,8 @@ input.schmal { width: 8rem; }
   --zeile-gerade: color-mix(in srgb, var(--color-surface-2) 50%, var(--color-surface));
   --zelle-haken: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
   --zelle-haken-hover: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
-  max-height: calc(100dvh - 13rem); min-height: 20rem; overflow: auto;
+  /* relative: the absolutely placed .sr texts in the cells stay inside the frame instead of widening the page */
+  position: relative; max-height: calc(100dvh - 13rem); min-height: 20rem; overflow: auto;
   border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface);
 }
 .raster { font-size: .92rem; }
