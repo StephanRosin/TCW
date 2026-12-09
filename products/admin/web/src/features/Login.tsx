@@ -39,7 +39,8 @@ export function Login({ onLoggedIn }: Readonly<{ onLoggedIn: () => void }>): JSX
 
   // Token sofort aus der Adresse nehmen, auch wenn die Anmeldung danach scheitert: es steht im State.
   useEffect(() => {
-    if (invite || magic) clearFragment();
+    // Wie App.tsx prüfen: auch ein kaputtes Token muss aus der Adresse, sonst bleibt der Login stehen.
+    if (/^#(invite|magic)=/.test(window.location.hash)) clearFragment();
     if (!magic || consumed.current) return;
     consumed.current = true;
     void attempt(() => authApi.consumeMagicLink(magic));
