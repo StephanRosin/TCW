@@ -17,23 +17,30 @@
   /* Tokens have only --shadow-sm; the glass needs a soft lift, tinted like the text instead of grey. */
   --glass-shadow: 0 14px 34px -16px color-mix(in srgb, var(--color-heading) 35%, transparent);
   --glow-coral: 18%;
-  --glow-blue: 22%;
+  --bg-art: url("/bg/hell-quer.webp");
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  /* Soft coral and blue light behind the glass cards; fixed, so it does not scroll away. */
-  background:
-    radial-gradient(50rem 32rem at 10% -5%, color-mix(in srgb, var(--color-accent) var(--glow-coral), transparent), transparent 70%),
-    radial-gradient(46rem 36rem at 100% 35%, color-mix(in srgb, var(--color-link) var(--glow-blue), transparent), transparent 70%),
-    radial-gradient(40rem 30rem at 0% 100%, color-mix(in srgb, var(--color-link) var(--glow-blue), transparent), transparent 70%),
-    var(--color-bg);
-  background-attachment: fixed;
+  background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 17px;
   line-height: 1.5;
+}
+/* Court drawing behind the glass cards, per theme and orientation. A fixed layer instead of
+   background-attachment: fixed, which iOS Safari ignores. A soft coral light sits on top. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(50rem 32rem at 10% -5%, color-mix(in srgb, var(--color-accent) var(--glow-coral), transparent), transparent 70%),
+    var(--bg-art) center / cover no-repeat,
+    var(--color-bg);
+}
+@media (orientation: portrait) {
+  :root { --bg-art: url("/bg/hell-hoch.webp"); }
+  html[data-theme="dunkel"] { --bg-art: url("/bg/dunkel-hoch.webp"); }
 }
 h1, h2, h3 { font-family: var(--font-title); color: var(--color-heading); margin: 0; }
 .num { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; }
@@ -95,7 +102,7 @@ html[data-theme="dunkel"] {
   --glass-edge: color-mix(in srgb, var(--color-text) 26%, transparent);
   --glass-shadow: 0 16px 36px -14px color-mix(in srgb, var(--color-bg) 60%, black);
   --glow-coral: 14%;
-  --glow-blue: 20%;
+  --bg-art: url("/bg/dunkel-quer.webp");
 }
 /* Glass: lighter at the top than at the bottom, a lit top edge, the background blurred through. */
 .event, .panel, .reg, .glass {
