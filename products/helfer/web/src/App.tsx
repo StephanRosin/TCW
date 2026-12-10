@@ -4,7 +4,7 @@ import { api, type MemberEvent, type MemberTeam, type PersonChoice } from "./api
 import { Events } from "./Events.js";
 import { LinkPage } from "./LinkPage.js";
 import { My } from "./My.js";
-import { Team } from "./Team.js";
+import { PointsMeter, Team } from "./Team.js";
 import { Message } from "./ui.js";
 
 type Tab = "events" | "einsaetze" | "team";
@@ -67,7 +67,10 @@ export function App(): JSX.Element {
     if (next === "events") load();
   };
   const persons = data?.persons ?? [];
-  const first = persons.length === 1 ? persons[0]!.label.split(" ")[0] : null;
+  const first = persons.length > 0 && !link ? persons.map((p) => p.label.split(" ")[0]).join(", ") : null;
+  const initials = persons.length === 1 ? persons[0]!.label.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : null;
+  // Several persons of one team show its points once.
+  const ownTeams = [...new Map(teams.map((x) => [x.team.id, x.team])).values()];
   const tabs: { id: Tab; label: string }[] = [
     { id: "events", label: t("nav.events") },
     { id: "einsaetze", label: t("nav.mine") },
@@ -119,8 +122,21 @@ export function App(): JSX.Element {
         </SiteHeader>
         <main className="content">
           {/* Below the h1 in the shared header; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
-          <h2 className={first ? "greeting" : "sr"} tabIndex={-1}>{first ? t("app.hello", { name: first }) : t("app.title")}</h2>
-          {persons.length > 0 && !link && <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>}
+          {first ? (
+            <section className="greeting-card glass">
+              {initials && <span className="avatar" aria-hidden="true">{initials}</span>}
+              <div className="greeting-card__who">
+                <h2 className="greeting" tabIndex={-1}>{t("app.hello", { name: first })}</h2>
+                <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>
+              </div>
+              {tab === "events" && ownTeams.map((team) => (
+                <div key={team.id} className="greeting-card__team">
+                  <span className="greeting-card__team-name">{team.name}</span>
+                  <PointsMeter team={team} />
+                </div>
+              ))}
+            </section>
+          ) : <h2 className="sr" tabIndex={-1}>{t("app.title")}</h2>}
           {error && <Message kind="error">{t(error)}</Message>}
           {configFailed && <Message kind="error">{t("app.configError")}</Message>}
           {content()}

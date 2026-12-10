@@ -28,7 +28,7 @@ function badge(event: MemberEvent, ownIds: Set<number>, { t, tp }: T): { text: s
     if (days.some((c) => c.mine.some((m) => ownIds.has(m.personId)))) return { text: t("badge.in"), kind: "own" };
     if (days.every((c) => !c.open)) return { text: t("badge.closed"), kind: "closed" };
     const missing = days.filter((c) => c.open && c.need !== null).reduce((n, c) => n + Math.max(0, c.need! - c.taken), 0);
-    return missing > 0 ? { text: tp("badge.missing", missing), kind: "free" } : { text: t("badge.reserveOpen"), kind: "full" };
+    return missing > 0 ? { text: tp("badge.missing", missing), kind: "missing" } : { text: t("badge.reserveOpen"), kind: "full" };
   }
   const shifts = event.days.flatMap((d) => d.shifts);
   if (shifts.some((s) => s.mine.some((m) => ownIds.has(m.personId) && m.status === "registered"))) return { text: t("badge.in"), kind: "own" };
@@ -73,15 +73,23 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     const expanded = open === event.id;
     const shifts = event.mode === "direct" ? event.days.flatMap((d) => d.shifts) : [];
     const preview = shifts.length === 1 ? shifts[0] : undefined;
+    const first = event.days[0]!.day;
+    const last = event.days.at(-1)!.day;
+    const tile = f.tile(first, last);
     return (
       <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
-          <EventIcon name={event.name} />
+          <span className="event__date" aria-hidden="true">
+            <span className="event__days num">{tile.days}</span>
+            <span className="event__month">{tile.month}</span>
+          </span>
           <span className="event__name" lang="de">{event.name}</span>
-          <span className="event__meta">{dates(event)} · {f.pointsLabel(event.points)}</span>
+          {/* The tile is decoration; the full date is read out here. */}
+          <span className="event__meta"><span className="sr">{dates(event)}, </span>{f.weekdays(first, last)} · {f.pointsLabel(event.points)}</span>
           <span className={`badge badge--${b.kind}`}>{b.text}</span>
-          <span className="event__chevron" aria-hidden="true">▸</span>
+          <EventIcon name={event.name} />
+          <svg className="event__chevron" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         {/* Only for a single shift: the badge counts all shifts, one shift's row would contradict it. */}
         {!compact && preview && <Fold open={!expanded}><TagRow shift={preview} ownIds={ownIds} /></Fold>}
