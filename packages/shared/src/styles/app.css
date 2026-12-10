@@ -277,7 +277,7 @@ main.container {
 }
 .card__head {
   padding: 0.6rem 1.1rem;
-  background: var(--color-surface-2);
+  background: color-mix(in srgb, var(--color-surface-2) 60%, transparent); /* glass card below */
   color: var(--color-text);
   border-bottom: 1px solid var(--color-border);
 }
@@ -1732,4 +1732,3 @@ a.player-link:focus-visible {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-.card__head { background: color-mix(in srgb, var(--color-surface-2) 60%, transparent); }
