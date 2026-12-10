@@ -282,3 +282,13 @@ input.schmal { width: 8rem; }
 @media (prefers-reduced-motion: reduce) {
   .bahn-ball, .bahn-netz, .kopf-zahl { animation: none; }
 }
+
+/* Glass look (tokens --glass-*) for the ranking card and the panels over the photo. */
+.oeffentlich .inhalt,
+.klappe {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

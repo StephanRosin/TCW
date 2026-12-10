@@ -89,6 +89,15 @@
   --shadow-sm: 0 1px 2px rgba(20, 37, 74, 0.08);
   --shadow: 0 10px 24px rgba(20, 37, 74, 0.12);
 
+  /* Glass cards over a photo or drawing: lighter at the top, lit top edge, background blurred through.
+     Use all five together (background, border, box-shadow, backdrop-filter). */
+  --glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 82%, transparent),
+    color-mix(in srgb, var(--color-surface) 48%, transparent));
+  --glass-border: color-mix(in srgb, var(--color-heading) 16%, transparent);
+  --glass-edge: var(--color-surface);
+  --glass-shadow: inset 0 1px 0 var(--glass-edge), 0 14px 34px -16px color-mix(in srgb, var(--color-heading) 35%, transparent);
+  --glass-blur: blur(18px) saturate(1.4);
+
   /* Motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur-fast: 120ms;
@@ -140,6 +149,12 @@ html[data-theme="dunkel"] {
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+
+  --glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-2) 78%, transparent),
+    color-mix(in srgb, var(--color-surface) 42%, transparent));
+  --glass-border: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --glass-edge: color-mix(in srgb, var(--color-text) 26%, transparent);
+  --glass-shadow: inset 0 1px 0 var(--glass-edge), 0 16px 36px -14px rgba(0, 0, 0, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {
