@@ -586,3 +586,27 @@ button.state-toggle--on { background: var(--color-success-bg); border-color: var
 .state-toggle__action { font-weight: 400; font-size: 0.85em; color: var(--color-text-muted); padding-left: 0.45rem; border-left: 1px solid var(--color-border); }
 .list-state { color: var(--color-text-muted); }
 .list-state--on { color: var(--color-success); }
+
+/* Glass look as in the helper app: court drawing behind (fixed layer; iOS ignores background-attachment: fixed),
+   in light a navy veil so the white glass stands out; cards use the shared --glass-* tokens. */
+:root { --bg-art: url("/bg/hell-quer.webp"); --bg-tint: color-mix(in srgb, var(--color-heading) 11%, transparent); }
+html[data-theme="dunkel"] { --bg-art: url("/bg/dunkel-quer.webp"); --bg-tint: transparent; }
+@media (orientation: portrait) {
+  :root { --bg-art: url("/bg/hell-hoch.webp"); }
+  html[data-theme="dunkel"] { --bg-art: url("/bg/dunkel-hoch.webp"); }
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(var(--bg-tint), var(--bg-tint)), var(--bg-art) center / cover no-repeat, var(--color-bg);
+}
+table.grid,
+.login,
+.day-card,
+.helfer-add,
+.choice-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
