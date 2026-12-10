@@ -94,7 +94,7 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   };
 
   return (
-    <form className="event-form" onSubmit={(e) => void submit(e)} aria-labelledby="helfer-add-title">
+    <form className="event-form helfer-add" onSubmit={(e) => void submit(e)} aria-labelledby="helfer-add-title">
       <h4 id="helfer-add-title">Helfer eintragen</h4>
       <p className="hint">Für Anmeldungen per Telefon oder wer ohne Anmeldung geholfen hat. Es geht keine Mail raus.</p>
       <div className="combo">
@@ -127,9 +127,11 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
           <option value="completed">erledigt (hat schon geholfen)</option>
         </select>
       </label>
-      <button type="submit" className="tcw-btn" aria-disabled={busy}>Eintragen</button>
-      {outcome && !outcome.isError && <output className="msg msg--ok">{outcome.text}</output>}
-      {outcome?.isError && <div className="msg msg--err" role="alert">{outcome.text}</div>}
+      <div className="helfer-add__actions">
+        <button type="submit" className="tcw-btn tcw-btn--primary" aria-disabled={busy}>Eintragen</button>
+        {outcome && !outcome.isError && <output className="msg msg--ok">{outcome.text}</output>}
+        {outcome?.isError && <div className="msg msg--err" role="alert">{outcome.text}</div>}
+      </div>
     </form>
   );
 }

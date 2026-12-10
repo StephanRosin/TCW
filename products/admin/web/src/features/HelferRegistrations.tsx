@@ -182,16 +182,18 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
 
   return (
     <section aria-labelledby="helfer-regs-title">
-      <h4 id="helfer-regs-title">Anmeldungen ({rows.length})</h4>
-      <p><a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Als CSV herunterladen</a></p>
-      <div className="toolbar">
-        <label><span>Tag</span>
+      <div className="regs-head">
+        <h4 id="helfer-regs-title">Anmeldungen ({rows.length})</h4>
+        <a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Als CSV herunterladen</a>
+      </div>
+      {/* Day and status filter on one line: both narrow the same table. */}
+      <div className="toolbar regs-filter">
+        <label className="season-picker"><span>Tag</span>
           <select value={day} onChange={(e) => filter(e.target.value, status)}>
             <option value="">alle Tage</option>
             {days.map(([id, d]) => <option key={id} value={id}>{shortDay(d)}</option>)}
           </select>
         </label>
-      </div>
       <fieldset className="status-chips">
         <legend className="sr-only">Status</legend>
         {chips.map(([key, text, n]) => (
@@ -200,6 +202,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
           </button>
         ))}
       </fieldset>
+      </div>
       <output className="sr-only">{editable && chosen.length > 0 ? `${chosen.length} ausgewählt; die Aktionen stehen unter der Tabelle.` : ""}</output>
       {regs.error && <LoadError text={regs.error} onRetry={regs.reload} />}
       <TableScroll label="Anmeldungen">
