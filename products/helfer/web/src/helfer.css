@@ -14,7 +14,12 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--color-bg);
+  /* Soft coral and blue light behind the glass cards; fixed, so it does not scroll away. */
+  background:
+    radial-gradient(50rem 32rem at 10% -5%, color-mix(in srgb, var(--color-accent) var(--glow-coral), transparent), transparent 70%),
+    radial-gradient(46rem 36rem at 100% 35%, color-mix(in srgb, var(--color-link) var(--glow-blue), transparent), transparent 70%),
+    var(--color-bg);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 17px;
@@ -25,7 +30,20 @@ h1, h2, h3 { font-family: var(--font-title); color: var(--color-heading); margin
 a { color: var(--color-link); }
 
 /* Greeting under the shared header (header.css); the name line is the page heading. */
-.greeting { margin-top: 0.5rem; font-size: 1.5rem; font-weight: 700; }
+.greeting { font-size: 1.5rem; font-weight: 700; }
+.greeting-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.5rem 1rem; padding: 1rem 1.1rem; margin-top: 0.25rem; }
+.greeting-card__who { grid-column: 2; }
+.greeting-card__who:first-child { grid-column: 1 / -1; }
+.avatar { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
+  background: var(--color-surface-2); color: var(--color-heading); font-family: var(--font-title); font-weight: 700; font-size: 1.15rem; }
+.greeting-card__team { grid-column: 1 / -1; padding-top: 0.6rem; border-top: 1px solid var(--color-border); }
+.greeting-card__team-name { font-family: var(--font-title); font-weight: 700; color: var(--color-heading); }
+.greeting-card__team .meter { margin: 0.2rem 0 0; }
+@media (min-width: 640px) {
+  /* Team points to the right of the greeting, as in a dashboard header. */
+  .greeting-card { grid-template-columns: auto minmax(0, 1fr) minmax(13rem, 17rem); }
+  .greeting-card__team { grid-column: 3; padding: 0 0 0 1rem; border-top: 0; border-left: 1px solid var(--color-border); }
+}
 .greeting__sub { margin: 0.15rem 0 0; font-size: 0.9rem; color: var(--color-text-muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -59,20 +77,26 @@ a { color: var(--color-link); }
 
 /* Event cards */
 .events, .regs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-.event, .panel, .reg {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+/* Glass: the surface lets the background light through, a light top edge catches it. */
+:root { --glass-edge: color-mix(in srgb, var(--color-surface) 90%, transparent); --glass-fill: 62%; --glow-coral: 16%; --glow-blue: 18%; }
+html[data-theme="dunkel"] { --glass-edge: color-mix(in srgb, var(--color-text) 10%, transparent); --glass-fill: 72%; --glow-coral: 9%; --glow-blue: 11%; }
+.event, .panel, .reg, .glass {
+  background: color-mix(in srgb, var(--color-surface) var(--glass-fill), transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--color-text) 10%, var(--color-border));
   border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-sm);
 }
 .panel { padding: 1rem; margin-top: 1rem; }
 .event__head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 0.15rem 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.1rem 0.85rem;
   width: 100%;
   min-height: 56px;
-  padding: 0.85rem 1rem;
+  padding: 0 1rem 0 0;
   border: 0;
   background: none;
   color: inherit;
@@ -83,10 +107,27 @@ a { color: var(--color-link); }
 .event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading);
   overflow-wrap: anywhere; hyphens: auto; } /* long one-word names must not push a 320 px page sideways; lang="de" on the span hyphenates them */
 /* The meta line runs under the badge too, so small phones keep it on one line */
-.event__meta { grid-row: 2; grid-column: 2 / 4; color: var(--color-text-muted); font-size: 0.92rem; }
-.event__head .badge { grid-row: 1; grid-column: 3; align-self: center; }
-/* Open/closed marker, as in Helferpunkte ("So wird gerechnet"); --dur is 0 with reduced motion. */
-.event__chevron { grid-row: 1 / span 2; grid-column: 4; align-self: center; font-size: 1.2rem; color: var(--color-accent); transition: transform var(--dur) var(--ease); }
+.event__name { align-self: end; padding-top: 0.75rem; }
+.event__meta { grid-row: 2; grid-column: 2; align-self: start; padding-bottom: 0.75rem; color: var(--color-text-muted); font-size: 0.92rem; }
+.event__head .badge { grid-row: 1 / span 2; grid-column: 3; }
+/* Date tile on the left edge of the card, full height. */
+.event__date { grid-row: 1 / span 2; grid-column: 1; align-self: stretch; display: grid; place-content: center; justify-items: center;
+  width: 5.6rem; padding: 0.5rem 0.3rem; border-right: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px); background: color-mix(in srgb, var(--color-surface-2) 80%, transparent); }
+.event__days { font-family: var(--font-title); font-size: 1.45rem; font-weight: 700; line-height: 1.1; color: var(--color-heading); white-space: nowrap; }
+.event__month { font-family: var(--font-title); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); white-space: nowrap; }
+.event__head .event-icon { grid-row: 1 / span 2; grid-column: 4; width: 36px; height: 36px; border-radius: 50%; }
+.event__head .event-icon svg { width: 22px; height: 22px; }
+/* Open/closed marker; --dur is 0 with reduced motion. */
+.event__chevron { grid-row: 1 / span 2; grid-column: 5; color: var(--color-accent); transition: transform var(--dur) var(--ease); }
+@media (max-width: 480px) {
+  /* No room for the symbol next to the badge; the date tile identifies the event. */
+  .event__head { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.1rem 0.6rem; padding-right: 0.6rem; }
+  .event__head .event-icon { display: none; }
+  .event__chevron { grid-column: 4; }
+  .event__date { width: 4.4rem; }
+  .event__days { font-size: 1.15rem; }
+}
 .event__head[aria-expanded="true"] .event__chevron { transform: rotate(90deg); }
 /* Event symbol: line icon on a tint tile */
 .event-icon {
@@ -95,8 +136,6 @@ a { color: var(--color-link); }
   border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent-text); /* 4.9:1 on tint */
 }
 .event-icon svg { width: 28px; height: 28px; }
-.event--compact .event-icon { width: 38px; height: 38px; }
-.event--compact .event-icon svg { width: 25px; height: 25px; }
 .event .fold__inner > .tags { padding: 0 1rem 1rem; }
 .event__body { padding: 0 1rem 1rem; }
 /* Rule 2, 13: the card grows to the content's real height; the content fades in a little behind it. */
@@ -146,6 +185,12 @@ a { color: var(--color-link); }
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
+/* Event status as a lit pill: free green, full red, closed amber, own in coral. */
+.event__head .badge { border-radius: 999px; padding: 0.2rem 0.7rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, currentColor 22%, transparent); }
+.badge--free { background: var(--color-success-bg); color: var(--color-success); }
+.badge--missing { background: var(--color-warning-bg); color: var(--color-warning); }
+.event__head .badge--own { background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent-text); }
 .badge--own, .badge--registered, .badge--completed { background: var(--color-success-bg); color: var(--color-success); }
 .badge--full, .badge--no_show { background: var(--color-danger-bg); color: var(--color-danger); }
 .badge--waitlisted, .badge--closed { background: var(--color-warning-bg); color: var(--color-warning); }
