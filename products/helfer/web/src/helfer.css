@@ -9,6 +9,11 @@
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --nav-h: 60px;
+  /* Glass (see .glass below), light theme; dark overrides further down. */
+  --glass-edge: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  --glass-fill: 62%;
+  --glow-coral: 16%;
+  --glow-blue: 18%;
 }
 
 * { box-sizing: border-box; }
@@ -78,7 +83,6 @@ a { color: var(--color-link); }
 /* Event cards */
 .events, .regs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 /* Glass: the surface lets the background light through, a light top edge catches it. */
-:root { --glass-edge: color-mix(in srgb, var(--color-surface) 90%, transparent); --glass-fill: 62%; --glow-coral: 16%; --glow-blue: 18%; }
 html[data-theme="dunkel"] { --glass-edge: color-mix(in srgb, var(--color-text) 10%, transparent); --glass-fill: 72%; --glow-coral: 9%; --glow-blue: 11%; }
 .event, .panel, .reg, .glass {
   background: color-mix(in srgb, var(--color-surface) var(--glass-fill), transparent);
@@ -105,11 +109,9 @@ html[data-theme="dunkel"] { --glass-edge: color-mix(in srgb, var(--color-text) 1
   cursor: pointer;
 }
 .event__name { grid-column: 2; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; color: var(--color-heading);
+  align-self: end; padding-top: 0.75rem;
   overflow-wrap: anywhere; hyphens: auto; } /* long one-word names must not push a 320 px page sideways; lang="de" on the span hyphenates them */
-/* The meta line runs under the badge too, so small phones keep it on one line */
-.event__name { align-self: end; padding-top: 0.75rem; }
 .event__meta { grid-row: 2; grid-column: 2; align-self: start; padding-bottom: 0.75rem; color: var(--color-text-muted); font-size: 0.92rem; }
-.event__head .badge { grid-row: 1 / span 2; grid-column: 3; }
 /* Date tile on the left edge of the card, full height. */
 .event__date { grid-row: 1 / span 2; grid-column: 1; align-self: stretch; display: grid; place-content: center; justify-items: center;
   width: 5.6rem; padding: 0.5rem 0.3rem; border-right: 1px solid var(--color-border);
@@ -186,7 +188,7 @@ html[data-theme="dunkel"] { --glass-edge: color-mix(in srgb, var(--color-text) 1
   white-space: nowrap;
 }
 /* Event status as a lit pill: free green, full red, closed amber, own in coral. */
-.event__head .badge { border-radius: 999px; padding: 0.2rem 0.7rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+.event__head .badge { grid-row: 1 / span 2; grid-column: 3; border-radius: 999px; padding: 0.2rem 0.7rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
   box-shadow: 0 0 10px color-mix(in srgb, currentColor 22%, transparent); }
 .badge--free { background: var(--color-success-bg); color: var(--color-success); }
 .badge--missing { background: var(--color-warning-bg); color: var(--color-warning); }
