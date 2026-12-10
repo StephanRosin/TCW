@@ -13,6 +13,8 @@
 
 ## Bon à savoir
 
+- La date figure à gauche de chaque carte. À droite, une étiquette indique où on en est : vert « libres »,
+  orange « manquants » (il faut encore du monde), rouge « Complet ». « Tu en es » veut dire que tu es déjà inscrit·e.
 - Les cases sous une tranche horaire montrent les places. Les cases pleines sont prises, les cases en
   pointillé sont libres. Si le pointillé est en couleur, l’effectif minimum n’est pas encore atteint.
 - Quand une tranche est complète, le bouton devient « Sur la liste de réserve ». Tu es mis·e sur la

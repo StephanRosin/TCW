@@ -7,7 +7,10 @@
 
 ## Gut zu wissen
 
-- Weiter unten stehen die Einsätze dieser Saison und deine bestätigten Punkte. Punkte zählen, sobald
+- Mit **Kalender (.ics)** oder **Google Kalender** trägst du einen Einsatz in deinen Kalender ein, mit
+  Zeit und Ort.
+- Weiter unten stehen die Einsätze dieser Saison. Spielst du Interclub, folgen die **Teampunkte** deines
+  Teams mit einer Prognose, die alle festen Anmeldungen mitzählt. Punkte zählen, sobald
   die Einsatzleitung den Einsatz als durchgeführt bestätigt hat. Pro Anlass zählen sie einmal, auch
   wenn du mehrere Schichten übernimmst.
 - Auf der Reserve steht „Von der Reserve nehmen“ statt „Austragen“, dazu dein Platz auf der Liste.

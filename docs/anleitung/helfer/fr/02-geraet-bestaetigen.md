@@ -5,7 +5,7 @@ de toi.
 
 1. Ouvre l’e-mail et touche le lien. Touche **Confirmer l’appareil**.
    ![Confirmer l’appareil](bilder/link-geraet.png)
-2. C’est fait. Sous **Mes engagements**, tu vois maintenant tes engagements et tes points.
+2. C’est fait. Sous **Mes engagements**, tu vois maintenant tes engagements.
    ![Appareil confirmé](bilder/link-bestaetigt.png)
 
 ## Bon à savoir

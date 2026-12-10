@@ -13,6 +13,8 @@
 
 ## Buono a sapersi
 
+- A sinistra di ogni scheda c’è la data. A destra un’etichetta dice come stanno le cose: verde «liberi»,
+  arancione «ne mancano» (servono ancora persone), rosso «Completo». «Ci sei» vuol dire che sei già iscritto/a.
 - Le caselle sotto un turno mostrano i posti. Le caselle piene sono occupate, quelle tratteggiate sono
   libere. Se il tratteggio è colorato, il numero minimo di persone non è ancora raggiunto.
 - Quando un turno è completo, il pulsante diventa «In riserva». Finisci in lista di riserva e subentri

@@ -13,6 +13,8 @@
 
 ## Good to know
 
+- Each card shows the date on the left. On the right a label tells you where things stand: green "free",
+  orange "needed" (more people wanted), red "Full". "You're in" means you are already signed up.
 - The boxes under a shift show its places. Filled boxes are taken, dashed ones are free. If they are
   dashed in colour, the shift has not yet reached its minimum.
 - When a shift is full, the button reads "Join reserve list". You go on the reserve list and move up

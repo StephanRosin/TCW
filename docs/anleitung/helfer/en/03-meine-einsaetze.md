@@ -7,7 +7,9 @@
 
 ## Good to know
 
-- Further down are this season's shifts and your confirmed points. Points count once the organisers
+- **Calendar (.ics)** or **Google Calendar** adds a shift to your calendar, with time and place.
+- Further down are this season's shifts. If you play interclub, your team's **Team points** follow,
+  with a forecast that counts all confirmed sign-ups. Points count once the organisers
   have marked the shift as done. They count once per event, even if you
   take several shifts.
 - On the reserve list the button reads "Leave reserve list" instead of "Cancel", with your place on

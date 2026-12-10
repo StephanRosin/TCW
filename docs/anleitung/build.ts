@@ -43,6 +43,18 @@ const langs = (langFlag > 0 ? [process.argv[langFlag + 1]] : Object.keys(WORDS))
 const dist = join(ROOT, "dist");
 const css = readFileSync(join(ROOT, "anleitung.css"), "utf8");
 
+/** A PNG screenshot as JPEG, rendered by Chromium at its own size (no image library needed). */
+async function toJpeg(browser: Browser, from: string, to: string): Promise<void> {
+  const png = readFileSync(from);
+  const page = await browser.newPage({ viewport: { width: png.readUInt32BE(16), height: png.readUInt32BE(20) } });
+  try {
+    await page.setContent(`<body style="margin:0"><img src="data:image/png;base64,${png.toString("base64")}"></body>`, { waitUntil: "load" });
+    await page.screenshot({ path: to, type: "jpeg", quality: 82 });
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
   for (const lang of langs) {
@@ -53,8 +65,11 @@ try {
     mkdirSync(images, { recursive: true });
     mkdirSync(join(dist, "bilder", app, lang), { recursive: true });
     if (!process.argv.includes("--no-shots")) await guide.shots(browser, images, lang);
-    for (const image of readdirSync(images)) copyFileSync(join(images, image), join(dist, "bilder", app, lang, image));
+    // The PDF gets JPEG copies: the screenshots' soft background gradients make PNGs three times larger.
+    await Promise.all(readdirSync(images).filter((f) => f.endsWith(".png"))
+      .map((image) => toJpeg(browser, join(images, image), join(dist, "bilder", app, lang, image.replace(/\.png$/, ".jpg")))));
 
+    const imageBase = 'src="bilder/' + app + "/" + lang + "/";
     const parts = readdirSync(source).filter((f) => f.endsWith(".md")).sort().map((f) => readFileSync(join(source, f), "utf8"));
     const short = parts
       .filter((text) => !text.startsWith(HANDBOOK_ONLY))
@@ -63,7 +78,7 @@ try {
       `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
       `<title>${title}: ${kind}</title><style>${css}</style></head><body>` +
       `<header class="cover"><p class="cover__club">TC Waidberg</p><h1 class="cover__title">${title}</h1><p class="cover__kind">${kind}</p></header>` +
-      body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`)}</section>`).join("") +
+      body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', imageBase).replace(/(src="bilder\/[^"]+)\.png"/g, '$1.jpg"')}</section>`).join("") +
       `</body></html>`;
 
     mkdirSync(guide.publishDir, { recursive: true });

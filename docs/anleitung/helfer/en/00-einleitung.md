@@ -8,7 +8,7 @@ The page works on a phone and on a computer. You need no account and no password
 you by your email address, and if you like, your device remembers who you are.
 
 At the bottom of the page you switch between the sections. "Events" lists every shift on offer; that
-is where you sign up. "My shifts" shows your upcoming and past shifts and your points. "My team" shows
+is where you sign up. "My shifts" shows your upcoming and past shifts and, if you play interclub, your team's points. "My team" shows
 how many helper points your team has collected; it appears once your device knows you and you play in
 a team.
 

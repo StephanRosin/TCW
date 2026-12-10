@@ -11,7 +11,7 @@ toi.
 
 En bas de la page, tu passes d’une rubrique à l’autre. « Événements » liste tous les engagements
 proposés : c’est là que tu t’inscris. « Mes engagements » montre tes engagements à venir et passés,
-ainsi que tes points. « Mon équipe » montre combien de points bénévoles ton équipe a réunis ; cette
+et, si tu joues l’interclub, les points de ton équipe. « Mon équipe » montre combien de points bénévoles ton équipe a réunis ; cette
 rubrique n’apparaît que si ton appareil te connaît et que tu joues dans une équipe.
 
 Le guide rapide ne contient que les étapes. Le manuel indique en plus, sous « Bon à savoir », ce qui
