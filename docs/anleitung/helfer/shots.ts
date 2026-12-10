@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Browser, Page } from "playwright";
+import { sql } from "kysely";
 import { currentSeason, openPgKysely, TCW_SEARCH_PATH, type TcwDb, type TcwSchema } from "@tcw/core";
 import { openTestDb } from "@tcw/core/test-db";
 import { deliver, tokenIn } from "@tcw/core/test-mail";
@@ -25,7 +26,7 @@ async function person(db: TcwDb, name: string, email: string): Promise<number> {
   return id;
 }
 
-async function seed(db: TcwDb): Promise<void> {
+async function seed(db: TcwDb, url: string): Promise<void> {
   const season = await currentSeason(db);
   const lea = await person(db, "Lea Muster", "lea@example.test");
   await person(db, "Max Muster", "lea@example.test"); // same address: the device knows two people
@@ -37,6 +38,14 @@ async function seed(db: TcwDb): Promise<void> {
   const team = await db.insertInto("team").values({ gender: "Damen", category: "Aktive", liga: "2. Liga" }).returning("id").executeTakeFirstOrThrow();
   for (const id of [lea, others[1]!, others[2]!]) {
     await db.insertInto("team_assignment").values({ person_id: id, team_id: team.id, season, is_primary: true }).execute();
+  }
+  // Team points come from the Helferpunkte page's own tables (only its login and the owner write them).
+  const owner = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 1 });
+  try {
+    await sql`INSERT INTO helferpunkte.teams (name, einzel, sortierung, extern_id) VALUES ('Damen Aktiv 2. Liga', 4, 1, ${team.id})`.execute(owner);
+    await sql`INSERT INTO helferpunkte.einstellungen (schluessel, wert) VALUES ('saison', ${String(season)})`.execute(owner);
+  } finally {
+    await owner.destroy();
   }
 
   const event = async (name: string, points: number, day: number, shifts: Array<[string, string, string, number, number, number[]]>) => {
@@ -74,7 +83,7 @@ export async function shots(browser: Browser, outDir: string, lang: string): Pro
   const t = labels(lang);
   const { db: admin, url, close } = await openTestDb(4);
   const member = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 4, role: "tcw_member" });
-  await seed(admin);
+  await seed(admin, url);
   const app = await buildHelferApp(
     { databaseUrl: url, origin: ORIGIN, trustedProxy: "", turnstileSecret: "", turnstileSiteKey: "", webDist: WEB_DIST },
     member,

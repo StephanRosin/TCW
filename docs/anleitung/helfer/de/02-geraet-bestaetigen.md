@@ -4,7 +4,7 @@ Nach der ersten Anmeldung bekommst du eine zweite Mail. Mit ihr merkt sich dein 
 
 1. Öffne die Mail und tippe auf den Link. Tippe auf **Gerät bestätigen**.
    ![Gerät bestätigen](bilder/link-geraet.png)
-2. Erledigt. Unter **Meine Einsätze** siehst du jetzt deine Einsätze und deine Punkte.
+2. Erledigt. Unter **Meine Einsätze** siehst du jetzt deine Einsätze.
    ![Gerät bestätigt](bilder/link-bestaetigt.png)
 
 ## Gut zu wissen

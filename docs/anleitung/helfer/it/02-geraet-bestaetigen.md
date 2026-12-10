@@ -4,7 +4,7 @@ Dopo la prima iscrizione ricevi una seconda e-mail. Con questa il tuo telefono s
 
 1. Apri l’e-mail e tocca il link. Tocca **Conferma dispositivo**.
    ![Conferma dispositivo](bilder/link-geraet.png)
-2. Fatto. In **I miei turni** ora vedi i tuoi turni e i tuoi punti.
+2. Fatto. In **I miei turni** ora vedi i tuoi turni.
    ![Dispositivo confermato](bilder/link-bestaetigt.png)
 
 ## Buono a sapersi

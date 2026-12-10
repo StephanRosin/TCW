@@ -53,7 +53,17 @@ try {
     mkdirSync(images, { recursive: true });
     mkdirSync(join(dist, "bilder", app, lang), { recursive: true });
     if (!process.argv.includes("--no-shots")) await guide.shots(browser, images, lang);
-    for (const image of readdirSync(images)) copyFileSync(join(images, image), join(dist, "bilder", app, lang, image));
+    // The PDF gets JPEG copies: the screenshots' soft background gradients make PNGs three times larger.
+    const jpegPage = await browser.newPage();
+    for (const image of readdirSync(images).filter((f) => f.endsWith(".png"))) {
+      const png = readFileSync(join(images, image));
+      const width = png.readUInt32BE(16);
+      const height = png.readUInt32BE(20);
+      await jpegPage.setViewportSize({ width, height });
+      await jpegPage.setContent(`<body style="margin:0"><img src="data:image/png;base64,${png.toString("base64")}"></body>`, { waitUntil: "load" });
+      await jpegPage.screenshot({ path: join(dist, "bilder", app, lang, image.replace(/\.png$/, ".jpg")), type: "jpeg", quality: 82 });
+    }
+    await jpegPage.close();
 
     const parts = readdirSync(source).filter((f) => f.endsWith(".md")).sort().map((f) => readFileSync(join(source, f), "utf8"));
     const short = parts
@@ -63,7 +73,7 @@ try {
       `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
       `<title>${title}: ${kind}</title><style>${css}</style></head><body>` +
       `<header class="cover"><p class="cover__club">TC Waidberg</p><h1 class="cover__title">${title}</h1><p class="cover__kind">${kind}</p></header>` +
-      body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`)}</section>`).join("") +
+      body.map((text) => `<section class="task">${typography(markdownToHtml(text), lang).replaceAll('src="bilder/', `src="bilder/${app}/${lang}/`).replace(/(src="bilder\/[^"]+)\.png"/g, '$1.jpg"')}</section>`).join("") +
       `</body></html>`;
 
     mkdirSync(guide.publishDir, { recursive: true });

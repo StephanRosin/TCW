@@ -13,6 +13,8 @@
 
 ## Gut zu wissen
 
+- Links auf jeder Karte steht das Datum. Rechts zeigt ein Schild, wie es aussieht: grün „frei“,
+  orange „fehlen“ (es braucht noch Leute), rot „Voll“. „Du bist dabei“ heisst, du bist schon eingetragen.
 - Die Kästchen unter einer Schicht zeigen die Plätze. Gefüllte Kästchen sind besetzt, gestrichelte
   frei. Sind sie farbig gestrichelt, ist die Mindestbesetzung noch nicht erreicht.
 - Ist eine Schicht voll, heisst der Knopf „Auf die Reserve“. Du kommst auf die Reserveliste und rückst

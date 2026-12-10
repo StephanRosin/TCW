@@ -4,7 +4,7 @@ After your first sign-up you get a second email. With it, your phone remembers w
 
 1. Open the email and tap the link. Tap **Confirm device**.
    ![Confirm device](bilder/link-geraet.png)
-2. Done. Under **My shifts** you now see your shifts and your points.
+2. Done. Under **My shifts** you now see your shifts.
    ![Device confirmed](bilder/link-bestaetigt.png)
 
 ## Good to know

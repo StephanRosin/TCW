@@ -7,7 +7,9 @@
 
 ## Bon à savoir
 
-- Plus bas figurent les engagements de cette saison et tes points confirmés. Les points comptent dès
+- **Agenda (.ics)** ou **Google Agenda** ajoute un engagement à ton agenda, avec l’heure et le lieu.
+- Plus bas figurent les engagements de cette saison. Si tu joues l’interclub, suivent les **Points
+  d’équipe** de ton équipe, avec une prévision qui compte toutes les inscriptions fermes. Les points comptent dès
   que les responsables ont confirmé que l’engagement a eu lieu. Ils comptent une fois par
   événement, même si tu prends plusieurs tranches horaires.
 - Sur la liste de réserve, le bouton s’appelle « Quitter la réserve » au lieu de « Me désinscrire »,
