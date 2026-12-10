@@ -117,3 +117,12 @@
   transform: scaleX(1);
 }
 .tcw-tab:focus-visible { outline-offset: -3px; }
+
+/* Glass card (tokens --glass-*); apps either use the class or list their card selectors with the same five lines. */
+.tcw-glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

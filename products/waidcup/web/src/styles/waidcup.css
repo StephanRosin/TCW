@@ -1942,3 +1942,16 @@
     animation: none;
   }
 }
+
+/* Glass look (tokens --glass-*), as the shared cards in app.css. */
+.loc__card,
+.infos__card,
+.live-board,
+.wc-results__card,
+.helpers-slotcard {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

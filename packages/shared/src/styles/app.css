@@ -1720,3 +1720,16 @@ a.player-link:focus-visible {
     text-transform: uppercase;
   }
 }
+
+/* Glass look (tokens --glass-*): cards and panels over the photo background. */
+.card,
+.table-wrap,
+.bracket-wrap,
+.legend {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.card__head { background: color-mix(in srgb, var(--color-surface-2) 60%, transparent); }
