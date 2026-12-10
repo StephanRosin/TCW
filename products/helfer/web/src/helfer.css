@@ -10,9 +10,11 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --nav-h: 60px;
   /* Glass (see .glass below), light theme; dark overrides further down. */
-  --glass-top: color-mix(in srgb, var(--color-surface) 88%, transparent);
-  --glass-bottom: color-mix(in srgb, var(--color-surface) 55%, transparent);
-  --glass-border: color-mix(in srgb, var(--color-heading) 12%, transparent);
+  --glass-top: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  --glass-bottom: color-mix(in srgb, var(--color-surface) 48%, transparent);
+  --glass-border: color-mix(in srgb, var(--color-heading) 16%, transparent);
+  /* The light drawing is almost white; a navy veil gives the white glass something to stand on. */
+  --bg-tint: color-mix(in srgb, var(--color-heading) 11%, transparent);
   --glass-edge: var(--color-surface);
   /* Tokens have only --shadow-sm; the glass needs a soft lift, tinted like the text instead of grey. */
   --glass-shadow: 0 14px 34px -16px color-mix(in srgb, var(--color-heading) 35%, transparent);
@@ -35,6 +37,7 @@ body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(50rem 32rem at 10% -5%, color-mix(in srgb, var(--color-accent) var(--glow-coral), transparent), transparent 70%),
+    linear-gradient(var(--bg-tint), var(--bg-tint)),
     var(--bg-art) center / cover no-repeat,
     var(--color-bg);
 }
@@ -103,6 +106,7 @@ html[data-theme="dunkel"] {
   --glass-shadow: 0 16px 36px -14px color-mix(in srgb, var(--color-bg) 60%, black);
   --glow-coral: 14%;
   --bg-art: url("/bg/dunkel-quer.webp");
+  --bg-tint: transparent;
 }
 /* Glass: lighter at the top than at the bottom, a lit top edge, the background blurred through. */
 .event, .panel, .reg, .glass {
