@@ -261,5 +261,6 @@
   "start.close": "Schliessen",
   "start.courtOpen": "Details zu {court}",
   "nav.groupInterclub": "Interclub",
-  "nav.groupPlayers": "Spieler"
+  "nav.groupPlayers": "Spieler",
+  "plaetze.book": "Platz buchen"
 }

@@ -23,6 +23,7 @@ import {
 import { publicApi } from "../../api/client.js";
 import { useResource, type ResourceState } from "../../api/useResource.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
+import { GOTCOURTS_URL } from "../../components/SiteHeader.js";
 import { webcamSrc } from "../plaetze/PlaetzeView.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
 import "./start.css";
@@ -271,7 +272,10 @@ function Courts(): JSX.Element {
             {state.status !== "loading" && <p className="start-courts__count">{t("plaetze.occupancyUnavailable")}</p>}
           </CourtsHead>
         )}
-        <AllLink href="#plaetze">{t("start.courtDetails")}</AllLink>
+        <div className="start-courts__links">
+          <AllLink href="#plaetze">{t("start.courtDetails")}</AllLink>
+          <ExternalLink href={GOTCOURTS_URL} className="start-more">{t("plaetze.book")}</ExternalLink>
+        </div>
       </div>
     </section>
   );

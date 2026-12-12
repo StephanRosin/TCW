@@ -261,5 +261,6 @@
   "start.close": "Chiudi",
   "start.courtOpen": "Dettagli del {court}",
   "nav.groupInterclub": "Interclub",
-  "nav.groupPlayers": "Giocatori"
+  "nav.groupPlayers": "Giocatori",
+  "plaetze.book": "Prenota un campo"
 }

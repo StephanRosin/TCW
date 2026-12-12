@@ -11,7 +11,7 @@ import { formatTimeSpan, type CourtBlock } from "@tcw/shared";
 import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
-import { CM_RESERVATION_URL } from "../../components/SiteHeader.js";
+import { CM_RESERVATION_URL, GOTCOURTS_URL } from "../../components/SiteHeader.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
 
@@ -102,7 +102,12 @@ export function PlaetzeView(): JSX.Element {
         </figure>
 
         <div className="plaetze__occupancy">
-          <div className="plaetze__caption">{t("plaetze.occupancy")}</div>
+          <div className="plaetze__caption">
+            {t("plaetze.occupancy")}
+            <a className="tcw-btn plaetze__cam-open" href={GOTCOURTS_URL} target="_blank" rel="noopener noreferrer">
+              {t("plaetze.book")} <span className="tcw-btn__icon" aria-hidden="true">↗</span>
+            </a>
+          </div>
           <div className="plaetze__courts">
             <ResourceView state={occupancy} errorKey="plaetze.occupancyError">
               {(data) =>

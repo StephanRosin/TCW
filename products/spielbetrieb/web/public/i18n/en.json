@@ -261,5 +261,6 @@
   "start.close": "Close",
   "start.courtOpen": "Details for {court}",
   "nav.groupInterclub": "Interclub",
-  "nav.groupPlayers": "Players"
+  "nav.groupPlayers": "Players",
+  "plaetze.book": "Book a court"
 }
