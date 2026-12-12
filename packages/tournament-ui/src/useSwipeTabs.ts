@@ -37,7 +37,9 @@ function hasOwnGesture(target: EventTarget | null): boolean {
 /** Sideways swipe anywhere on the page switches to the neighbouring tab (phones and tablets only). */
 export function useSwipeTabs<View extends string>(views: ReadonlyArray<View>, active: View, onSelect: (view: View) => void): void {
   const state = useRef({ views, active, onSelect });
-  state.current = { views, active, onSelect };
+  useEffect(() => {
+    state.current = { views, active, onSelect };
+  });
   useEffect(() => {
     const media = window.matchMedia(SWIPE_MEDIA);
     let start: { x: number; y: number; t: number } | null = null;
