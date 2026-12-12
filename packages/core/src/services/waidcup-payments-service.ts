@@ -281,7 +281,7 @@ export interface WaidcupDeskState {
  * beides noch genau `expected` ist (der Stand direkt nach der rückgängig zu machenden Aktion). Sonst hat
  * inzwischen jemand anders etwas geändert: nichts wird geschrieben, Ergebnis false. Beides oder keines.
  */
-export async function revertWaidcupDesk(
+export function revertWaidcupDesk(
   database: TcwDb,
   tournamentId: number,
   personKey: string,
@@ -290,9 +290,10 @@ export async function revertWaidcupDesk(
   restore: WaidcupDeskState,
   at: string,
 ): Promise<boolean> {
+  const lockKey = `waidcup-desk:${tournamentId}:${personKey}`;
   return database.transaction().execute(async (trx) => {
     // Fehlende Zeilen lassen sich nicht sperren: eine Sperre pro Person reiht zwei Rückgängig hintereinander.
-    await sql`SELECT pg_advisory_xact_lock(hashtext(${`waidcup-desk:${tournamentId}:${personKey}`}))`.execute(trx);
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.execute(trx);
     const payment = await trx.selectFrom("waidcup_payments").select("status")
       .where("tournament_id", "=", tournamentId).where("person_key", "=", personKey).executeTakeFirst();
     const checkin = await trx.selectFrom("waidcup_checkin").select("person_key")

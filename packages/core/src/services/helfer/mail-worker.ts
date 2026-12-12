@@ -246,8 +246,10 @@ function claim(db: TcwDb, id: number, input: DeliverInput, report: DeliveryRepor
  */
 const handedOver = new WeakMap<TcwDb, Map<number, Date>>();
 const handedOverIn = (db: TcwDb): Map<number, Date> => {
-  let ids = handedOver.get(db);
-  if (!ids) handedOver.set(db, (ids = new Map()));
+  const known = handedOver.get(db);
+  if (known) return known;
+  const ids = new Map<number, Date>();
+  handedOver.set(db, ids);
   return ids;
 };
 
@@ -295,10 +297,10 @@ async function deliverOne(db: TcwDb, id: number, input: DeliverInput, report: De
 export async function deliverDue(db: TcwDb, input: DeliverInput): Promise<DeliveryReport> {
   const report: DeliveryReport = { sent: 0, dropped: 0, failed: 0 };
   const pending = handedOverIn(db);
-  for (const [id, at] of pending) {
+  await Promise.all([...pending].map(async ([id, at]) => {
     await markSent(db, id, at);
     pending.delete(id);
-  }
+  }));
   const due = await db.selectFrom("mail_outbox").select("id").where("sent_at", "is", null).where("dropped_at", "is", null)
     .where("next_attempt_at", "<=", input.now).orderBy("id").limit(input.limit ?? 50).execute();
   // Sequential on purpose: one provider call at a time, and a row's claim must not wait on another's send.
