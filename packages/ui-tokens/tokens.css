@@ -62,8 +62,6 @@
   --color-warning: #8a5a00;
   --color-warning-bg: #fff4dc;
 
-  /* The court photo stays, under a light veil */
-  --photo-overlay: linear-gradient(rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.92));
 
   /* Text directly on a photo: dark scrim, white text, the same in both themes */
   --photo-scrim: linear-gradient(rgba(14, 26, 54, 0.55), rgba(14, 26, 54, 0.8));
@@ -168,7 +166,6 @@ html[data-theme="dunkel"] {
   --color-warning: #ffd27a;
   --color-warning-bg: rgba(255, 210, 122, 0.14);
 
-  --photo-overlay: linear-gradient(rgba(14, 26, 54, 0.86), rgba(14, 26, 54, 0.92));
   --color-highlight-bg: rgba(255, 210, 122, 0.22);
   --photo-scrim-card: linear-gradient(rgba(14, 26, 54, 0.72), rgba(14, 26, 54, 0.72));
 
