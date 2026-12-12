@@ -79,7 +79,7 @@
 
   /* Type */
   --font-title: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-body: "Alegreya", Georgia, serif;
+  --font-body: "Barlow", Arial, sans-serif;
   --font-numeric: var(--font-title);
 
   /* Shape */

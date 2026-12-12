@@ -1,6 +1,10 @@
-/* TCW fonts, self-hosted (no third-party requests): Barlow Condensed for titles, Alegreya for text.
+/* TCW fonts, self-hosted (no third-party requests): Barlow Condensed for titles, Barlow for text
+   (OFL, see fonts/OFL-Barlow.txt; subset to the Latin and Latin Extended glyphs).
    Import once per app, before tokens.css. Vite bundles the files from this package. */
 @font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("./fonts/barlow-condensed-medium.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("./fonts/barlow-condensed-semibold.woff2") format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("./fonts/barlow-condensed-bold.woff2") format("woff2"); }
-@font-face { font-family: "Alegreya"; font-weight: 400 800; font-display: swap; src: url("./fonts/alegreya.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("./fonts/barlow-regular.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("./fonts/barlow-medium.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("./fonts/barlow-semibold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("./fonts/barlow-bold.woff2") format("woff2"); }

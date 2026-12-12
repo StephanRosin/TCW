@@ -50,7 +50,8 @@ header next to the language switch where there is one.
 
 - Titles, tabs, table headers, numbers, badges: **Barlow Condensed** (`--font-title`), 600–700,
   uppercase with letter-spacing 0.04–0.12em for small labels, normal case for big headings.
-- Running text, table cells, forms: **Alegreya** (`--font-body`), 400, 16–17 px base, line-height 1.5.
+- Running text, table cells, forms: **Barlow** (`--font-body`), 400–700, 16–17 px base, line-height 1.5.
+  Same family as the titles, wide instead of condensed; no serif font anywhere.
 - Numbers in tables: `--font-numeric` with `font-variant-numeric: tabular-nums`, right aligned.
 - Import `@tcw/ui-tokens/fonts.css` once per app; remove the old self-hosted fonts the app no longer uses.
 
@@ -63,8 +64,11 @@ keep an app's class names and copy their declarations exactly; both must render 
 - **Header:** `--color-header-bg`, club logo and name left, language code and theme icon right.
   The public apps use `CompactHeader` and `@tcw/shared/styles/compact.css`. On phones links move
   into a disclosure. The page title and season sit above the content with a segmented control
-  for the team or event filters. Spielbetrieb and Waidcup use `SectionTabs` with three shortcuts
-  and a menu for the remaining sections on smaller screens. CM uses the same layout in plain HTML.
+  for the team or event filters. Spielbetrieb and Waidcup pass `SectionTabs` to `CompactHeader` as
+  `nav`: on screens wider than 68rem the sections sit in the header row and the whole header sticks;
+  below that they form a second row with three shortcuts and a menu, and only that row sticks. The
+  header links then move into the menu. Spielbetrieb groups sections into menus (Interclub, Spieler)
+  so the row fits. CM uses the same layout in plain HTML.
 - **Tabs / navigation:** text in `--color-text-muted`, active tab `--color-text` with a 3 px coral bar
   (`--color-tab-active`) underneath; hover changes text colour only.
 - **Buttons (variant C):** `--color-btn-bg` fill, 1 px `--color-btn-border`, `--color-btn-text`,
