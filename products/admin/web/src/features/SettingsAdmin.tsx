@@ -45,7 +45,8 @@ export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JS
           <input
             type="checkbox"
             checked={draft[flag]}
-            disabled={!editable}
+            // Locked while saving and reloading: the reload replaces the draft.
+            disabled={!editable || busy || loading}
             onChange={(event) => setDraft((current) => ({ ...current, [flag]: event.target.checked }))}
           />{" "}
           {label}
@@ -53,7 +54,7 @@ export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JS
       ))}
       {editable && (
         <div className="toolbar toolbar--top-gap">
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>
+          <button type="button" className="btn btn--primary" disabled={busy || loading} onClick={save}>
             Speichern
           </button>
         </div>

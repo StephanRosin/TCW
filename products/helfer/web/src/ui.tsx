@@ -59,6 +59,11 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
     clearTimeout(fallback.current);
     fallback.current = setTimeout(finish, CLOSE_FALLBACK_MS);
   };
+  // Escape calls the latest close (and so the latest onClose), while the effect below runs once per opening.
+  const latestClose = useRef(close);
+  useEffect(() => {
+    latestClose.current = close;
+  });
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const layer = ref.current?.parentElement;
@@ -66,7 +71,7 @@ export function Sheet({ title, onClose, children }: Readonly<{ title: string; on
     const behind = [...document.body.children].filter((el) => el !== layer);
     for (const el of behind) el.setAttribute("inert", "");
     focusFirst(ref.current);
-    const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") latestClose.current(); };
     document.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(fallback.current);

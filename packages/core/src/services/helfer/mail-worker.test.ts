@@ -1,7 +1,9 @@
 // Mail outbox and worker (C4a) against PostgreSQL. All persons and addresses are synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import pg from "pg";
 import type { TcwDb } from "../../db/kysely.js";
+import { openTestDb } from "../../db/test-db.js";
 import { captureTransport } from "../../mail/transport.js";
 import { mergePersons } from "../admin/persons-admin.js";
 import { recover, requestRecovery, startGuest } from "./guests.js";
@@ -246,4 +248,30 @@ test("no deadlock: the worker minting links while the same person is merged away
       assert.equal(report.failed, 0, "the worker swallows errors, so a deadlock would show up as a failed row");
     }
   });
+});
+
+// Review 6bbe379, Befund 5: the provider took the mail, only writing "sent" failed. The next run must not send again.
+test("worker: a failed acknowledgement after the hand-over never sends a second time", async () => {
+  const { db, url, close } = await openTestDb();
+  // As superuser on the throwaway database: the app role may not create triggers.
+  const admin = new pg.Client({ connectionString: url });
+  await admin.connect();
+  try {
+    const lea = await person(db, "Lea Muster", "lea@example.test");
+    await signUp(db, lea, await shift(db), "lea@example.test");
+    await admin.query("CREATE FUNCTION helfer.test_fail_ack() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated'; END $$");
+    await admin.query("CREATE TRIGGER test_fail_ack BEFORE UPDATE ON helfer.mail_outbox FOR EACH ROW WHEN (NEW.sent_at IS NOT NULL) EXECUTE FUNCTION helfer.test_fail_ack()");
+    const transport = captureTransport();
+    const report = await deliverDue(db, { transport, origin: TEST_ORIGIN, now: NOW });
+    assert.deepEqual(report, { sent: 1, dropped: 0, failed: 0 }, "handed over counts as sent, not as a provider failure");
+    assert.equal((await outbox(db))[0]?.sent_at, null);
+
+    await admin.query("DROP TRIGGER test_fail_ack ON helfer.mail_outbox");
+    await deliverDue(db, { transport, origin: TEST_ORIGIN, now: new Date(NOW.getTime() + 61_000) });
+    assert.equal(transport.sent.length, 1, "one transport call for the one job");
+    assert.ok((await outbox(db))[0]?.sent_at, "the acknowledgement is written afterwards");
+  } finally {
+    await admin.end();
+    await close();
+  }
 });

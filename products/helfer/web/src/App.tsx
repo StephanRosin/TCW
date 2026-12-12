@@ -89,7 +89,7 @@ export function App(): JSX.Element {
   }, [t]);
 
   const go = (next: Tab): void => {
-    if (link) { location.href = PATHS[next]; return; }
+    if (link) { location.assign(PATHS[next]); return; }
     history.pushState(null, "", PATHS[next]);
     setTab(next);
     if (next === "events" || next === "team") void load();

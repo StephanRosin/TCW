@@ -76,15 +76,18 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     return `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${t(waitlisted ? "collect.status.waitlisted" : "collect.status.registered")}`;
   };
   const cardRefs = useRef<Map<number, HTMLLIElement>>(new Map());
+  // Only the first list: a later reload must not reopen the event.
+  const linkHandled = useRef(false);
   useEffect(() => {
+    if (linkHandled.current) return;
+    linkHandled.current = true;
     if (!location.search.includes("anlass=")) return;
     const id = linkedEvent(location.search, events);
     history.replaceState(null, "", location.pathname + location.hash);
     if (id === null) return;
     setOpen(id);
     requestAnimationFrame(() => cardRefs.current.get(id)?.scrollIntoView({ block: "center" }));
-    // Only the first list: a later reload must not reopen the event.
-  }, []);
+  }, [events]);
   const toggle = (id: number): void => {
     setOpen((prev) => {
       const next = prev === id ? null : id;

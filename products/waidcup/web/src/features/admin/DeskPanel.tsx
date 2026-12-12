@@ -22,9 +22,10 @@ const ARIA_SORT: Record<SortDir, "ascending" | "descending"> = { asc: "ascending
 /** So lange bleibt „Rückgängig" nach einem Haken im Heute-Filter stehen. */
 const UNDO_MS = 8000;
 
-/** Letzte Änderung, die eine Zeile aus dem Heute-Filter genommen hat. */
+/** Letzte Änderung, die eine Zeile aus dem Heute-Filter genommen hat: Stand davor und genau danach. */
 interface UndoEntry {
   before: WaidcupDeskPerson;
+  after: WaidcupDeskPerson;
   text: string;
 }
 
@@ -180,11 +181,14 @@ export function DeskPanel(): JSX.Element {
 
   /** Bietet „Rückgängig" an, wenn die Änderung die Zeile aus dem Heute-Filter nimmt. */
   const offerUndo = (before: WaidcupDeskPerson, after: WaidcupDeskPerson, text: string): void => {
-    if (filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) setUndo({ before, text });
+    if (filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) setUndo({ before, after, text });
   };
+  /** Jede weitere Änderung derselben Person macht ein älteres Rückgängig ungültig. */
+  const dropUndoFor = (personKey: string): void => setUndo((u) => (u?.before.personKey === personKey ? null : u));
 
   const changeStatus = (person: WaidcupDeskPerson, next: WaidcupPaymentStatus): Promise<void> => {
     if (person.status === next) return Promise.resolve();
+    dropUndoFor(person.personKey);
     return busyGuard(person.personKey, async () => {
       try {
         await waidcupApi.admin.setPayment(person.personKey, next);
@@ -198,6 +202,7 @@ export function DeskPanel(): JSX.Element {
 
   const setPresent = (person: WaidcupDeskPerson, present: boolean): Promise<void> => {
     if (person.present === present) return Promise.resolve();
+    dropUndoFor(person.personKey);
     return busyGuard(person.personKey, async () => {
       try {
         await waidcupApi.admin.setCheckin(person.personKey, present);
@@ -209,24 +214,30 @@ export function DeskPanel(): JSX.Element {
     });
   };
 
-  /** Schreibt genau die Felder zurück, die sich seit `before` geändert haben. */
-  const revert = ({ before }: UndoEntry): Promise<void> => {
+  /**
+   * Setzt auf `before` zurück, in einem Serveraufruf und nur, wenn die Person serverseitig noch genau im Stand
+   * `after` ist. Hat ein anderes Gerät inzwischen etwas geändert, bleibt alles, wie es ist.
+   */
+  const revert = ({ before, after }: UndoEntry): Promise<void> => {
     setUndo(null);
-    const current = data?.persons.find((p) => p.personKey === before.personKey);
-    if (!current) return Promise.resolve();
+    const reload = (message: string): void => {
+      setError(message);
+      waidcupApi.admin
+        .desk()
+        .then(setData)
+        .catch(() => setError(`${message} Liste konnte nicht neu geladen werden.`));
+    };
     return busyGuard(before.personKey, async () => {
       try {
-        // Zuerst der Status: „offen" checkt serverseitig nicht aus, das macht der zweite Aufruf.
-        if (current.status !== before.status) await waidcupApi.admin.setPayment(before.personKey, before.status);
-        if (current.present !== before.present) await waidcupApi.admin.setCheckin(before.personKey, before.present);
-        setData((prev) => (prev ? restorePerson(prev, before) : prev));
+        const done = await waidcupApi.admin.revert(
+          before.personKey,
+          { status: after.status, present: after.present },
+          { status: before.status, present: before.present },
+        );
+        if (done) setData((prev) => (prev ? restorePerson(prev, before) : prev));
+        else reload(`${before.name} wurde inzwischen geändert, nicht rückgängig gemacht.`);
       } catch {
-        // Halb zurückgesetzt ist möglich: lieber den Serverstand neu holen als einen falschen zeigen.
-        setError("Rückgängig fehlgeschlagen, Liste neu geladen.");
-        waidcupApi.admin
-          .desk()
-          .then(setData)
-          .catch(() => setError("Rückgängig fehlgeschlagen, Liste konnte nicht neu geladen werden."));
+        reload("Rückgängig fehlgeschlagen, Liste neu geladen.");
       }
     });
   };

@@ -79,9 +79,10 @@ export const adminApi = {
       `/api/players/members?q=${encodeURIComponent(q)}`,
     ),
 
-  trainingSlots: () => items<AdminTrainingSlot>("/api/training-slots"),
-  saveTrainingGrid: (gridItems: unknown[]) =>
-    request("/api/training-slots/bulk", { method: "POST", body: JSON.stringify({ items: gridItems }) }),
+  /** version: the state the editor's draft is based on; saving on an outdated one is refused (409). */
+  trainingSlots: () => request<{ items: AdminTrainingSlot[]; version: string }>("/api/training-slots"),
+  saveTrainingGrid: (gridItems: unknown[], version: string) =>
+    request("/api/training-slots/bulk", { method: "POST", body: JSON.stringify({ items: gridItems, version }) }),
 
   rankingChanges: () => items<AdminRankingPlayer>("/api/ranking-changes"),
   updateRankingChange: (id: number, body: Record<string, unknown>) =>

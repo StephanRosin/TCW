@@ -1,9 +1,13 @@
 /**
  * Admin-Verwaltung der Trainingsslots als Wochenraster.
- * Gespeichert wird das gesamte Abendfenster (18:00–22:00) gesammelt.
+ * Gespeichert wird gesammelt genau der Bereich, den der Editor zeigt: Montag–Freitag, 18:00–22:00,
+ * Plätze 1–4 (5 und 6 gehören der Tennisschule und bleiben unberührt).
  */
+import { createHash } from "node:crypto";
 import {
+  PUBLIC_TRAINING_COURTS,
   TRAINING_DAYS,
+  TRAINING_GRID_SLOTS,
   TRAINING_WINDOW_END,
   TRAINING_WINDOW_START,
   type AdminTrainingSlot,
@@ -11,11 +15,12 @@ import {
 } from "@tcw/shared";
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
-import { runDatabaseWrite, ValidationError } from "./errors.js";
+import { ConflictError, runDatabaseWrite, ValidationError } from "./errors.js";
 
-const TIME_PATTERN = /^\d{2}:\d{2}$/;
-const MIN_COURT = 1;
-const MAX_COURT = 4;
+const MIN_COURT = PUBLIC_TRAINING_COURTS[0];
+const MAX_COURT = PUBLIC_TRAINING_COURTS.at(-1)!;
+/** Zeiten, die der Editor darstellen kann: die Grenzen des 30-Minuten-Rasters. */
+const GRID_TIMES = new Set([...TRAINING_GRID_SLOTS.map((s) => s.from), TRAINING_WINDOW_END]);
 
 export interface GridItem {
   day: string;
@@ -35,6 +40,30 @@ interface SlotRow {
   team_id: number | null;
   label_override: string;
   display_label: string;
+}
+
+/** Die Zeilen, die der Editor bearbeitet und ein Speichern ersetzt. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- gilt für select- und delete-Abfragen gleichermassen
+function inEditorRange<Q extends { where: (...args: any[]) => Q }>(query: Q): Q {
+  return query
+    .where("day", "in", [...TRAINING_DAYS])
+    .where("time_from", ">=", TRAINING_WINDOW_START)
+    .where("time_to", "<=", TRAINING_WINDOW_END)
+    .where("court_number", ">=", MIN_COURT)
+    .where("court_number", "<=", MAX_COURT);
+}
+
+type VersionRow = Pick<SlotRow, "day" | "time_from" | "time_to" | "court_number" | "team_id" | "label_override">;
+/** Fingerabdruck des Editorbereichs: ein Speichern auf einem veralteten Stand wird erkannt. */
+function gridVersion(rows: VersionRow[]): string {
+  const lines = rows
+    .map((r) => [r.day, r.time_from, r.time_to, r.court_number, r.team_id ?? "", r.label_override].join("|"))
+    .sort((a, b) => a.localeCompare(b));
+  return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 16);
+}
+
+export async function trainingGridVersion(database: TcwDb): Promise<string> {
+  return gridVersion(await inEditorRange(database.selectFrom("training_slots").selectAll()).execute());
 }
 
 export async function listTrainingSlots(database: TcwDb): Promise<AdminTrainingSlot[]> {
@@ -78,14 +107,11 @@ function validateGridItem(item: GridItem): NormalizedGridItem | null {
   if (!(TRAINING_DAYS as readonly string[]).includes(item.day)) {
     throw new ValidationError("Ungültiger Tag.");
   }
-  if (!TIME_PATTERN.test(item.time_from) || !TIME_PATTERN.test(item.time_to)) {
-    throw new ValidationError("Zeitangaben müssen das Format HH:MM haben.");
+  if (!GRID_TIMES.has(item.time_from) || !GRID_TIMES.has(item.time_to)) {
+    throw new ValidationError("Zeiten nur auf dem Halbstundenraster zwischen 18:00 und 22:00.");
   }
   if (item.time_from >= item.time_to) {
     throw new ValidationError("time_to muss nach time_from liegen.");
-  }
-  if (item.time_from < TRAINING_WINDOW_START || item.time_to > TRAINING_WINDOW_END) {
-    throw new ValidationError("Trainingsgrid erlaubt nur Slots zwischen 18:00 und 22:00.");
   }
   const courtNumber = Number(item.court_number);
   if (!Number.isInteger(courtNumber) || courtNumber < MIN_COURT || courtNumber > MAX_COURT) {
@@ -110,20 +136,52 @@ function validateGridItem(item: GridItem): NormalizedGridItem | null {
   };
 }
 
-export async function saveTrainingGrid(database: TcwDb, items: GridItem[]): Promise<void> {
+/** Pro Tag und Platz dürfen sich Slots nicht überschneiden (angrenzend ist erlaubt). */
+function assertNoOverlap(items: NormalizedGridItem[]): void {
+  const byPlace = new Map<string, NormalizedGridItem[]>();
+  for (const item of items) {
+    const key = `${item.day}|${item.courtNumber}`;
+    byPlace.set(key, [...(byPlace.get(key) ?? []), item]);
+  }
+  for (const list of byPlace.values()) {
+    const sorted = [...list].sort((a, b) => a.timeFrom.localeCompare(b.timeFrom));
+    for (let i = 1; i < sorted.length; i++) {
+      const [before, after] = [sorted[i - 1]!, sorted[i]!];
+      if (after.timeFrom < before.timeTo) {
+        throw new ValidationError(`${after.day}, Platz ${after.courtNumber}: ${before.timeFrom}–${before.timeTo} und ${after.timeFrom}–${after.timeTo} überschneiden sich.`);
+      }
+    }
+  }
+}
+
+/**
+ * Ersetzt den Editorbereich. version: der Stand, auf dem der Entwurf beruht (aus trainingGridVersion);
+ * hat ein anderer Admin inzwischen gespeichert, bricht das Speichern ohne Änderung ab.
+ */
+export async function saveTrainingGrid(database: TcwDb, items: unknown, version: unknown): Promise<void> {
   if (!Array.isArray(items)) {
     throw new ValidationError("items muss eine Liste sein.");
   }
-  const normalized = items.map(validateGridItem).filter((item): item is NormalizedGridItem => item !== null);
+  if (typeof version !== "string" || version === "") {
+    throw new ValidationError("Version des Trainingsrasters fehlt.");
+  }
+  const normalized = (items as GridItem[]).map(validateGridItem).filter((item): item is NormalizedGridItem => item !== null);
+  assertNoOverlap(normalized);
 
   await runDatabaseWrite(() =>
     database.transaction().execute(async (trx) => {
-      await trx
-        .deleteFrom("training_slots")
-        .where("day", "in", [...TRAINING_DAYS])
-        .where("time_from", ">=", TRAINING_WINDOW_START)
-        .where("time_to", "<=", TRAINING_WINDOW_END)
-        .execute();
+      // Zwei Admins speichern nacheinander, nie verschränkt: der zweite sieht den Stand des ersten.
+      await sql`LOCK TABLE training_slots IN SHARE ROW EXCLUSIVE MODE`.execute(trx);
+      const current = await inEditorRange(trx.selectFrom("training_slots").selectAll()).execute();
+      if (gridVersion(current) !== version) {
+        throw new ConflictError("Das Trainingsraster wurde inzwischen geändert. Bitte neu laden und die Änderung wiederholen.");
+      }
+      // Was der Editor nicht darstellen kann, würde er stillschweigend löschen.
+      const hidden = current.find((r) => !GRID_TIMES.has(r.time_from) || !GRID_TIMES.has(r.time_to));
+      if (hidden) {
+        throw new ValidationError(`${hidden.day}, Platz ${hidden.court_number}: ${hidden.time_from}–${hidden.time_to} liegt nicht auf dem Halbstundenraster und würde verloren gehen. Bitte zuerst bereinigen.`);
+      }
+      await inEditorRange(trx.deleteFrom("training_slots")).execute();
       if (normalized.length === 0) return;
       await trx
         .insertInto("training_slots")

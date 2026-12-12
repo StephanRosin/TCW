@@ -23,6 +23,7 @@ import {
   updateSiteSettings,
   saveTournaments,
   saveTrainingGrid,
+  trainingGridVersion,
   updatePlayer,
   updateRankingChange,
   updateTeam,
@@ -130,10 +131,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   });
 
   // ----- Trainingsslots -----
-  app.get("/api/training-slots", read, async () => ({ items: await listTrainingSlots(database) }));
+  app.get("/api/training-slots", read, async () => ({
+    items: await listTrainingSlots(database), version: await trainingGridVersion(database),
+  }));
   app.post("/api/training-slots/bulk", write, async (request) => {
     const body = objectBody(request);
-    await saveTrainingGrid(database, (body.items ?? []) as never);
+    await saveTrainingGrid(database, body.items, body.version);
     return { ok: true };
   });
 

@@ -15,6 +15,7 @@ import {
   refreshOrderOfPlay,
   setWaidcupCheckin,
   setWaidcupPayment,
+  revertWaidcupDesk,
   type AppConfig,
   type TcwDb,
   type TournamentConfig,
@@ -209,4 +210,29 @@ export function registerWaidcupAdmin(
       return { ok: true };
     },
   );
+
+  // Rückgängig: nur wenn die Person noch im Stand `expected` ist (sonst hat ein anderes Gerät oder eine spätere
+  // Aktion inzwischen etwas geändert → 409, nichts geschrieben).
+  app.post(
+    "/api/waidcup/admin/revert",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
+      if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
+      const body = (request.body ?? {}) as { personKey?: unknown; expected?: unknown; restore?: unknown };
+      const expected = deskState(body.expected);
+      const restore = deskState(body.restore);
+      if (!isValidPersonKey(body.personKey) || !expected || !restore) return reply.code(400).send({ error: "Ungültige Anfrage." });
+      const ok = await revertWaidcupDesk(database, config.waidcupTournamentId, body.personKey, todayIso(), expected, restore, new Date().toISOString());
+      if (!ok) return reply.code(409).send({ error: "Inzwischen geändert, nicht rückgängig gemacht." });
+      return { ok: true };
+    },
+  );
+}
+
+function deskState(value: unknown): { status: "open" | "paid" | "cancelled"; present: boolean } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { status, present } = value as { status?: unknown; present?: unknown };
+  if ((status !== "open" && status !== "paid" && status !== "cancelled") || typeof present !== "boolean") return null;
+  return { status, present };
 }

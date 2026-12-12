@@ -194,6 +194,7 @@
   "plaetze.now": "En jeu maintenant",
   "plaetze.next": "Ensuite",
   "plaetze.noPlay": "Personne ne joue actuellement.",
+  "plaetze.staleSince": "État à {time} ; impossible de charger une occupation plus récente.",
   "plaetze.occupancyError": "Occupation des courts introuvable.",
   "plaetze.occupancyUnavailable": "Occupation des courts indisponible pour le moment.",
   "plaetze.occupancyHint": "Les réservations de courts pour le championnat interne passent toujours par la Réservation CM.",

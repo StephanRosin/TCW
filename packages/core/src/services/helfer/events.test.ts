@@ -2,6 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sql } from "kysely";
+import { openPgKysely, TCW_SEARCH_PATH } from "../../db/kysely.js";
+import { openTestDb } from "../../db/test-db.js";
+import type { TcwSchema } from "../../db/types.js";
+import { listMemberEvents } from "./member-views.js";
 import { copyEvent, sameWeekdayIn, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
@@ -272,4 +276,30 @@ test("nextHelferEvent: first coming day of a visible event with its shift span; 
     assert.deepEqual(await nextHelferEvent(db, NOW), { id: event, name: "Opening", day: "2027-06-12", from: "10:00", to: "16:00" });
     assert.deepEqual(await nextHelferEvent(db, new Date("2027-06-20T08:00:00Z")), { id: collect, name: "Waidcup", day: "2027-07-03", from: null, to: null });
   });
+});
+
+// Review 6bbe379, Befund 9: the start page must link a day the helper app shows, read as tcw_public.
+test("nextHelferEvent: skips a direct day without shifts, keeps a collect day; same as the member view", async () => {
+  const { nextHelferEvent } = await import("./public-next.js");
+  const now = new Date("2027-03-01T08:00:00Z");
+  const { db, url, close } = await openTestDb();
+  const asPublic = openPgKysely<TcwSchema>({ connectionString: url, searchPath: TCW_SEARCH_PATH, max: 1, role: "tcw_public" });
+  try {
+    const empty = await saveEvent(db, { ...base, season: 2027, name: "Ohne Schicht", mode: "direct" });
+    await saveDay(db, { eventId: empty, day: "2027-03-02", need: null }, now);
+    const direct = await saveEvent(db, { ...base, season: 2027, name: "Mit Schicht", mode: "direct" });
+    const directDay = await saveDay(db, { eventId: direct, day: "2027-03-03", need: null }, now);
+    await saveShift(db, { dayId: directDay, label: "Bar", starts: "10:00", ends: "12:00", min: 1, max: 2 }, now);
+    const collect = await saveEvent(db, { ...base, season: 2027, name: "Waidcup", mode: "collect" });
+    await saveDay(db, { eventId: collect, day: "2027-03-04", need: 4 }, now);
+
+    const linked = await nextHelferEvent(asPublic, now);
+    assert.deepEqual([linked?.id, linked?.day], [direct, "2027-03-03"]);
+    const shown = (await listMemberEvents(db, { personIds: [], now })).map((e) => e.id);
+    assert.ok(shown.includes(linked!.id), "the member view shows what the start page links");
+    assert.deepEqual((await nextHelferEvent(asPublic, new Date("2027-03-03T23:30:00Z")))?.id, collect);
+  } finally {
+    await asPublic.destroy();
+    await close();
+  }
 });

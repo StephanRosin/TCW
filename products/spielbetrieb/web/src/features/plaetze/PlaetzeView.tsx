@@ -8,12 +8,11 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import { formatTimeSpan, type CourtBlock } from "@tcw/shared";
-import { publicApi } from "../../api/client.js";
-import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
 import { CM_RESERVATION_URL, GOTCOURTS_URL } from "../../components/SiteHeader.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
+import { clockTime, useCourts } from "./useCourts.js";
 
 // Same-Origin-Proxy (siehe products/spielbetrieb/server/src/routes/webcam.ts): umgeht
 // CSP/Mixed-Content und verbirgt den internen Kamera-Host.
@@ -58,11 +57,11 @@ function OccupancyBlock({ block }: Readonly<{ block: CourtBlock }>): JSX.Element
 }
 
 export function PlaetzeView(): JSX.Element {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [tick, setTick] = useState(() => Date.now());
   const [failed, setFailed] = useState(false);
   const [modalSrc, setModalSrc] = useState<string | null>(null);
-  const occupancy = useResource(() => publicApi.courts(testAt()), []);
+  const { state: occupancy, staleSince } = useCourts(testAt());
   const openWebcam = (): void => setModalSrc(webcamSrc(Date.now()));
 
   useEffect(() => {
@@ -109,6 +108,7 @@ export function PlaetzeView(): JSX.Element {
             </a>
           </div>
           <div className="plaetze__courts">
+            {staleSince && <p className="plaetze__stale">{t("plaetze.staleSince", { time: clockTime(staleSince, locale) })}</p>}
             <ResourceView state={occupancy} errorKey="plaetze.occupancyError">
               {(data) =>
                 !data.available ? (

@@ -52,6 +52,8 @@ export interface SyncOptions {
 
 interface MatchRecord {
   matchUid: string;
+  /** Saison der Partie, wenn sie nicht die des Imports ist (Turniere: aus dem Spieldatum). */
+  season?: number;
   competitionCode: string;
   competitionLabel: string;
   discipline: "single" | "double";
@@ -173,7 +175,7 @@ async function upsertRecords(db: TcwDb, year: string, records: MatchRecord[], no
       const s2 = r.side2.map((n) => n.trim());
       const row = {
         match_uid: r.matchUid,
-        year: Number(year),
+        year: r.season ?? Number(year),
         competition_code: r.competitionCode,
         competition_label: r.competitionLabel,
         discipline: r.discipline,
@@ -231,10 +233,11 @@ async function importEncounters(
   year: string,
   refs: EncounterRef[],
   opts: Required<Pick<SyncOptions, "delayMs" | "force">> & { maxEncounters: number; log: (m: string) => void },
-): Promise<number> {
+): Promise<{ imported: number; failed: number }> {
   const service = createResultsService(config, competitionCode === "ic" ? INTERCLUB : TEAM_CHALLENGE);
   const now = new Date().toISOString();
   let imported = 0;
+  let failed = 0;
   let fetched = 0;
   for (const ref of refs) {
     if (fetched >= opts.maxEncounters) {
@@ -244,12 +247,12 @@ async function importEncounters(
     const hash = hashResult(ref.result);
     if (!opts.force && (await isEncounterUnchanged(db, competitionCode, ref.encountId, hash))) continue;
     fetched++;
-    if (await importEncounterDetail(service, db, { ref, competitionCode, year, hash, now, log: opts.log })) {
-      imported++;
-    }
+    const outcome = await importEncounterDetail(service, db, { ref, competitionCode, year, hash, now, log: opts.log });
+    if (outcome === "imported") imported++;
+    if (outcome === "failed") failed++;
     await sleep(opts.delayMs);
   }
-  return imported;
+  return { imported, failed };
 }
 
 /** Liegt für diese Begegnung bereits derselbe Ergebnis-Hash vor? */
@@ -269,7 +272,7 @@ async function isEncounterUnchanged(
 }
 
 /** Holt die Begegnungsdetails, speichert Waidberg-Matches und merkt den Hash.
- *  Gibt zurück, ob tatsächlich Matches importiert wurden. */
+ *  "imported": Waidberg-Matches gespeichert; "none": ohne Waidberg; "failed": Abruf oder Speichern scheiterte. */
 async function importEncounterDetail(
   service: ReturnType<typeof createResultsService>,
   db: TcwDb,
@@ -281,7 +284,7 @@ async function importEncounterDetail(
     now: string;
     log: (m: string) => void;
   },
-): Promise<boolean> {
+): Promise<"imported" | "none" | "failed"> {
   const { ref, competitionCode, year, hash, now, log } = ctx;
   const type: ResultType = ref.playoff ? "tableau" : "encount";
   try {
@@ -298,10 +301,10 @@ async function importEncounterDetail(
       .values({ competition_code: competitionCode, encount_id: ref.encountId, result_hash: hash, imported_at: now })
       .onConflict((oc) => oc.columns(["competition_code", "encount_id"]).doUpdateSet({ result_hash: hash, imported_at: now }))
       .execute();
-    return involvesOwn;
+    return involvesOwn ? "imported" : "none";
   } catch (err) {
     log(`  ! ${competitionCode} ${ref.encountId}: ${(err as Error).message}`);
-    return false;
+    return "failed";
   }
 }
 
@@ -320,10 +323,11 @@ async function icRefs(db: TcwDb, year: string): Promise<EncounterRef[]> {
 }
 
 /** TC-Begegnungs-Referenzen über den Team-Challenge-Results-Walk. */
-async function tcRefs(config: AppConfig, year: string, delayMs: number): Promise<EncounterRef[]> {
+async function tcRefs(config: AppConfig, year: string, delayMs: number, log: (m: string) => void): Promise<{ refs: EncounterRef[]; teams: number; failedTeams: number }> {
   const service = createResultsService(config, TEAM_CHALLENGE);
   const teams = await service.listTeams(year);
   const seen = new Map<number, EncounterRef>();
+  let failedTeams = 0;
   for (const team of teams.items) {
     try {
       const result = await service.getTeamResults(team.teamId, year);
@@ -332,12 +336,14 @@ async function tcRefs(config: AppConfig, year: string, delayMs: number): Promise
           seen.set(m.encountId, { encountId: m.encountId, result: m.result, liga: result.liga, playoff: false });
         }
       }
-    } catch {
-      /* einzelnes Team überspringen */
+    } catch (err) {
+      // Ein Team darf die übrigen nicht aufhalten, zählt aber als Fehler im Bericht.
+      failedTeams++;
+      log(`  ! tc Team ${team.teamId}: ${(err as Error).message}`);
     }
     await sleep(delayMs);
   }
-  return [...seen.values()];
+  return { refs: [...seen.values()], teams: teams.items.length, failedTeams };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,6 +354,29 @@ function tournamentCode(name: string): { code: string; label: string } {
   if (/waidcup/i.test(name)) return { code: "waidcup", label: "Waidcup" };
   if (/clubmeister|^cm$/i.test(name)) return { code: "cm", label: "CM" };
   return { code: "tournament", label: name };
+}
+
+/**
+ * Saison einer Turnierpartie, nie die Laufzeit des Imports: ein aktiv gebliebenes Vorjahresturnier soll
+ * beim Saisonwechsel nicht in den neuen Ticker rutschen. Reihenfolge: eigenes Spieldatum → das Jahr der
+ * terminierten Partien desselben Turniers → die schon gespeicherte Saison → undefined (Import-Jahr).
+ * Die erste Ergebnissichtung taugt nicht: ein Nachimport kann im Folgejahr liegen.
+ */
+async function tournamentSeasons(
+  db: TcwDb,
+  rows: ReadonlyArray<{ tournament_id: number; scheduled_date: string | null }>,
+): Promise<(r: { tournament_id: number; scheduled_date: string | null }, uid: string) => number | undefined> {
+  const yearOf = (date: string | null): number | undefined => (/^\d{4}-/.test(date ?? "") ? Number(date!.slice(0, 4)) : undefined);
+  const byTournament = new Map<number, number>();
+  for (const r of rows) {
+    const y = yearOf(r.scheduled_date);
+    if (y !== undefined) byTournament.set(r.tournament_id, Math.min(byTournament.get(r.tournament_id) ?? y, y));
+  }
+  const stored = new Map(
+    (await db.selectFrom("player_matches").select(["match_uid", "year"]).where(sql`lower(match_uid)`, "like", "tour:%").execute())
+      .map((m) => [m.match_uid, Number(m.year)]),
+  );
+  return (r, uid) => yearOf(r.scheduled_date) ?? byTournament.get(r.tournament_id) ?? stored.get(uid);
 }
 
 export async function importTournaments(db: TcwDb, year: string, now: string): Promise<number> {
@@ -401,6 +430,7 @@ export async function importTournaments(db: TcwDb, year: string, now: string): P
     .where("t.active", "=", 1)
     .orderBy("tm.tournament_id").orderBy("tm.event_id").orderBy("tm.match_key")
     .execute();
+  const seasons = await tournamentSeasons(db, rows);
   const records: MatchRecord[] = rows.map((r) => {
     const { code, label } = tournamentCode(String(r.tournament_name ?? ""));
     const side1 = [r.player1_name, r.player1_name_2].filter(Boolean).map(String);
@@ -410,6 +440,7 @@ export async function importTournaments(db: TcwDb, year: string, now: string): P
     const isoDate = String(r.scheduled_date ?? "") || String(r.result_seen_at ?? "").slice(0, 10);
     return {
       matchUid: `tour:${r.tournament_id}:${r.event_id}:${r.match_key}`,
+      season: seasons(r, `tour:${r.tournament_id}:${r.event_id}:${r.match_key}`),
       competitionCode: code,
       competitionLabel: label,
       discipline: side1.length > 1 ? "double" : "single",
@@ -565,7 +596,17 @@ async function lookupUrl(name: string, timeoutMs: number): Promise<string | null
 // Öffentliche Sync-Funktion
 // ---------------------------------------------------------------------------
 
-export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: SyncOptions = {}): Promise<void> {
+/** Was ein Lauf geschafft hat; failed > 0 heisst Teilerfolg (die übrigen Daten sind trotzdem gespeichert). */
+export interface PlayerMatchesReport {
+  ic: { imported: number; failed: number };
+  tc: { teams: number; failedTeams: number; imported: number; failed: number };
+  tournaments: number;
+}
+
+/** Fehler über alle Quellen; > 0 bei Teilerfolg. */
+export const syncFailures = (r: PlayerMatchesReport): number => r.ic.failed + r.tc.failedTeams + r.tc.failed;
+
+export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: SyncOptions = {}): Promise<PlayerMatchesReport> {
   const delayMs = opts.delayMs ?? 4000;
   const force = opts.force ?? false;
   const resolveUrls = opts.resolveUrls ?? true;
@@ -578,11 +619,11 @@ export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: Sync
   log(`Sync Spielermatches ${year} (delay ${delayMs}ms, force=${force})`);
 
   const ic = await importEncounters(db, config, "ic", year, await icRefs(db, year), { delayMs, force, maxEncounters, log });
-  log(`IC: ${ic} Begegnungen importiert`);
+  log(`IC: ${ic.imported} Begegnungen importiert, ${ic.failed} fehlgeschlagen`);
 
-  const tcReferences = await tcRefs(config, year, delayMs);
-  const tc = await importEncounters(db, config, "tc", year, tcReferences, { delayMs, force, maxEncounters, log });
-  log(`TC: ${tc} Begegnungen importiert (${tcReferences.length} bekannt)`);
+  const tcReferences = await tcRefs(config, year, delayMs, log);
+  const tc = await importEncounters(db, config, "tc", year, tcReferences.refs, { delayMs, force, maxEncounters, log });
+  log(`TC: ${tc.imported} Begegnungen importiert, ${tc.failed} fehlgeschlagen (${tcReferences.refs.length} bekannt; Teams ${tcReferences.teams}, davon ${tcReferences.failedTeams} nicht lesbar)`);
 
   const tour = await importTournaments(db, year, now);
   log(`Turniere: ${tour} Matches`);
@@ -596,6 +637,7 @@ export async function syncPlayerMatches(db: TcwDb, config: AppConfig, opts: Sync
   const registryIds = await syncPlayerMatchRegistryIds(db);
   log(`Register-IDs aufgelöst: ${registryIds}`);
   log("Sync fertig.");
+  return { ic, tc: { teams: tcReferences.teams, failedTeams: tcReferences.failedTeams, ...tc }, tournaments: tour };
 }
 
 // ---------------------------------------------------------------------------

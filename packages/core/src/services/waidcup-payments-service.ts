@@ -23,6 +23,7 @@ import {
 } from "@tcw/shared";
 import { sql } from "kysely";
 import type { TcwDb } from "../db/kysely.js";
+import { setWaidcupCheckin } from "./waidcup-checkin-service.js";
 
 const BYE = /^(bye|noch offen)$/i;
 
@@ -268,4 +269,38 @@ export async function setWaidcupPayment(
       })),
     )
     .execute();
+}
+
+export interface WaidcupDeskState {
+  status: WaidcupPaymentStatus;
+  present: boolean;
+}
+
+/**
+ * Rückgängig am Empfang: setzt Zahlung und heutige Anwesenheit einer Person auf `restore`, aber nur, wenn
+ * beides noch genau `expected` ist (der Stand direkt nach der rückgängig zu machenden Aktion). Sonst hat
+ * inzwischen jemand anders etwas geändert: nichts wird geschrieben, Ergebnis false. Beides oder keines.
+ */
+export async function revertWaidcupDesk(
+  database: TcwDb,
+  tournamentId: number,
+  personKey: string,
+  day: string,
+  expected: WaidcupDeskState,
+  restore: WaidcupDeskState,
+  at: string,
+): Promise<boolean> {
+  return database.transaction().execute(async (trx) => {
+    // Fehlende Zeilen lassen sich nicht sperren: eine Sperre pro Person reiht zwei Rückgängig hintereinander.
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${`waidcup-desk:${tournamentId}:${personKey}`}))`.execute(trx);
+    const payment = await trx.selectFrom("waidcup_payments").select("status")
+      .where("tournament_id", "=", tournamentId).where("person_key", "=", personKey).executeTakeFirst();
+    const checkin = await trx.selectFrom("waidcup_checkin").select("person_key")
+      .where("tournament_id", "=", tournamentId).where("person_key", "=", personKey).where("day", "=", day).executeTakeFirst();
+    const status: WaidcupPaymentStatus = payment?.status === "paid" || payment?.status === "cancelled" ? payment.status : "open";
+    if (status !== expected.status || (checkin !== undefined) !== expected.present) return false;
+    if (status !== restore.status) await setWaidcupPayment(trx, tournamentId, personKey, restore.status, at);
+    if (expected.present !== restore.present) await setWaidcupCheckin(trx, tournamentId, personKey, day, restore.present, at);
+    return true;
+  });
 }

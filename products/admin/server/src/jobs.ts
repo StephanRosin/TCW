@@ -23,6 +23,7 @@ import {
   createTournamentService,
   fetchWebcamSnapshot,
   syncPlayerMatches,
+  syncFailures,
   writeWebcamSnapshot,
   type AppConfig,
   type TcwDb,
@@ -184,14 +185,15 @@ export function startBackgroundJobs(
     async () => {
       if (isQuietHour()) return;
       try {
-        await syncPlayerMatches(database, config, {
+        const report = await syncPlayerMatches(database, config, {
           delayMs: 4_000,
           maxEncounters: 20,
           maxUrlLookups: 25,
           resolveUrls: true,
           log: (message) => logger.debug(message),
         });
-        logger.info("Spielermatches synchronisiert.");
+        if (syncFailures(report) > 0) logger.warn({ report }, "Spielermatches nur teilweise synchronisiert (Teilerfolg).");
+        else logger.info({ report }, "Spielermatches synchronisiert.");
       } catch (error) {
         logger.error({ err: error }, "Spielermatches-Sync fehlgeschlagen – bestehende Daten bleiben erhalten.");
       }

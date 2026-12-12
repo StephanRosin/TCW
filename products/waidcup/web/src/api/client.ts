@@ -15,6 +15,9 @@ import type {
 } from "@tcw/shared";
 import { displayEventName } from "../lib/events.js";
 
+/** Zahlung und heutige Anwesenheit einer Person am Empfang. */
+export interface DeskState { status: WaidcupPaymentStatus; present: boolean }
+
 async function fetchJson<TResponse>(url: string): Promise<TResponse> {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
@@ -107,6 +110,17 @@ export const waidcupApi = {
         body: JSON.stringify({ personKey, status }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    },
+    /** Rückgängig in einem Schritt; false: inzwischen anders geändert (409), nichts geschrieben. */
+    revert: async (personKey: string, expected: DeskState, restore: DeskState): Promise<boolean> => {
+      const response = await fetch("/api/waidcup/admin/revert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personKey, expected, restore }),
+      });
+      if (response.status === 409) return false;
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return true;
     },
     setCheckin: async (personKey: string, present: boolean): Promise<void> => {
       const response = await fetch("/api/waidcup/admin/checkin", {

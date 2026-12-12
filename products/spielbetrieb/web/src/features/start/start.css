@@ -55,6 +55,7 @@
 .start-courts__head { display: contents; }
 .start-courts h2 { grid-area: title; align-self: center; font-size: 1.7rem; white-space: nowrap; }
 .start-courts__count { grid-area: count; align-self: start; color: var(--color-text-muted); }
+.start-courts__stale { display: block; max-width: 16rem; font-size: 0.8125rem; color: var(--color-warning); }
 /* Link-Box ist 44 px hoch, der Text 24 px: -10 px setzt ihn auf dieselbe Zeile wie die Zählung. */
 .start-courts__links { grid-area: more; align-self: start; justify-self: end; margin-top: -10px; }
 .start-courts .start-more { margin-top: 0; }

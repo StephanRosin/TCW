@@ -238,18 +238,41 @@ function claim(db: TcwDb, id: number, input: DeliverInput, report: DeliveryRepor
   });
 }
 
+/**
+ * Mails the provider took but whose "sent" could not be written (database error right after the hand-over).
+ * The next run only writes the acknowledgement and never sends them again. In memory, per database: after a
+ * process restart such a row is sent once more (shortcut: no provider-side idempotency key yet; add one when
+ * the provider supports deduplication).
+ */
+const handedOver = new WeakMap<TcwDb, Map<number, Date>>();
+const handedOverIn = (db: TcwDb): Map<number, Date> => {
+  let ids = handedOver.get(db);
+  if (!ids) handedOver.set(db, (ids = new Map()));
+  return ids;
+};
+
+const markSent = (db: TcwDb, id: number, at: Date) =>
+  db.updateTable("mail_outbox").set({ sent_at: at, last_status: "sent" }).where("id", "=", id).execute();
+
 /** Outside any transaction: send, then mark sent, or record the failure. */
 async function send(db: TcwDb, id: number, claimed: Claimed, input: DeliverInput, report: DeliveryReport): Promise<void> {
   try {
     await input.transport.send(claimed.mail);
-    await db.updateTable("mail_outbox").set({ sent_at: input.now, last_status: "sent" }).where("id", "=", id).execute();
-    report.sent++;
   } catch (error) {
     const status = error instanceof MailSendError ? error.status : "error";
     const final = claimed.attempts >= MAX_ATTEMPTS;
     await db.updateTable("mail_outbox").set({ last_status: status, ...(final ? { dropped_at: input.now } : {}) }).where("id", "=", id).execute();
     report.failed++;
     input.log?.(`Mail ${id} (${claimed.kind}): Versand ${final ? "endgültig " : ""}fehlgeschlagen (${status})`);
+    return;
+  }
+  // Handed over: from here on a failure is ours, not the provider's, and must not lead to a second send.
+  report.sent++;
+  try {
+    await markSent(db, id, input.now);
+  } catch (error) {
+    handedOverIn(db).set(id, input.now);
+    input.log?.(`Mail ${id} (${claimed.kind}): übergeben, Quittung fehlgeschlagen (${error instanceof Error ? error.name : "unbekannt"}); wird nur nachgetragen`);
   }
 }
 
@@ -271,6 +294,11 @@ async function deliverOne(db: TcwDb, id: number, input: DeliverInput, report: De
 /** Sends due mails (at most `limit`), one after the other. Returns counts; never throws for a single bad row. */
 export async function deliverDue(db: TcwDb, input: DeliverInput): Promise<DeliveryReport> {
   const report: DeliveryReport = { sent: 0, dropped: 0, failed: 0 };
+  const pending = handedOverIn(db);
+  for (const [id, at] of pending) {
+    await markSent(db, id, at);
+    pending.delete(id);
+  }
   const due = await db.selectFrom("mail_outbox").select("id").where("sent_at", "is", null).where("dropped_at", "is", null)
     .where("next_attempt_at", "<=", input.now).orderBy("id").limit(input.limit ?? 50).execute();
   // Sequential on purpose: one provider call at a time, and a row's claim must not wait on another's send.

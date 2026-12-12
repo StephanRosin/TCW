@@ -109,10 +109,10 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
   const [activeDay, setActiveDay] = useState<TrainingDay>("Montag");
 
   useEffect(() => {
-    if (slotsState.data) setGrid(buildGrid(slotsState.data));
+    if (slotsState.data) setGrid(buildGrid(slotsState.data.items));
   }, [slotsState.data]);
 
-  const labels = useMemo(() => specialLabels(slotsState.data ?? []), [slotsState.data]);
+  const labels = useMemo(() => specialLabels(slotsState.data?.items ?? []), [slotsState.data]);
   const teams: AdminTeam[] = teamsState.data ?? [];
 
   const setCell = (rowIndex: number, court: number, value: string): void => {
@@ -124,7 +124,9 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
   };
 
   const save = (): void => {
-    void run(() => adminApi.saveTrainingGrid(gridToItems(grid)), "Trainingsraster gespeichert.");
+    const version = slotsState.data?.version;
+    if (version === undefined) return;
+    void run(() => adminApi.saveTrainingGrid(gridToItems(grid), version), "Trainingsraster gespeichert.");
   };
 
   // Nur das erste Laden ersetzt die Seite; ein Neuladen nach dem Speichern lässt sie stehen.
@@ -147,7 +149,7 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
           </button>
         ))}
         {editable && (
-          <button type="button" className="btn btn--primary btn--push-right" disabled={busy} onClick={save}>
+          <button type="button" className="btn btn--primary btn--push-right" disabled={busy || slotsState.loading} onClick={save}>
             Alles speichern
           </button>
         )}
@@ -173,7 +175,8 @@ export function TrainingAdmin({ editable }: Readonly<{ editable: boolean }>): JS
                     <select
                       aria-label={`${activeDay} ${row.from}–${row.to}: Platz ${court}`}
                       value={grid.get(cellKey(activeDay, rowIndex, court)) ?? FREE_VALUE}
-                      disabled={!editable}
+                      // Locked while saving and reloading: the reload replaces the draft.
+                      disabled={!editable || busy || slotsState.loading}
                       onChange={(e) => setCell(rowIndex, court, e.target.value)}
                     >
                       <option value={FREE_VALUE}>– Frei –</option>

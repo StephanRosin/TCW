@@ -194,6 +194,7 @@
   "plaetze.now": "Playing now",
   "plaetze.next": "Up next",
   "plaetze.noPlay": "Nobody is playing right now.",
+  "plaetze.staleSince": "As of {time}; newer bookings can’t be loaded right now.",
   "plaetze.occupancyError": "Court occupancy could not be loaded.",
   "plaetze.occupancyUnavailable": "Court occupancy currently unavailable.",
   "plaetze.occupancyHint": "Court bookings for the club championship still go through the CM booking.",

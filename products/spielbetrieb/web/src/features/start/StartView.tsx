@@ -25,6 +25,7 @@ import { useResource, type ResourceState } from "../../api/useResource.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
 import { GOTCOURTS_URL } from "../../components/SiteHeader.js";
 import { webcamSrc } from "../plaetze/PlaetzeView.js";
+import { clockTime, useCourts } from "../plaetze/useCourts.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
 import "./start.css";
 
@@ -198,11 +199,14 @@ function CourtDialog({ detail, onClose }: Readonly<{ detail: CourtDetail; onClos
   );
 }
 
-function CourtHours({ data }: Readonly<{ data: CourtsResponse }>): JSX.Element {
-  const { t, language } = useI18n();
+function CourtHours({ data, staleSince }: Readonly<{ data: CourtsResponse; staleSince: Date | null }>): JSX.Element {
+  const { t, language, locale } = useI18n();
   const first = data.hours[0]!.hour;
   const last = data.hours.at(-1)!.hour;
-  const [hour, setHour] = useState(() => Math.min(Math.max(zurichNow().hour, first), last));
+  // Follows the clock (the data reloads every full hour) until the visitor picks an hour themselves.
+  const [picked, setPicked] = useState<number | null>(null);
+  const hour = Math.min(Math.max(picked ?? zurichNow().hour, first), last);
+  const setHour = (next: number): void => setPicked(next);
   const [detail, setDetail] = useState<CourtDetail | null>(null);
   const bookings = new Map((data.hours.find((entry) => entry.hour === hour)?.busy ?? []).map((b) => [b.court, b]));
   const free = data.courts.filter((court) => !bookings.has(court)).length;
@@ -211,7 +215,10 @@ function CourtHours({ data }: Readonly<{ data: CourtsResponse }>): JSX.Element {
   return (
     <>
       <CourtsHead>
-        <p className="start-courts__count" aria-live="polite">{t("start.courtsFree", { free, total: data.courts.length })}</p>
+        <p className="start-courts__count" aria-live="polite">
+          {t("start.courtsFree", { free, total: data.courts.length })}
+          {staleSince && <span className="start-courts__stale">{t("plaetze.staleSince", { time: clockTime(staleSince, locale) })}</span>}
+        </p>
       </CourtsHead>
       <ul className="start-courts__list">
         {data.courts.map((court) => {
@@ -260,13 +267,13 @@ function CourtsHead({ children }: Readonly<{ children: ReactNode }>): JSX.Elemen
 
 function Courts(): JSX.Element {
   const { t } = useI18n();
-  const state = useResource(() => publicApi.courts(), []);
+  const { state, staleSince } = useCourts();
   const ready = state.status === "ready" && state.data.available && state.data.courts.length > 0 && state.data.hours.length > 0;
   return (
     <section className="start-courts" aria-labelledby="start-courts-title">
       <div className="start-wrap start-courts__inner">
         {ready ? (
-          <CourtHours data={state.data} />
+          <CourtHours data={state.data} staleSince={staleSince} />
         ) : (
           <CourtsHead>
             {state.status !== "loading" && <p className="start-courts__count">{t("plaetze.occupancyUnavailable")}</p>}

@@ -411,6 +411,7 @@ main.container {
   text-align: center;
 }
 /* Selbst gerenderte Belegungsliste: füllt die Panel-Höhe, scrollt bei Bedarf. */
+.plaetze__stale { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--color-warning-bg); color: var(--color-warning); font-size: 0.9rem; }
 .plaetze__courts {
   flex: 1 1 auto;
   min-height: 0;

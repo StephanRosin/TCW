@@ -242,6 +242,7 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
   const [regeln, setRegeln] = useState(daten.regeln);
   const [teams, setTeams] = useState<HelferTeam[]>(daten.teams);
   const [meldung, setMeldung] = useState<{ text: string; fehler: boolean } | null>(null);
+  const [speichert, setSpeichert] = useState(false);
 
   const entwurf = {
     saison,
@@ -257,9 +258,11 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
 
   let statusText = meldung?.text ?? "Alles gespeichert";
   if (ungespeichert && !meldung?.fehler) statusText = "Ungespeicherte Änderungen";
+  if (speichert) statusText = "Wird gespeichert …";
 
   const speichern = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSpeichert(true);
     try {
       const neu = await api<HelferDaten>("/api/admin/konfiguration", { method: "PUT", json: entwurf });
       gespeichert(neu);
@@ -269,11 +272,15 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
       setMeldung({ text: "Gespeichert. Die Auswertung rechnet ab sofort damit.", fehler: false });
     } catch (err) {
       setMeldung({ text: `Nicht gespeichert: ${(err as Error).message}`, fehler: true });
+    } finally {
+      setSpeichert(false);
     }
   };
 
   return (
     <form className="konfig" onSubmit={(e) => void speichern(e)}>
+      {/* Locked while saving: the answer would otherwise overwrite what is typed meanwhile. */}
+      <fieldset className="konfig-sperre" disabled={speichert}>
       <fieldset className="konfig-streifen">
         <legend>Saison und Ziele</legend>
         <label>
@@ -366,6 +373,7 @@ function Konfiguration({ daten, gespeichert }: Readonly<{ daten: HelferDaten; ge
           Änderungen speichern
         </button>
       </div>
+      </fieldset>
     </form>
   );
 }

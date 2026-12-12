@@ -385,3 +385,24 @@ test("syncPlayerMatchRegistryIds lässt mehrdeutige Namensschlüssel NULL (kein 
     const row = await db.selectFrom("player_matches").select("s2p1_registry_id").where("match_uid", "=", "u2").executeTakeFirstOrThrow();
     assert.equal(row.s2p1_registry_id, null);
   }));
+
+// Review 6bbe379, Befund 3: ein aktiv gebliebenes Vorjahresturnier darf beim Saisonwechsel nicht in den neuen Ticker.
+test("importTournaments: die Saison kommt aus dem Spieldatum, nicht aus dem Import-Jahr", () =>
+  withDb(async (db) => {
+    await db.insertInto("tournaments").values({ name: "Waidcup 2026", swisstennis_tournament_id: 158138, active: 1 }).execute();
+    const base = { tournament_id: 158138, event_id: 7, tournament_name: "Waidcup 2026", event_name: "MS R4/R6", mode: "KO",
+      player2_name: "Gegner Gustav", status: "played", winner_side: 1, updated_at: "2026-07-01T18:00:00Z" };
+    await db.insertInto("tournament_matches").values([
+      { ...base, match_key: "ko:1", player1_name: "Muster Anna", result: "6:3 6:4", scheduled_date: "2026-07-01" },
+      // Ohne Termin, Ergebnis erst im Folgejahr gesehen: gehört trotzdem zur Saison des Turniers.
+      { ...base, match_key: "ko:2", player1_name: "Beispiel Tim", result: "6:1 6:1", scheduled_date: null, result_seen_at: "2027-01-03T10:00:00Z" },
+    ]).execute();
+    const seasons = async () => (await db.selectFrom("player_matches").select(["match_uid", "year"]).orderBy("match_uid").execute())
+      .map((r) => `${r.match_uid}=${r.year}`);
+
+    await importTournaments(db, "2026", sqliteNow());
+    assert.deepEqual(await seasons(), ["tour:158138:7:ko:1=2026", "tour:158138:7:ko:2=2026"]);
+    // Neuer Interclub-Spielplan 2027 → erneuter Import mit 2027: nichts wechselt die Saison.
+    await importTournaments(db, "2027", sqliteNow());
+    assert.deepEqual(await seasons(), ["tour:158138:7:ko:1=2026", "tour:158138:7:ko:2=2026"]);
+  }));

@@ -194,6 +194,7 @@
   "plaetze.now": "In gioco adesso",
   "plaetze.next": "A seguire",
   "plaetze.noPlay": "Al momento nessuno sta giocando.",
+  "plaetze.staleSince": "Aggiornato alle {time}; al momento non è possibile caricare dati più recenti.",
   "plaetze.occupancyError": "Impossibile caricare l'occupazione dei campi.",
   "plaetze.occupancyUnavailable": "Occupazione dei campi al momento non disponibile.",
   "plaetze.occupancyHint": "Le prenotazioni dei campi per il campionato sociale passano sempre dalla Prenotazione CM.",

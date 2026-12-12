@@ -194,6 +194,7 @@
   "plaetze.now": "Jetzt am Spielen",
   "plaetze.next": "Anschliessend",
   "plaetze.noPlay": "Gerade spielt niemand.",
+  "plaetze.staleSince": "Stand {time}, neuere Belegung gerade nicht abrufbar.",
   "plaetze.occupancyError": "Platzbelegung konnte nicht geladen werden.",
   "plaetze.occupancyUnavailable": "Platzbelegung momentan nicht verfügbar.",
   "plaetze.occupancyHint": "Platzreservationen für die Clubmeisterschaft laufen weiterhin über die CM-Reservation.",

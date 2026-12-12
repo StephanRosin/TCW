@@ -40,12 +40,8 @@ export default tseslint.config(
     },
   },
   {
-    files: [
-      "products/spielbetrieb/web/**/*.{ts,tsx}",
-      "products/admin/web/**/*.{ts,tsx}",
-      "products/waidcup/web/**/*.{ts,tsx}",
-      "packages/tournament-ui/**/*.{ts,tsx}",
-    ],
+    // Every web frontend by pattern: a new one gets the hook rules without editing this list.
+    files: ["products/*/web/**/*.{ts,tsx}", "packages/tournament-ui/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { "react-hooks": reactHooks },
     rules: {
