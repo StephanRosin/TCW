@@ -274,8 +274,8 @@ function Courts(): JSX.Element {
         )}
         <div className="start-courts__links">
           <AllLink href="#plaetze">{t("start.courtDetails")}</AllLink>
-          <ExternalLink href={GOTCOURTS_URL} className="start-more">{t("plaetze.book")}</ExternalLink>
         </div>
+        <ExternalLink href={GOTCOURTS_URL} className="start-more start-courts__book">{t("plaetze.book")}</ExternalLink>
       </div>
     </section>
   );
