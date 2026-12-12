@@ -254,3 +254,22 @@ test("adminEvents: occupancy per day apart from the history (plan 1.3)", async (
       { completed: 3, noShow: 1, notNeeded: 1, registered: 0, taken: 5 });
   });
 });
+
+test("nextHelferEvent: first coming day of a visible event with its shift span; hidden and past ones skipped", async () => {
+  const { nextHelferEvent } = await import("./public-next.js");
+  await withDb(async (db) => {
+    assert.equal(await nextHelferEvent(db, NOW), null);
+    const hidden = await saveEvent(db, { ...base, visible: false, name: "Geheim", mode: "direct" });
+    await saveDay(db, { eventId: hidden, day: "2027-06-05", need: null }, NOW);
+    const past = await saveEvent(db, { ...base, name: "Vorbei", mode: "direct" });
+    await saveDay(db, { eventId: past, day: "2027-05-30", need: null }, new Date("2027-05-01T08:00:00Z"));
+    const event = await saveEvent(db, { ...base, name: "Opening", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-12", need: null }, NOW);
+    await saveShift(db, { dayId: day, label: "Spät", starts: "13:00", ends: "16:00", min: 1, max: 2 }, NOW);
+    await saveShift(db, { dayId: day, label: "Früh", starts: "10:00", ends: "12:00", min: 1, max: 2 }, NOW);
+    const collect = await saveEvent(db, { ...base, name: "Waidcup", mode: "collect" });
+    await saveDay(db, { eventId: collect, day: "2027-07-03", need: 1 }, NOW);
+    assert.deepEqual(await nextHelferEvent(db, NOW), { name: "Opening", day: "2027-06-12", from: "10:00", to: "16:00" });
+    assert.deepEqual(await nextHelferEvent(db, new Date("2027-06-20T08:00:00Z")), { name: "Waidcup", day: "2027-07-03", from: null, to: null });
+  });
+});

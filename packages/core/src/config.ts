@@ -92,6 +92,9 @@ export interface AppConfig {
   gotcourtsPassword: string;
   gotcourtsClubId: number;
   gotcourtsTimeoutMs: number;
+  /** meteo-hub für das Wetter auf der Startseite (leer = keine Wetterzeile) und die Postleitzahl des Clubs. */
+  meteoHubUrl: string;
+  meteoPlz: number;
   /** Waidcup-Website: Port und angezeigtes Turnier (Test-ID einsetzbar). */
   waidcupPort: number;
   waidcupHost: string;
@@ -168,6 +171,8 @@ export function loadConfig(): AppConfig {
     gotcourtsPassword: process.env.GC_PASSWORD ?? "",
     gotcourtsClubId: readNumber("GC_CLUB_ID", 193),
     gotcourtsTimeoutMs: readNumber("GC_TIMEOUT_SECONDS", 20) * 1000,
+    meteoHubUrl: (process.env.METEO_HUB_URL?.trim() ?? "").replace(/\/$/, ""),
+    meteoPlz: readNumber("METEO_PLZ", 8037),
     waidcupPort: readNumber("IC_WAIDCUP_PORT", 8096),
     waidcupHost: process.env.IC_WAIDCUP_HOST?.trim() || "0.0.0.0",
     waidcupTournamentId: readNumber("WAIDCUP_TOURNAMENT_ID", 158138),

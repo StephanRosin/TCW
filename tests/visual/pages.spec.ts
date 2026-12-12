@@ -49,8 +49,9 @@ const pub = (view: string, theme?: string): Shot => ({
 const waidcup = (view: string): Shot => ({ name: `waidcup-${view}`, url: `http://127.0.0.1:${PORTS.waidcup}/#${view}` });
 
 const SHOTS: Shot[] = [
-  // training/matches fehlen: in den Einstellungen ausgeblendet, die App zeigt dann Teams.
-  ...["teams", "results", "team-challenge", "player-matches", "ratings", "tournaments", "agenda", "plaetze", "ticker"].map((v) => pub(v)),
+  // training/matches fehlen: in den Einstellungen ausgeblendet, die App zeigt dann die Startseite.
+  ...["start", "teams", "results", "team-challenge", "player-matches", "ratings", "tournaments", "agenda", "plaetze", "ticker"].map((v) => pub(v)),
+  pub("start", "nacht"),
   pub("teams", "nacht"),
   pub("ratings", "nacht"),
   ...["location", "infos", "helpers", "brackets", "matches", "orderofplay", "live", "admin"].map(waidcup),

@@ -1,0 +1,161 @@
+/* Startseite "Heute beim TCW" (StartView.tsx). Nur semantische Tokens, siehe docs/design/DESIGN.md:
+   Text auf dem Foto über --color-scrim, Knöpfe in Variante C, Helferkarte als normale Karte. */
+.club-layout main.start-main { width: 100%; padding: 0; }
+.start-wrap { width: min(71.25rem, 92%); margin-inline: auto; }
+.start .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.start-icon {
+  width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.start h1, .start h2 { font-family: var(--font-title); color: inherit; margin: 0; }
+.start p { margin: 0; }
+
+/* Foto mit Datum, Wetter und den Links zu den anderen Apps */
+.start-hero {
+  position: relative; isolation: isolate; overflow: hidden; color: var(--color-on-photo);
+  background: var(--color-media-bg) url("/bg-home.jpg") 50% 60% / cover no-repeat;
+}
+.start-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, var(--color-scrim-strong), color-mix(in srgb, var(--color-scrim) 70%, transparent) 40%, transparent 78%);
+}
+.start-hero__inner {
+  position: relative; min-height: 17rem; padding-block: 1.75rem;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+}
+.start-kicker {
+  display: flex; align-items: center; gap: 0.75rem;
+  font: 600 0.875rem/1.2 var(--font-title); letter-spacing: 0.13em; text-transform: uppercase;
+}
+.start-kicker::before { content: ""; width: 2rem; height: 3px; background: var(--color-accent); }
+.start-hero h1 { font-size: clamp(2.75rem, 5.2vw, 4.75rem); line-height: 1; letter-spacing: -0.015em; margin: 0.4rem 0 0.6rem; }
+.start-weather { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; }
+.start-weather .start-icon { width: 1.4em; height: 1.4em; }
+.start-apps { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.start-apps__link, .start-cam {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1.05rem;
+  border-radius: var(--radius-sm); text-decoration: none; font: 600 1.0625rem/1.1 var(--font-title);
+  color: var(--color-btn-text); background: var(--color-btn-bg); border: 1px solid var(--color-btn-border);
+  transition: background var(--dur) var(--ease);
+}
+.start-apps__link .start-icon, .start-cam .start-icon { color: var(--color-btn-icon); }
+.start-apps__link:hover, .start-cam:hover { background: var(--color-btn-hover-bg); }
+.start-cam { position: absolute; right: 0; bottom: 1.75rem; border-radius: 999px; }
+
+/* Platzbelegung */
+.start-courts { background: var(--color-surface); border-bottom: 1px solid var(--club-line); }
+.start-courts__inner {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "head list time" "more list time";
+  align-items: center; gap: 0.1rem 2.5rem; padding-block: 1.2rem;
+}
+.start-courts__head { grid-area: head; align-self: end; min-width: 0; }
+.start-courts h2 { font-size: 1.9rem; white-space: nowrap; }
+.start-courts__count { color: var(--color-text-muted); margin-top: 0.2rem; }
+.start-courts__inner > .start-more { grid-area: more; align-self: start; margin-top: 0; }
+.start-courts__list { grid-area: list; display: flex; gap: 0.9rem; list-style: none; margin: 0; padding: 0; max-width: 40rem; }
+.start-court {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  color: var(--color-text-muted); font: 600 0.9375rem/1.1 var(--font-title);
+}
+.start-court__pic { width: 100%; max-width: 4.6rem; height: auto; }
+.start-court__pic rect { fill: var(--color-input-border); }
+.start-court__pic path { fill: none; stroke: var(--color-surface); stroke-width: 1.25; opacity: 0.92; }
+.start-court--free { color: var(--color-success); }
+.start-court--free .start-court__pic rect { fill: var(--color-success); }
+.start-courts__time { grid-area: time; display: flex; align-items: center; gap: 0.6rem; font: 600 1.0625rem/1 var(--font-numeric); font-variant-numeric: tabular-nums; }
+.start-courts__time > span { min-width: 6.5rem; text-align: center; }
+.start-round {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  color: inherit; background: none; border: 1px solid var(--club-line);
+}
+.start-round:hover:not(:disabled) { background: var(--color-surface-2); }
+.start-round:disabled { opacity: 0.35; cursor: default; }
+
+/* Interclub und Clubagenda */
+.start-details { display: grid; grid-template-columns: 1.2fr 1fr; gap: 3rem 6%; padding-block: 2.5rem 2.25rem; }
+.start-block__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; margin-bottom: 0.9rem; }
+.start-block h2 { font-size: 2.25rem; letter-spacing: -0.01em; }
+.start-tabs { display: flex; gap: 1.1rem; }
+.start-tabs button {
+  min-height: 44px; padding: 0; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
+  color: var(--color-text-muted); font: 600 1.0625rem/1 var(--font-title);
+}
+.start-tabs [aria-pressed="true"] { color: var(--color-text); border-bottom-color: var(--color-tab-active); }
+.start-list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--club-line); }
+.start-list:empty { border-bottom: 0; }
+.start-row { border-top: 1px solid var(--club-line); }
+.start-row, .start-row__button { display: flex; align-items: center; gap: 1.1rem; min-height: 5.25rem; padding: 0.7rem 0.25rem; }
+.start-row:has(> .start-row__button) { padding: 0; }
+.start-row__button {
+  width: 100%; text-align: left; color: inherit; text-decoration: none; background: none; border: 0; cursor: pointer;
+  font: inherit; transition: background var(--dur) var(--ease);
+}
+.start-row__button:hover { background: var(--color-surface-2); }
+.start-row__button > .start-icon { margin-left: auto; color: var(--color-text-muted); width: 1rem; }
+.start-cal {
+  display: flex; flex-direction: column; align-items: center; width: 3rem; flex: none;
+  color: var(--color-accent-text); font: 700 2rem/0.95 var(--font-numeric);
+}
+.start-cal small { font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 0.3rem; }
+.start-row__info { display: grid; gap: 0.2rem; min-width: 0; }
+.start-row__info strong { font-size: 1.25rem; line-height: 1.15; }
+.start-row__info > span { color: var(--color-text-muted); font-size: 0.9375rem; }
+.start-row__side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; font: 600 1.0625rem/1 var(--font-numeric); white-space: nowrap; }
+.start-row__side small { font: 400 0.875rem/1.2 var(--font-body); color: var(--color-text-muted); }
+.start-score { margin-left: auto; font: 700 1.8rem/1 var(--font-numeric); white-space: nowrap; }
+.start-score--won { color: var(--color-success); }
+.start-empty { color: var(--color-text-muted); padding: 1rem 0; border-top: 1px solid var(--club-line); }
+.start-more {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; margin-top: 0.4rem;
+  color: var(--color-link); text-decoration: none; font: 600 1.0625rem/1 var(--font-title);
+}
+.start-more .start-icon { transition: transform var(--dur-fast) var(--ease); }
+.start-more:hover .start-icon { transform: translateX(3px); }
+
+/* Nächster Helfereinsatz */
+.start-helfer {
+  display: flex; align-items: center; gap: 1.75rem; margin-bottom: 3rem; padding: 1.9rem 2.4rem;
+  border-radius: var(--radius); background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-sm);
+}
+.start-helfer > .start-icon { width: 2.25rem; height: 2.25rem; color: var(--color-accent); }
+.start-helfer__label { font: 600 0.875rem/1.2 var(--font-title); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-text); margin-bottom: 0.4rem; }
+.start-helfer h2 { font-size: 2.1rem; color: var(--color-heading); }
+.start-helfer p:last-child { margin-top: 0.3rem; color: var(--color-text-muted); }
+.start-helfer__cta {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 1.3rem; white-space: nowrap;
+  border-radius: var(--radius-sm); text-decoration: none; font: 600 1.0625rem/1 var(--font-title);
+  color: var(--color-btn-primary-text); background: var(--color-btn-primary-bg);
+}
+.start-helfer__cta:hover { opacity: 0.9; }
+
+@media (max-width: 64rem) {
+  .start-courts__inner { grid-template-columns: 1fr auto; grid-template-areas: "head time" "list list" "more more"; gap: 1rem 0.5rem; }
+  .start-courts__list { max-width: none; }
+  .start-details { grid-template-columns: 1fr; gap: 2rem; }
+}
+@media (max-width: 40rem) {
+  .start-hero { background-position: 53% 58%; }
+  .start-hero::before { background: linear-gradient(0deg, var(--color-scrim-strong), color-mix(in srgb, var(--color-scrim) 60%, transparent)); }
+  .start-hero__inner { min-height: 0; padding-block: 4.25rem 1.5rem; justify-content: flex-end; }
+  .start-cam { top: 0.9rem; bottom: auto; padding: 0 0.85rem; font-size: 0.9375rem; }
+  .start-apps { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 0.5rem; }
+  .start-apps__link { justify-content: center; padding: 0 0.5rem; }
+  .start-apps__link:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .start-courts h2 { font-size: 1.6rem; white-space: normal; }
+  .start-courts__list { gap: 0.35rem; }
+  .start-court { font-size: 0.8125rem; }
+  .start-courts__time { gap: 0.2rem; }
+  .start-courts__time > span { min-width: 5.2rem; font-size: 1rem; }
+  .start-block h2 { font-size: 1.9rem; }
+  .start-row, .start-row__button { gap: 0.75rem; min-height: 4.75rem; }
+  .start-cal { width: 2.4rem; font-size: 1.75rem; }
+  .start-row__info strong { font-size: 1.125rem; }
+  .start-helfer { flex-direction: column; align-items: flex-start; gap: 1rem; padding: 1.5rem; }
+  .start-helfer > .start-icon { display: none; }
+  .start-helfer__cta { margin: 0; }
+}
+@media (max-width: 24rem) {
+  .start-courts__inner { grid-template-columns: 1fr; grid-template-areas: "head" "time" "list" "more"; }
+  .start-courts__time > span { min-width: 0; flex: 1; }
+  .start-court { font-size: 0.75rem; }
+}

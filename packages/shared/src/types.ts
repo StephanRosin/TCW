@@ -476,6 +476,12 @@ export interface CourtBlock {
   bookings: CourtBooking[];
 }
 
+/** Eine Stunde des Tages (Beginn 0–23) mit den Plätzen, die darin irgendwann belegt sind. */
+export interface CourtHour {
+  hour: number;
+  busy: string[];
+}
+
 /** Platzbelegung für den Plätze-Tab: aktuelle und (falls belegt) folgende Stunde. */
 export interface CourtsResponse {
   /** Abgefragtes Datum als "YYYY-MM-DD". */
@@ -484,6 +490,28 @@ export interface CourtsResponse {
   available: boolean;
   /** [aktuelle Stunde, ggf. nächste Stunde]. */
   blocks: CourtBlock[];
+  /** Alle Plätze nach Nummer, für die Stundenleiste der Startseite (ohne Namen der Buchenden). */
+  courts: string[];
+  /** Spielzeit des Tages Stunde für Stunde. */
+  hours: CourtHour[];
+}
+
+/** Nächster Helfereinsatz für die Startseite; from/to null, wenn der Tag keine Schichten hat. */
+export interface NextHelferEvent {
+  name: string;
+  /** "YYYY-MM-DD" */
+  day: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** Wetterlage grob, aus der MeteoSwiss-Symbolnummer (clear = klare Nacht). */
+export type WeatherKind = "sun" | "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "thunder";
+
+/** Wetter jetzt beim Club (Startseite); kind null = Symbol unbekannt, nur Temperatur. */
+export interface CurrentWeather {
+  temperature: number;
+  kind: WeatherKind | null;
 }
 
 /** Ein Eintrag im Ergebnis-Ticker: zuletzt gespielte Matches clubweit. */

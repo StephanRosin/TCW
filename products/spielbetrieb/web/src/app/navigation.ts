@@ -4,6 +4,7 @@
 import type { SiteSettings } from "@tcw/shared";
 
 export const MAIN_VIEWS = [
+  "start",
   "teams",
   "training",
   "matches",
@@ -19,7 +20,7 @@ export const MAIN_VIEWS = [
 
 export type MainView = (typeof MAIN_VIEWS)[number];
 
-export const DEFAULT_VIEW: MainView = "teams";
+export const DEFAULT_VIEW: MainView = "start";
 
 export interface NavItem {
   view: MainView;
@@ -27,6 +28,7 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: ReadonlyArray<NavItem> = [
+  { view: "start", labelKey: "nav.start" },
   { view: "teams", labelKey: "nav.teams" },
   { view: "training", labelKey: "nav.training" },
   { view: "matches", labelKey: "nav.matches" },

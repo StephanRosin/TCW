@@ -1,8 +1,8 @@
 /**
  * Mehrsprachigkeit der öffentlichen Seite (DE/EN/FR/IT).
  *
- * Lädt die Übersetzungsressourcen als JSON, merkt die Sprache im Local Storage
- * und aktualisiert die UI ohne Full Page Reload. Bietet `t` (Schlüssel →
+ * Lädt die Übersetzungsressourcen als JSON, merkt die Sprache in einem Cookie, das
+ * alle TCW-Apps teilen (Rückfall Local Storage, siehe @tcw/ui-tokens prefs.ts), und aktualisiert die UI ohne Full Page Reload. Bietet `t` (Schlüssel →
  * Text mit Interpolation) und `translateKnown` (kontextuelle Begriffe in Daten).
  */
 import {
@@ -22,6 +22,7 @@ import {
   translateKnownText,
   type Language,
 } from "@tcw/shared";
+import { readPref, refreshPref, writePref } from "@tcw/ui-tokens";
 
 type Translations = Record<string, string>;
 
@@ -46,18 +47,9 @@ function normalizeLanguage(value: string | null | undefined): Language | null {
   return SUPPORTED_LANGUAGES.includes(candidate as Language) ? (candidate as Language) : null;
 }
 
-/** Local Storage kann fehlen oder werfen (Privatmodus, gesperrte Cookies); dann gilt die Browsersprache. */
-function readStoredLanguage(): string | null {
-  try {
-    return localStorage.getItem(LANGUAGE_STORAGE_KEY);
-  } catch (error) {
-    console.warn("Gespeicherte Sprache nicht lesbar:", error);
-    return null;
-  }
-}
-
 function detectInitialLanguage(): Language {
-  const stored = normalizeLanguage(readStoredLanguage());
+  refreshPref(LANGUAGE_STORAGE_KEY);
+  const stored = normalizeLanguage(readPref(LANGUAGE_STORAGE_KEY));
   if (stored) return stored;
   for (const candidate of [navigator.language, ...(navigator.languages ?? [])]) {
     const detected = normalizeLanguage(candidate);
@@ -126,12 +118,7 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
   }, [language]);
 
   const setLanguage = useCallback((next: Language) => {
-    try {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
-    } catch (error) {
-      // Die Wahl gilt dann nur bis zum Neuladen.
-      console.warn("Sprache nicht speicherbar:", error);
-    }
+    writePref(LANGUAGE_STORAGE_KEY, next);
     setLanguageState(next);
   }, []);
 

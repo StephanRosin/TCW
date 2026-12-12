@@ -35,8 +35,9 @@ Rules:
 ## Themes
 
 Two themes, switched by `data-theme` on `<html>`: **hell** (default when the system is light) and
-**dunkel**. Logic: `@tcw/ui-tokens` (`getStoredTheme`, `applyTheme`, `THEMES`), key `tcw-theme` in
-localStorage. Old values (club, nacht, sand, wald, schiefer, night) map onto the two. Every app has the
+**dunkel**. Logic: `@tcw/ui-tokens` (`getStoredTheme`, `applyTheme`, `THEMES`), key `tcw-theme` in a
+cookie on `sterostxc.ch` that every TCW app shares (`src/prefs.ts`, localStorage as fallback); the
+language (`tcw_language`) is stored the same way, so a choice in one app holds in all of them. Old values (club, nacht, sand, wald, schiefer, night) map onto the two. Every app has the
 same switch: two buttons "Hell" / "Dunkel" (or a single toggle labelled with the target), placed in the
 header next to the language switch where there is one.
 

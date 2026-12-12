@@ -5,8 +5,10 @@ import type {
   AgendaResponse,
   BracketResponse,
   CourtsResponse,
+  CurrentWeather,
   EncountDetailResponse,
   MatchesResponse,
+  NextHelferEvent,
   PlayerMatchesResponse,
   PlayerSuggestion,
   PublicTeamsResponse,
@@ -64,6 +66,8 @@ export const publicApi = {
   courts: (at?: string) =>
     fetchJson<CourtsResponse>(at ? `/api/courts?at=${encodeURIComponent(at)}` : "/api/courts"),
   settings: () => fetchJson<SiteSettings>("/api/settings"),
+  weather: () => fetchJson<{ weather: CurrentWeather | null }>("/api/weather"),
+  helferNext: () => fetchJson<{ event: NextHelferEvent | null }>("/api/helfer-next"),
   playerSuggest: (q: string) =>
     fetchJson<{ items: PlayerSuggestion[] }>(`/api/player-matches/suggest?q=${encodeURIComponent(q)}`),
   playerMatches: (key: string, name: string) =>

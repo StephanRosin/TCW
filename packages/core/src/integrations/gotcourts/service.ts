@@ -10,7 +10,7 @@ import {
   type GotCourtsCredentials,
   type GotCourtsReservationList,
 } from "./client.js";
-import { buildCourtBlocks } from "./occupancy.js";
+import { buildCourtBlocks, buildCourtDay } from "./occupancy.js";
 
 const DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/;
 // Daten werden stündlich (um :59) aktiv erneuert; der TTL deckt die Stunde dazwischen
@@ -85,14 +85,14 @@ export class GotCourtsService {
   async getOccupancy(atIso?: string): Promise<CourtsResponse> {
     const { date, nowSec } = resolveTarget(atIso);
     if (!this.credentials) {
-      return { date, available: false, blocks: [] };
+      return { date, available: false, blocks: [], courts: [], hours: [] };
     }
     try {
       const list = await this.listForDate(date);
-      return { date, available: true, blocks: buildCourtBlocks(list, nowSec) };
+      return { date, available: true, blocks: buildCourtBlocks(list, nowSec), ...buildCourtDay(list) };
     } catch (error) {
       console.warn(`GotCourts: Belegung für ${date} nicht abrufbar: ${(error as Error).message}`);
-      return { date, available: false, blocks: [] };
+      return { date, available: false, blocks: [], courts: [], hours: [] };
     }
   }
 }

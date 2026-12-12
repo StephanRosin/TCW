@@ -3,7 +3,7 @@
  * Layout (Header, Navigation, Inhalt, Footer) und Auswahl der aktiven Ansicht.
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
-import type { MatchesResponse, ResultType } from "@tcw/shared";
+import type { MatchesResponse, ResultType, SiteSettings } from "@tcw/shared";
 import { publicApi } from "./api/client.js";
 import { useResource, type ResourceState } from "./api/useResource.js";
 import { SiteHeader } from "./components/SiteHeader.js";
@@ -30,10 +30,12 @@ import { PlayerMatchesView } from "./features/player-matches/PlayerMatchesView.j
 import { TournamentsView } from "./features/tournaments/TournamentsView.js";
 import { AgendaView } from "./features/agenda/AgendaView.js";
 import { PlaetzeView } from "./features/plaetze/PlaetzeView.js";
+import { StartView } from "./features/start/StartView.js";
 import type { EncountRef } from "./features/results/EncountDetail.js";
 
 interface ViewState {
   view: MainView;
+  settings: SiteSettings;
   ratingsSubView: RatingsSubView;
   matchesState: ResourceState<MatchesResponse>;
   pendingEncounter: EncountRef | null;
@@ -46,6 +48,8 @@ const noop = (): void => {};
 
 function ActiveView(state: Readonly<ViewState>): JSX.Element {
   switch (state.view) {
+    case "start":
+      return <StartView settings={state.settings} matchesState={state.matchesState} onOpenEncount={state.openEncounter} />;
     case "teams":
       return <TeamsView />;
     case "ticker":
@@ -90,7 +94,7 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
     case "plaetze":
       return <PlaetzeView />;
     default:
-      return <TeamsView />;
+      return <StartView settings={state.settings} matchesState={state.matchesState} onOpenEncount={state.openEncounter} />;
   }
 }
 
@@ -127,10 +131,12 @@ function Layout(): JSX.Element {
       <SkipLink />
       <SiteHeader />
       <SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />
-      <main id={MAIN_ID} tabIndex={-1} className="container">
-        {view !== "teams" && <h1 className="screen-heading">{t("app.title")}</h1>}
+      <main id={MAIN_ID} tabIndex={-1} className={view === "start" ? "start-main" : "container"}>
+        {/* Teams and the start page bring their own visible h1. */}
+        {view !== "teams" && view !== "start" && <h1 className="screen-heading">{t("app.title")}</h1>}
         <ActiveView
           view={view}
+          settings={settings}
           ratingsSubView={ratingsSubView}
           matchesState={matchesState}
           pendingEncounter={pendingEncounter}

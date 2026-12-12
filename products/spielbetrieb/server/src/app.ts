@@ -15,6 +15,7 @@ import { registerPublicCoreRoutes } from "./routes/public-api.js";
 import { registerIcResultRoutes } from "./routes/ic-results.js";
 import { registerWebcamRoute } from "./routes/webcam.js";
 import { registerCourtsRoute } from "./routes/courts.js";
+import { registerStartRoutes } from "./routes/start.js";
 
 
 export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<FastifyInstance> {
@@ -31,6 +32,7 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
   registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));
   registerWebcamRoute(app, config);
   registerCourtsRoute(app, config);
+  registerStartRoutes(app, config, database);
 
   if (existsSync(webDistDir)) {
     app.register(fastifyStatic, { root: webDistDir });

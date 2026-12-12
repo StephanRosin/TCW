@@ -5,7 +5,7 @@
  * (alle Plätze, die jetzt belegt sind) und – nur falls belegt – die folgende
  * Stunde. Zeiten sind Sekunden ab Mitternacht (GotCourts-Konvention).
  */
-import type { CourtBlock, CourtBooking } from "@tcw/shared";
+import type { CourtBlock, CourtBooking, CourtHour } from "@tcw/shared";
 import type { GotCourtsReservationList, GotCourtsRawEntry, GotCourtsActor } from "./client.js";
 
 const HOUR = 3600;
@@ -148,4 +148,24 @@ export function buildCourtBlocks(list: GotCourtsReservationList, nowSec: number)
     });
   }
   return blocks;
+}
+
+/** Spielzeit der Stundenleiste auf der Startseite: Stunden mit Beginn 07:00 bis 21:00. */
+export const FIRST_HOUR = 7;
+export const LAST_HOUR = 21;
+
+/**
+ * Alle Plätze und je Stunde die Plätze, die in dieser Stunde irgendwann belegt sind (auch nur
+ * eine halbe Stunde: dann ist der Platz nicht die ganze Stunde frei). Keine Namen.
+ */
+export function buildCourtDay(list: GotCourtsReservationList): { courts: string[]; hours: CourtHour[] } {
+  const entries = normalize(list);
+  const courts = list.courts.map((court) => court.label).sort((a, b) => courtSortKey(a) - courtSortKey(b));
+  const hours: CourtHour[] = [];
+  for (let hour = FIRST_HOUR; hour <= LAST_HOUR; hour++) {
+    const start = hour * HOUR;
+    const busy = new Set(entries.filter((e) => e.startSec < start + HOUR && e.endSec > start).map((e) => e.courtLabel));
+    hours.push({ hour, busy: courts.filter((court) => busy.has(court)) });
+  }
+  return { courts, hours };
 }

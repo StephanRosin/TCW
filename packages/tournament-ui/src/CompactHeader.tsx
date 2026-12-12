@@ -43,7 +43,8 @@ export function CompactMenu({ label, trigger, children }: Readonly<{
   );
 }
 
-export function CompactHeader({ children, help = false }: Readonly<{ children: ReactNode; help?: boolean }>): JSX.Element {
+/** Without children (Spielbetrieb: the app links live on its start page) there is no link list and no menu. */
+export function CompactHeader({ children, help = false }: Readonly<{ children?: ReactNode; help?: boolean }>): JSX.Element {
   const { language, setLanguage, t } = useI18n();
   const label = t(help ? "help.menu" : "nav.links");
   const icon = (
@@ -56,7 +57,7 @@ export function CompactHeader({ children, help = false }: Readonly<{ children: R
     <header className="compact-header">
       <div className="compact-header__inner">
         <strong><img src="/logo-tcw.png" alt="" />TC Waidberg</strong>
-        <div className="compact-header__links">{children}</div>
+        {children && <div className="compact-header__links">{children}</div>}
         <label className="compact-language">
           {language.toUpperCase()}
           <select aria-label={t("footer.language")} value={language} onChange={(e) => {
@@ -67,7 +68,7 @@ export function CompactHeader({ children, help = false }: Readonly<{ children: R
           </select>
         </label>
         <ThemeSwitch compact />
-        <CompactMenu label={label} trigger={icon}>{children}</CompactMenu>
+        {children && <CompactMenu label={label} trigger={icon}>{children}</CompactMenu>}
       </div>
     </header>
   );

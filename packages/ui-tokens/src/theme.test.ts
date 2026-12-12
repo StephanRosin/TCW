@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { themeFromStored } from "./theme.js";
+import { cookieFor, themeFromStored } from "./theme.js";
 
 test("stored themes: new names kept, old names mapped, none = system setting", () => {
   assert.equal(themeFromStored("dunkel", false), "dunkel");
@@ -21,9 +21,24 @@ test("theme-init.js (blocking head script) maps stored values like themeFromStor
       runInNewContext(source, {
         localStorage: { getItem: () => stored },
         matchMedia: () => ({ matches: systemDark }),
-        document: { documentElement: root },
+        document: { documentElement: root, cookie: "" },
       });
       assert.equal(root.dataset.theme, themeFromStored(stored, systemDark), `${stored}/${systemDark}`);
     }
   }
+  // The shared cookie wins over this app's localStorage.
+  const root = { dataset: {} as Record<string, string> };
+  runInNewContext(source, {
+    localStorage: { getItem: () => "hell" },
+    matchMedia: () => ({ matches: false }),
+    document: { documentElement: root, cookie: "tcw_language=en; tcw-theme=dunkel" },
+  });
+  assert.equal(root.dataset.theme, "dunkel");
+});
+
+test("pref cookie: shared domain only on sterostxc.ch, Secure only on https", () => {
+  const shared = cookieFor("tcw-theme", "dunkel", "helfer.sterostxc.ch", true);
+  assert.match(shared, /^tcw-theme=dunkel; Path=\/; Max-Age=\d+; SameSite=Lax; Domain=sterostxc\.ch; Secure$/);
+  assert.doesNotMatch(cookieFor("tcw-theme", "hell", "192.168.178.169", false), /Domain|Secure/);
+  assert.doesNotMatch(cookieFor("tcw-theme", "hell", "notsterostxc.ch", true), /Domain/);
 });

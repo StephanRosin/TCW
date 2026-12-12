@@ -186,6 +186,18 @@ test("tcw_member (Helfer member app): reads the plan, writes only a member's own
   assert.deepEqual(keys.rows.map((r) => r.schluessel), ["saison"], "the sync report names persons: not in the view");
 });
 
+test("tcw_public (0020): the next helper event's name, days and shift times, nothing about persons", async () => {
+  await asRole("tcw_public", async () => {
+    await client.query("SELECT e.name, d.day, s.starts, s.ends FROM helfer.event e JOIN helfer.event_day d ON d.event_id = e.id LEFT JOIN helfer.shift s ON s.day_id = d.id WHERE e.visible");
+    for (const statement of [
+      "SELECT description FROM helfer.event", "SELECT label FROM helfer.shift", "SELECT 1 FROM helfer.registration",
+      "SELECT 1 FROM helfer.member_token", "UPDATE helfer.event SET visible = true",
+    ]) {
+      await assert.rejects(client.query(statement), /permission denied/, statement);
+    }
+  });
+});
+
 test("person_email: only the admin login reaches the addresses", async () => {
   for (const role of ["tcw_public", "tcw_waidcup", "tcw_helfer", "tcw_reader", "tcw_writer"]) {
     await asRole(role, () => assert.rejects(client.query("SELECT 1 FROM core.person_email"), /permission denied/, role));
