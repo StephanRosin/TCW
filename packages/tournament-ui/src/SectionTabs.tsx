@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { CompactMenu } from "./CompactHeader.js";
 import { useI18n } from "./I18nProvider.js";
 import { useSelectedInView } from "./useSelectedInView.js";
+import { useSwipeTabs } from "./useSwipeTabs.js";
 
 export interface SectionItem<View extends string> {
   view: View;
@@ -30,6 +31,7 @@ export function SectionTabs<View extends string>({ items, activeView, onSelect }
   const { t, language } = useI18n();
   const flat = items.flatMap((entry) => (isGroup(entry) ? entry.items : [entry]));
   const strip = useSelectedInView<HTMLDivElement>(`${activeView}:${flat.length}:${language}`);
+  useSwipeTabs(flat.map(({ view }) => view), activeView, onSelect);
   const link = ({ view, labelKey }: SectionItem<View>): JSX.Element => (
     <button key={view} type="button" aria-current={view === activeView ? "page" : undefined} onClick={() => onSelect(view)}>
       {t(labelKey)}
