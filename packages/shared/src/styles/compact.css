@@ -3,17 +3,25 @@
   --club-line: color-mix(in srgb, var(--color-border) 68%, var(--color-surface));
   --club-shadow: 0 5px 24px color-mix(in srgb, var(--color-scrim) 9%, transparent);
 }
+/* Floating glass header: inset from the sides, a little air above, round corners, lit edge. */
 .compact-header {
+  --header-gap: 12px;
   position: relative;
   z-index: 25;
-  background: var(--color-header-bg);
+  width: min(75rem, 100% - 9.2vw);
+  margin: calc(var(--header-gap) + 6px) auto 0;
+  border-radius: 21px;
+  background: var(--glass-header-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   color: var(--color-header-text);
-  border-bottom: 1px solid var(--club-line);
   font: 600 1.0625rem/1.25 var(--font-title);
 }
 .compact-header__inner, .compact-header strong, .compact-header__links, .compact-language,
 .compact-theme, .compact-menu summary, .compact-header a { display: flex; align-items: center; }
-.compact-header__inner { width: min(71.25rem, 92%); margin: auto; min-height: 76px; gap: 0.25rem; }
+.compact-header__inner { padding-inline: 1.25rem 0.9rem; min-height: 72px; gap: 0.25rem; }
 .compact-header strong { margin-right: auto; font-size: 1.625rem; gap: 0.75rem; }
 .compact-header img { width: 44px; height: 44px; }
 .compact-header__links { gap: 1.7rem; padding-right: 1.6rem; margin-right: 0.75rem; position: relative; }
@@ -36,42 +44,46 @@
 .compact-menu summary::-webkit-details-marker { display: none; }
 .compact-menu__panel {
   position: absolute; top: 100%; right: 0; min-width: 12rem; max-width: 90vw; max-height: 66dvh; overflow: auto;
-  padding: 0.5rem; border-radius: var(--radius); background: var(--color-surface);
+  /* Opaque: inside the glass header a menu cannot blur the page behind it. */
+  padding: 0.5rem; border-radius: var(--radius-lg); background: var(--color-surface);
   border: 1px solid var(--club-line); box-shadow: var(--shadow);
 }
 .compact-menu__panel a { padding-inline: 0.6rem; justify-content: space-between; }
 .season { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
-.season h1 { font: 700 3.25rem/1.05 var(--font-title); letter-spacing: -0.015em; }
+.season { color: var(--color-on-photo); text-shadow: var(--photo-text-shadow); }
+.season h1 { font: 700 clamp(3.25rem, 5.6vw, 4.5rem)/1.05 var(--font-title); letter-spacing: -0.018em; color: inherit; }
 .season__year {
   display: flex; align-items: center; gap: 0.7rem; margin-bottom: 5px;
-  font: 600 0.94rem/1.25 var(--font-title); text-transform: uppercase; letter-spacing: 0.135em; color: var(--color-text-muted);
+  font: 600 0.94rem/1.25 var(--font-title); text-transform: uppercase; letter-spacing: 0.16em; color: inherit;
 }
 .season__year::before { content: ""; width: 2rem; height: 3px; background: var(--color-accent); }
 .season__tabs {
-  display: flex; padding: 4px; border: 1px solid var(--club-line); border-radius: 10px;
-  background: var(--color-surface); box-shadow: var(--club-shadow); max-width: 100%;
+  display: flex; gap: 3px; padding: 4px; border: 1px solid var(--photo-glass-border); border-radius: 16px; max-width: 100%;
+  background: var(--photo-glass-bg); box-shadow: var(--photo-glass-shadow);
+  -webkit-backdrop-filter: var(--photo-glass-blur); backdrop-filter: var(--photo-glass-blur);
 }
 .season__tabs > * {
-  display: grid; place-items: center; min-height: 36px; min-width: 5.5rem; padding: 0 1.2rem; cursor: pointer;
-  color: var(--color-text-muted); background: none; border: none; border-radius: 7px; text-decoration: none;
+  display: grid; place-items: center; min-height: 42px; min-width: 5.5rem; padding: 0 1.2rem; cursor: pointer;
+  color: var(--color-on-photo); background: none; border: none; border-radius: 12px; text-decoration: none; text-shadow: none;
   text-align: center; font: 600 1.0625rem/1.2 var(--font-title);
 }
-.season__tabs > :hover { background: var(--color-surface-2); }
+.season__tabs > :hover { background: var(--photo-glass-hover); }
 .season__tabs > :is([aria-current="page"], [aria-selected="true"], [aria-pressed="true"]) {
-  background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text);
+  background: var(--photo-glass-solid); color: var(--photo-glass-solid-text); box-shadow: var(--shadow-sm);
 }
 @media (max-width: 48rem) {
-  .compact-header__inner { min-height: 64px; gap: 0; }
+  .compact-header { --header-gap: 8px; width: calc(100% - 7.2vw); margin-top: 11px; border-radius: 18px; }
+  .compact-header__inner { min-height: 60px; gap: 0; padding-inline: 0.6rem 0.75rem; }
   .compact-header strong { font-size: 1.375rem; gap: 9px; }
   .compact-header img { width: 36px; height: 36px; }
   .compact-header__links { display: none; }
   .compact-header .compact-menu { display: block; margin-right: -8px; }
   .season { margin-bottom: 1.1rem; }
-  .season h1 { font-size: 2.25rem; }
+  .season h1 { font-size: clamp(2.6rem, 12vw, 3.5rem); }
   .season__year { font-size: 0.75rem; gap: 8px; }
   .season__year::before { width: 21px; height: 2px; }
   .season__tabs { padding: 3px; }
-  .season__tabs > * { font-size: 1rem; min-width: 3.875rem; padding: 0 0.625rem; min-height: 44px; }
+  .season__tabs > * { font-size: 1rem; min-width: 3.875rem; padding: 0 0.625rem; min-height: 44px; flex: 1; }
 }
 
 /* Sticky section links on the two public competition sites. */
@@ -107,7 +119,7 @@
 /* Section links inside the header (CompactHeader with `nav`). Wide screens: one row, the whole header
    sticks. Smaller screens: the links form a second row and the header sticks with the logo row scrolled
    away (negative top), so only the links stay in view, as with the separate bar. */
-.compact-header--nav { --header-row: 76px; position: sticky; top: 0; }
+.compact-header--nav { --header-row: 72px; position: sticky; top: var(--header-gap); }
 .compact-header--nav strong { margin-right: 2.25rem; }
 .compact-header--nav .compact-language { margin-left: auto; }
 .compact-header--nav .compact-header__links { display: none; }
@@ -119,15 +131,17 @@
 .compact-header .sections__desktop .compact-menu__panel button { min-height: 44px; }
 .compact-header .sections .compact-menu summary { justify-content: flex-start; }
 @media (max-width: 68rem) {
-  .compact-header--nav { top: calc(-1 * var(--header-row)); overflow-x: clip; }
+  /* Only the section row stays in view: the box hangs from the top edge with its lower round corners. */
+  .compact-header--nav { top: calc(-1 * var(--header-row) - 1px); }
   .compact-header--nav .compact-header__inner { flex-wrap: wrap; min-height: 0; }
   .compact-header--nav strong { min-height: var(--header-row); }
   .compact-header--nav .sections.tabbar { order: 9; flex: 0 0 100%; position: relative; }
-  .compact-header--nav .sections::before { content: ""; position: absolute; top: 0; left: -50vw; right: -50vw; border-top: 1px solid var(--club-line); }
+  .compact-header--nav .sections::before { content: ""; position: absolute; top: 0; left: -1.25rem; right: -0.9rem; border-top: 1px solid var(--club-line); }
   .compact-header .sections__desktop { display: none; }
   .compact-header .sections__mobile { display: flex; width: 100%; align-items: center; justify-content: space-between; font-size: 1rem; gap: 0.5rem; }
   .compact-header .sections__mobile button { white-space: normal; min-height: 44px; }
 }
 @media (max-width: 48rem) {
-  .compact-header--nav { --header-row: 64px; }
+  .compact-header--nav { --header-row: 60px; }
+  .compact-header--nav .sections::before { left: -0.6rem; right: -0.75rem; }
 }

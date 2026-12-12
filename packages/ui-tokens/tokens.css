@@ -1,6 +1,6 @@
 /* TCW design tokens: Coral palette (decided 06.12.2026), light "hell" (default) and dark "dunkel".
    Apps use the semantic --color-* tokens, never the raw palette or literal colours.
-   Contrast (WCAG): navy on white 15:1, muted on white 6.6:1, coral-text on white 5.4:1,
+   Contrast (WCAG): navy on white 15:1, muted on white 7.9:1, coral-text on white 6.3:1 (all >= 4.5:1 on glass),
    coral on navy 5.0:1, soft blue on navy 7.0:1. Coral (#f26b4a) on white is only 3:1: accents,
    icons, borders, large display text, never body text; white text on coral is not allowed.
    See docs/design/DESIGN.md. */
@@ -14,9 +14,9 @@
   --tcw-tint: #eef4fb;
   --tcw-line: #c9daf1;
   --tcw-coral: #f26b4a;
-  --tcw-coral-text: #b8432a;
+  --tcw-coral-text: #a83b1b;
   --tcw-coral-light: #f58a6e;
-  --tcw-muted: #4a5d82;
+  --tcw-muted: #3b536d;
   --tcw-white: #ffffff;
 
   color-scheme: light;
@@ -55,7 +55,7 @@
   --color-btn-primary-text: var(--tcw-white);
 
   /* Status */
-  --color-success: #2f7a3e;
+  --color-success: #175a2c;
   --color-success-bg: #e6f3e8;
   --color-danger: #b3261e;
   --color-danger-bg: #fbe9e7;
@@ -89,14 +89,39 @@
   --shadow-sm: 0 1px 2px rgba(20, 37, 74, 0.08);
   --shadow: 0 10px 24px rgba(20, 37, 74, 0.12);
 
-  /* Glass cards over a photo or drawing: lighter at the top, lit top edge, background blurred through.
-     Use all five together (background, border, box-shadow, backdrop-filter). */
-  --glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 82%, transparent),
-    color-mix(in srgb, var(--color-surface) 48%, transparent));
-  --glass-border: color-mix(in srgb, var(--color-heading) 16%, transparent);
-  --glass-edge: var(--color-surface);
-  --glass-shadow: inset 0 1px 0 var(--glass-edge), 0 14px 34px -16px color-mix(in srgb, var(--color-heading) 35%, transparent);
-  --glass-blur: blur(18px) saturate(1.4);
+  /* Glass (decided 12.12.2026, reference TCW-UI-Review/Glas): the court photo runs behind the header and the
+     first panes and fades into --color-scene-bg. Panes use all five together (background, border, box-shadow,
+     backdrop-filter, --glass-radius); rows, fields and controls inside a pane get no blur of their own. */
+  --color-scene-bg: #dbe9f4;
+  --glass-bg: linear-gradient(118deg, rgba(255, 255, 255, 0.88), rgba(249, 253, 255, 0.76) 56%, rgba(242, 250, 255, 0.8));
+  --glass-border: rgba(255, 255, 255, 0.79);
+  --glass-edge: rgba(255, 255, 255, 0.6);
+  --glass-shadow: inset 0 1px 0 var(--glass-edge), inset 0 -1px 1px rgba(255, 255, 255, 0.37),
+    0 12px 36px rgba(24, 51, 84, 0.09), 0 2px 6px rgba(24, 51, 84, 0.05);
+  --glass-blur: blur(25px) saturate(155%);
+  --glass-radius: 23px;
+  /* Separators inside a pane (rows of a list) */
+  --glass-line: rgba(32, 57, 99, 0.15);
+  --glass-header-bg: rgba(249, 252, 255, 0.8);
+  /* Menus, dialogs, sticky table heads and the fallback without backdrop-filter: nearly opaque */
+  --glass-solid: color-mix(in srgb, var(--color-surface) 91%, transparent);
+  /* Round controls inside a pane or the header (theme, time switcher) */
+  --glass-control-bg: rgba(255, 255, 255, 0.38);
+  --glass-control-border: rgba(255, 255, 255, 0.67);
+  /* Buttons and switches directly on the photo: white text, same in both themes */
+  --photo-glass-bg: linear-gradient(115deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.03)), rgba(6, 30, 56, 0.48);
+  --photo-glass-border: rgba(255, 255, 255, 0.5);
+  --photo-glass-solid: rgba(255, 255, 255, 0.87);
+  --photo-glass-solid-text: var(--tcw-navy);
+  /* Coral on the photo or on navy glass (5:1 on navy) */
+  --color-accent-on-photo: var(--tcw-coral-light);
+  --photo-glass-hover: rgba(255, 255, 255, 0.13);
+  --photo-glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.27), 0 5px 14px rgba(1, 10, 24, 0.14);
+  --photo-glass-blur: blur(16px) saturate(165%);
+  --photo-text-shadow: 0 2px 14px rgba(4, 21, 51, 0.47);
+  --photo-filter: brightness(1.16) saturate(1.48);
+  /* Pane at the end of a page that should stand out (next helper event): navy glass in both themes */
+  --glass-strong-bg: linear-gradient(115deg, rgba(16, 40, 72, 0.96), rgba(27, 65, 110, 0.84));
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -150,11 +175,21 @@ html[data-theme="dunkel"] {
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 
-  --glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-2) 78%, transparent),
-    color-mix(in srgb, var(--color-surface) 42%, transparent));
-  --glass-border: color-mix(in srgb, var(--color-text) 16%, transparent);
-  --glass-edge: color-mix(in srgb, var(--color-text) 26%, transparent);
-  --glass-shadow: inset 0 1px 0 var(--glass-edge), 0 16px 36px -14px rgba(0, 0, 0, 0.55);
+  --color-scene-bg: #0b1c32;
+  --glass-bg: linear-gradient(125deg, rgba(35, 58, 87, 0.61), rgba(10, 27, 54, 0.63) 65%, rgba(19, 43, 70, 0.67));
+  --glass-border: rgba(202, 230, 255, 0.28);
+  --glass-edge: rgba(255, 255, 255, 0.13);
+  --glass-shadow: inset 0 1px 0 var(--glass-edge), inset 0 -1px 1px rgba(172, 207, 255, 0.04),
+    0 16px 40px rgba(0, 0, 0, 0.13), 0 2px 6px rgba(0, 0, 0, 0.07);
+  --glass-header-bg: rgba(11, 28, 55, 0.67);
+  --glass-line: rgba(204, 222, 255, 0.2);
+  --glass-control-bg: rgba(219, 234, 255, 0.07);
+  --glass-control-border: rgba(225, 244, 255, 0.21);
+  --photo-filter: brightness(0.87) saturate(1.35);
+}
+
+@media (max-width: 680px) {
+  :root { --glass-radius: 19px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -130,7 +130,7 @@ function Layout(): JSX.Element {
     <div className="layout club-layout">
       <SkipLink />
       <SiteHeader nav={<SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />} />
-      <main id={MAIN_ID} tabIndex={-1} className={view === "start" ? "start-main" : "container"}>
+      <main id={MAIN_ID} tabIndex={-1} className={view === "start" ? "start-main" : view === "teams" ? "container" : "container container--glass"}>
         {/* Teams and the start page bring their own visible h1. */}
         {view !== "teams" && view !== "start" && <h1 className="screen-heading">{t("app.title")}</h1>}
         <ActiveView

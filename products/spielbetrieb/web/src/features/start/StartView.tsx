@@ -130,12 +130,16 @@ function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
   const [webcam, setWebcam] = useState<string | null>(null);
   const { t, locale } = useI18n();
   const today = new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ZONE });
+  // Phones: the short date leaves room for the weather on the same line.
+  const todayShort = new Date().toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: ZONE });
   return (
     <section className="start-hero" aria-labelledby="start-title">
       <div className="start-wrap start-hero__inner">
-        <p className="start-kicker">{today}</p>
+        <div className="start-meta">
+          <p className="start-kicker"><span className="start-kicker__long">{today}</span><span className="start-kicker__short">{todayShort}</span></p>
+          <WeatherLine />
+        </div>
         <h1 id="start-title">{t("start.title")}</h1>
-        <WeatherLine />
         <div className="start-actions">
           <nav className="start-apps" aria-label={t("start.apps")}>
             {APPS.filter((app) => !("flag" in app) || settings[app.flag]).map((app) => (

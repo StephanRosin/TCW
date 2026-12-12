@@ -57,8 +57,7 @@ body {
   line-height: 1.5;
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
-  /* Court-Foto als fixierter Hintergrund unter dem Schleier des Themes */
-  background: var(--photo-overlay), url("/bg-home.jpg") center / cover fixed no-repeat;
+  /* Das Foto liefert die Szene (body.tcw-scene, @tcw/ui-tokens/components.css). */
   background-color: var(--color-bg);
 }
 
@@ -1632,12 +1631,23 @@ a.player-link:focus-visible {
 
 
 /* Public club pages keep the footer in the document flow, below the last team. */
-.club-layout .site-footer { position: static; }
+/* Work views without a title of their own: the whole content is one glass pane, so labels, filters and hints
+   never stand on the photo. Cards and tables inside it need no blur of their own. */
+.club-layout main.container--glass {
+  flex: none; margin-top: 1.4rem; margin-bottom: 2.5rem; padding: 1.6rem 1.8rem;
+  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.container--glass :is(.card, .table-wrap, .bracket-wrap, .legend) {
+  background: var(--color-surface); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@media (max-width: 48rem) {
+  .club-layout main.container--glass { width: calc(100% - 7.2vw); margin-top: 0.9rem; padding: 1rem 0.8rem; }
+}
+/* Glass look: the footer sits on the scene like the page text, only a fine line above it. */
+.club-layout .site-footer { position: static; margin-top: auto; background: none; border-top-color: var(--glass-line); }
 .club-layout main.container { width: min(71.25rem, 92%); padding: 2rem 0 3rem; }
 .club-layout .screen-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-body:has(.club-layout) {
-  background: linear-gradient(color-mix(in srgb, var(--color-bg) 93%, transparent) 0 100%), url("/bg-home.jpg") center / cover fixed;
-}
 @media (max-width: 48rem) {
   .club-layout main.container { padding-top: 1.4rem; }
 }
