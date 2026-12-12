@@ -126,13 +126,19 @@
 .compact-header--nav .compact-language { margin-left: auto; }
 .compact-header--nav .compact-header__links { display: none; }
 .compact-header--nav .compact-menu { display: block; }
+/* The link menu opens over the section strip below it (.tabbar has z-index 20). */
+.compact-header__inner > .compact-menu { z-index: 21; }
 .compact-header .sections.tabbar { position: static; align-self: stretch; background: none; border: 0; box-shadow: none; }
 .compact-header .sections__desktop { width: auto; margin: 0; height: 100%; gap: 1.75rem; overflow: visible; }
 .compact-header .sections__desktop > button, .compact-header .sections__desktop summary { min-height: var(--header-row); }
 .compact-header .sections__desktop .compact-menu__panel { left: -0.75rem; right: auto; }
 .compact-header .sections__desktop .compact-menu__panel button { min-height: 44px; }
 .compact-header .sections .compact-menu summary { justify-content: flex-start; }
-@media (max-width: 68rem) {
+@media (max-width: 80rem) {
+  /* Narrow desktops: tighter spacing so the longest labels (en/it) still fit in one row. */
+  .compact-header .sections__desktop { gap: 1.1rem; }
+}
+@media (max-width: 74rem) {
   /* Only the section row stays in view: the box hangs from the top edge with its lower round corners. */
   .compact-header--nav { top: calc(-1 * var(--header-row) - 1px); }
   .compact-header--nav .compact-header__inner { flex-wrap: wrap; min-height: 0; }
@@ -145,5 +151,7 @@
 }
 @media (max-width: 48rem) {
   .compact-header--nav { --header-row: 60px; }
+  /* Keep logo, language, theme and menu on one row down to 320px. */
+  .compact-header--nav strong { margin-right: 0; }
   .compact-header--nav .sections::before { left: -0.6rem; right: -0.75rem; }
 }

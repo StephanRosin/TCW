@@ -24,7 +24,7 @@ a { color: var(--color-link); }
 .intro-text { display: grid; gap: .75rem; justify-items: start; max-width: 34rem; }
 .intro-lead { margin: 0; font-size: 1.05rem; color: var(--color-text-muted); }
 .kopf-zahl { margin: 0; text-align: right; font-family: var(--font-title); text-transform: uppercase; animation: auftauchen .5s var(--ease) 1.4s both; }
-.kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent-text); font-variant-numeric: tabular-nums; }
 .kopf-zahl span { font-weight: 600; letter-spacing: .12em; font-size: .9rem; color: var(--color-text-muted); }
 
 /* On phones, keep the sign-up link visible when the header menu is closed. */

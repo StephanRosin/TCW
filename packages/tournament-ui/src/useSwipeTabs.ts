@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
-/** Phones and tablets up to the two-row header (68rem); wider screens show every tab in the header. */
-const SWIPE_MEDIA = "(max-width: 68rem)";
+/** Phones and tablets up to the two-row header (74rem); wider screens show every tab in the header. */
+const SWIPE_MEDIA = "(max-width: 74rem)";
 const MIN_DISTANCE = 70;
 const MAX_DURATION_MS = 700;
 /** iOS and Android use the screen edges for back/forward; a swipe starting there belongs to the system. */

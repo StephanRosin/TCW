@@ -26,14 +26,14 @@ export const DEFAULT_VIEW: MainView = "start";
 export type NavItem = SectionItem<MainView>;
 export type NavEntry = SectionEntry<MainView>;
 
-/** Hauptnavigation: Interclub und Spieler sind Menüs, damit alles in die Kopfzeile passt. */
+/** Hauptnavigation: Teams und Trainingsplan stehen direkt, die übrigen Interclub- und Spielerseiten in Menüs. */
 export const NAV_ITEMS: ReadonlyArray<NavEntry> = [
   { view: "start", labelKey: "nav.start" },
+  { view: "teams", labelKey: "nav.teams" },
+  { view: "training", labelKey: "nav.training" },
   {
     labelKey: "nav.groupInterclub",
     items: [
-      { view: "teams", labelKey: "nav.teams" },
-      { view: "training", labelKey: "nav.training" },
       { view: "matches", labelKey: "nav.matches" },
       { view: "results", labelKey: "nav.results" },
     ],
