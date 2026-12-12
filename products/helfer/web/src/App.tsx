@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
-import { SiteHeader, useI18n } from "@tcw/tournament-ui";
+import { CompactHeader, useI18n } from "@tcw/tournament-ui";
 import { api, type MemberEvent, type MemberTeam, type PersonChoice } from "./api.js";
 import { Events } from "./Events.js";
 import { LinkPage } from "./LinkPage.js";
@@ -88,71 +88,58 @@ export function App(): JSX.Element {
     if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
   };
-  // The phone's help menu closes on Escape and after a guide was opened (native <details> does neither).
-  const helpMenu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const menu = helpMenu.current;
-    if (!menu) return;
-    const onKey = (e: KeyboardEvent): void => { if (e.key === "Escape") menu.open = false; };
-    const onClick = (e: MouseEvent): void => { if ((e.target as HTMLElement).closest("a")) menu.open = false; };
-    menu.addEventListener("keydown", onKey);
-    menu.addEventListener("click", onClick);
-    return () => { menu.removeEventListener("keydown", onKey); menu.removeEventListener("click", onClick); };
-  }, []);
+  const years = new Set(data?.events.flatMap((event) => event.days.map(({ day }) => day.slice(0, 4))));
+  const season = years.size === 1 ? [...years][0] : undefined;
   const helpLinks = (
     <>
-      <a className="tcw-btn" href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+      <a href={`/anleitung/kurz-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
         {t("help.short")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
-      <a className="tcw-btn" href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
+      <a href={`/anleitung/handbuch-${language}.pdf`} target="_blank" rel="noopener" title={t("help.pdf")}>
         {t("help.handbook")} <span className="tcw-btn__icon" aria-hidden="true">↗</span><span className="sr">{` (${t("help.pdf")})`}</span>
       </a>
     </>
   );
   return (
-    <>
-      <div id="main">
-        <SiteHeader title={t("app.title")}>
-          {/* Desktop: both guides stacked; phone: one "Hilfe" menu, so the header leaves room for the events. */}
-          <div className="site-header__stack help-links">{helpLinks}</div>
-          <details className="help-menu" ref={helpMenu}>
-            <summary className="tcw-btn"><span className="help-mark" aria-hidden="true">?</span>{t("help.menu")}</summary>
-            <div className="help-menu__panel">{helpLinks}</div>
-          </details>
-        </SiteHeader>
-        <main className="content">
-          {/* Below the h1 in the shared header; Sheet returns focus here when its opener is gone. Without a name only for screen readers. */}
-          {first ? (
-            <section className="greeting-card glass">
-              {initials && <span className="avatar" aria-hidden="true">{initials}</span>}
-              <div className="greeting-card__who">
-                <h2 className="greeting" tabIndex={-1}>{t("app.hello", { name: first })}</h2>
-                <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>
+    <div id="main">
+      <CompactHeader help>{helpLinks}</CompactHeader>
+      <main className="content">
+        <div className="season">
+          <div>
+            {season && <div className="season__year">{t("app.season", { year: season })}</div>}
+            <h1 tabIndex={-1}>{t("app.title")}</h1>
+          </div>
+          <nav className="season__tabs" aria-label={t("nav.label")}>
+            {tabs.map((t) => (
+              <a key={t.id} href={PATHS[t.id]} aria-current={!link && tab === t.id ? "page" : undefined}
+                onClick={(e) => {
+                  // Ctrl/Cmd/Shift/middle click keep the browser's own meaning (new tab, new window).
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  go(t.id);
+                }}>{t.label}</a>
+            ))}
+          </nav>
+        </div>
+        {first && (
+          <section className="greeting-card glass">
+            {initials && <span className="avatar" aria-hidden="true">{initials}</span>}
+            <div className="greeting-card__who">
+              <h2 className="greeting" tabIndex={-1}>{t("app.hello", { name: first })}</h2>
+              <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>
+            </div>
+            {tab === "events" && ownTeams.map((team) => (
+              <div key={team.id} className="greeting-card__team">
+                <span className="greeting-card__team-name">{team.name}</span>
+                <PointsMeter team={team} />
               </div>
-              {tab === "events" && ownTeams.map((team) => (
-                <div key={team.id} className="greeting-card__team">
-                  <span className="greeting-card__team-name">{team.name}</span>
-                  <PointsMeter team={team} />
-                </div>
-              ))}
-            </section>
-          ) : <h2 className="sr" tabIndex={-1}>{t("app.title")}</h2>}
-          {error && <Message kind="error">{t(error)}</Message>}
-          {configFailed && <Message kind="error">{t("app.configError")}</Message>}
-          {content()}
-        </main>
-      </div>
-      <nav className="bottom-nav" aria-label={t("nav.label")}>
-        {tabs.map((t) => (
-          <a key={t.id} href={PATHS[t.id]} className="tcw-tab" aria-current={!link && tab === t.id ? "page" : undefined}
-            onClick={(e) => {
-              // Ctrl/Cmd/Shift/middle click keep the browser's own meaning (new tab, new window).
-              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              e.preventDefault();
-              go(t.id);
-            }}>{t.label}</a>
-        ))}
-      </nav>
-    </>
+            ))}
+          </section>
+        )}
+        {error && <Message kind="error">{t(error)}</Message>}
+        {configFailed && <Message kind="error">{t("app.configError")}</Message>}
+        {content()}
+      </main>
+    </div>
   );
 }

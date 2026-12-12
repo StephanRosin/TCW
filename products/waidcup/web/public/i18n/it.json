@@ -1,4 +1,7 @@
 {
+  "app.season": "Stagione {year}",
+  "nav.links": "Altri link",
+  "nav.more": "Altro",
   "app.title": "Waidcup 2026",
   "app.documentTitle": "Waidcup 2026 | TC Waidberg",
   "app.skipToContent": "Vai al contenuto",
@@ -80,7 +83,7 @@
   "app.contactDirector": "Contatto",
   "app.contactMessage": "Ciao Stephan, ho una domanda sul Waidcup",
   "location.eyebrow": "Benvenuti",
-  "location.welcomeTitle": "Benvenuti alla Waidcup 2026",
+  "location.welcomeTitle": "Benvenuti sul Käferberg",
   "location.welcomeText": "Il Tennisclub Waidberg è lieto di accogliervi alla Waidcup presso il nostro impianto sul Käferberg. Qui trovate tutto l'essenziale sul circolo e su come raggiungerci.",
   "location.facilityTitle": "L'impianto",
   "location.facilityText": "I nostri campi in terra rossa sono immersi nel verde sopra la città. La club house e la terrazza invitano a trattenersi: venite a godervi il torneo.",

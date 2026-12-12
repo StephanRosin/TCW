@@ -64,11 +64,14 @@ function Layout(): JSX.Element {
 
   const view = viewFromHash(hash);
   return (
-    <div className="layout">
+    <div className="layout club-layout">
       <SkipLink />
       <SiteHeader />
       <TabBar activeView={view} onSelect={(next) => navigate(next)} />
       <main id={MAIN_ID} tabIndex={-1} className="container">
+        <div className="season">
+          <div><div className="season__year">{t("app.season", { year: 2026 })}</div><h1>Waidcup</h1></div>
+        </div>
         <ActiveView view={view} />
       </main>
       <SiteFooter />

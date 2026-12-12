@@ -1,4 +1,8 @@
 {
+  "app.season": "Season {year}",
+  "app.heading": "Club Programme",
+  "nav.more": "More",
+  "nav.links": "Quick links",
   "app.title": "TCW Club Programme 2026",
   "app.documentTitle": "TCW Club Programme 2026 | TC Waidberg",
   "app.skipToContent": "Skip to content",

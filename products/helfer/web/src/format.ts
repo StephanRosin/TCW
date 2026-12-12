@@ -14,14 +14,14 @@ export function useFormat() {
     const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
     const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
     const month = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
-    const dayNo = (iso: string): string => `${Number(iso.slice(8, 10))}${language === "de" ? "." : ""}`;
+    const dayNo = (iso: string): string => `${Number(iso.slice(8, 10))}`;
     const monthOf = (iso: string): string => month.format(day(iso)).replace(".", "");
     const points = (n: number): string => n.toLocaleString(locale, { maximumFractionDigits: 1 });
     return {
       /** "Samstag, 12. Juni" from "2027-06-12" (a calendar date, no time zone shift). */
       dateText: (iso: string): string => long.format(day(iso)),
       shortDate: (iso: string): string => short.format(day(iso)),
-      /** Date tile: "3." / "Apr", "16.–25." / "Jul", across months "30.–2." / "Jun–Jul". */
+      /** Date tile: "3" / "Apr", "16–25" / "Jul", across months "30–2" / "Jun–Jul". */
       tile: (first: string, last: string): { days: string; month: string } => ({
         days: first === last ? dayNo(first) : `${dayNo(first)}–${dayNo(last)}`,
         month: first.slice(0, 7) === last.slice(0, 7) ? monthOf(first) : `${monthOf(first)}–${monthOf(last)}`,

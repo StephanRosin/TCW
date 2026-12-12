@@ -940,11 +940,6 @@
 .header-arrow {
   margin-left: auto;
 }
-/* Übereinander wie im Spielbetrieb, die Icons linksbündig */
-.site-header__stack > .header-partner,
-.site-header__stack > .header-contact {
-  justify-content: flex-start;
-}
 /* 3D-Tour */
 .tour--intro {
   display: flex;

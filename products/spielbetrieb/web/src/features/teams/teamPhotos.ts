@@ -16,13 +16,13 @@ interface TeamPhoto {
 }
 
 const PHOTOS: Record<number, TeamPhoto> = {
-  1: { file: "damen-aktiv-nlc", ext: "jpeg", focusY: "42%" },
-  2: { file: "damen-aktiv-1-liga", ext: "jpeg", focusY: "32%" },
+  1: { file: "damen-aktiv-nlc", ext: "jpeg", focusY: "36%" },
+  2: { file: "damen-aktiv-1-liga", ext: "jpeg", focusY: "41%" },
   3: { file: "damen-aktiv-2-liga", ext: "jpeg", focusY: "30%" },
-  4: { file: "damen-30-nlc", ext: "jpeg", focusY: "50%" },
+  4: { file: "damen-30-nlc", ext: "jpeg", focusY: "56%" },
   5: { file: "damen-30-1-liga", ext: "png", focusY: "38%" },
   6: { file: "damen-30-3-liga", ext: "jpeg", focusY: "30%" },
-  7: { file: "herren-aktiv-nlc", ext: "jpeg", focusY: "90%", zoom: "125% auto" },
+  7: { file: "herren-aktiv-nlc", ext: "jpeg", focusY: "68%", zoom: "125% auto" },
   8: { file: "herren-aktiv-1-liga", ext: "jpeg", focusY: "30%" },
   9: { file: "herren-aktiv-2-liga", ext: "jpeg", focusY: "32%" },
   10: { file: "herren-35-nlc", ext: "jpg", focusY: "33%" },

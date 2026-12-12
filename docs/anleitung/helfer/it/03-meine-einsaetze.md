@@ -1,6 +1,6 @@
 # Vedere e annullare i tuoi turni
 
-1. Tocca **I miei turni** in basso. In alto ci sono i tuoi prossimi turni.
+1. Tocca **I miei turni** in alto. In alto ci sono i tuoi prossimi turni.
    ![I miei turni](bilder/meine-einsaetze.png)
 2. Non puoi venire? Tocca **Annulla iscrizione** e poi **Sì, annulla**.
    ![Confermare l’annullamento](bilder/austragen.png)

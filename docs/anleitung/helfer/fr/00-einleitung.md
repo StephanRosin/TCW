@@ -9,7 +9,7 @@ La page fonctionne sur le téléphone et sur l’ordinateur. Tu n’as besoin ni
 passe. Le club te reconnaît à ton adresse e-mail et, si tu le souhaites, ton appareil se souvient de
 toi.
 
-En bas de la page, tu passes d’une rubrique à l’autre. « Événements » liste tous les engagements
+En haut de la page, tu passes d’une rubrique à l’autre. « Événements » liste tous les engagements
 proposés : c’est là que tu t’inscris. « Mes engagements » montre tes engagements à venir et passés,
 et, si tu joues l’interclub, les points de ton équipe. « Mon équipe » montre combien de points bénévoles ton équipe a réunis ; cette
 rubrique n’apparaît que si ton appareil te connaît et que tu joues dans une équipe.

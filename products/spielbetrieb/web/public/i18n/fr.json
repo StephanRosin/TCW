@@ -1,4 +1,8 @@
 {
+  "app.season": "Saison {year}",
+  "app.heading": "Programme sportif",
+  "nav.more": "Plus",
+  "nav.links": "Liens utiles",
   "app.title": "Programme sportif TCW 2026",
   "app.documentTitle": "Programme sportif TCW 2026 | TC Waidberg",
   "app.skipToContent": "Aller au contenu",

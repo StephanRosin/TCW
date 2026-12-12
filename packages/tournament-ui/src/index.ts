@@ -21,3 +21,5 @@ export { translateRound } from "./roundLabel.js";
 export { ChampionBanner } from "./ChampionBanner.js";
 export { championLabelKey, poolChampionNames } from "./champion.js";
 export { womenEvents, menEvents, otherEvents } from "./eventGrouping.js";
+export { CompactHeader, CompactMenu } from "./CompactHeader.js";
+export { SectionTabs } from "./SectionTabs.js";

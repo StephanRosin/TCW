@@ -1,0 +1,41 @@
+.team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.375rem; }
+.team-card {
+  background: var(--color-surface); border-radius: var(--radius-lg); overflow: hidden;
+  border: 1px solid var(--club-line); box-shadow: var(--club-shadow);
+}
+.team-photo {
+  width: 100%; aspect-ratio: 1.59; display: flex; justify-content: end; align-items: end;
+  padding: 13px; border: 0; color: var(--color-on-photo); outline-offset: -4px;
+  background: var(--team-photo) center var(--team-photo-y) / var(--team-photo-zoom, cover) no-repeat;
+}
+.team-card svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.team-photo svg { width: 31px; height: 31px; padding: 6px; border-radius: 7px; background: var(--color-scrim-strong); }
+.team-photo:hover svg { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
+.team-info { padding: 1.125rem 1.375rem 0.875rem; }
+.team-info h2 { font-size: 1.69rem; }
+.team-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1.2rem; margin-top: 0.5rem; color: var(--color-text-muted); line-height: 1.3; }
+.team-meta span { display: flex; align-items: center; gap: 7px; }
+.team-meta svg { width: 16px; height: 16px; flex: none; }
+.team-board { width: 100%; margin-top: 1rem; border-collapse: collapse; }
+.team-board td { height: 38px; border-top: 1px solid var(--club-line); padding: 0.2rem 0; }
+.team-board td:first-child { width: 1%; padding-right: 0.8rem; }
+.player-rank, .captain-tag { font: 600 0.94rem/1.45 var(--font-title); }
+.player-rank {
+  display: block; min-width: 29px; padding: 0 4px; border-radius: 5px; font-weight: 700;
+  text-align: center; color: var(--color-text-muted); background: var(--color-surface-2);
+}
+.player-name { display: flex; align-items: center; gap: 0.4rem; font-size: 1.0625rem; font-weight: 530; line-height: 1.2; overflow-wrap: anywhere; }
+.player-name--captain { font-weight: 700; }
+.team-profile { color: inherit; }
+.team-profile:hover { color: var(--color-accent-text); }
+.captain-tag { margin-left: auto; color: var(--color-accent-text); flex: none; }
+@media (max-width: 67rem) {
+  .team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 45rem) {
+  .team-grid { grid-template-columns: 1fr; gap: 1.125rem; }
+  .team-info { padding: 1rem 1.125rem 0.75rem; }
+  .team-info h2 { font-size: 1.56rem; }
+  .team-board { margin-top: 0.8rem; }
+  .team-board td { height: 37px; }
+}

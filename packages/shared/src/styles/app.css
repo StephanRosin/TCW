@@ -8,7 +8,7 @@
 :root {
   --maxw: 74rem;
 
-  /* Foto-Abdunkelung: Schrift direkt auf Teamfotos und Webcam-Bild, in beiden Themes gleich. */
+  /* Foto-Abdunkelung: Schrift direkt auf Webcam-Bild, in beiden Themes gleich. */
   --scrim: var(--color-scrim);
   --scrim-strong: var(--color-scrim-strong);
   --on-scrim: var(--color-on-photo);
@@ -74,8 +74,6 @@ h1,
 h2,
 h3,
 .brand__title,
-.card__title,
-.card__title--photo,
 .pm-heading,
 .pm-group__title {
   font-family: var(--font-title);
@@ -260,11 +258,6 @@ main.container {
 }
 
 /* ---------- Karten ---------- */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
-  gap: 0.85rem;
-}
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -280,68 +273,6 @@ main.container {
   background: color-mix(in srgb, var(--color-surface-2) 60%, transparent); /* glass card below */
   color: var(--color-text);
   border-bottom: 1px solid var(--color-border);
-}
-
-/* Teamfoto als abgedunkelter Hintergrund der Spielerliste. Nur der Body bekommt das Foto.
-   --team-photo-y = vertikaler Bildausschnitt, --team-photo-zoom = Bildgrösse (Default cover). */
-.card--photo .card__body {
-  position: relative;
-  /* füllt die ggf. im Grid gestreckte Kartenhöhe, sonst leerer Rest darunter */
-  flex: 1 1 auto;
-  background-image: var(--photo-scrim-card), var(--team-photo);
-  background-size: var(--team-photo-zoom, cover);
-  background-position: center var(--team-photo-y, 35%);
-  background-repeat: no-repeat;
-  color: var(--on-scrim);
-  text-shadow: 0 1px 2px var(--scrim-strong), 0 0 8px var(--scrim);
-}
-.card--photo table.board {
-  color: var(--on-scrim);
-}
-.card--photo table.board tbody tr.is-own td {
-  background: transparent;
-}
-.card--photo .player-name a {
-  color: var(--on-scrim);
-  text-decoration: underline;
-}
-.card--photo .captain-tag {
-  color: var(--on-scrim);
-  opacity: 0.85;
-}
-/* Klassierungs-Chip auf hellem Grund, damit er auf dem Foto lesbar bleibt */
-.card--photo .player-rank {
-  background: var(--color-surface);
-  color: var(--color-text);
-  text-shadow: none;
-}
-.card__title {
-  font-size: 1.25rem;
-  color: var(--color-heading);
-}
-.card__title--photo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  color: var(--color-heading);
-  font-size: 1.25rem;
-  cursor: pointer;
-  text-align: left;
-}
-.card__title--photo:hover {
-  text-decoration: underline;
-}
-.card__title-icon {
-  display: inline-flex;
-  color: var(--color-accent);
-}
-.card__title-icon svg {
-  width: 1.05em;
-  height: 1.05em;
 }
 
 /* ---------- Teamfoto-Modal ---------- */
@@ -618,35 +549,6 @@ table.board tbody tr.is-own td {
 /* Spaltentitel über Zahlen-Spalten ebenfalls rechtsbündig. */
 table.board thead th.numeric {
   text-align: right;
-}
-
-/* Keine horizontalen Trennlinien in der Teams-Spielerliste
-   (überschreibt die allgemeinere Regel table.board tbody td) */
-table.board .player-row td {
-  border-top: 0;
-  padding: 0.24rem 0.7rem;
-}
-.player-rank {
-  display: inline-block;
-  min-width: 2.1rem;
-  text-align: center;
-  font-family: var(--font-title);
-  font-weight: 700;
-  font-size: 0.85rem;
-  color: var(--color-text);
-  background: var(--color-surface-2);
-  border-radius: var(--radius-sm);
-  padding: 0.04rem 0.35rem;
-}
-.player-name {
-  font-weight: 600;
-}
-.player-name--captain {
-  font-weight: 800;
-}
-.captain-tag {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
 }
 
 /* Hervorhebung des eigenen Clubs */
@@ -1494,10 +1396,6 @@ a.pm-name {
 }
 
 @media (max-width: 640px) {
-  /* Teamtitel öffnet das Foto: auf dem Handy ein volles Touch-Ziel */
-  .card__title--photo {
-    min-height: 44px;
-  }
   /* Touch-Ziele mindestens 44 px */
   .chip,
   .subtabs__btn,
@@ -1731,4 +1629,16 @@ a.player-link:focus-visible {
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+
+
+/* Public club pages keep the footer in the document flow, below the last team. */
+.club-layout .site-footer { position: static; }
+.club-layout main.container { width: min(71.25rem, 92%); padding: 2rem 0 3rem; }
+.club-layout .screen-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body:has(.club-layout) {
+  background: linear-gradient(color-mix(in srgb, var(--color-bg) 93%, transparent) 0 100%), url("/bg-home.jpg") center / cover fixed;
+}
+@media (max-width: 48rem) {
+  .club-layout main.container { padding-top: 1.4rem; }
 }

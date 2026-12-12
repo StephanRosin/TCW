@@ -1,6 +1,6 @@
 # Einsätze ansehen und abmelden
 
-1. Tippe unten auf **Meine Einsätze**. Oben stehen deine kommenden Einsätze.
+1. Tippe oben auf **Meine Einsätze**. Oben stehen deine kommenden Einsätze.
    ![Meine Einsätze](bilder/meine-einsaetze.png)
 2. Kannst du nicht? Tippe auf **Austragen** und dann auf **Ja, austragen**.
    ![Austragen bestätigen](bilder/austragen.png)

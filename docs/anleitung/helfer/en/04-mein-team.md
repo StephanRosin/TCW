@@ -1,6 +1,6 @@
 # My team
 
-1. Tap **My team** at the bottom. You see your team's helper points and how many teammates have
+1. Tap **My team** at the top. You see your team's helper points and how many teammates have
    helped so far.
    ![My team](bilder/mein-team.png)
 

@@ -9,7 +9,7 @@ Decided with the club on 06.12.2026 (Coral palette, Platztafel typography).
 1. **One system.** The same header, tabs, buttons, tables, cards and badges look the same in every app.
    An app may add its own components, built from the same tokens.
 2. **Calm and legible.** White (light) or navy (dark) surfaces, navy text, coral only as an accent.
-3. **The court stays.** Pages that had the court photo keep it, under the `--photo-overlay` veil.
+3. **The court stays.** Pages that had the court photo keep it, under a light or dark veil.
 4. **Accessible.** Body text at least 4.5:1, large text and UI parts 3:1, visible focus ring
    (`--color-focus`, 2–3 px outline, offset 2 px), touch targets at least 44 px on mobile,
    `prefers-reduced-motion` respected (the tokens set durations to 0).
@@ -59,8 +59,11 @@ Shared classes in `@tcw/ui-tokens/components.css` (import after `tokens.css`): `
 and `.tcw-btn` (`--primary`, `--danger`, `--arrow`, `__icon`) plus the global focus ring. Use them, or
 keep an app's class names and copy their declarations exactly; both must render identically.
 
-- **Header:** `--color-header-bg`, logo left, title in Barlow Condensed, language/theme switch right.
-  Thin `--color-border` line or `--shadow-sm` underneath, no coloured bar.
+- **Header:** `--color-header-bg`, club logo and name left, language code and theme icon right.
+  The public apps use `CompactHeader` and `@tcw/shared/styles/compact.css`. On phones links move
+  into a disclosure. The page title and season sit above the content with a segmented control
+  for the team or event filters. Spielbetrieb and Waidcup use `SectionTabs` with three shortcuts
+  and a menu for the remaining sections on smaller screens. CM uses the same layout in plain HTML.
 - **Tabs / navigation:** text in `--color-text-muted`, active tab `--color-text` with a 3 px coral bar
   (`--color-tab-active`) underneath; hover changes text colour only.
 - **Buttons (variant C):** `--color-btn-bg` fill, 1 px `--color-btn-border`, `--color-btn-text`,
@@ -74,7 +77,8 @@ keep an app's class names and copy their declarations exactly; both must render 
 - **Badges / chips:** `--color-surface-2` fill, `--color-text` label in Barlow Condensed; status badges use
   the status tokens (`--color-success`/`-bg`, `--color-danger`/`-bg`, `--color-warning`/`-bg`).
 - **Messages:** success/error/warning boxes with the `-bg` token and a 3 px left border in the status colour.
-- **Text on photos** (team cards, webcam): `--photo-scrim` (gradient; team cards `--photo-scrim-card`, lighter in hell) or `--color-scrim` / `--color-scrim-strong` (solid) under the text, `--color-on-photo` for the text,
+- **Team photos** have their own space above the roster. Keep names and ranks on a solid surface.
+- **Text on photos** (webcam, Waidcup welcome): `--photo-scrim` (gradient) or `--color-scrim` / `--color-scrim-strong` (solid) under the text, `--color-on-photo` for the text,
   in both themes. Never put text straight on the light `--photo-overlay`.
 - **Media frames** (lightbox, webcam, 3D tour): `--color-media-bg`, dark in both themes.
 - **Highlights** (search hits, marked cells): `--color-highlight-bg`.

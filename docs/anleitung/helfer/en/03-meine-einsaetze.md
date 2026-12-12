@@ -1,6 +1,6 @@
 # See and cancel your shifts
 
-1. Tap **My shifts** at the bottom. Your upcoming shifts are at the top.
+1. Tap **My shifts** at the top. Your upcoming shifts are at the top.
    ![My shifts](bilder/meine-einsaetze.png)
 2. Can't make it? Tap **Cancel** and then **Yes, cancel**.
    ![Confirm cancelling](bilder/austragen.png)

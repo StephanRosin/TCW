@@ -1,6 +1,6 @@
 # Voir tes engagements et te désinscrire
 
-1. Touche **Mes engagements** en bas. Tes engagements à venir sont en haut.
+1. Touche **Mes engagements** en haut. Tes engagements à venir sont en haut.
    ![Mes engagements](bilder/meine-einsaetze.png)
 2. Tu ne peux pas venir ? Touche **Me désinscrire**, puis **Oui, me désinscrire**.
    ![Confirmer la désinscription](bilder/austragen.png)

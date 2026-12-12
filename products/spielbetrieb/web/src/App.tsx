@@ -8,9 +8,8 @@ import { publicApi } from "./api/client.js";
 import { useResource, type ResourceState } from "./api/useResource.js";
 import { SiteHeader } from "./components/SiteHeader.js";
 import { SiteFooter } from "./components/SiteFooter.js";
-import { TabBar } from "./components/TabBar.js";
 import { I18nProvider, useI18n } from "./i18n/I18nProvider.js";
-import { MAIN_ID, SkipLink } from "@tcw/tournament-ui";
+import { MAIN_ID, SkipLink, SectionTabs } from "@tcw/tournament-ui";
 import { useHashRoute } from "./app/useHashRoute.js";
 import {
   DEFAULT_VIEW,
@@ -124,11 +123,12 @@ function Layout(): JSX.Element {
   const consumePending = useCallback(() => setPendingEncounter(null), []);
 
   return (
-    <div className="layout">
+    <div className="layout club-layout">
       <SkipLink />
       <SiteHeader />
-      <TabBar items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />
+      <SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />
       <main id={MAIN_ID} tabIndex={-1} className="container">
+        {view !== "teams" && <h1 className="screen-heading">{t("app.title")}</h1>}
         <ActiveView
           view={view}
           ratingsSubView={ratingsSubView}

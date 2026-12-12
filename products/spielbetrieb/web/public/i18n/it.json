@@ -1,4 +1,8 @@
 {
+  "app.season": "Stagione {year}",
+  "app.heading": "Attività sportiva",
+  "nav.more": "Altro",
+  "nav.links": "Altri link",
   "app.title": "TCW Attività sportiva 2026",
   "app.documentTitle": "TCW Attività sportiva 2026 | TC Waidberg",
   "app.skipToContent": "Vai al contenuto",

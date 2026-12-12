@@ -1,6 +1,6 @@
 # Mon équipe
 
-1. Touche **Mon équipe** en bas. Tu vois les points bénévoles de ton équipe et combien de coéquipières
+1. Touche **Mon équipe** en haut. Tu vois les points bénévoles de ton équipe et combien de coéquipières
    et coéquipiers ont déjà aidé.
    ![Mon équipe](bilder/mein-team.png)
 

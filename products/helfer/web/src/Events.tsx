@@ -77,7 +77,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     const last = event.days.at(-1)!.day;
     const tile = f.tile(first, last);
     return (
-      <li key={event.id} className={`event${compact ? " event--compact" : ""}${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
+      <li key={event.id} className={`event${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
           <span className="event__date" aria-hidden="true">
@@ -154,7 +154,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
       )}
       {later.length > 0 && (
         <section>
-          <h2 className="section-title">{t("events.later")}</h2>
+          {urgent.length > 0 && <h2 className="section-title">{t("events.later")}</h2>}
           <ul className="events">{later.map((e, i) => card(e, i, true))}</ul>
         </section>
       )}

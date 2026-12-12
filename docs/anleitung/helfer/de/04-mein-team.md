@@ -1,6 +1,6 @@
 # Mein Team
 
-1. Tippe unten auf **Mein Team**. Du siehst die Helferpunkte deines Teams und wie viele Mitspielende
+1. Tippe oben auf **Mein Team**. Du siehst die Helferpunkte deines Teams und wie viele Mitspielende
    schon geholfen haben.
    ![Mein Team](bilder/mein-team.png)
 

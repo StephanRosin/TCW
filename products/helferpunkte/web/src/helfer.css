@@ -29,27 +29,19 @@ a { color: var(--color-link); }
 .kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent); font-variant-numeric: tabular-nums; }
 .kopf-zahl span { font-weight: 600; letter-spacing: .12em; font-size: .9rem; color: var(--color-text-muted); }
 
+/* On phones, keep the sign-up link visible when the header menu is closed. */
+@media (min-width: 48.01rem) { .intro-text .intro-link { display: none; } }
+
 /* ---------- Inhalt ---------- */
 .inhalt { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
 /* Rangliste auf einer Karte: Text nie direkt auf dem Foto-Schleier (DESIGN.md) */
-.oeffentlich .inhalt {
+.oeffentlich .inhalt { width: min(71.25rem, 92%); padding: 2rem 0; }
+.wertung {
   margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--color-surface);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
 .leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1.5rem 0 1rem; }
 .stand { margin: 0; color: var(--color-text-muted); font-size: .95rem; }
-/* Filter: gleiche Gestalt wie der Themen-Umschalter, nur grösser */
-.umschalter { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface); }
-.umschalter button {
-  min-height: 40px; font-family: var(--font-title); font-weight: 600; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase;
-  border: 0; padding: .35rem 1rem; background: transparent; color: var(--color-text-muted); cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-.umschalter button + button { border-left: 1px solid var(--color-border); }
-.umschalter button:hover { color: var(--color-text); }
-/* overflow: hidden schneidet den äusseren Fokusring ab, darum nach innen */
-.umschalter button:focus-visible { outline-offset: -3px; }
-.umschalter button[aria-pressed="true"] { background: var(--color-surface-2); color: var(--color-text); box-shadow: inset 0 -3px 0 var(--color-accent); }
 
 /* ---------- Der Platz ---------- */
 .platz {
@@ -170,9 +162,11 @@ a { color: var(--color-link); }
   .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
   .kopf-zahl b { display: inline; font-size: 2rem; }
   .inhalt { padding: 0 1.1rem; }
-  .oeffentlich .inhalt { margin: .75rem .5rem; padding: 0 1rem 1rem; }
-  .leiste { position: sticky; top: 0; z-index: 5; background: var(--color-surface); padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
-  .umschalter button { min-height: 44px; }
+  .oeffentlich .inhalt { padding-top: 1.4rem; }
+  .wertung { margin: 0; padding: 0 1rem 1rem; }
+  .leiste { padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
+  .oeffentlich .season__tabs { width: 100%; }
+  .oeffentlich .season__tabs button { flex: 1; }
   .stand { font-size: .85rem; }
   /* The lane spans the full width under each team: the axis runs over that width once at the top. */
   .achse { grid-template-columns: 1fr; font-size: .75rem; }
@@ -203,7 +197,7 @@ a { color: var(--color-link); }
 .admin-link:hover { text-decoration: underline; }
 .admin-inhalt { padding: 1rem 1.25rem 0; }
 
-label { display: flex; flex-direction: column; gap: .2rem; font-family: var(--font-title); font-size: .9rem; font-weight: 600; letter-spacing: .04em; color: var(--color-text-muted); }
+label:not(.compact-language) { display: flex; flex-direction: column; gap: .2rem; font-family: var(--font-title); font-size: .9rem; font-weight: 600; letter-spacing: .04em; color: var(--color-text-muted); }
 input, select { font: inherit; font-family: var(--font-body); font-size: .95rem; letter-spacing: 0; padding: .35rem .5rem; border: 1px solid var(--color-input-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }
 input:invalid { border-color: var(--color-danger); }
 .zahlfeld { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
@@ -283,8 +277,7 @@ input.schmal { width: 8rem; }
   .bahn-ball, .bahn-netz, .kopf-zahl { animation: none; }
 }
 
-/* Glass look (tokens --glass-*) for the ranking card and the panels over the photo. */
-.oeffentlich .inhalt,
+/* Glass look (tokens --glass-*) for the admin panels over the photo. */
 .klappe {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);

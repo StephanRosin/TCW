@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { teamZiel, type HelferAuswertung, type HelferEvent, type TeamStand } from "@tcw/shared";
-import { SiteHeader, useI18n } from "@tcw/tournament-ui";
+import { CompactHeader, useI18n } from "@tcw/tournament-ui";
 import { api } from "./api";
 
 /** Das Netz steht in der Mitte: die Bahn reicht bis zum doppelten Ziel, darüber klemmt der Ball an der Grundlinie. */
@@ -52,58 +52,71 @@ export function Auswertung() {
 
   return (
     <div className="oeffentlich">
-      <SiteHeader title={t("app.title", { season: daten?.saison ?? "" })} />
+      <CompactHeader>
+        <a href={CLUB_SEITE}>{t("nav.club")} <span className="tcw-btn__icon" aria-hidden="true">↗</span></a>
+        <a href={HELFER_APP}>{t("intro.cta")} <span className="tcw-btn__icon" aria-hidden="true">↗</span></a>
+      </CompactHeader>
 
       <main className="inhalt">
-        <div className="intro">
-          <div className="intro-text">
-            <p className="intro-lead">
-              {t("intro.lead")}
-            </p>
-            <a className="tcw-btn tcw-btn--primary tcw-btn--arrow" href={HELFER_APP}>{t("intro.cta")}</a>
+        <div className="season">
+          <div>
+            {daten && <div className="season__year">{t("app.season", { year: daten.saison })}</div>}
+            <h1>{t("app.title", { season: "" }).trim()}</h1>
           </div>
           {daten && daten.teams.length > 0 && (
-            <p className="kopf-zahl">
-              <b>
-                {erreicht}/{daten.teams.length}
-              </b>
-              <span>{t("intro.overNet")}</span>
-            </p>
+            <div className="season__tabs" role="group" aria-label={t("filter.label")}>
+              {FILTER.map(([wert, schluessel]) => (
+                <button key={wert} aria-pressed={filter === wert} onClick={() => setFilter(wert)}>
+                  {t(schluessel)}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-        {fehler && <p className="hinweis hinweis-fehler">{t("state.error", { error: fehler })}</p>}
-        {!daten && !fehler && <p className="laden">{t("state.loading")}</p>}
-        {daten?.teams.length === 0 && <p className="hinweis">{t("state.empty")}</p>}
-        {daten && daten.teams.length > 0 && (
-          <>
-            <div className="leiste">
-              <div className="umschalter" role="group" aria-label={t("filter.label")}>
-                {FILTER.map(([wert, schluessel]) => (
-                  <button key={wert} aria-pressed={filter === wert} onClick={() => setFilter(wert)}>
-                    {t(schluessel)}
-                  </button>
-                ))}
-              </div>
-              <p className="stand">
-                {t("stand")}
-                {daten.teams.some((team) => team.prognose > team.punkte) && ` ${t("standForecast")}`}
+        <div className="wertung">
+          <div className="intro">
+            <div className="intro-text">
+              <p className="intro-lead">
+                {t("intro.lead")}
               </p>
+              <a className="tcw-btn tcw-btn--primary tcw-btn--arrow intro-link" href={HELFER_APP}>{t("intro.cta")}</a>
             </div>
-            <section className="platz" aria-label={t("chart.label")}>
-              <div className="achse" aria-hidden>
-                <span>0</span>
-                <span className="achse-netz">{t("axis.net")}</span>
-                <span>{t("axis.double")}</span>
+            {daten && daten.teams.length > 0 && (
+              <p className="kopf-zahl">
+                <b>
+                  {erreicht}/{daten.teams.length}
+                </b>
+                <span>{t("intro.overNet")}</span>
+              </p>
+            )}
+          </div>
+          {fehler && <p className="hinweis hinweis-fehler">{t("state.error", { error: fehler })}</p>}
+          {!daten && !fehler && <p className="laden">{t("state.loading")}</p>}
+          {daten?.teams.length === 0 && <p className="hinweis">{t("state.empty")}</p>}
+          {daten && daten.teams.length > 0 && (
+            <>
+              <div className="leiste">
+                <p className="stand">
+                  {t("stand")}
+                  {daten.teams.some((team) => team.prognose > team.punkte) && ` ${t("standForecast")}`}
+                </p>
               </div>
-              <ol className="teams">
-                {sichtbar.map((team, index) => (
-                  <TeamZeile key={team.teamId} team={team} index={index} />
-                ))}
-              </ol>
-            </section>
-          </>
-        )}
-        {daten && <Erklaerung daten={daten} />}
+              <section className="platz" aria-label={t("chart.label")}>
+                <div className="achse" aria-hidden>
+                  <span>0</span>
+                  <span className="achse-netz">{t("axis.net")}</span>
+                  <span>{t("axis.double")}</span>
+                </div>
+                <ol className="teams">
+                  {sichtbar.map((team, index) => (
+                    <TeamZeile key={team.teamId} team={team} index={index} />
+                  ))}
+                </ol>
+              </section>
+            </>
+          )}
+          {daten && <Erklaerung daten={daten} />}
+        </div>
       </main>
 
       <footer className="fuss">
