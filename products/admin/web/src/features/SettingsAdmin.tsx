@@ -1,6 +1,6 @@
 /**
  * Anzeige-Einstellungen: steuert die Sichtbarkeit einzelner Tabs der
- * öffentlichen Seite (Trainingsplan, Spieltermine).
+ * öffentlichen Seite (Trainingsplan, Spieltermine) und die App-Knöpfe der Startseite.
  */
 import { useEffect, useState, type JSX } from "react";
 import type { SiteSettings } from "@tcw/shared";
@@ -9,10 +9,17 @@ import { useAsync } from "../useAsync.js";
 import { useMutation } from "../useMutation.js";
 import { LoadError, StatusMessage } from "../components/Status.js";
 
+const FLAGS: ReadonlyArray<[keyof SiteSettings, string]> = [
+  ["showTraining", "Trainingsplan anzeigen"],
+  ["showMatches", "Spieltermine anzeigen"],
+  ["showWaidcupLink", "Knopf «Waidcup» auf der Startseite"],
+  ["showCmLink", "Knopf «Clubmeisterschaft» auf der Startseite"],
+];
+
 export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JSX.Element {
   const { data, loading, error, reload } = useAsync(adminApi.settings);
   const { status, busy, run } = useMutation(reload);
-  const [draft, setDraft] = useState<SiteSettings>({ showTraining: false, showMatches: false });
+  const [draft, setDraft] = useState<SiteSettings>({ showTraining: false, showMatches: false, showWaidcupLink: false, showCmLink: false });
 
   useEffect(() => {
     if (data) setDraft(data);
@@ -32,25 +39,18 @@ export function SettingsAdmin({ editable }: Readonly<{ editable: boolean }>): JS
   return (
     <section>
       <h2>Anzeige der öffentlichen Seite</h2>
-      <p>Bestimmt, welche Tabs für Besucher sichtbar sind. Ausgeblendete Bereiche bleiben in der Datenpflege erhalten.</p>
-      <label className="settings-row">
-        <input
-          type="checkbox"
-          checked={draft.showTraining}
-          disabled={!editable}
-          onChange={(event) => setDraft((current) => ({ ...current, showTraining: event.target.checked }))}
-        />{" "}
-        Trainingsplan anzeigen
-      </label>
-      <label className="settings-row">
-        <input
-          type="checkbox"
-          checked={draft.showMatches}
-          disabled={!editable}
-          onChange={(event) => setDraft((current) => ({ ...current, showMatches: event.target.checked }))}
-        />{" "}
-        Spieltermine anzeigen
-      </label>
+      <p>Bestimmt, welche Tabs und App-Knöpfe für Besucher sichtbar sind. Ausgeblendete Bereiche bleiben in der Datenpflege erhalten.</p>
+      {FLAGS.map(([flag, label]) => (
+        <label key={flag} className="settings-row">
+          <input
+            type="checkbox"
+            checked={draft[flag]}
+            disabled={!editable}
+            onChange={(event) => setDraft((current) => ({ ...current, [flag]: event.target.checked }))}
+          />{" "}
+          {label}
+        </label>
+      ))}
       {editable && (
         <div className="toolbar toolbar--top-gap">
           <button type="button" className="btn btn--primary" disabled={busy} onClick={save}>

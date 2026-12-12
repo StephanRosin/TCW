@@ -10,7 +10,7 @@
   "nav.teams": "Teams",
   "nav.training": "Training schedule",
   "nav.matches": "Fixtures",
-  "nav.results": "Interclub",
+  "nav.results": "Results",
   "nav.teamChallenge": "Team-Challenge",
   "nav.playerMatches": "Player matches",
   "nav.ratings": "Ratings",
@@ -221,6 +221,7 @@
   "start.app.helfer": "Volunteering",
   "start.app.punkte": "Helper points",
   "start.app.cm": "Club championship",
+  "start.app.waidcup": "Waidcup",
   "start.newTab": "opens in a new tab",
   "start.webcam": "Webcam",
   "start.weather.sun": "Sunny",
@@ -258,5 +259,7 @@
   "start.until": "until {date}",
   "start.noBooking": "No booking for this hour.",
   "start.close": "Close",
-  "start.courtOpen": "Details for {court}"
+  "start.courtOpen": "Details for {court}",
+  "nav.groupInterclub": "Interclub",
+  "nav.groupPlayers": "Players"
 }

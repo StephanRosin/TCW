@@ -22,4 +22,4 @@ export { ChampionBanner } from "./ChampionBanner.js";
 export { championLabelKey, poolChampionNames } from "./champion.js";
 export { womenEvents, menEvents, otherEvents } from "./eventGrouping.js";
 export { CompactHeader, CompactMenu } from "./CompactHeader.js";
-export { SectionTabs } from "./SectionTabs.js";
+export { SectionTabs, type SectionEntry, type SectionGroup, type SectionItem } from "./SectionTabs.js";

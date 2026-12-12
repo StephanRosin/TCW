@@ -40,7 +40,7 @@
 }
 .start-apps__link .start-icon, .start-cam .start-icon { color: var(--color-btn-icon); }
 .start-apps__link:hover, .start-cam:hover { background: var(--color-btn-hover-bg); }
-.start-cam { position: absolute; right: 0; bottom: 1.75rem; border-radius: 999px; }
+.start-cam { position: absolute; right: 0; bottom: 1.75rem; }
 
 /* Platzbelegung */
 .start-courts { background: var(--color-surface); border-bottom: 1px solid var(--club-line); }

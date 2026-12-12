@@ -107,7 +107,7 @@ function Layout(): JSX.Element {
   // Während des Ladens gelten die Server-Defaults (Training/Spieltermine aus),
   // damit ausgeblendete Tabs nicht kurz aufblitzen.
   const settings =
-    settingsState.status === "ready" ? settingsState.data : { showTraining: false, showMatches: false };
+    settingsState.status === "ready" ? settingsState.data : { showTraining: false, showMatches: false, showWaidcupLink: false, showCmLink: false };
   const requestedView = viewFromHash(hash);
   const view = isViewVisible(requestedView, settings) ? requestedView : DEFAULT_VIEW;
   const stand = matchesState.status === "ready" ? matchesState.data.updatedAt : "";
@@ -129,8 +129,7 @@ function Layout(): JSX.Element {
   return (
     <div className="layout club-layout">
       <SkipLink />
-      <SiteHeader />
-      <SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />
+      <SiteHeader nav={<SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />} />
       <main id={MAIN_ID} tabIndex={-1} className={view === "start" ? "start-main" : "container"}>
         {/* Teams and the start page bring their own visible h1. */}
         {view !== "teams" && view !== "start" && <h1 className="screen-heading">{t("app.title")}</h1>}

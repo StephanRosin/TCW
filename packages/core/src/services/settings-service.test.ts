@@ -3,12 +3,12 @@ import { test } from "node:test";
 import { openPgKysely, type TcwDb } from "../db/kysely.js";
 import { openTestDb } from "../db/test-db.js";
 import type { TcwSchema } from "../db/types.js";
-import { getSiteSettings } from "./settings-service.js";
+import { getSiteSettings, updateSiteSettings } from "./settings-service.js";
 
 test("getSiteSettings: keine Zeilen → Standardwerte, tote Verbindung → Fehler statt versteckter Reiter", async () => {
   const { db, close } = await openTestDb();
   try {
-    assert.deepEqual(await getSiteSettings(db), { showTraining: false, showMatches: false });
+    assert.deepEqual(await getSiteSettings(db), { showTraining: false, showMatches: false, showWaidcupLink: true, showCmLink: true });
   } finally {
     await close();
   }
@@ -18,5 +18,15 @@ test("getSiteSettings: keine Zeilen → Standardwerte, tote Verbindung → Fehle
     await assert.rejects(getSiteSettings(lost), /ECONNREFUSED/);
   } finally {
     await lost.destroy();
+  }
+});
+
+test("updateSiteSettings: schreibt nur Wahrheitswerte, lässt den Rest stehen", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const saved = await updateSiteSettings(db, { showCmLink: false, showWaidcupLink: "nein", showTraining: true });
+    assert.deepEqual(saved, { showTraining: true, showMatches: false, showWaidcupLink: true, showCmLink: false });
+  } finally {
+    await close();
   }
 });

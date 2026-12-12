@@ -29,8 +29,9 @@ const HELFER_URL = "https://helfer.sterostxc.ch/";
 const APPS = [
   { key: "start.app.helfer", url: HELFER_URL },
   { key: "start.app.punkte", url: "https://tcwhelfer.sterostxc.ch/" },
-  { key: "start.app.cm", url: "https://tcw-cm.sterostxc.ch/" },
-] as const;
+  { key: "start.app.cm", url: "https://tcw-cm.sterostxc.ch/", flag: "showCmLink" },
+  { key: "start.app.waidcup", url: "https://waidcup.sterostxc.ch/", flag: "showWaidcupLink" },
+] as const satisfies ReadonlyArray<{ key: string; url: string; flag?: keyof SiteSettings }>;
 const ROWS = 3;
 
 const ICONS = {
@@ -120,7 +121,7 @@ function WeatherLine(): JSX.Element | null {
   );
 }
 
-function Hero(): JSX.Element {
+function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
   const { t, locale } = useI18n();
   const today = new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ZONE });
   return (
@@ -130,7 +131,7 @@ function Hero(): JSX.Element {
         <h1 id="start-title">{t("start.title")}</h1>
         <WeatherLine />
         <nav className="start-apps" aria-label={t("start.apps")}>
-          {APPS.map((app) => (
+          {APPS.filter((app) => !("flag" in app) || settings[app.flag]).map((app) => (
             <ExternalLink key={app.key} href={app.url} className="start-apps__link">{t(app.key)}</ExternalLink>
           ))}
         </nav>
@@ -449,7 +450,7 @@ export function StartView({ settings, matchesState, onOpenEncount }: Readonly<{
 }>): JSX.Element {
   return (
     <div className="start">
-      <Hero />
+      <Hero settings={settings} />
       <Courts />
       <div className="start-wrap start-details">
         <Interclub

@@ -344,6 +344,9 @@ export interface AgendaResponse {
 export interface SiteSettings {
   showTraining: boolean;
   showMatches: boolean;
+  /** App-Knöpfe im Banner der Startseite. */
+  showWaidcupLink: boolean;
+  showCmLink: boolean;
 }
 
 // ---------------------------------------------------------------------------

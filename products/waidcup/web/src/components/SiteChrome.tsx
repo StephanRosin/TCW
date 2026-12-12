@@ -2,7 +2,7 @@
  * Header, Tab-Navigation und Footer der Waidcup-Seite im Look der Spielbetriebsseite (gleiche
  * CSS-Klassen aus @tcw/shared/styles/app.css); die Link-Buttons sind die gemeinsamen .tcw-btn.
  */
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import {
   CompactHeader,
   useI18n,
@@ -14,10 +14,10 @@ import { NAV_ITEMS, type MainView } from "../app/navigation.js";
 import { filterNavForViewport } from "../app/navFilter.js";
 import { useIsMobile } from "../hooks/useIsMobile.js";
 
-export function SiteHeader(): JSX.Element {
+export function SiteHeader({ nav }: Readonly<{ nav: ReactNode }>): JSX.Element {
   const { t } = useI18n();
   return (
-    <CompactHeader>
+    <CompactHeader nav={nav}>
       <a
         className="header-partner"
         href="https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung.html"

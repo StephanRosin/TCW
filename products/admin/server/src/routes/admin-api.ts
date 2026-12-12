@@ -234,10 +234,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDependencie
   // ----- Seiten-Einstellungen (Sichtbarkeit) -----
   app.get("/api/settings", read, () => getSiteSettings(database));
   app.put("/api/settings", write, (request) => {
-    const body = (request.body ?? {}) as { showTraining?: unknown; showMatches?: unknown };
-    return updateSiteSettings(database, {
-      showTraining: typeof body.showTraining === "boolean" ? body.showTraining : undefined,
-      showMatches: typeof body.showMatches === "boolean" ? body.showMatches : undefined,
-    });
+    const body = request.body;
+    return updateSiteSettings(database, typeof body === "object" && body !== null ? body : {});
   });
 }

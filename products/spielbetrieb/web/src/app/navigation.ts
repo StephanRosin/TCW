@@ -2,6 +2,7 @@
  * Hauptnavigation der öffentlichen Seite.
  */
 import type { SiteSettings } from "@tcw/shared";
+import type { SectionEntry, SectionItem } from "@tcw/tournament-ui";
 
 export const MAIN_VIEWS = [
   "start",
@@ -22,24 +23,33 @@ export type MainView = (typeof MAIN_VIEWS)[number];
 
 export const DEFAULT_VIEW: MainView = "start";
 
-export interface NavItem {
-  view: MainView;
-  labelKey: string;
-}
+export type NavItem = SectionItem<MainView>;
+export type NavEntry = SectionEntry<MainView>;
 
-export const NAV_ITEMS: ReadonlyArray<NavItem> = [
+/** Hauptnavigation: Interclub und Spieler sind Menüs, damit alles in die Kopfzeile passt. */
+export const NAV_ITEMS: ReadonlyArray<NavEntry> = [
   { view: "start", labelKey: "nav.start" },
-  { view: "teams", labelKey: "nav.teams" },
-  { view: "training", labelKey: "nav.training" },
-  { view: "matches", labelKey: "nav.matches" },
-  { view: "results", labelKey: "nav.results" },
+  {
+    labelKey: "nav.groupInterclub",
+    items: [
+      { view: "teams", labelKey: "nav.teams" },
+      { view: "training", labelKey: "nav.training" },
+      { view: "matches", labelKey: "nav.matches" },
+      { view: "results", labelKey: "nav.results" },
+    ],
+  },
   { view: "team-challenge", labelKey: "nav.teamChallenge" },
-  { view: "player-matches", labelKey: "nav.playerMatches" },
-  { view: "ratings", labelKey: "nav.ratings" },
+  {
+    labelKey: "nav.groupPlayers",
+    items: [
+      { view: "player-matches", labelKey: "nav.playerMatches" },
+      { view: "ratings", labelKey: "nav.ratings" },
+      { view: "ticker", labelKey: "nav.ticker" },
+    ],
+  },
   { view: "tournaments", labelKey: "nav.tournaments" },
   { view: "agenda", labelKey: "nav.agenda" },
   { view: "plaetze", labelKey: "nav.plaetze" },
-  { view: "ticker", labelKey: "nav.ticker" },
 ];
 
 /** Ob eine Ansicht laut Einstellungen sichtbar ist (Training/Spieltermine schaltbar). */
@@ -49,9 +59,13 @@ export function isViewVisible(view: MainView, settings: SiteSettings): boolean {
   return true;
 }
 
-/** Nav-Einträge ohne ausgeblendete Bereiche. */
-export function visibleNavItems(settings: SiteSettings): NavItem[] {
-  return NAV_ITEMS.filter((item) => isViewVisible(item.view, settings));
+/** Nav-Einträge ohne ausgeblendete Bereiche; Menüs behalten nur ihre sichtbaren Punkte. */
+export function visibleNavItems(settings: SiteSettings): NavEntry[] {
+  return NAV_ITEMS.flatMap((entry): NavEntry[] =>
+    "items" in entry
+      ? [{ ...entry, items: entry.items.filter((item) => isViewVisible(item.view, settings)) }]
+      : isViewVisible(entry.view, settings) ? [entry] : [],
+  );
 }
 
 /** Direkte Hash-Aliase auf den Klassierungsbereich (Untertabs). */

@@ -43,8 +43,12 @@ export function CompactMenu({ label, trigger, children }: Readonly<{
   );
 }
 
-/** Without children (Spielbetrieb: the app links live on its start page) there is no link list and no menu. */
-export function CompactHeader({ children, help = false }: Readonly<{ children?: ReactNode; help?: boolean }>): JSX.Element {
+/**
+ * Without children (Spielbetrieb: the app links live on its start page) there is no link list and no menu.
+ * `nav` (SectionTabs) sits in the header row on wide screens and below it on smaller ones; the header then
+ * sticks so that only the section row stays in view, and the children move into the menu.
+ */
+export function CompactHeader({ children, help = false, nav }: Readonly<{ children?: ReactNode; help?: boolean; nav?: ReactNode }>): JSX.Element {
   const { language, setLanguage, t } = useI18n();
   const label = t(help ? "help.menu" : "nav.links");
   const icon = (
@@ -54,9 +58,10 @@ export function CompactHeader({ children, help = false }: Readonly<{ children?: 
     </svg>
   );
   return (
-    <header className="compact-header">
+    <header className={nav ? "compact-header compact-header--nav" : "compact-header"}>
       <div className="compact-header__inner">
         <strong><img src="/logo-tcw.png" alt="" />TC Waidberg</strong>
+        {nav}
         {children && <div className="compact-header__links">{children}</div>}
         <label className="compact-language">
           {language.toUpperCase()}
