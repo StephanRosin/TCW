@@ -21,7 +21,7 @@ const WEBCAM_URL = "/api/webcam";
 const REFRESH_MS = 10_000;
 
 /** Hängt einen Zeitstempel an, damit der Browser ein frisches Standbild lädt. */
-function webcamSrc(tick: number): string {
+export function webcamSrc(tick: number): string {
   return `${WEBCAM_URL}?t=${tick}`;
 }
 

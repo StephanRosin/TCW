@@ -22,6 +22,8 @@ import {
 import { publicApi } from "../../api/client.js";
 import { useResource, type ResourceState } from "../../api/useResource.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
+import { webcamSrc } from "../plaetze/PlaetzeView.js";
+import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
 import "./start.css";
 
 const ZONE = "Europe/Zurich";
@@ -122,6 +124,7 @@ function WeatherLine(): JSX.Element | null {
 }
 
 function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
+  const [webcam, setWebcam] = useState<string | null>(null);
   const { t, locale } = useI18n();
   const today = new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ZONE });
   return (
@@ -136,11 +139,12 @@ function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
               <ExternalLink key={app.key} href={app.url} className="start-apps__link">{t(app.key)}</ExternalLink>
             ))}
           </nav>
-          <a className="start-cam" href="#plaetze">
+          <button type="button" className="start-cam" aria-haspopup="dialog" onClick={() => setWebcam(webcamSrc(Date.now()))}>
             <Icon name="camera" /> {t("start.webcam")}
-          </a>
+          </button>
         </div>
       </div>
+      {webcam && <TeamPhotoModal src={webcam} title={t("plaetze.webcam")} onClose={() => setWebcam(null)} />}
     </section>
   );
 }
