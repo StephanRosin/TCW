@@ -21,8 +21,21 @@ export interface Done {
 export interface MemberBody { personId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }
 export interface GuestBody { firstName: string; lastName: string; email: string; note?: string; turnstile?: string }
 
+/** A remark belongs to the person (or guest address) it was typed for; any other selection sees an empty field. */
+export interface NoteDraft { owner: string; text: string; open: boolean }
+export const noteFor = (draft: NoteDraft, owner: string): NoteDraft => (draft.owner === owner ? draft : { owner, text: "", open: false });
+
+/** After an address lookup: keep the chosen person if the address still has them, else the first not yet in. */
+export function personAfterLookup(selectedId: string, persons: readonly PersonChoice[], alreadyIn?: ReadonlySet<number>): string {
+  const kept = persons.find((p) => String(p.id) === selectedId);
+  const chosen = kept ?? persons.find((p) => !alreadyIn?.has(p.id)) ?? persons[0];
+  return chosen ? String(chosen.id) : "";
+}
+
 interface Props {
   summary: ReactNode;
+  /** The submit button's text when it differs from "Anmelden", e.g. "Auf die Reserve". */
+  submitLabel?: string;
   /** Shown before the steps, e.g. "voll, du kommst auf die Reserve". */
   notice?: string;
   /** Shown above the guest form (collect mode: only the first day). */
@@ -42,13 +55,14 @@ interface Props {
 const CLUB_CONTACT_URL = "https://www.tcwaidberg.ch/kontakt";
 
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
-export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInIds, siteKey, submitMember, submitGuest, onDone, onBack }: Readonly<Props>): JSX.Element {
+export function SignUp({ summary, submitLabel, notice, guestNotice, devicePersons, alreadyInIds, siteKey, submitMember, submitGuest, onDone, onBack }: Readonly<Props>): JSX.Element {
   const { t, tp } = useI18n();
   const serverText = useServerText();
   const [step, setStep] = useState<Step>(devicePersons.length > 0 ? { kind: "who" } : { kind: "email" });
-  const [noteText, setNoteText] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
   const [selectedPersonId, setSelectedPersonId] = useState<string>(() => (devicePersons[0] ? String(devicePersons[0].id) : ""));
+  const [draft, setDraft] = useState<NoteDraft>({ owner: "", text: "", open: false });
+  const owner = step.kind === "guest" ? `guest:${step.email}` : `person:${selectedPersonId}`;
+  const { text: noteText, open: noteOpen } = noteFor(draft, owner);
   // Translated at render: a server text (German) or a language key.
   const [error, setError] = useState<{ text: string; server: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,14 +92,6 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
     const value = new FormData(e.currentTarget).get(name);
     return typeof value === "string" ? value.trim() : "";
   };
-  const selectPerson = (nextId: string): void => {
-    if (nextId !== selectedPersonId) {
-      setSelectedPersonId(nextId);
-      // Clear remark when switching to a different person so a note never leaks to another family member.
-      setNoteText("");
-      setNoteOpen(false);
-    }
-  };
   const signUp = (body: MemberBody, personLabel: string): Promise<void> => {
     const trimmed = noteText.trim() || undefined;
     return run(async () => {
@@ -105,13 +111,17 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
     </>
   );
   const note = (
-    <details className="note" open={noteOpen} onToggle={(e) => setNoteOpen(e.currentTarget.open)}>
+    <details className="note" open={noteOpen} onToggle={(e) => {
+      // Also fires when React sets `open`; only a real change by the user is stored.
+      const open = e.currentTarget.open;
+      if (open !== noteOpen) setDraft({ ...noteFor(draft, owner), open });
+    }}>
       <summary>
         <span className="note__icon" aria-hidden="true">{noteOpen ? "−" : "+"}</span>
         <span>{t("signup.note")}</span>
       </summary>
       <textarea name="note" maxLength={500} rows={2} aria-label={t("signup.note")}
-        placeholder={t("signup.notePlaceholder")} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+        placeholder={t("signup.notePlaceholder")} value={noteText} onChange={(e) => setDraft({ owner, text: e.target.value, open: true })} />
     </details>
   );
   // Back keeps what was typed: the address and remark stay. Steps after a request have no way back.
@@ -155,16 +165,16 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
             {devicePersons.map((p) => (
               <label key={p.id} className="choice">
                 <input type="radio" name="person" value={p.id} checked={selectedPersonId === String(p.id)}
-                  onChange={() => selectPerson(String(p.id))} /> {p.label}
+                  onChange={() => setSelectedPersonId(String(p.id))} /> {p.label}
               </label>
             ))}
             <label className="choice">
               <input type="radio" name="person" value="" checked={selectedPersonId === ""}
-                onChange={() => selectPerson("")} /> {t("signup.someoneElse")}
+                onChange={() => setSelectedPersonId("")} /> {t("signup.someoneElse")}
             </label>
           </fieldset>
           {selectedPersonId !== "" && note}
-          {bar(selectedPersonId === "" ? t("common.next") : t("signup.submit"), busy)}
+          {bar(selectedPersonId === "" ? t("common.next") : submitLabel ?? t("signup.submit"), busy)}
         </form>
       )}
 
@@ -175,8 +185,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
           void run(async () => {
             const r = await api.lookup(email, token);
             if (r.persons.length) {
-              const firstFree = r.persons.find((p) => !alreadyInIds?.has(p.id)) ?? r.persons[0]!;
-              setSelectedPersonId(String(firstFree.id));
+              setSelectedPersonId(personAfterLookup(selectedPersonId, r.persons, alreadyInIds));
               setStep({ kind: "pick", email, persons: r.persons });
             } else {
               setStep({ kind: "guest", email });
@@ -207,7 +216,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
               return (
                 <label key={p.id} className="choice">
                   <input type="radio" name="person" value={p.id} checked={selectedPersonId === String(p.id)}
-                    onChange={() => selectPerson(String(p.id))} required />
+                    onChange={() => setSelectedPersonId(String(p.id))} required />
                   <span>{p.label}</span>
                   {inShift && <span className="badge badge--own">{t("signup.alreadyIn")}</span>}
                 </label>
@@ -218,7 +227,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInI
           {note}
           <p className="hint">{t("signup.confirmTo", { email: step.email })}</p>
           {check}
-          {bar(t("signup.submit"), busy || needsCheck)}
+          {bar(submitLabel ?? t("signup.submit"), busy || needsCheck)}
         </form>
       )}
 

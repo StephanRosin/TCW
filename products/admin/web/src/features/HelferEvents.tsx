@@ -287,8 +287,8 @@ function dayFill(mode: AdminEvent["mode"], d: AdminDay): { taken: number; min: n
 
 type Tab = "overview" | "details" | "days" | "people";
 
-/** place: the shift ("s<id>") or day ("d<id>") "Helfer eintragen" opens with. */
-type Step = { text: string; tab: Tab; action: string; place?: string };
+/** place: the shift ("s<id>") or day ("d<id>") "Helfer eintragen" opens with; review: the past day the list filters to. */
+type Step = { text: string; tab: Tab; action: string; place?: string; review?: number };
 const missing = (n: number): string => `${n} ${n === 1 ? "fehlt" : "fehlen"} bis zum Minimum.`;
 
 /** Days without a shift, collect days without a window. */
@@ -303,19 +303,27 @@ function setupSteps(event: AdminEvent): Step[] {
   });
 }
 
-/** Direct: per shift, so a full shift does not hide an empty one. Collect: per day, the planner assigns later. */
-function shortfallSteps(event: AdminEvent): Step[] {
+/** Direct: per shift, so a full shift does not hide an empty one. Collect: per day, the planner assigns later. Past days are over. */
+function shortfallSteps(event: AdminEvent, now: string): Step[] {
   if (!event.visible) return [];
   const step = (text: string, place: string): Step => ({ text, tab: "people", action: "Helfer eintragen", place });
-  return event.days.flatMap((d) => {
+  return event.days.filter((d) => d.day >= now).flatMap((d) => {
     if (event.mode === "direct") return d.shifts.filter((s) => s.taken < s.min).map((s) => step(`${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`, `s${s.id}`));
     const f = dayFill(event.mode, d);
     return d.shifts.length > 0 && f.taken < f.min ? [step(`${dayLabel(d.day)}: ${missing(f.min - f.taken)}`, `d${d.id}`)] : [];
   });
 }
 
-/** What is missing before the event works, each with the tab that fixes it. */
-const nextSteps = (event: AdminEvent): Step[] => [...setupSteps(event), ...shortfallSteps(event)];
+/** Past days whose participations are not judged yet (still "registered"): done, not needed or no-show. */
+function reviewSteps(event: AdminEvent, now: string): Step[] {
+  return event.days.filter((d) => d.day < now && d.registered > 0).map((d) => ({
+    text: `${dayLabel(d.day)}: ${d.registered} ${d.registered === 1 ? "Teilnahme" : "Teilnahmen"} noch zu prüfen.`,
+    tab: "people", action: "Teilnahmen prüfen", review: d.id,
+  }));
+}
+
+/** What is missing before the event works or after it, each with the tab that fixes it. */
+const nextSteps = (event: AdminEvent, now = today()): Step[] => [...setupSteps(event), ...shortfallSteps(event, now), ...reviewSteps(event, now)];
 
 /**
  * A state with its icon; for editors a switch (tap toggles, the tooltip names the action). The word stays next to
@@ -334,7 +342,7 @@ function StateToggle({ on, editable, label, icon, text, action, onToggle }: Read
 }
 
 function EventOverview({ event, editable, onChanged, go, onOpenPlanner }: Readonly<{
-  event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab, place?: string) => void; onOpenPlanner: (dayId: number) => void;
+  event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab, place?: string, review?: number) => void; onOpenPlanner: (dayId: number) => void;
 }>): JSX.Element {
   const { status, busy, run } = useMutation(onChanged);
   const { id, registrations: _registrations, days, ...rest } = event;
@@ -403,7 +411,7 @@ function EventOverview({ event, editable, onChanged, go, onOpenPlanner }: Readon
             {steps.map((step) => (
               <li key={step.text}>
                 <span>{step.text}</span>
-                {editable && <button type="button" className="tcw-btn" onClick={() => go(step.tab, step.place)}>{step.action}</button>}
+                {editable && <button type="button" className="tcw-btn" onClick={() => go(step.tab, step.place, step.review)}>{step.action}</button>}
               </li>
             ))}
           </ul>
@@ -492,6 +500,7 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted, onOpenPl
   const [tab, setTab] = useState<Tab>(startTab);
   /** "Helfer eintragen" is closed by default (the tab starts with the list); a value opens it, "" without a preset place. */
   const [adding, setAdding] = useState<string | null>(null);
+  const [review, setReview] = useState<{ dayId: number } | undefined>();
   const live = days.reduce((n, d) => n + d.taken + d.waitlist, 0);
   const [newDay, setNewDay] = useState("");
   const [notice, setNotice] = useState("");
@@ -514,9 +523,10 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted, onOpenPl
       </nav>
       <div id="event-panel-overview" tabIndex={-1} hidden={tab !== "overview"}>
         <EventOverview event={event} editable={editable} onChanged={onChanged} onOpenPlanner={onOpenPlanner}
-          go={(t, place) => {
+          go={(t, place, dayId) => {
             setTab(t);
             if (place !== undefined) setAdding(place);
+            if (dayId !== undefined) setReview({ dayId });
             setTimeout(() => document.getElementById(`event-panel-${t}`)?.focus());
           }} />
       </div>
@@ -561,7 +571,7 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted, onOpenPl
         )}
         {registrations === 0 && <p className="hint">Noch keine Anmeldungen.</p>}
         {registrations > 0 && (
-          <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged}
+          <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged} review={review}
             moveTargets={event.mode === "direct" ? days.flatMap((d) => d.shifts.map((s) => ({
               id: s.id, dayId: d.id, name: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends}`, load: shiftLoad(s), waitlist: s.waitlist,
             }))) : []}

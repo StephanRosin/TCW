@@ -1,4 +1,4 @@
-import { useRef, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import type { MemberEvent, MemberShift, PersonChoice } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat } from "./format.js";
@@ -45,6 +45,15 @@ export function shiftAction(shift: Pick<MemberShift, "open" | "mine">, ownIds: R
   return { mine, signUp: shift.open && !everyoneIn, closed: !shift.open && !everyoneIn };
 }
 
+/** Full, or others already wait: a new sign-up goes to the reserve. */
+const isFull = (shift: Pick<MemberShift, "taken" | "max" | "waitlist">): boolean => shift.taken >= shift.max || shift.waitlist > 0;
+
+/** "?anlass=<id>" from the club's start page: that event opens. Unknown or gone: the plain overview. */
+export function linkedEvent(search: string, events: readonly Pick<MemberEvent, "id">[]): number | null {
+  const id = Number(new URLSearchParams(search).get("anlass"));
+  return events.some((e) => e.id === id) ? id : null;
+}
+
 export function Events({ events, persons, siteKey, reload }: Readonly<Props>): JSX.Element {
   const i18n = useI18n();
   const { t } = i18n;
@@ -67,6 +76,15 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     return `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${t(waitlisted ? "collect.status.waitlisted" : "collect.status.registered")}`;
   };
   const cardRefs = useRef<Map<number, HTMLLIElement>>(new Map());
+  useEffect(() => {
+    if (!location.search.includes("anlass=")) return;
+    const id = linkedEvent(location.search, events);
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (id === null) return;
+    setOpen(id);
+    requestAnimationFrame(() => cardRefs.current.get(id)?.scrollIntoView({ block: "center" }));
+    // Only the first list: a later reload must not reopen the event.
+  }, []);
   const toggle = (id: number): void => {
     setOpen((prev) => {
       const next = prev === id ? null : id;
@@ -137,7 +155,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
                 <h3>{f.dateText(day.day)}</h3>
                 {day.shifts.map((shift) => {
                   const { mine, signUp, closed } = shiftAction(shift, ownIds);
-                  const full = shift.taken >= shift.max || shift.waitlist > 0;
+                  const full = isFull(shift);
                   const signUpLabel = full ? t("shift.toReserve") : (mine.length > 0 && persons.length > 1 ? t("signup.addAnother") : t("signup.submit"));
                   return (
                     <div key={shift.id} className="shift">
@@ -183,8 +201,8 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
         <Sheet title={t("signup.title")} onClose={() => { setSigning(null); reload(); }}>
           <SignUp
             summary={<><strong>{signing.event.name}</strong><br />{f.dateText(signing.day)} · {signing.shift.label}, {f.time(signing.shift.starts, signing.shift.ends)}</>}
-            notice={signing.shift.taken >= signing.shift.max || signing.shift.waitlist > 0
-              ? t("signup.fullNotice") : undefined}
+            notice={isFull(signing.shift) ? t("signup.fullNotice") : undefined}
+            submitLabel={isFull(signing.shift) ? t("shift.toReserve") : undefined}
             devicePersons={persons.filter((p) => !signing.shift.mine.some((m) => m.personId === p.id))}
             alreadyInIds={new Set(signing.shift.mine.filter((m) => ownIds.has(m.personId)).map((m) => m.personId))}
             siteKey={siteKey}

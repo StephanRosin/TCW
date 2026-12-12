@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shiftAction } from "./Events.js";
+import { linkedEvent, shiftAction } from "./Events.js";
 
 const lea = { personId: 1, status: "registered" };
 const tom = { personId: 2, status: "waitlisted" };
@@ -29,4 +29,12 @@ test("closed shift: closed unless everyone is in", () => {
   assert.equal(shiftAction({ open: false, mine: [] }, new Set([1])).closed, true);
   assert.equal(shiftAction({ open: false, mine: [lea] }, new Set([1])).closed, false);
   assert.equal(shiftAction({ open: false, mine: [lea] }, new Set([1])).signUp, false);
+});
+
+test("start page link opens a known event, anything else the overview", () => {
+  const events = [{ id: 19 }, { id: 26 }];
+  assert.equal(linkedEvent("?anlass=26", events), 26);
+  assert.equal(linkedEvent("?anlass=99", events), null);
+  assert.equal(linkedEvent("?anlass=abc", events), null);
+  assert.equal(linkedEvent("", events), null);
 });

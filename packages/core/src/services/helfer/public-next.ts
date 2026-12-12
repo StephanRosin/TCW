@@ -9,7 +9,7 @@ export async function nextHelferEvent(db: TcwDb, now: Date): Promise<NextHelferE
     .innerJoin("event", "event.id", "event_day.event_id")
     .leftJoin("shift", "shift.day_id", "event_day.id")
     .select([
-      "event.name", "event_day.day",
+      "event.id", "event.name", "event_day.day",
       sql<string | null>`to_char(min(shift.starts), 'HH24:MI')`.as("from"),
       sql<string | null>`to_char(max(shift.ends), 'HH24:MI')`.as("to"),
     ])

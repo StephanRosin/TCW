@@ -64,8 +64,10 @@ function moveQuestion(r: Pick<EventRegistration, "name" | "shift" | "hasEmail">,
   return `${r.name} verschieben?\n\nBisher: ${r.shift ?? "–"}\nNeu: ${target.name}\n\n${mail}${up}`;
 }
 
-export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveTargets }: Readonly<{
+export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveTargets, review }: Readonly<{
   eventId: number; editable: boolean; onChanged: () => void;
+  /** "Teilnahmen prüfen" in the overview: show that day's rows still to judge. A new object on each click. */
+  review?: { dayId: number };
   /** Direct mode: the event's shifts a registered helper can be moved to; empty in collect mode (planner). */
   moveTargets: MoveTarget[];
   /** Changes when the event's counts change elsewhere (e.g. a raised max promoted someone): reload then. */
@@ -99,6 +101,12 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
   const all = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!review) return;
+    setDay(String(review.dayId));
+    setStatus("registered");
+    setPicked(new Set());
+  }, [review]);
   const rows = regs.data ?? [];
   const days = [...new Map(rows.map((r) => [r.dayId, r.day])).entries()];
   const matches = (r: EventRegistration, d: string, s: string): boolean => (d === "" || String(r.dayId) === d) && (s === "" || r.status === s);

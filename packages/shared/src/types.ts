@@ -503,6 +503,8 @@ export interface CourtsResponse {
 
 /** Nächster Helfereinsatz für die Startseite; from/to null, wenn der Tag keine Schichten hat. */
 export interface NextHelferEvent {
+  /** Anlass-ID: der Link öffnet diesen Anlass in der Helfer-App (`/?anlass=<id>`). */
+  id: number;
   name: string;
   /** "YYYY-MM-DD" */
   day: string;

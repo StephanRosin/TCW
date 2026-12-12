@@ -22,7 +22,7 @@ function readLink(): { purpose: string; token: string } | null {
 
 export function App(): JSX.Element {
   const { t, language } = useI18n();
-  const [link] = useState(readLink);
+  const [link, setLink] = useState(readLink);
   const [tab, setTab] = useState<Tab>(() => tabOf(location.pathname));
   const [data, setData] = useState<{ persons: PersonChoice[]; events: MemberEvent[] } | null>(null);
   const [teams, setTeams] = useState<{ person: PersonChoice; team: MemberTeam }[]>([]);
@@ -75,8 +75,14 @@ export function App(): JSX.Element {
     void load();
     void api.config().then((c) => setSiteKey(c.turnstileSiteKey), (e: unknown) => { console.error(e); setConfigFailed(true); });
     const onPop = (): void => setTab(tabOf(location.pathname));
+    // A second mail link on the same path only changes the part after "#": no reload, so pick it up here.
+    const onHash = (): void => {
+      const next = readLink();
+      if (next?.token) setLink(next);
+    };
     addEventListener("popstate", onPop);
-    return () => removeEventListener("popstate", onPop);
+    addEventListener("hashchange", onHash);
+    return () => { removeEventListener("popstate", onPop); removeEventListener("hashchange", onHash); };
   }, [load]);
   useEffect(() => {
     document.title = t("app.documentTitle");
@@ -100,7 +106,7 @@ export function App(): JSX.Element {
   ];
 
   const content = (): JSX.Element | null => {
-    if (link) return <LinkPage purpose={link.purpose} token={link.token} />;
+    if (link) return <LinkPage key={link.token} purpose={link.purpose} token={link.token} />;
     const toEvents = (): void => { go("events"); setTimeout(() => document.querySelector<HTMLElement>("h1")?.focus()); };
     const onForget = (): void => { setTeams([]); setTeamsStale(false); go("events"); };
     if (tab === "einsaetze") {

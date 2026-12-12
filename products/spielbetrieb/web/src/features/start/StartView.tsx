@@ -450,7 +450,7 @@ function Helfer(): JSX.Element {
         <h2 id="start-helfer-title">{event ? event.name : t("start.helferNone")}</h2>
         <p>{event ? helferWhen(event, locale, language) : t("start.helferNoneText")}</p>
       </div>
-      <ExternalLink href={HELFER_URL} className="start-helfer__cta">{t("start.helferOpen")}</ExternalLink>
+      <ExternalLink href={event ? `${HELFER_URL}?anlass=${event.id}` : HELFER_URL} className="start-helfer__cta">{t("start.helferOpen")}</ExternalLink>
     </section>
   );
 }

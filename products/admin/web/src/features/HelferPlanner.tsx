@@ -335,7 +335,7 @@ export function HelferPlanner({ season, picker, editable, dayId, setDayId }: Rea
   const events = useAsync(() => helferApi.planner(season));
   const tasks = useAsync(() => helferApi.tasks());
   const list: PlannerEvent[] = events.data ?? [];
-  const open = (n: number): string => (n ? ` (${n} offen)` : "");
+  const open = (n: number): string => (n ? ` (${n} unveröffentlicht)` : "");
   const days = list.flatMap((e) => e.days.map((d) => ({ id: d.id, label: `${e.name}, ${dayLabel(d.day)}${open(d.unpublished)}` })));
 
   return (

@@ -562,6 +562,8 @@ tr.is-picked > td { background: var(--color-own-row); }
 @media (max-width: 640px) {
   .wide-only { display: none; }
   .narrow-only { display: block; margin-top: 0.2rem; }
+  /* A long shift name would size the select and push "Ändern" out of view. */
+  .reg-actions .move-control select { width: 100%; }
 }
 
 /* Icon-only buttons (event list): 44 px square, the name is in aria-label and the tooltip in title. */
