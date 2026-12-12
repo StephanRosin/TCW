@@ -119,8 +119,7 @@
 .compact-header .sections__desktop .compact-menu__panel button { min-height: 44px; }
 .compact-header .sections .compact-menu summary { justify-content: flex-start; }
 @media (max-width: 68rem) {
-  .compact-header--nav { top: calc(-1 * var(--header-row)); }
-  .compact-header--nav { overflow-x: clip; }
+  .compact-header--nav { top: calc(-1 * var(--header-row)); overflow-x: clip; }
   .compact-header--nav .compact-header__inner { flex-wrap: wrap; min-height: 0; }
   .compact-header--nav strong { min-height: var(--header-row); }
   .compact-header--nav .sections.tabbar { order: 9; flex: 0 0 100%; position: relative; }

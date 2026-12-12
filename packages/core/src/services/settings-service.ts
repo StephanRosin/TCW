@@ -24,11 +24,6 @@ const DEFAULTS: SiteSettings = {
 
 const FLAGS = Object.keys(SETTING_KEYS) as Array<keyof SiteSettings>;
 
-async function readFlag(database: TcwDb, key: string, fallback: boolean): Promise<boolean> {
-  const row = await database.selectFrom("settings").select("value").where("key", "=", key).executeTakeFirst();
-  return row ? row.value === "1" : fallback;
-}
-
 async function writeFlag(database: TcwDb, key: string, value: boolean): Promise<void> {
   await database
     .insertInto("settings")
@@ -39,16 +34,22 @@ async function writeFlag(database: TcwDb, key: string, value: boolean): Promise<
 
 /** Missing rows mean defaults; a database error is passed on instead of silently hiding tabs. */
 export async function getSiteSettings(database: TcwDb): Promise<SiteSettings> {
+  const rows = await database.selectFrom("settings").select(["key", "value"]).where("key", "in", Object.values(SETTING_KEYS)).execute();
+  const stored = new Map(rows.map((row) => [row.key, row.value]));
   const settings = { ...DEFAULTS };
-  for (const flag of FLAGS) settings[flag] = await readFlag(database, SETTING_KEYS[flag], DEFAULTS[flag]);
+  for (const flag of FLAGS) {
+    const value = stored.get(SETTING_KEYS[flag]);
+    if (value !== undefined) settings[flag] = value === "1";
+  }
   return settings;
 }
 
 /** Only booleans in the patch are written; anything else leaves the stored value alone. */
 export async function updateSiteSettings(database: TcwDb, patch: Partial<Record<keyof SiteSettings, unknown>>): Promise<SiteSettings> {
-  for (const flag of FLAGS) {
+  const writes = FLAGS.flatMap((flag) => {
     const value = patch[flag];
-    if (typeof value === "boolean") await writeFlag(database, SETTING_KEYS[flag], value);
-  }
+    return typeof value === "boolean" ? [writeFlag(database, SETTING_KEYS[flag], value)] : [];
+  });
+  await Promise.all(writes);
   return getSiteSettings(database);
 }

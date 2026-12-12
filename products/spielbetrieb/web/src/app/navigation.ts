@@ -61,11 +61,10 @@ export function isViewVisible(view: MainView, settings: SiteSettings): boolean {
 
 /** Nav-Einträge ohne ausgeblendete Bereiche; Menüs behalten nur ihre sichtbaren Punkte. */
 export function visibleNavItems(settings: SiteSettings): NavEntry[] {
-  return NAV_ITEMS.flatMap((entry): NavEntry[] =>
-    "items" in entry
-      ? [{ ...entry, items: entry.items.filter((item) => isViewVisible(item.view, settings)) }]
-      : isViewVisible(entry.view, settings) ? [entry] : [],
-  );
+  return NAV_ITEMS.flatMap((entry): NavEntry[] => {
+    if ("items" in entry) return [{ ...entry, items: entry.items.filter((item) => isViewVisible(item.view, settings)) }];
+    return isViewVisible(entry.view, settings) ? [entry] : [];
+  });
 }
 
 /** Direkte Hash-Aliase auf den Klassierungsbereich (Untertabs). */
