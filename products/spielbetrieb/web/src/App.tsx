@@ -98,6 +98,13 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
   }
 }
 
+/** Start and Teams bring their own layout; every other view sits in one glass pane. */
+function mainClass(view: MainView): string {
+  if (view === "start") return "start-main";
+  if (view === "teams") return "container";
+  return "container glass-pane";
+}
+
 function Layout(): JSX.Element {
   const { t } = useI18n();
   const { hash, navigate } = useHashRoute();
@@ -130,7 +137,7 @@ function Layout(): JSX.Element {
     <div className="layout club-layout">
       <SkipLink />
       <SiteHeader nav={<SectionTabs items={visibleNavItems(settings)} activeView={view} onSelect={(next) => navigate(next)} />} />
-      <main id={MAIN_ID} tabIndex={-1} className={view === "start" ? "start-main" : view === "teams" ? "container" : "container glass-pane"}>
+      <main id={MAIN_ID} tabIndex={-1} className={mainClass(view)}>
         {/* Teams and the start page bring their own visible h1. */}
         {view !== "teams" && view !== "start" && <h1 className="screen-heading">{t("app.title")}</h1>}
         <ActiveView

@@ -30,7 +30,7 @@ export function weatherKind(icon: number): WeatherKind | null {
 /** The meteo-hub answer as the page shows it; null when it is stale or incomplete. */
 export function currentWeatherFrom(body: unknown): CurrentWeather | null {
   const data = body as { stale?: unknown; current?: { temperature?: unknown; icon?: unknown } } | null;
-  if (!data || data.stale !== false) return null;
+  if (data?.stale !== false) return null;
   const temperature = data.current?.temperature;
   const icon = data.current?.icon;
   if (typeof temperature !== "number" || !Number.isFinite(temperature)) return null;

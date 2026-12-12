@@ -299,7 +299,7 @@ interface DatedMatch {
 
 /** "NLC Herren (Grp 1)" without the group, which tells a visitor nothing here. */
 function leagueName(liga: string): string {
-  return liga.replace(/\s*\(Grp\.?\s*\d+\)\s*$/i, "");
+  return liga.replace(/\(Grp\.?\s*\d+\)\s*$/i, "").trimEnd();
 }
 
 function MatchRow({ item, done, onOpen }: Readonly<{ item: DatedMatch; done: boolean; onOpen: (match: ScheduledMatch) => void }>): JSX.Element {
@@ -446,7 +446,9 @@ function Agenda(): JSX.Element {
 
 function helferWhen(event: NextHelferEvent, locale: string, language: string): string {
   const day = parseDay(event.day)?.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) ?? event.day;
-  return event.from && event.to ? `${day} · ${formatTimeSpan(`${event.from}–${event.to}`, language)}` : day;
+  if (!event.from || !event.to) return day;
+  const span = formatTimeSpan(`${event.from}–${event.to}`, language);
+  return `${day} · ${span}`;
 }
 
 function Helfer(): JSX.Element {

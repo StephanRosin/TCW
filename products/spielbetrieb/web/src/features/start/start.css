@@ -46,13 +46,11 @@
 .start-apps__link:hover .start-icon, .start-cam:hover .start-icon { color: var(--color-btn-icon); }
 
 /* Platzbelegung */
-.start-courts__inner {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius);
-  box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
 /* Zwei Linien: oben Titel, Zeitschalter und «Platz buchen» auf einer Mittellinie; darunter Zählung,
    Plätze und «Belegung und Webcam» an einer gemeinsamen Oberkante. */
 .start-courts__inner {
+  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "title time book" "count list more";
   gap: 0.35rem 2.5rem; padding: 1.1rem 1.8rem;
 }
