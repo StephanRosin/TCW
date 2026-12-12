@@ -48,9 +48,17 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
-  background: var(--color-header-bg);
   color: var(--color-header-text);
   padding: 0.75rem 1.5rem;
+  /* Glass look: the header floats like in the public apps; the work area below stays calm. */
+  width: min(100% - 2rem, 90rem);
+  margin: 12px auto 0;
+  border-radius: 21px;
+  background: var(--glass-header-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 .admin-header__title {
   display: flex;
@@ -76,11 +84,16 @@ code {
 .admin-tabs {
   display: flex;
   gap: 0.25rem;
-  background: var(--color-header-bg);
-  border-bottom: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
   padding: 0 1rem;
   overflow-x: auto;
+  width: min(100% - 2rem, 90rem);
+  margin: 8px auto 0;
+  border-radius: 16px;
+  background: var(--glass-header-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 /* The tabs are links (#key in the URL); same look as the shared .tcw-tab button. */
 .admin-tabs a.tcw-tab {

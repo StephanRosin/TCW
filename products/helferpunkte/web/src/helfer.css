@@ -6,15 +6,13 @@
 :root {
   font-family: var(--font-body);
   color: var(--color-text);
-  background: var(--color-bg);
   line-height: 1.5;
 }
 
 * { box-sizing: border-box; }
 /* Text 17px, rem bleibt 16px wie in den anderen Apps (gleich grosse gemeinsame Komponenten) */
-body { margin: 0; overflow-x: clip; background: var(--color-bg); font-size: 17px; }
-/* Court-Foto als fixierter Hintergrund unter dem Schleier, wie auf der Spielbetrieb-Seite */
-.oeffentlich { min-height: 100vh; background: var(--photo-overlay), url("/platz.jpg") center / cover fixed no-repeat; background-color: var(--color-bg); }
+/* Das Foto der Anlage liefert die Szene (body.tcw-scene, @tcw/ui-tokens/components.css). */
+body { margin: 0; overflow-x: clip; font-size: 17px; }
 h1, h2, h3, summary, legend { font-family: var(--font-title); line-height: 1.05; margin: 0; color: var(--color-heading); }
 a { color: var(--color-link); }
 .leise { color: var(--color-text-muted); font-size: .9em; }
@@ -37,9 +35,11 @@ a { color: var(--color-link); }
 /* Rangliste auf einer Karte: Text nie direkt auf dem Foto-Schleier (DESIGN.md) */
 .oeffentlich fieldset.season__tabs { margin: 0; min-width: 0; }
 .oeffentlich .inhalt { width: min(71.25rem, 92%); padding: 2rem 0; }
+/* Die Rangliste in einer ruhigen Glasfläche; der Sandplatz darin bleibt deckend. */
 .wertung {
-  margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--color-surface);
-  border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+  margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--glass-bg);
+  border: 1px solid var(--glass-border); border-radius: var(--glass-radius); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1.5rem 0 1rem; }
 .stand { margin: 0; color: var(--color-text-muted); font-size: .95rem; }
@@ -187,16 +187,25 @@ a { color: var(--color-link); }
    Admin: gleiche Tokens, kein Platz, keine Animation – hier zählt Tempo.
    ========================================================================== */
 .admin { font-size: 16px; }
+/* Arbeitsansicht: nur der Kopf schwebt als Glasleiste über dem Foto, wie in den öffentlichen Apps. */
 .admin-kopf {
   display: flex; align-items: center; gap: 1rem; padding: .5rem 1.25rem; min-height: 56px; flex-wrap: wrap;
-  background: var(--color-header-bg); color: var(--color-header-text); border-bottom: 1px solid var(--color-border); box-shadow: var(--shadow-sm);
+  width: calc(100% - 2rem); margin: 12px auto 0; border-radius: 21px;
+  background: var(--glass-header-bg); color: var(--color-header-text); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .admin-logo { width: 46px; height: 46px; }
 .admin-kopf h1 { font-size: 1.5rem; letter-spacing: .01em; }
 .reiter { display: flex; align-self: stretch; margin: -.5rem 0 -.5rem 1rem; }
 .admin-link { margin-left: auto; font-family: var(--font-title); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--color-link); }
 .admin-link:hover { text-decoration: underline; }
-.admin-inhalt { padding: 1rem 1.25rem 0; }
+/* The work area is one glass pane, so labels and filters never stand on the photo; panels inside need no blur. */
+.admin-inhalt {
+  width: calc(100% - 2rem); margin: 1rem auto 2rem; padding: 1rem 1.25rem;
+  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.admin-inhalt .klappe { background: var(--color-surface); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 label:not(.compact-language) { display: flex; flex-direction: column; gap: .2rem; font-family: var(--font-title); font-size: .9rem; font-weight: 600; letter-spacing: .04em; color: var(--color-text-muted); }
 input, select { font: inherit; font-family: var(--font-body); font-size: .95rem; letter-spacing: 0; padding: .35rem .5rem; border: 1px solid var(--color-input-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); }

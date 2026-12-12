@@ -71,7 +71,8 @@ function Layout(): JSX.Element {
         <div className="season">
           <div><div className="season__year">{t("app.season", { year: 2026 })}</div><h1>Waidcup</h1></div>
         </div>
-        <ActiveView view={view} />
+        {/* The welcome page shows its photos as the scene; every other view sits in one glass pane. */}
+        {view === "location" ? <ActiveView view={view} /> : <div className="glass-pane"><ActiveView view={view} /></div>}
       </main>
       <SiteFooter />
     </div>

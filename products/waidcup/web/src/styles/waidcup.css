@@ -13,23 +13,23 @@
   gap: 1.6rem;
 }
 
-/* Hero: Anlagenfoto mit Begrüssungs-Overlay */
-.loc__hero {
-  position: relative;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow);
-  min-height: 335px;
-  display: flex;
-}
+/* Hero: die beiden Anlagenfotos sind auf der Startseite das Foto der Szene (statt bg-home.jpg), mit Abdunklung und
+   Ausklang wie in allen TCW-Apps. Die Bilder liegen absolut am body; Begrüssung und Pause-Knopf bleiben im Fluss. */
+body.tcw-scene:has(.loc__hero) { --scene-photo: none; }
+.loc__hero { min-height: 10rem; display: flex; align-items: flex-end; gap: 1rem; }
 .loc__hero-img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  z-index: -2;
   width: 100%;
-  height: 100%;
+  height: var(--scene-height);
   object-fit: cover;
   /* Ausschnitt nach unten verschieben: zeigt die Plätze statt Wald/Himmel. */
   object-position: 50% 72%;
+  filter: var(--photo-filter);
+  -webkit-mask-image: linear-gradient(#000 42%, rgba(0, 0, 0, 0.6) 63%, transparent);
+  mask-image: linear-gradient(#000 42%, rgba(0, 0, 0, 0.6) 63%, transparent);
+  pointer-events: none;
   /* Sanfte Überblendung beim 10-Sekunden-Wechsel der beiden Anlagenfotos. */
   transition: opacity 1200ms ease-in-out;
 }
@@ -38,39 +38,29 @@
     transition: none;
   }
 }
-/* Anhalten/Starten des Bildwechsels (WCAG 2.2.2), oben rechts auf dem Foto */
+/* Anhalten/Starten des Bildwechsels (WCAG 2.2.2), rechts neben der Begrüssung, als Glasknopf auf dem Foto */
 .loc__hero-toggle {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1;
+  order: 2;
+  flex: none;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1px solid var(--photo-glass-border);
   border-radius: 50%;
-  background: var(--color-scrim);
+  background: var(--photo-glass-bg);
+  -webkit-backdrop-filter: var(--photo-glass-blur);
+  backdrop-filter: var(--photo-glass-blur);
   color: var(--color-on-photo);
   font-size: 0.95rem;
   line-height: 1;
 }
 .loc__hero-overlay {
   position: relative;
-  margin-top: auto;
-  width: 100%;
-  padding: 3rem 1.8rem 1.6rem;
+  flex: 1;
+  padding-bottom: 0.5rem;
   color: var(--color-on-photo);
-  isolation: isolate;
-}
-/* Abdunklung nur hinter dem Text unten, oben weich ausgeblendet: die Plätze bleiben hell. */
-.loc__hero-overlay::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--photo-scrim);
-  mask-image: linear-gradient(transparent, black 3rem);
+  text-shadow: var(--photo-text-shadow);
 }
 .loc__title {
   margin: 0 0 0.5rem;
@@ -1427,11 +1417,19 @@
 /* ==========================================================================
    Waidcup-Adminseite (#admin) – im Look der Waidcup-Seite (Site-Design-Tokens)
    ========================================================================== */
+/* Arbeitsansicht im Glaslook: der Kopf schwebt als Glasleiste, Karten bleiben ruhig und deckend. */
+.layout:has(.wc-admin__main) > .site-header {
+  width: min(75rem, 100% - 2rem); margin: 18px auto 0; border-radius: 21px;
+  background: var(--glass-header-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
 .wc-admin__main {
   padding-top: 1.4rem;
   padding-bottom: 2.5rem;
   flex: 1;
 }
+.wc-admin__main .card { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.wc-admin__note { text-shadow: var(--photo-text-shadow); color: var(--color-on-photo) !important; }
 .wc-admin__note {
   padding: 2.5rem 1rem;
   text-align: center;

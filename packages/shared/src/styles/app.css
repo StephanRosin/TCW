@@ -1631,18 +1631,20 @@ a.player-link:focus-visible {
 
 
 /* Public club pages keep the footer in the document flow, below the last team. */
-/* Work views without a title of their own: the whole content is one glass pane, so labels, filters and hints
-   never stand on the photo. Cards and tables inside it need no blur of their own. */
-.club-layout main.container--glass {
-  flex: none; margin-top: 1.4rem; margin-bottom: 2.5rem; padding: 1.6rem 1.8rem;
+/* Work views: the whole content is one glass pane, so labels, filters and hints never stand on the photo.
+   Cards and tables inside it need no blur of their own (Spielbetrieb: main, Waidcup: around the view). */
+.glass-pane {
+  padding: 1.6rem 1.8rem;
   background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius);
   box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-.container--glass :is(.card, .table-wrap, .bracket-wrap, .legend) {
+.club-layout main.glass-pane { flex: none; margin-top: 1.4rem; margin-bottom: 2.5rem; }
+.glass-pane :is(.card, .table-wrap, .bracket-wrap, .legend, .infos__card, .live-board, .wc-results__card, .helpers-slotcard) {
   background: var(--color-surface); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 @media (max-width: 48rem) {
-  .club-layout main.container--glass { width: calc(100% - 7.2vw); margin-top: 0.9rem; padding: 1rem 0.8rem; }
+  .glass-pane { padding: 1rem 0.8rem; }
+  .club-layout main.glass-pane { width: calc(100% - 7.2vw); margin-top: 0.9rem; }
 }
 /* Glass look: the footer sits on the scene like the page text, only a fine line above it. */
 .club-layout .site-footer { position: static; margin-top: auto; background: none; border-top-color: var(--glass-line); }

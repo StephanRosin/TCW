@@ -137,7 +137,8 @@ body.tcw-scene {
   position: relative; isolation: isolate; min-height: 100vh; background: transparent;
   display: flow-root; /* the header's top margin stays inside the body, over the photo */
 }
-/* Photo, with a dark band on the left top under the page title (text on photo, white). */
+/* Photo, with a dark band on the left top under the page title (text on photo, white). An app may show its own
+   photos as the scene instead (absolute to the body, z-index -2, same mask) and set --scene-photo: none. */
 body.tcw-scene::before {
   content: ""; position: absolute; inset: 0 0 auto; height: var(--scene-height); z-index: -1; pointer-events: none;
   background:
@@ -149,7 +150,7 @@ body.tcw-scene::before {
 }
 /* Below the photo: warm clay to sky blue, with two faint court lines of light. */
 body.tcw-scene::after {
-  content: ""; position: absolute; top: 540px; bottom: 0; left: 0; right: 0; z-index: -2; pointer-events: none;
+  content: ""; position: absolute; top: 540px; bottom: 0; left: 0; right: 0; z-index: -3; pointer-events: none;
   background:
     linear-gradient(133deg, transparent 25%, rgba(255, 255, 255, 0.53) 25.2%, transparent 25.5%, transparent 70%, rgba(255, 255, 255, 0.56) 70.3%, transparent 70.6%),
     linear-gradient(33deg, transparent 47%, rgba(255, 255, 255, 0.53) 47.3%, transparent 47.6%),
