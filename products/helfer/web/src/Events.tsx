@@ -186,7 +186,7 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
 
   return (
     <>
-      {events.length === 0 && <p className="empty">{t("events.none")}</p>}
+      {events.length === 0 && <p className="empty glass">{t("events.none")}</p>}
       {urgent.length > 0 && (
         <section>
           <h2 className="section-title">{t("events.urgent")}</h2>
