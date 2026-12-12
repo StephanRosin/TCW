@@ -4,6 +4,7 @@
  * die Clubagenda und der nächste Helfereinsatz.
  */
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   formatClock,
   formatTimeSpan,
@@ -144,7 +145,8 @@ function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
           </button>
         </div>
       </div>
-      {webcam && <TeamPhotoModal src={webcam} title={t("plaetze.webcam")} onClose={() => setWebcam(null)} />}
+      {/* Portal: the hero is its own stacking context and would keep the dialog under the sticky header. */}
+      {webcam && createPortal(<TeamPhotoModal src={webcam} title={t("plaetze.webcam")} onClose={() => setWebcam(null)} />, document.body)}
     </section>
   );
 }
