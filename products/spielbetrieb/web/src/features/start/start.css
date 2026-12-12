@@ -48,11 +48,11 @@
 .start-courts { background: var(--color-surface); border-bottom: 1px solid var(--club-line); }
 .start-courts__inner {
   display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "head time book" "more list book";
-  align-items: center; gap: 0.1rem 2.5rem; padding-block: 1.2rem;
+  align-items: center; gap: 0.1rem 2.5rem; padding-block: 0.85rem;
 }
 .start-courts__head { grid-area: head; align-self: end; min-width: 0; }
-.start-courts h2 { font-size: 1.9rem; white-space: nowrap; }
-.start-courts__count { color: var(--color-text-muted); margin-top: 0.2rem; }
+.start-courts h2 { font-size: 1.7rem; white-space: nowrap; }
+.start-courts__count { color: var(--color-text-muted); }
 .start-courts__links { grid-area: more; align-self: start; display: flex; flex-direction: column; align-items: flex-start; }
 .start-courts .start-more { margin-top: 0; }
 .start-courts__book { grid-area: book; justify-self: end; }
@@ -71,6 +71,10 @@
 .start-court--free .start-court__pic rect { fill: var(--color-success); }
 .start-courts__time { grid-area: time; justify-self: center; display: flex; align-items: center; gap: 0.6rem; font: 600 1.0625rem/1 var(--font-numeric); font-variant-numeric: tabular-nums; }
 .start-courts__time > span { min-width: 6.5rem; text-align: center; }
+/* Kompakter Schalter als Pille; die Pfeile bleiben über ::after 44 px gross zum Tippen. */
+.start-courts__time { gap: 0.1rem; padding: 2px; border: 1px solid var(--club-line); border-radius: 999px; }
+.start-courts__time .start-round { position: relative; width: 32px; height: 32px; border: 0; }
+.start-courts__time .start-round::after { content: ""; position: absolute; inset: -6px; }
 .start-round {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
   color: inherit; background: none; border: 1px solid var(--club-line);
@@ -148,7 +152,7 @@
 .start-helfer__cta:hover { opacity: 0.9; }
 
 @media (max-width: 64rem) {
-  .start-courts__inner { grid-template-columns: 1fr auto; grid-template-areas: "head time" "list list" "more book"; gap: 1rem 0.5rem; }
+  .start-courts__inner { grid-template-columns: 1fr auto; grid-template-areas: "head time" "list list" "more book"; gap: 0.6rem 0.5rem; }
   .start-courts__time { justify-self: end; }
   .start-courts__list { max-width: none; }
   .start-details { grid-template-columns: 1fr; gap: 2rem; }
