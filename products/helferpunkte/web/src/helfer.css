@@ -35,6 +35,7 @@ a { color: var(--color-link); }
 /* ---------- Inhalt ---------- */
 .inhalt { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
 /* Rangliste auf einer Karte: Text nie direkt auf dem Foto-Schleier (DESIGN.md) */
+.oeffentlich fieldset.season__tabs { margin: 0; min-width: 0; }
 .oeffentlich .inhalt { width: min(71.25rem, 92%); padding: 2rem 0; }
 .wertung {
   margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--color-surface);
@@ -203,7 +204,16 @@ input:invalid { border-color: var(--color-danger); }
 .zahlfeld { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 input.schmal { width: 8rem; }
 
-.klappe { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); box-shadow: var(--shadow-sm); margin-bottom: .6rem; }
+/* Glass look (tokens --glass-*) for the admin panels over the photo. */
+.klappe {
+  border-radius: var(--radius);
+  margin-bottom: .6rem;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
 .klappe-warnung { border-left: 3px solid var(--color-warning); }
 .klappe > summary { cursor: pointer; padding: .55rem .9rem; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .klappe > summary .leise { font-family: var(--font-body); text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -275,13 +285,4 @@ input.schmal { width: 8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bahn-ball, .bahn-netz, .kopf-zahl { animation: none; }
-}
-
-/* Glass look (tokens --glass-*) for the admin panels over the photo. */
-.klappe {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }

@@ -64,13 +64,13 @@ export function Auswertung() {
             <h1>{t("app.title", { season: "" }).trim()}</h1>
           </div>
           {daten && daten.teams.length > 0 && (
-            <div className="season__tabs" role="group" aria-label={t("filter.label")}>
+            <fieldset className="season__tabs" aria-label={t("filter.label")}>
               {FILTER.map(([wert, schluessel]) => (
                 <button key={wert} aria-pressed={filter === wert} onClick={() => setFilter(wert)}>
                   {t(schluessel)}
                 </button>
               ))}
-            </div>
+            </fieldset>
           )}
         </div>
         <div className="wertung">

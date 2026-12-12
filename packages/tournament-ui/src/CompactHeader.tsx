@@ -11,28 +11,32 @@ export function CompactMenu({ label, trigger, children }: Readonly<{
   useEffect(() => {
     const menu = ref.current;
     if (!menu) return;
-    function dismiss(e: Event): void {
-      if (menu?.open && e.target instanceof Node && !menu.contains(e.target)) menu.open = false;
-    }
+    const dismiss = (event: Event): void => {
+      if (menu.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    const close = (): void => {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    };
+    const keyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && menu.open) close();
+    };
+    const select = (event: MouseEvent): void => {
+      if (event.target instanceof Element && event.target.closest("a,button")) close();
+    };
+    menu.addEventListener("keydown", keyDown);
+    menu.addEventListener("click", select);
     document.addEventListener("pointerdown", dismiss);
     document.addEventListener("focusin", dismiss);
     return () => {
+      menu.removeEventListener("keydown", keyDown);
+      menu.removeEventListener("click", select);
       document.removeEventListener("pointerdown", dismiss);
       document.removeEventListener("focusin", dismiss);
     };
   }, []);
   return (
-    <details ref={ref} className="compact-menu" onKeyDown={(e) => {
-      if (e.key === "Escape" && e.currentTarget.open) {
-        e.currentTarget.open = false;
-        e.currentTarget.querySelector("summary")?.focus();
-      }
-    }} onClick={(e) => {
-      if (e.target instanceof Element && e.target.closest("a,button")) {
-        e.currentTarget.open = false;
-        e.currentTarget.querySelector("summary")?.focus();
-      }
-    }}>
+    <details ref={ref} className="compact-menu">
       <summary aria-label={label} title={label}>{trigger}</summary>
       <div className="compact-menu__panel">{children}</div>
     </details>
