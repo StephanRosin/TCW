@@ -195,6 +195,8 @@ export interface EncountDetailResponse {
   swisstennisUrl: string;
   resultType: ResultType;
   year: string;
+  /** Profil-Links aus dem Spielerverzeichnis, Schlüssel playerNameKey(Name); fehlt ein Name, bleibt er Text. */
+  playerUrls?: Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------

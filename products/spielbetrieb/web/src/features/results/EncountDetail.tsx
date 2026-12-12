@@ -3,6 +3,7 @@
  * fett, Walkover als "w.o.", Link zu Swisstennis (nur hier, nicht in der Liste).
  */
 import type { JSX } from "react";
+import { PlayerLink } from "@tcw/tournament-ui";
 import type { EncountDetailResponse, EncountMatch, ResultType } from "@tcw/shared";
 import type { ResultsApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
@@ -15,19 +16,21 @@ export interface EncountRef {
   type: ResultType;
 }
 
-function SideNames({ names, state }: Readonly<{ names: string[]; state: "winner" | "loser" | "neutral" }>): JSX.Element {
+type PlayerUrls = Record<string, string> | undefined;
+
+function SideNames({ names, state, playerUrls }: Readonly<{ names: string[]; state: "winner" | "loser" | "neutral"; playerUrls: PlayerUrls }>): JSX.Element {
   return (
     <div className="encount-side">
       {names.map((name) => (
         <div key={name} className={`encount-player encount-player--${state}`}>
-          {name}
+          <PlayerLink name={name} playerUrls={playerUrls} />
         </div>
       ))}
     </div>
   );
 }
 
-function MatchRow({ match }: Readonly<{ match: EncountMatch }>): JSX.Element {
+function MatchRow({ match, playerUrls }: Readonly<{ match: EncountMatch; playerUrls: PlayerUrls }>): JSX.Element {
   const homeOutcome = match.homeWon ? "winner" : "loser";
   const awayOutcome = match.homeWon ? "loser" : "winner";
   const homeState = match.homeWon === null ? "neutral" : homeOutcome;
@@ -36,10 +39,10 @@ function MatchRow({ match }: Readonly<{ match: EncountMatch }>): JSX.Element {
     <tr>
       <td className="numeric">{match.position}</td>
       <td>
-        <SideNames names={match.homeNames} state={homeState} />
+        <SideNames names={match.homeNames} state={homeState} playerUrls={playerUrls} />
       </td>
       <td>
-        <SideNames names={match.awayNames} state={awayState} />
+        <SideNames names={match.awayNames} state={awayState} playerUrls={playerUrls} />
       </td>
       <td className={`numeric${match.walkover ? " encount-walkover" : ""}`}>{match.score}</td>
     </tr>
@@ -51,11 +54,13 @@ function MatchTable({
   matches,
   homeTeam,
   awayTeam,
+  playerUrls,
 }: Readonly<{
   title: string;
   matches: EncountMatch[];
   homeTeam: string;
   awayTeam: string;
+  playerUrls: PlayerUrls;
 }>): JSX.Element | null {
   const { t } = useI18n();
   if (matches.length === 0) {
@@ -76,7 +81,7 @@ function MatchTable({
           </thead>
           <tbody>
             {matches.map((match) => (
-              <MatchRow key={match.position} match={match} />
+              <MatchRow key={match.position} match={match} playerUrls={playerUrls} />
             ))}
           </tbody>
         </table>
@@ -96,7 +101,7 @@ function DetailContent({ detail }: Readonly<{ detail: EncountDetailResponse }>):
           <span>{detail.awayTeam}</span>
         </div>
         <div className="encount-header__meta">
-          {[detail.date, translateKnown(detail.liga), detail.group && t("teams.group", { group: detail.group })]
+          {[detail.date, translateKnown(detail.liga), Number(detail.group) > 0 && t("teams.group", { group: detail.group })]
             .filter(Boolean)
             .join(" · ")}
         </div>
@@ -108,12 +113,14 @@ function DetailContent({ detail }: Readonly<{ detail: EncountDetailResponse }>):
         title={t("results.singles")}
         matches={detail.singles}
         homeTeam={detail.homeTeam}
+        playerUrls={detail.playerUrls}
         awayTeam={detail.awayTeam}
       />
       <MatchTable
         title={t("results.doubles")}
         matches={detail.doubles}
         homeTeam={detail.homeTeam}
+        playerUrls={detail.playerUrls}
         awayTeam={detail.awayTeam}
       />
     </div>

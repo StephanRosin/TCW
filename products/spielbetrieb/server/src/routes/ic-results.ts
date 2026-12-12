@@ -6,6 +6,8 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
+  resolveUrlsForNames,
+  type TcwDb,
   createResultsService,
   INTERCLUB,
   TEAM_CHALLENGE,
@@ -31,7 +33,7 @@ function resultTypeFromQuery(value: unknown): ResultType {
   return value === "tableau" ? "tableau" : "encount";
 }
 
-function registerResultRoutes(app: FastifyInstance, basePath: string, service: ResultsService): void {
+function registerResultRoutes(app: FastifyInstance, basePath: string, service: ResultsService, database: TcwDb): void {
   app.get(`${basePath}/teams`, async (request, reply) => {
     const year = yearFrom(request);
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
@@ -58,7 +60,9 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
       return reply.code(400).send({ error: "Ungültige EncountId" });
     }
     if (year === null) return reply.code(400).send({ error: "Ungültiges Jahr" });
-    return await service.getEncountDetail(parsedEncountId, year, resultTypeFromQuery(type));
+    const detail = await service.getEncountDetail(parsedEncountId, year, resultTypeFromQuery(type));
+    const names = [...detail.singles, ...detail.doubles].flatMap((match) => [...match.homeNames, ...match.awayNames]);
+    return { ...detail, playerUrls: await resolveUrlsForNames(database, names) };
   });
 
   app.get(`${basePath}/draw`, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -77,9 +81,9 @@ function registerResultRoutes(app: FastifyInstance, basePath: string, service: R
 }
 
 /** Registriert die Routen; gibt den Interclub-Dienst zurück, damit andere Routen seinen Cache teilen. */
-export function registerIcResultRoutes(app: FastifyInstance, config: AppConfig): ResultsService {
+export function registerIcResultRoutes(app: FastifyInstance, config: AppConfig, database: TcwDb): ResultsService {
   const interclub = createResultsService(config, INTERCLUB);
-  registerResultRoutes(app, "/api/ic", interclub);
-  registerResultRoutes(app, "/api/tc", createResultsService(config, TEAM_CHALLENGE));
+  registerResultRoutes(app, "/api/ic", interclub, database);
+  registerResultRoutes(app, "/api/tc", createResultsService(config, TEAM_CHALLENGE), database);
   return interclub;
 }

@@ -28,7 +28,7 @@ export async function buildPublicApp(config: AppConfig = loadConfig()): Promise<
     database, service: "public", trustedProxy: config.trustedProxy, external: ["/api/ic/", "/api/tc/", "/api/courts"],
   });
 
-  const interclub = registerIcResultRoutes(app, config);
+  const interclub = registerIcResultRoutes(app, config, database);
   registerPublicCoreRoutes(app, database, (year) => interclub.clubResultPage(year));
   registerWebcamRoute(app, config);
   registerCourtsRoute(app, config);
