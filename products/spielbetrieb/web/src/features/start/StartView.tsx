@@ -130,14 +130,16 @@ function Hero({ settings }: Readonly<{ settings: SiteSettings }>): JSX.Element {
         <p className="start-kicker">{today}</p>
         <h1 id="start-title">{t("start.title")}</h1>
         <WeatherLine />
-        <nav className="start-apps" aria-label={t("start.apps")}>
-          {APPS.filter((app) => !("flag" in app) || settings[app.flag]).map((app) => (
-            <ExternalLink key={app.key} href={app.url} className="start-apps__link">{t(app.key)}</ExternalLink>
-          ))}
-        </nav>
-        <a className="start-cam" href="#plaetze">
-          <Icon name="camera" /> {t("start.webcam")}
-        </a>
+        <div className="start-actions">
+          <nav className="start-apps" aria-label={t("start.apps")}>
+            {APPS.filter((app) => !("flag" in app) || settings[app.flag]).map((app) => (
+              <ExternalLink key={app.key} href={app.url} className="start-apps__link">{t(app.key)}</ExternalLink>
+            ))}
+          </nav>
+          <a className="start-cam" href="#plaetze">
+            <Icon name="camera" /> {t("start.webcam")}
+          </a>
+        </div>
       </div>
     </section>
   );

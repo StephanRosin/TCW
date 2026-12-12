@@ -31,7 +31,10 @@
 .start-hero h1 { font-size: clamp(2.75rem, 5.2vw, 4.75rem); line-height: 1; letter-spacing: -0.015em; margin: 0.4rem 0 0.6rem; }
 .start-weather { display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; }
 .start-weather .start-icon { width: 1.4em; height: 1.4em; }
-.start-apps { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+/* App-Knöpfe links, Webcam rechts in derselben Zeile, unten bündig. */
+.start-actions { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; width: 100%; margin-top: 1.25rem; }
+.start-apps { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.start-actions .start-cam { margin-left: auto; }
 .start-apps__link, .start-cam {
   display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1.05rem;
   border-radius: var(--radius-sm); text-decoration: none; font: 600 1.0625rem/1.1 var(--font-title);
@@ -40,7 +43,6 @@
 }
 .start-apps__link .start-icon, .start-cam .start-icon { color: var(--color-btn-icon); }
 .start-apps__link:hover, .start-cam:hover { background: var(--color-btn-hover-bg); }
-.start-cam { position: absolute; right: 0; bottom: 1.75rem; }
 
 /* Platzbelegung */
 .start-courts { background: var(--color-surface); border-bottom: 1px solid var(--club-line); }
@@ -152,7 +154,7 @@
   .start-hero { background-position: 53% 58%; }
   .start-hero::before { background: linear-gradient(0deg, var(--color-scrim-strong), color-mix(in srgb, var(--color-scrim) 60%, transparent)); }
   .start-hero__inner { min-height: 0; padding-block: 4.25rem 1.5rem; justify-content: flex-end; }
-  .start-cam { top: 0.9rem; bottom: auto; padding: 0 0.85rem; font-size: 0.9375rem; }
+  .start-cam { position: absolute; top: 0.9rem; right: 0; }
   .start-apps { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 0.5rem; }
   .start-apps__link { justify-content: center; padding: 0 0.5rem; }
   .start-apps__link:last-child:nth-child(odd) { grid-column: 1 / -1; }
