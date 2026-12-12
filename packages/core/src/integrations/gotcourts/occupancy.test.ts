@@ -103,14 +103,14 @@ test("buildCourtBlocks nachts: Live-Block bleibt, ist aber leer", () => {
   assert.equal(blocks[0]!.bookings.length, 0);
 });
 
-test("buildCourtDay: all courts, busy per hour including part-hour bookings, no names", () => {
+test("buildCourtDay: all courts, busy per hour including part-hour bookings, with the booking", () => {
   const day = buildCourtDay(SAMPLE);
   assert.deepEqual(day.courts, ["Platz 1", "Platz 2", "Platz 3", "Platz 4", "Platz 5", "Platz 6"]);
   assert.equal(day.hours[0]!.hour, 7);
   assert.equal(day.hours.at(-1)!.hour, 21);
-  const at = (hour: number): string[] => day.hours.find((h) => h.hour === hour)!.busy;
+  const at = (hour: number) => day.hours.find((h) => h.hour === hour)!.busy;
   assert.equal(at(19).length, 6);
-  assert.deepEqual(at(20), buildCourtBlocks(SAMPLE, 20 * 3600)[0]!.bookings.map((b) => b.court));
+  assert.deepEqual(at(20), buildCourtBlocks(SAMPLE, 20 * 3600)[0]!.bookings);
+  assert.equal(at(19)[0]!.who, "Clubmeisterschaften · M. Muster, A. Pennisi");
   assert.deepEqual(at(8), []);
-  assert.doesNotMatch(JSON.stringify(day), /Muster|Lanker/);
 });

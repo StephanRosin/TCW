@@ -3,13 +3,14 @@
  * hier), Platzbelegung Stunde für Stunde, die nächsten Interclub-Termine bzw. letzten Resultate,
  * die Clubagenda und der nächste Helfereinsatz.
  */
-import { useState, type JSX, type ReactNode } from "react";
+import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import {
   formatClock,
   formatTimeSpan,
   parseDay,
   parseGermanDayMonth,
   type AgendaEvent,
+  type CourtBooking,
   type CourtsResponse,
   type CurrentWeather,
   type MatchesResponse,
@@ -46,6 +47,7 @@ const ICONS = {
   snow: "M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15ZM8 19h.01M12 19h.01M16 19h.01M10 22h.01M14 22h.01",
   thunder: "M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15ZM13 15l-3 4h4l-3 4",
   fog: "M4 9h16M4 13h16M6 17h12M8 5h8",
+  close: "M6 6l12 12M18 6L6 18",
 } as const;
 type IconName = keyof typeof ICONS;
 
@@ -149,14 +151,53 @@ function CourtGraphic(): JSX.Element {
   );
 }
 
+interface CourtDetail {
+  name: string;
+  period: string;
+  booking: CourtBooking | null;
+}
+
+/** Native modal dialog: Escape and the close button close it, so does a click beside it. */
+function CourtDialog({ detail, onClose }: Readonly<{ detail: CourtDetail; onClose: () => void }>): JSX.Element {
+  const { t, language } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const { booking } = detail;
+  return (
+    <dialog
+      ref={ref}
+      className="start-dialog"
+      aria-labelledby="start-dialog-title"
+      onClose={onClose}
+      onClick={(event) => event.target === ref.current && ref.current.close()}
+    >
+      <button type="button" className="start-round start-dialog__close" aria-label={t("start.close")} onClick={() => ref.current?.close()}>
+        <Icon name="close" />
+      </button>
+      <p className="start-dialog__label">{detail.period}</p>
+      <h2 id="start-dialog-title">{detail.name} · {t(booking ? "start.courtBusy" : "start.courtFree")}</h2>
+      <p>
+        {booking
+          ? [formatTimeSpan(`${booking.from}–${booking.to}`, language), booking.who].filter(Boolean).join(" · ")
+          : t("start.noBooking")}
+      </p>
+      <AllLink href="#plaetze">{t("start.courtDetails")}</AllLink>
+    </dialog>
+  );
+}
+
 function CourtHours({ data }: Readonly<{ data: CourtsResponse }>): JSX.Element {
   const { t, language } = useI18n();
   const first = data.hours[0]!.hour;
   const last = data.hours.at(-1)!.hour;
   const [hour, setHour] = useState(() => Math.min(Math.max(zurichNow().hour, first), last));
-  const busy = new Set(data.hours.find((entry) => entry.hour === hour)?.busy ?? []);
-  const free = data.courts.filter((court) => !busy.has(court)).length;
+  const [detail, setDetail] = useState<CourtDetail | null>(null);
+  const bookings = new Map((data.hours.find((entry) => entry.hour === hour)?.busy ?? []).map((b) => [b.court, b]));
+  const free = data.courts.filter((court) => !bookings.has(court)).length;
   const clock = (h: number): string => `${String(h).padStart(2, "0")}:00`;
+  const period = formatTimeSpan(`${clock(hour)}–${clock(hour + 1)}`, language);
   return (
     <>
       <CourtsHead>
@@ -164,16 +205,20 @@ function CourtHours({ data }: Readonly<{ data: CourtsResponse }>): JSX.Element {
       </CourtsHead>
       <ul className="start-courts__list">
         {data.courts.map((court) => {
-          const isFree = !busy.has(court);
+          const booking = bookings.get(court) ?? null;
           const number = /\d+/.exec(court)?.[0] ?? court;
+          const name = t("start.court", { n: number });
           return (
-            <li key={court} className={isFree ? "start-court start-court--free" : "start-court"}>
-              <CourtGraphic />
-              <span>
-                <span className="sr-only">{t("start.court", { n: number })} </span>
-                <span aria-hidden="true">{number} · </span>
-                {t(isFree ? "start.courtFree" : "start.courtBusy")}
-              </span>
+            <li key={court} className={booking ? "start-court" : "start-court start-court--free"}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`${name}: ${t(booking ? "start.courtBusy" : "start.courtFree")}. ${t("start.courtOpen", { court: name })}`}
+                onClick={() => setDetail({ name, period, booking })}
+              >
+                <CourtGraphic />
+                <span aria-hidden="true">{number} · {t(booking ? "start.courtBusy" : "start.courtFree")}</span>
+              </button>
             </li>
           );
         })}
@@ -182,11 +227,12 @@ function CourtHours({ data }: Readonly<{ data: CourtsResponse }>): JSX.Element {
         <button type="button" className="start-round" aria-label={t("start.earlier")} disabled={hour <= first} onClick={() => setHour(hour - 1)}>
           <Icon name="left" />
         </button>
-        <span>{formatTimeSpan(`${clock(hour)}–${clock(hour + 1)}`, language)}</span>
+        <span>{period}</span>
         <button type="button" className="start-round" aria-label={t("start.later")} disabled={hour >= last} onClick={() => setHour(hour + 1)}>
           <Icon name="right" />
         </button>
       </div>
+      {detail && <CourtDialog detail={detail} onClose={() => setDetail(null)} />}
     </>
   );
 }

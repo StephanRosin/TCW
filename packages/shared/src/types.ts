@@ -476,10 +476,10 @@ export interface CourtBlock {
   bookings: CourtBooking[];
 }
 
-/** Eine Stunde des Tages (Beginn 0–23) mit den Plätzen, die darin irgendwann belegt sind. */
+/** Eine Stunde des Tages (Beginn 0–23) mit den Plätzen, die darin irgendwann belegt sind, je mit ihrer Buchung. */
 export interface CourtHour {
   hour: number;
-  busy: string[];
+  busy: CourtBooking[];
 }
 
 /** Platzbelegung für den Plätze-Tab: aktuelle und (falls belegt) folgende Stunde. */
@@ -490,7 +490,7 @@ export interface CourtsResponse {
   available: boolean;
   /** [aktuelle Stunde, ggf. nächste Stunde]. */
   blocks: CourtBlock[];
-  /** Alle Plätze nach Nummer, für die Stundenleiste der Startseite (ohne Namen der Buchenden). */
+  /** Alle Plätze nach Nummer, für die Stundenleiste der Startseite. */
   courts: string[];
   /** Spielzeit des Tages Stunde für Stunde. */
   hours: CourtHour[];

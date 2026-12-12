@@ -255,5 +255,8 @@
   "start.helferOpen": "Vedi nell’app volontari",
   "start.helferNone": "Volontariato al TCW",
   "start.helferNoneText": "Eventi e turni liberi sono nell’app volontari.",
-  "start.until": "fino al {date}"
+  "start.until": "fino al {date}",
+  "start.noBooking": "Nessuna prenotazione per quest’ora.",
+  "start.close": "Chiudi",
+  "start.courtOpen": "Dettagli del {court}"
 }

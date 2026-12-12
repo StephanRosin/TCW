@@ -255,5 +255,8 @@
   "start.helferOpen": "View in the volunteering app",
   "start.helferNone": "Volunteering at TCW",
   "start.helferNoneText": "Events and open shifts are in the volunteering app.",
-  "start.until": "until {date}"
+  "start.until": "until {date}",
+  "start.noBooking": "No booking for this hour.",
+  "start.close": "Close",
+  "start.courtOpen": "Details for {court}"
 }

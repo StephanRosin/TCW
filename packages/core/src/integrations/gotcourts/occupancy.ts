@@ -156,7 +156,8 @@ export const LAST_HOUR = 21;
 
 /**
  * Alle Plätze und je Stunde die Plätze, die in dieser Stunde irgendwann belegt sind (auch nur
- * eine halbe Stunde: dann ist der Platz nicht die ganze Stunde frei). Keine Namen.
+ * eine halbe Stunde: dann ist der Platz nicht die ganze Stunde frei), je mit der ersten Buchung
+ * darin, beschrieben wie im Plätze-Reiter.
  */
 export function buildCourtDay(list: GotCourtsReservationList): { courts: string[]; hours: CourtHour[] } {
   const entries = normalize(list);
@@ -164,8 +165,15 @@ export function buildCourtDay(list: GotCourtsReservationList): { courts: string[
   const hours: CourtHour[] = [];
   for (let hour = FIRST_HOUR; hour <= LAST_HOUR; hour++) {
     const start = hour * HOUR;
-    const busy = new Set(entries.filter((e) => e.startSec < start + HOUR && e.endSec > start).map((e) => e.courtLabel));
-    hours.push({ hour, busy: courts.filter((court) => busy.has(court)) });
+    const byCourt = new Map<string, NormalizedEntry>();
+    for (const e of [...entries].sort((a, b) => a.startSec - b.startSec)) {
+      if (e.startSec < start + HOUR && e.endSec > start && !byCourt.has(e.courtLabel)) byCourt.set(e.courtLabel, e);
+    }
+    const busy = courts.flatMap((court) => {
+      const e = byCourt.get(court);
+      return e ? [{ court, from: hhmm(e.startSec), to: hhmm(e.endSec), who: e.who }] : [];
+    });
+    hours.push({ hour, busy });
   }
   return { courts, hours };
 }

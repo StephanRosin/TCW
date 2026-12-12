@@ -255,5 +255,8 @@
   "start.helferOpen": "Voir dans l’appli bénévoles",
   "start.helferNone": "Bénévolat au TCW",
   "start.helferNoneText": "Les événements et les créneaux libres se trouvent dans l’appli bénévoles.",
-  "start.until": "jusqu’au {date}"
+  "start.until": "jusqu’au {date}",
+  "start.noBooking": "Aucune réservation pour cette heure.",
+  "start.close": "Fermer",
+  "start.courtOpen": "Détails du {court}"
 }

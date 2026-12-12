@@ -255,5 +255,8 @@
   "start.helferOpen": "In der Helfer-App ansehen",
   "start.helferNone": "Helfereinsätze beim TCW",
   "start.helferNoneText": "Anlässe und freie Schichten findest du in der Helfer-App.",
-  "start.until": "bis {date}"
+  "start.until": "bis {date}",
+  "start.noBooking": "Für diese Stunde liegt keine Buchung vor.",
+  "start.close": "Schliessen",
+  "start.courtOpen": "Details zu {court}"
 }
