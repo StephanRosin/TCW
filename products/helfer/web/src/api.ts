@@ -22,6 +22,11 @@ export interface MemberRegistration {
   status: string; waitlistPosition: number | null; cancellable: boolean;
 }
 export interface MemberTeam { id: number; name: string; points: number; forecast: number; target: number; players: number; involved: number; involvedTarget: number }
+export interface PendingPreview {
+  event: string; day: string;
+  shift: { label: string; starts: string; ends: string } | null;
+  availability: string | null;
+}
 
 /** Fallback when the server sends no message; translated like the server's own messages. */
 export const GENERIC_ERROR = "Das hat nicht geklappt. Bitte nochmals versuchen.";
@@ -47,6 +52,7 @@ export const api = {
   config: () => call<{ turnstileSiteKey: string | null }>("GET", "/api/config"),
   events: () => call<{ persons: PersonChoice[]; events: MemberEvent[] }>("GET", "/api/events"),
   lookup: (email: string, turnstile?: string) => call<{ persons: PersonChoice[] }>("POST", "/api/lookup", { email, turnstile }),
+  requestDevice: (email: string, turnstile?: string) => call<{ ok: true }>("POST", "/api/device/request", { email, turnstile }),
   signup: (b: { personId: number; shiftId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }) =>
     call<{ status: string; verifyMail: boolean }>("POST", "/api/signup", b),
   signupDays: (b: { personId: number; days: DayReport[]; email?: string; note?: string; remember?: boolean; turnstile?: string }) =>
@@ -56,7 +62,9 @@ export const api = {
   guestSend: (handle: string) => call<{ ok: true }>("POST", "/api/guest/send", { handle }),
   guestRecover: (handle: string, choice: number) => call<{ ok: true }>("POST", "/api/guest/recover", { handle, choice }),
   inspect: (purpose: string, token: string) =>
-    call<{ valid: boolean; label?: string | null; registration?: MemberRegistration | null }>("POST", "/api/link/inspect", { purpose, token }),
+    call<{ valid: boolean; label?: string | null; registration?: MemberRegistration | null; preview?: PendingPreview | null; existingLabels?: string[]; alreadyKnown?: boolean }>(
+      "POST", "/api/link/inspect", { purpose, token },
+    ),
   redeem: (purpose: string, token: string) =>
     call<{ ok: boolean; personId?: number; signup?: { status?: string; error?: string }; offerEmail?: string | null }>("POST", "/api/link/redeem", { purpose, token }),
   linkCancel: (token: string, registrationId: number) => call<{ ok: true }>("POST", "/api/link/cancel", { token, registrationId }),

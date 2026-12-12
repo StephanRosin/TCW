@@ -137,11 +137,21 @@ export async function shots(browser: Browser, outDir: string, lang: string): Pro
     await shot(page, "mein-team");
     await context.close();
 
+    // A new phone: "Meine Einsätze" offers the link by mail, without a sign-up.
+    const fresh = await browser.newContext(phone);
+    const freshPage = await fresh.newPage();
+    await freshPage.goto(`${ORIGIN}/einsaetze`);
+    await freshPage.getByLabel(t("signup.email"), { exact: true }).fill("lea@example.test");
+    await shot(freshPage, "zugang");
+    await fresh.close();
+
     // Guest: an address the club does not know.
     const guest = await browser.newContext(phone);
     const guestPage = await guest.newPage();
     await guestPage.goto(ORIGIN);
     await guestPage.getByRole("button", { name: /Clubturnier/ }).click();
+    // Opening a card scrolls its first action into view: wait for that before clicking.
+    await guestPage.getByRole("button", { name: t("signup.submit"), exact: true }).nth(1).scrollIntoViewIfNeeded();
     await guestPage.getByRole("button", { name: t("signup.submit"), exact: true }).nth(1).click();
     await guestPage.getByLabel(t("signup.email"), { exact: true }).fill("gast@example.test");
     await guestPage.getByRole("button", { name: t("common.next") }).click();

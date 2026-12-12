@@ -36,7 +36,7 @@ test("outbox: queued with the change, no token and no text stored; the mail rend
     assert.equal(await db.selectFrom("member_token").select("token_hash").executeTakeFirst(), undefined, "links are minted when sending");
 
     const [mail] = await deliver(db, NOW);
-    assert.equal(mail?.subject, "Angemeldet: Clubturnier, Samstag, 12. Juni 2027");
+    assert.equal(mail?.subject, "Angemeldet: Clubturnier, Samstag, 12. Juni 2027 (Lea M.)");
     assert.match(mail!.text, /^Hallo Lea\n\nDu bist für diesen Einsatz eingetragen:\n\nClubturnier\nSamstag, 12\. Juni 2027\nBar, 09:00–13:00/);
     assert.ok(mail!.html.includes(`href="${TEST_ORIGIN}/link/manage#`));
     assert.equal((await inspectToken(db, tokenIn([mail!], "not_me"), "not_me", NOW))?.registrationId, result.id);

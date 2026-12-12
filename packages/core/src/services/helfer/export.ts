@@ -19,6 +19,15 @@ export function csvCell(value: string | number | null): string {
   return `"${s.replaceAll('"', '""')}"`;
 }
 
+/** ASCII-only filename for Content-Disposition: "anmeldungen-2026-herbst-arbeitstag.csv". */
+export function registrationsCsvFilename(eventName: string, season: number, eventId: number): string {
+  const slug = eventName.toLowerCase()
+    .replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss")
+    .normalize("NFKD").replaceAll(/[\u0300-\u036f]/g, "")
+    .replaceAll(/[^a-z0-9]+/g, "-").replaceAll(/^-+|-+$/g, "").slice(0, 60);
+  return `anmeldungen-${season}-${slug || `anlass-${eventId}`}.csv`;
+}
+
 export async function registrationsCsv(db: TcwDb, eventId: number): Promise<string> {
   const rows = await eventRegistrations(db, eventId);
   const ids = [...new Set(rows.map((r) => r.personId))];

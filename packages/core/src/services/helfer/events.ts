@@ -20,7 +20,11 @@ const LIVE = ["registered", "waitlisted"] as const;
 
 export interface AdminShift { id: number; label: string; starts: string; ends: string; min: number; max: number; sort: number; taken: number; waitlist: number; hasNeeds: boolean }
 export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
-export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
+export interface AdminDay {
+  id: number; day: string; need: number | null; taken: number; waitlist: number;
+  registered: number; completed: number; notNeeded: number; noShow: number; cancelled: number;
+  shifts: AdminShift[]; windows: AdminWindow[];
+}
 export interface AdminEvent {
   id: number; season: number; name: string; description: string; location: string; link: string; points: number; mode: "direct" | "collect";
   visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
@@ -36,7 +40,12 @@ export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent
   const ids = events.map((e) => e.id);
   const days = await db.selectFrom("event_day").select(["id", "event_id", sql<string>`to_char(day, 'YYYY-MM-DD')`.as("day"), "need",
     sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status IN (${sql.join(OCCUPYING)}))::int`.as("taken"),
-    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'waitlisted')::int`.as("waitlist")])
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'waitlisted')::int`.as("waitlist"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'registered')::int`.as("registered"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'completed')::int`.as("completed"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'not_needed')::int`.as("notNeeded"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'no_show')::int`.as("noShow"),
+    sql<number>`(SELECT count(*) FROM helfer.registration r WHERE r.day_id = event_day.id AND r.status = 'cancelled')::int`.as("cancelled")])
     .where("event_id", "in", ids).orderBy("day").execute();
   const dayIds = days.map((d) => d.id);
   const shifts = dayIds.length === 0 ? [] : await db.selectFrom("shift").select(["id", "day_id", "label", "starts", "ends", "min", "max", "sort",
@@ -53,6 +62,7 @@ export async function adminEvents(db: TcwDb, season: number): Promise<AdminEvent
     signupsCloseAt: e.signups_close_at ? new Date(e.signups_close_at).toISOString() : null, registrations: e.registrations,
     days: days.filter((d) => d.event_id === e.id).map((d) => ({
       id: d.id, day: d.day, need: d.need, taken: d.taken, waitlist: d.waitlist,
+      registered: d.registered, completed: d.completed, notNeeded: d.notNeeded, noShow: d.noShow, cancelled: d.cancelled,
       shifts: shifts.filter((s) => s.day_id === d.id).map((s) => ({
         id: s.id, label: s.label, starts: hhmm(s.starts), ends: hhmm(s.ends), min: s.min, max: s.max, sort: s.sort, taken: s.taken, waitlist: s.waitlist, hasNeeds: s.hasNeeds,
       })),

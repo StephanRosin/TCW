@@ -13,17 +13,21 @@ export function Helfer({ editable }: Readonly<{ editable: boolean }>): JSX.Eleme
   const [picks, setPicks] = useState<{ season: number | null; event: EventPick; day: number | null }>({ season: null, event: null, day: null });
   const mine = picks.season === season ? picks : { event: null, day: null };
   const pick = (patch: { event?: EventPick; day?: number | null }): void => setPicks({ event: mine.event, day: mine.day, ...patch, season });
+  const openPlanner = (dayId: number | null): void => {
+    pick({ day: dayId });
+    setView("planner");
+  };
   return (
     <div>
       <nav className="toolbar" aria-label="Helfer">
         <button type="button" className="tcw-btn" aria-pressed={view === "events"} onClick={() => setView("events")}>Anlässe</button>
-        <button type="button" className="tcw-btn" aria-pressed={view === "planner"} onClick={() => setView("planner")}>Schichtplaner</button>
+        <button type="button" className="tcw-btn" aria-pressed={view === "planner"} onClick={() => setView("planner")}>Schichtplaner (Verfügbarkeiten)</button>
       </nav>
       {error && <LoadError text={error} onRetry={reload} />}
       {season === null && !error && <p className="hint">Lädt …</p>}
       {season !== null && (view === "events"
         ? <HelferEvents key={season} season={season} picker={picker} editable={editable}
-          selected={mine.event} setSelected={(event) => pick({ event })} />
+          selected={mine.event} setSelected={(event) => pick({ event })} onOpenPlanner={openPlanner} />
         : <HelferPlanner key={season} season={season} picker={picker} editable={editable}
           dayId={mine.day} setDayId={(day) => pick({ day })} />)}
     </div>

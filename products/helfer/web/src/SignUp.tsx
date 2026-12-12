@@ -14,7 +14,10 @@ type Step =
   | { kind: "done"; done: Done };
 
 /** What the sign-up says afterwards. title: a language key, plural when count is set; failed: nothing was registered (no mail follows). */
-export interface Done { title: string; count?: number; lines: string[]; verifyMail: boolean; failed?: boolean }
+export interface Done {
+  title: string; count?: number; lines: string[]; verifyMail: boolean; failed?: boolean;
+  personLabel?: string; hasNote?: boolean;
+}
 export interface MemberBody { personId: number; email?: string; note?: string; remember?: boolean; turnstile?: string }
 export interface GuestBody { firstName: string; lastName: string; email: string; note?: string; turnstile?: string }
 
@@ -25,8 +28,10 @@ interface Props {
   /** Shown above the guest form (collect mode: only the first day). */
   guestNotice?: string;
   devicePersons: PersonChoice[];
+  /** Verified persons on this device who are already signed up for this shift/day (never foreign bookings). */
+  alreadyInIds?: ReadonlySet<number>;
   siteKey: string | null;
-  submitMember: (body: MemberBody) => Promise<Done>;
+  submitMember: (body: MemberBody, personLabel: string) => Promise<Done>;
   submitGuest: (body: GuestBody) => Promise<{ handle: string; choices: string[] }>;
   /** ok: at least one registration went through. */
   onDone: (ok: boolean) => void;
@@ -34,11 +39,16 @@ interface Props {
   onBack?: () => void;
 }
 
+const CLUB_CONTACT_URL = "https://www.tcwaidberg.ch/kontakt";
+
 /** Sign-up in the sheet: a known device picks a person; otherwise address → person, or the guest form. */
-export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, submitMember, submitGuest, onDone, onBack }: Readonly<Props>): JSX.Element {
+export function SignUp({ summary, notice, guestNotice, devicePersons, alreadyInIds, siteKey, submitMember, submitGuest, onDone, onBack }: Readonly<Props>): JSX.Element {
   const { t, tp } = useI18n();
   const serverText = useServerText();
   const [step, setStep] = useState<Step>(devicePersons.length > 0 ? { kind: "who" } : { kind: "email" });
+  const [noteText, setNoteText] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [selectedPersonId, setSelectedPersonId] = useState<string>(() => (devicePersons[0] ? String(devicePersons[0].id) : ""));
   // Translated at render: a server text (German) or a language key.
   const [error, setError] = useState<{ text: string; server: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +57,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
   const [widget, setWidget] = useState(0);
   // Kept apart from error: run() clears that one, but a failed check stays until a new widget.
   const [checkFailed, setCheckFailed] = useState(false);
-  const onToken = useCallback((t: string | undefined) => { setToken(t); if (t) setCheckFailed(false); }, []);
+  const onToken = useCallback((v: string | undefined) => { setToken(v); if (v) setCheckFailed(false); }, []);
   const onCheckError = useCallback(() => setCheckFailed(true), []);
   const newWidget = (): void => { setCheckFailed(false); setWidget((w) => w + 1); };
 
@@ -68,8 +78,21 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
     const value = new FormData(e.currentTarget).get(name);
     return typeof value === "string" ? value.trim() : "";
   };
-  const signUp = (body: MemberBody): Promise<void> =>
-    run(async () => setStep({ kind: "done", done: await submitMember({ ...body, turnstile: token }) }));
+  const selectPerson = (nextId: string): void => {
+    if (nextId !== selectedPersonId) {
+      setSelectedPersonId(nextId);
+      // Clear remark when switching to a different person so a note never leaks to another family member.
+      setNoteText("");
+      setNoteOpen(false);
+    }
+  };
+  const signUp = (body: MemberBody, personLabel: string): Promise<void> => {
+    const trimmed = noteText.trim() || undefined;
+    return run(async () => {
+      const result = await submitMember({ ...body, note: trimmed, turnstile: token }, personLabel);
+      setStep({ kind: "done", done: { ...result, personLabel: result.personLabel ?? personLabel, hasNote: Boolean(trimmed) } });
+    });
+  };
   const needsCheck = siteKey !== null && token === undefined;
   const check = (
     <>
@@ -82,12 +105,16 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
     </>
   );
   const note = (
-    <details className="note">
-      <summary>{t("signup.note")}</summary>
-      <textarea name="note" maxLength={500} rows={2} aria-label={t("signup.note")} />
+    <details className="note" open={noteOpen} onToggle={(e) => setNoteOpen(e.currentTarget.open)}>
+      <summary>
+        <span className="note__icon" aria-hidden="true">{noteOpen ? "−" : "+"}</span>
+        <span>{t("signup.note")}</span>
+      </summary>
+      <textarea name="note" maxLength={500} rows={2} aria-label={t("signup.note")}
+        placeholder={t("signup.notePlaceholder")} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
     </details>
   );
-  // Back keeps what was typed: the address goes back into its field. Steps after a request have no way back.
+  // Back keeps what was typed: the address and remark stay. Steps after a request have no way back.
   const previous = (): (() => void) | undefined => {
     if (step.kind === "pick" || step.kind === "guest") {
       const email = step.email;
@@ -116,21 +143,46 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
       {notice && step.kind !== "done" && <Message kind="info">{notice}</Message>}
 
       {step.kind === "who" && (
-        <form onSubmit={(e) => { e.preventDefault(); const id = Number(field(e, "person")); if (id) void signUp({ personId: id, note: field(e, "note") || undefined }); else setStep({ kind: "email" }); }}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const id = Number(selectedPersonId);
+          const chosen = devicePersons.find((p) => p.id === id);
+          if (chosen) void signUp({ personId: chosen.id }, chosen.label);
+          else setStep({ kind: "email" });
+        }}>
           <fieldset className="choices">
             <legend>{t("signup.who")}</legend>
-            {devicePersons.map((p, i) => (
-              <label key={p.id} className="choice"><input type="radio" name="person" value={p.id} defaultChecked={i === 0} /> {p.label}</label>
+            {devicePersons.map((p) => (
+              <label key={p.id} className="choice">
+                <input type="radio" name="person" value={p.id} checked={selectedPersonId === String(p.id)}
+                  onChange={() => selectPerson(String(p.id))} /> {p.label}
+              </label>
             ))}
-            <label className="choice"><input type="radio" name="person" value="" /> {t("signup.someoneElse")}</label>
+            <label className="choice">
+              <input type="radio" name="person" value="" checked={selectedPersonId === ""}
+                onChange={() => selectPerson("")} /> {t("signup.someoneElse")}
+            </label>
           </fieldset>
-          {note}
-          {bar(t("signup.submit"), busy)}
+          {selectedPersonId !== "" && note}
+          {bar(selectedPersonId === "" ? t("common.next") : t("signup.submit"), busy)}
         </form>
       )}
 
       {step.kind === "email" && (
-        <form onSubmit={(e) => { e.preventDefault(); const email = field(e, "email"); void run(async () => { const r = await api.lookup(email, token); setStep(r.persons.length ? { kind: "pick", email, persons: r.persons } : { kind: "guest", email }); }); }}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const email = field(e, "email");
+          void run(async () => {
+            const r = await api.lookup(email, token);
+            if (r.persons.length) {
+              const firstFree = r.persons.find((p) => !alreadyInIds?.has(p.id)) ?? r.persons[0]!;
+              setSelectedPersonId(String(firstFree.id));
+              setStep({ kind: "pick", email, persons: r.persons });
+            } else {
+              setStep({ kind: "guest", email });
+            }
+          });
+        }}>
           <label className="field"><span>{t("signup.email")}</span>
             <input name="email" type="email" autoComplete="email" inputMode="email" required maxLength={200} defaultValue={step.email} />
           </label>
@@ -141,12 +193,26 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
       )}
 
       {step.kind === "pick" && (
-        <form onSubmit={(e) => { e.preventDefault(); void signUp({ personId: Number(field(e, "person")), email: step.email, note: field(e, "note") || undefined, remember: new FormData(e.currentTarget).get("remember") === "on" }); }}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const id = Number(selectedPersonId || field(e, "person"));
+          const chosen = step.persons.find((p) => p.id === id);
+          if (!chosen) return;
+          void signUp({ personId: chosen.id, email: step.email, remember: new FormData(e.currentTarget).get("remember") === "on" }, chosen.label);
+        }}>
           <fieldset className="choices">
             <legend>{t("signup.whoAreYou")}</legend>
-            {step.persons.map((p, i) => (
-              <label key={p.id} className="choice"><input type="radio" name="person" value={p.id} defaultChecked={i === 0} required /> {p.label}</label>
-            ))}
+            {step.persons.map((p) => {
+              const inShift = alreadyInIds?.has(p.id) ?? false;
+              return (
+                <label key={p.id} className="choice">
+                  <input type="radio" name="person" value={p.id} checked={selectedPersonId === String(p.id)}
+                    onChange={() => selectPerson(String(p.id))} required />
+                  <span>{p.label}</span>
+                  {inShift && <span className="badge badge--own">{t("signup.alreadyIn")}</span>}
+                </label>
+              );
+            })}
           </fieldset>
           <label className="switch-row"><input type="checkbox" name="remember" role="switch" defaultChecked /> {t("signup.remember")}</label>
           {note}
@@ -159,7 +225,7 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
       {step.kind === "guest" && (
         <form onSubmit={(e) => {
           e.preventDefault();
-          const body = { firstName: field(e, "first"), lastName: field(e, "last"), email: field(e, "email"), note: field(e, "note") || undefined };
+          const body = { firstName: field(e, "first"), lastName: field(e, "last"), email: field(e, "email"), note: noteText.trim() || undefined };
           void run(async () => {
             const r = await submitGuest({ ...body, turnstile: token });
             if (r.choices.length > 0) setStep({ kind: "match", handle: r.handle, choices: r.choices });
@@ -167,12 +233,15 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
             else setStep({ kind: "mailbox", handle: r.handle, recovery: false });
           });
         }}>
-          <Message kind="info">{t("signup.guestIntro")}{guestNotice ? ` ${guestNotice}` : ""}</Message>
+          <Message kind="info">
+            {t("signup.guestIntro")}{guestNotice ? ` ${guestNotice}` : ""}{" "}
+            <a href={CLUB_CONTACT_URL} target="_blank" rel="noopener noreferrer">{t("signup.contactClub")}</a>
+          </Message>
           <label className="field">{t("signup.firstName")}<input name="first" required maxLength={60} autoComplete="given-name" /></label>
           <label className="field">{t("signup.lastName")}<input name="last" required maxLength={60} autoComplete="family-name" /></label>
           <label className="field">{t("signup.email")}<input name="email" type="email" required maxLength={200} defaultValue={step.email} autoComplete="email" /></label>
           {note}
-          <p className="hint">{t("signup.guestPrivacy")}</p>
+          <p className="hint">{t("signup.guestPrivacy")} {t("signup.guestPointsHint")}</p>
           {check}
           {bar(t("common.next"), busy || needsCheck)}
         </form>
@@ -199,12 +268,16 @@ export function SignUp({ summary, notice, guestNotice, devicePersons, siteKey, s
 
       {step.kind === "done" && (
         <div className="done reveal">
-          <p className="done__title" tabIndex={-1}>{step.done.count === undefined ? t(step.done.title) : tp(step.done.title, step.done.count)}</p>
+          <h3 className="done__title" tabIndex={-1}>{step.done.count === undefined ? t(step.done.title) : tp(step.done.title, step.done.count)}</h3>
+          {step.done.personLabel && !step.done.failed && <p className="done__who">{t("signup.doneFor", { name: step.done.personLabel })}</p>}
           {step.done.lines.map((line) => <p key={line}>{line}</p>)}
+          {!step.done.failed && step.done.hasNote && <p className="done__note">{t("signup.noteSaved")}</p>}
           {!step.done.failed && <p>{t("signup.mailFollows")}</p>}
           {!step.done.failed && step.done.verifyMail && <p>{t("signup.verifyMail")}</p>}
           {!step.done.failed && <p className="hint">{t("mailbox.nothing")}</p>}
-          <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={() => onDone(!step.done.failed)}>{t("signup.finish")}</button></div>
+          <div className="sheet__bar">
+            <button type="button" className="tcw-btn tcw-btn--primary big" onClick={() => onDone(!step.done.failed)}>{t("signup.finish")}</button>
+          </div>
         </div>
       )}
 
@@ -220,12 +293,12 @@ function Mailbox({ handle, recovery, onClose }: Readonly<{ handle: string | null
   const [sent, setSent] = useState<boolean | null>(null);
   useEffect(() => {
     if (wait <= 0) return;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
   }, [wait]);
   return (
     <div className="mailbox reveal">
-      <p className="done__title" tabIndex={-1}>{t("mailbox.title")}</p>
+      <h3 className="done__title" tabIndex={-1}>{t("mailbox.title")}</h3>
       <p>{recovery ? t("mailbox.recovery") : t("mailbox.guest")}</p>
       {handle && (
         <button type="button" className="tcw-btn" disabled={wait > 0}
@@ -236,7 +309,7 @@ function Mailbox({ handle, recovery, onClose }: Readonly<{ handle: string | null
       {sent === true && <p className="hint">{t("mailbox.sent")}</p>}
       {sent === false && <Message kind="error">{t("mailbox.sendFailed")}</Message>}
       <p className="hint">{t("mailbox.nothing")}</p>
-      <div className="sheet__bar"><button type="button" className="tcw-btn big" onClick={onClose}>{t("common.close")}</button></div>
+      <div className="sheet__bar"><button type="button" className="tcw-btn tcw-btn--primary big" onClick={onClose}>{t("common.close")}</button></div>
     </div>
   );
 }

@@ -10,11 +10,14 @@ import { Combobox } from "../components/Combobox.js";
 /** A shift (direct) or a day (collect) to add the person to; `value` is "s<id>" or "d<id>". */
 export interface AddPlace { value: string; label: string }
 
-type Found = { id: number; name: string; kind: string };
+type Found = { id: number; name: string; kind: string; team: string | null };
 /** The chosen person: one found in the search, or a new external helper by name. */
 type Choice = { id: number; name: string } | { id: null; name: string };
 
-export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; onAdded: () => void }>): JSX.Element {
+export function HelferAdd({ places, season, initialPlace, defaultStatus = "registered", onAdded, onClose }: Readonly<{
+  places: AddPlace[]; season: number; initialPlace?: string; defaultStatus?: "registered" | "completed";
+  onAdded: () => void; onClose?: () => void;
+}>): JSX.Element {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found[]>([]);
   /** The text the current `found` answers; until it matches the field, nothing is offered as "nobody found". */
@@ -22,10 +25,12 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
   const [searchError, setSearchError] = useState("");
   const [open, setOpen] = useState(false);
   const [person, setPerson] = useState<Choice | null>(null);
-  const [place, setPlace] = useState("");
-  const [status, setStatus] = useState<"registered" | "completed">("registered");
+  const [place, setPlace] = useState(() => initialPlace ?? (places.length === 1 ? places[0]!.value : ""));
+  const [status, setStatus] = useState<"registered" | "completed">(defaultStatus);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ text: string; isError: boolean } | null>(null);
+  // Preselect when arriving from "Nächste Schritte" with a specific shift/day.
+  useEffect(() => { if (initialPlace) setPlace(initialPlace); }, [initialPlace]);
   // Eine gelöschte Schicht oder ein gelöschter Tag ist keine Auswahl mehr.
   useEffect(() => { if (place !== "" && !places.some((p) => p.value === place)) setPlace(""); }, [places, place]);
 
@@ -39,12 +44,12 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
     }
     let current = true;
     const timer = setTimeout(() => {
-      void helferApi.findPersons(query)
+      void helferApi.findPersons(query, season)
         .then((list) => { if (current) { setFound(list); setSearchError(""); setAnswered(query); } })
         .catch((e: unknown) => { if (current) { setFound([]); setSearchError(e instanceof Error ? e.message : String(e)); setAnswered(query); } });
     }, 250);
     return () => { current = false; clearTimeout(timer); };
-  }, [query, person]);
+  }, [query, person, season]);
 
   const typed = query.trim().replace(/\s+/g, " ");
   const settled = answered === query;
@@ -95,17 +100,23 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
 
   return (
     <form className="event-form helfer-add" onSubmit={(e) => void submit(e)} aria-labelledby="helfer-add-title">
-      <h4 id="helfer-add-title">Helfer eintragen</h4>
+      <div className="helfer-add__head event-form__wide">
+        <h4 id="helfer-add-title">Helfer eintragen</h4>
+        {onClose && <button type="button" className="tcw-btn" onClick={onClose}>Schliessen</button>}
+      </div>
       <p className="hint">Für Anmeldungen per Telefon oder wer ohne Anmeldung geholfen hat. Es geht keine Mail raus.</p>
       <div className="combo">
         <label htmlFor="helfer-add-person">Person</label>
         <Combobox id="helfer-add" inputRef={comboRef} required placeholder="Name eingeben" invalid={notChosen}
           describedBy={notChosen ? "helfer-add-hint helfer-add-err" : "helfer-add-hint"}
-          value={query} onType={(text) => { setQuery(text); setPerson(null); setNotChosen(false); }}
+          value={query} onType={(text) => { setQuery(text); setPerson(null); setNotChosen(false); setOutcome(null); }}
           options={options} optionKey={(o) => o.id ?? "new"} optionClass={(o) => (o.id === null ? "combo__new" : undefined)}
-          renderOption={(o, i) => (o.id === null
-            ? <>„{o.name}“ als externe Person anlegen</>
-            : <span>{o.name}{found[i]?.kind === "guest" && <span className="hint"> (Gast)</span>}</span>)}
+          renderOption={(o, i) => {
+            if (o.id === null) return <>„{o.name}“ als externe Person anlegen</>;
+            const match = found[i];
+            const extra = match?.kind === "guest" ? "Extern" : match?.team;
+            return <span>{o.name}{extra && <span className="hint"> · {extra}</span>}</span>;
+          }}
           onChoose={(c) => { setPerson(c); setQuery(c.name); setNotChosen(false); }}
           shown={shown} setOpen={setOpen} listLabel="Personen"
           empty={settled && !searchError ? "Niemand gefunden. Für eine externe Person Vor- und Nachname eingeben." : undefined} />
@@ -115,7 +126,7 @@ export function HelferAdd({ places, onAdded }: Readonly<{ places: AddPlace[]; on
         {searchError && <div className="msg msg--err" role="alert">Suche fehlgeschlagen: {searchError}</div>}
         {notChosen && <div id="helfer-add-err" className="msg msg--err" role="alert">Bitte eine Person aus der Liste wählen (oder als externe Person anlegen).</div>}
       </div>
-      <label>Schicht oder Tag
+      <label className="event-form__wide">Schicht oder Tag
         <select aria-label="Schicht oder Tag" value={place} onChange={(e) => setPlace(e.target.value)} required>
           <option value="">– wählen –</option>
           {places.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}

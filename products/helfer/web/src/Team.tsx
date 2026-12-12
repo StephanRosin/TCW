@@ -23,29 +23,49 @@ export function PointsMeter({ team }: Readonly<{ team: MemberTeam }>): JSX.Eleme
 }
 
 /** "Mein Team": the Hauptteam's Helferpunkte progress, per person the device knows. */
-export function Team({ teams }: Readonly<{ teams: { person: PersonChoice; team: MemberTeam }[] }>): JSX.Element {
-  const { t, translateKnown } = useI18n();
+export function Team({ teams, loading = false, stale = false, onRetry }: Readonly<{
+  teams: { person: PersonChoice; team: MemberTeam }[]; loading?: boolean; stale?: boolean; onRetry?: () => void;
+}>): JSX.Element {
+  const { t, tp, translateKnown } = useI18n();
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [teams.length]);
   const current = teams[index];
+  if (!current && stale) {
+    return (
+      <div className="msg msg--error" role="alert">
+        {t("team.stale")} {onRetry && <button type="button" className="tcw-btn" onClick={onRetry}>{t("signup.checkRetry")}</button>}
+      </div>
+    );
+  }
   if (!current) return <p className="empty">{t("team.none")}</p>;
   const { team } = current;
   const involvedShare = shareOf(team.involved, team.involvedTarget);
   return (
     <>
-      {teams.length > 1 && (
-        <div className="tcw-theme-switch person-switch" role="group" aria-label={t("team.person")}>
-          {teams.map((t, i) => <button key={t.person.id} type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>{t.person.label}</button>)}
+      {stale && (
+        <div className="msg msg--error" role="alert">
+          {t("team.stale")}{" "}
+          {onRetry && <button type="button" className="tcw-btn" onClick={onRetry}>{t("signup.checkRetry")}</button>}
         </div>
       )}
-      <section className="panel team">
-        <h2 className="team__name">{translateKnown(team.name)}</h2>
-        <PointsMeter team={team} />
-        <div className="meter">
-          <div className="meter__label"><span>{t("team.involved")}</span><strong className="num">{t("team.of", { a: team.involved, b: team.involvedTarget })}</strong></div>
-          <div className="meter__bar"><span style={{ transform: `scaleX(${involvedShare})` }} /></div>
+      {teams.length > 1 && (
+        <div className="tcw-theme-switch person-switch" role="group" aria-label={t("team.person")}>
+          {teams.map((entry, i) => <button key={entry.person.id} type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>{entry.person.label}</button>)}
         </div>
-        <p className="hint">{t("team.hint", { players: team.players })}</p>
+      )}
+      <section className="panel team" aria-busy={loading}>
+        <h2 className="team__name">{translateKnown(team.name)}</h2>
+        {loading ? <div className="skeleton" aria-busy="true" /> : (
+          <>
+            <PointsMeter team={team} />
+            <div className="meter">
+              <div className="meter__label"><span>{t("team.involved")}</span><strong className="num">{t("team.of", { a: team.involved, b: team.involvedTarget })}</strong></div>
+              <div className="meter__bar"><span style={{ transform: `scaleX(${involvedShare})` }} /></div>
+              <p className="meter__note">{tp("team.involvedSummary", team.involved, { target: team.involvedTarget, players: team.players })}</p>
+            </div>
+            <p className="hint">{t("team.hint", { players: team.players })}</p>
+          </>
+        )}
       </section>
     </>
   );

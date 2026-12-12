@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { saveDay, saveEvent, saveShift } from "./events.js";
-import { csvCell, registrationsCsv } from "./export.js";
+import { csvCell, registrationsCsv, registrationsCsvFilename } from "./export.js";
 import { signUpDirect } from "./registrations.js";
 import { personWithEmail, withDb } from "./test-mail.js";
 
@@ -38,4 +38,10 @@ test("registrationsCsv: one row per registration with address, status and a harm
     assert.equal(lines[1], `"Lea Muster";"lea@example.test";"";"2027-06-20";"Bar, 18:00–22:00";"";"";"eingetragen";"";"'=1+1"`);
     assert.match(lines[2]!, /^"Tom Muster";"tom@example\.test";.*;"Reserve";"1";""$/);
   });
+});
+
+test("registrationsCsvFilename: ASCII slug from event name and season", () => {
+  assert.equal(registrationsCsvFilename("Herbst-Arbeitstag", 2026, 8), "anmeldungen-2026-herbst-arbeitstag.csv");
+  assert.equal(registrationsCsvFilename("Grümpi & Öffnung 2027!", 2027, 3), "anmeldungen-2027-gruempi-oeffnung-2027.csv");
+  assert.equal(registrationsCsvFilename("!!!", 2027, 9), "anmeldungen-2027-anlass-9.csv");
 });

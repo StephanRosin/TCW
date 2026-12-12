@@ -1,4 +1,4 @@
-import { useState, type JSX, type ReactNode } from "react";
+import { useRef, useState, type JSX, type ReactNode } from "react";
 import type { MemberEvent, MemberShift, PersonChoice } from "./api.js";
 import { useI18n } from "@tcw/tournament-ui";
 import { useFormat } from "./format.js";
@@ -66,7 +66,25 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     if (persons.length <= 1) return waitlisted ? t("badge.youReserve") : t("badge.in");
     return `${persons.find((p) => p.id === m.personId)?.label ?? ""}: ${t(waitlisted ? "collect.status.waitlisted" : "collect.status.registered")}`;
   };
-  const toggle = (id: number): void => setOpen((o) => (o === id ? null : id));
+  const cardRefs = useRef<Map<number, HTMLLIElement>>(new Map());
+  const toggle = (id: number): void => {
+    setOpen((prev) => {
+      const next = prev === id ? null : id;
+      if (next !== null) {
+        requestAnimationFrame(() => {
+          const cardEl = cardRefs.current.get(next);
+          const target = cardEl?.querySelector<HTMLElement>(".event__body button, .event__body a") ?? cardEl;
+          if (!target) return;
+          const rect = target.getBoundingClientRect();
+          if (rect.bottom > window.innerHeight || rect.top < 0) {
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            target.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+          }
+        });
+      }
+      return next;
+    });
+  };
 
   const card = (event: MemberEvent, i: number, compact: boolean): JSX.Element => {
     const b = badge(event, ownIds, i18n);
@@ -77,7 +95,8 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
     const last = event.days.at(-1)!.day;
     const tile = f.tile(first, last);
     return (
-      <li key={event.id} className={`event${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
+      <li key={event.id} ref={(el) => { if (el) cardRefs.current.set(event.id, el); else cardRefs.current.delete(event.id); }}
+        className={`event${expanded ? " is-open" : ""}${pulse === event.id ? " confirmed" : ""}`}
         style={{ ["--i" as string]: i }}>
         <button type="button" className="event__head" aria-expanded={expanded} onClick={() => toggle(event.id)}>
           <span className="event__date" aria-hidden="true">
@@ -119,15 +138,16 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
                 {day.shifts.map((shift) => {
                   const { mine, signUp, closed } = shiftAction(shift, ownIds);
                   const full = shift.taken >= shift.max || shift.waitlist > 0;
+                  const signUpLabel = full ? t("shift.toReserve") : (mine.length > 0 && persons.length > 1 ? t("signup.addAnother") : t("signup.submit"));
                   return (
                     <div key={shift.id} className="shift">
                       <div className="shift__what"><strong>{shift.label}</strong> <span className="num">{f.time(shift.starts, shift.ends)}</span></div>
-                      <TagRow shift={shift} ownIds={ownIds} />
+                      <TagRow shift={shift} ownIds={ownIds} explainMin />
                       <div className="shift__action">
                         {mine.map((m) => <span key={m.personId} className="badge badge--own">{ownLabel(m)}</span>)}
                         {signUp && (
                           <button type="button" className="tcw-btn tcw-btn--primary" onClick={() => setSigning({ event, day: day.day, shift })}>
-                            {full ? t("shift.toReserve") : t("signup.submit")}
+                            {signUpLabel}
                           </button>
                         )}
                         {closed && <span className="badge badge--closed">{t("shift.closed")}</span>}
@@ -165,10 +185,12 @@ export function Events({ events, persons, siteKey, reload }: Readonly<Props>): J
             summary={<><strong>{signing.event.name}</strong><br />{f.dateText(signing.day)} · {signing.shift.label}, {f.time(signing.shift.starts, signing.shift.ends)}</>}
             notice={signing.shift.taken >= signing.shift.max || signing.shift.waitlist > 0
               ? t("signup.fullNotice") : undefined}
-            devicePersons={persons.filter((p) => !signing.shift.mine.some((m) => m.personId === p.id))} siteKey={siteKey}
-            submitMember={async (body) => {
+            devicePersons={persons.filter((p) => !signing.shift.mine.some((m) => m.personId === p.id))}
+            alreadyInIds={new Set(signing.shift.mine.filter((m) => ownIds.has(m.personId)).map((m) => m.personId))}
+            siteKey={siteKey}
+            submitMember={async (body, personLabel) => {
               const r = await api.signup({ ...body, shiftId: signing.shift.id });
-              return { title: r.status === "waitlisted" ? "signup.doneReserve" : "signup.doneIn", lines: [], verifyMail: r.verifyMail };
+              return { title: r.status === "waitlisted" ? "signup.doneReserve" : "signup.doneIn", lines: [], verifyMail: r.verifyMail, personLabel };
             }}
             submitGuest={(body) => api.guest({ ...body, shiftId: signing.shift.id })}
             onDone={(ok) => {

@@ -53,6 +53,13 @@ export const newToken = (): string => randomBytes(32).toString("base64url");
 export const hashOf = (token: string): Buffer => createHash("sha256").update(token).digest();
 export const normalEmail = (email: string): string => email.trim().toLowerCase();
 
+/** One "@", a dot inside the domain, no spaces; without a regex (no backtracking on long input). */
+export function plausibleEmail(email: string): boolean {
+  const at = email.indexOf("@");
+  const dot = email.lastIndexOf(".");
+  return email.length <= 254 && at > 0 && at === email.lastIndexOf("@") && dot > at + 1 && dot < email.length - 1 && !/\s/.test(email);
+}
+
 /** Names are stored "Vorname Nachname" (checked on live data 07.12.2026). */
 export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
@@ -102,14 +109,16 @@ export async function lookupByEmail(db: TcwDb, input: { email: string; ip: strin
   return rows.map((r) => ({ id: r.id, label: shortName(r.name) }));
 }
 
-/** Read-only: what a link is for, or null when unknown, used or expired. Safe on GET. */
+/** Read-only: what a link is for, or null when unknown, used, expired or the address no longer belongs to the person. Safe on GET. */
 export async function inspectToken(db: TcwDb, token: string, purpose: Exclude<TokenPurpose, "guest_verify">, now: Date):
   Promise<{ personId: number; registrationId: number | null; label: string } | null> {
   const row = await db.selectFrom("member_token").innerJoin("person", "person.id", "member_token.person_id")
-    .select(["member_token.person_id", "member_token.registration_id", "person.name"])
-    .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose)
+    .select(["member_token.person_id", "member_token.registration_id", "member_token.email", "person.name"])
+    .where("token_hash", "=", hashOf(token)).where("purpose", "=", purpose).where("person.active", "=", true)
     .where("expires_at", ">", now).where("used_at", "is", null).$narrowType<{ person_id: number }>().executeTakeFirst();
-  return row ? { personId: row.person_id, registrationId: row.registration_id, label: shortName(row.name) } : null;
+  if (!row) return null;
+  if (purpose === "verify_device" && row.email && !(await holdsAddress(db, row.person_id, row.email))) return null;
+  return { personId: row.person_id, registrationId: row.registration_id, label: shortName(row.name) };
 }
 
 /** Manage and "Das war ich nicht" links live until 30 days after the event's last day (Europe/Zurich midnight). */
@@ -300,9 +309,32 @@ export async function requestDeviceVerification(db: TcwDb, input: { personId: nu
   await enqueueMail(db, { kind: "verify_device", to: email, personId: input.personId, now: input.now });
 }
 
+const MAX_ACCESS_PERSONS = 10;
+
+/**
+ * Standalone device access from "Meine Einsätze" (no sign-up, no guest created): queues one separate
+ * 24 h verification link per active person holding the address (families confirm each profile on purpose).
+ * Never changes stored mail language and never reveals whether or to whom the address belongs.
+ */
+export async function requestDeviceAccess(db: TcwDb, input: { email: string; ip: string; now: Date }): Promise<void> {
+  const email = normalEmail(input.email);
+  if (!plausibleEmail(email)) throw new ValidationError("Bitte eine gültige E-Mail-Adresse angeben.");
+  if ((await countHit(db, `access:ip:${input.ip}`, input.now, DAY_MS)) > LIMITS.signupPerIp) throw new ValidationError(TOO_MANY);
+  if ((await countHit(db, `access:email:${email}`, input.now, DAY_MS)) > LIMITS.signupPerEmail) throw new ValidationError(TOO_MANY);
+  const persons = await db.selectFrom("person_email").innerJoin("person", "person.id", "person_email.person_id")
+    .select("person.id").where("person_email.email", "=", email).where("person.active", "=", true)
+    .orderBy("person.name").orderBy("person.id").limit(MAX_ACCESS_PERSONS).execute();
+  for (const person of persons) {
+    if ((await countHit(db, `access:person:${person.id}`, input.now, DAY_MS)) > LIMITS.signupPerPerson) continue;
+    if (!(await withinMailBudget(db, person.id, input.now))) continue;
+    await enqueueMail(db, { kind: "verify_device", to: email, personId: person.id, now: input.now });
+  }
+}
+
 /**
  * POST of the verification page: marks the device (new cookie value when it has none or an expired one)
- * as knowing the person and the address as confirmed. Returns the cookie value to set, or null.
+ * as knowing the person and the address as confirmed. Refuses if the person no longer holds the address.
+ * Returns the cookie value to set, or null.
  */
 export function verifyDevice(db: TcwDb, input: { token: string; deviceToken: string | null; ip: string; now: Date }):
   Promise<{ deviceToken: string; personId: number } | null> {
@@ -310,6 +342,7 @@ export function verifyDevice(db: TcwDb, input: { token: string; deviceToken: str
     if (!(await lockTokenPerson(trx, input.token))) return null;
     const t = await redeem(trx, input.token, "verify_device", input.now);
     if (!t?.person_id) return null;
+    if (t.email && !(await holdsAddress(trx, t.person_id, t.email))) return null;
     const deviceToken = await linkDevice(trx, { deviceToken: input.deviceToken, personId: t.person_id, email: t.email, now: input.now });
     await trx.insertInto("identity_audit").values({ at: input.now, action: "device_verified", person_id: t.person_id, ip: input.ip }).execute();
     return { deviceToken, personId: t.person_id };

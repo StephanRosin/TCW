@@ -13,7 +13,7 @@ import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import { MailSendError, type MailTransport, type OutgoingMail } from "../../mail/transport.js";
-import { issue, LINK_MS, manageExpiry, type TokenPurpose } from "./identity.js";
+import { issue, LINK_MS, manageExpiry, shortName, type TokenPurpose } from "./identity.js";
 import * as texts from "./mail-texts.js";
 import type { Trx } from "./registrations.js";
 
@@ -102,7 +102,7 @@ async function preparePersonLink(trx: Trx, row: Row, mint: Mint, now: Date): Pro
   const holds = await trx.selectFrom("person_email").select("email").where("person_id", "=", person.id).where("email", "=", row.to_email).executeTakeFirst();
   if (row.kind === "verify_device" && !holds) return { drop: "address" };
   const link = await mint(row.kind as TokenPurpose, { personId: person.id, email: row.to_email, expiresAt: new Date(now.getTime() + LINK_MS) });
-  return row.kind === "verify_device" ? texts.verifyDevice(person.language, row.to_email, link) : texts.addEmail(person.language, row.to_email, link);
+  return row.kind === "verify_device" ? texts.verifyDevice(person.language, row.to_email, shortName(person.name), link) : texts.addEmail(person.language, row.to_email, link);
 }
 
 /** Guest and recovery links: only while the pending sign-up is open. */
@@ -138,7 +138,7 @@ async function planMail(trx: Trx, id: number, registrationId: number): Promise<{
 }
 
 /** Confirmation, promotion, cancellation: only while the status still fits; address per the recipient rule. */
-async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<Prepared> {
+async function prepareRegistrationMail(trx: Trx, row: Row, origin: string, mint: Mint): Promise<Prepared> {
   const reg = row.registration_id === null ? undefined : await trx.selectFrom("registration")
     .select(["id", "person_id", "status", "shift_id", "task_id", "day_id", "signup_email"]).where("id", "=", row.registration_id).executeTakeFirst();
   if (!reg) return { drop: "registration" };
@@ -149,22 +149,24 @@ async function prepareRegistrationMail(trx: Trx, row: Row, mint: Mint): Promise<
   const lang = person.language;
   const a = await assignment(trx, lang, { shiftId: reg.shift_id, taskId: reg.task_id, dayId: reg.day_id, registrationId: reg.id });
   const name = firstName(person.name);
+  const label = shortName(person.name);
+  const myUrl = `${origin}/einsaetze`;
   if (row.kind === "cancelled") return texts.cancelled(lang, to, name, a);
   const manage = await mint("manage", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
-  if (row.kind === "promoted") return texts.promoted(lang, to, name, a, manage);
-  if (row.kind === "assignment" || row.kind === "assignment_change") return preparePlanMail(trx, row.id, reg, { lang, to, name, a, manage });
+  if (row.kind === "promoted") return texts.promoted(lang, to, name, a, manage, myUrl);
+  if (row.kind === "assignment" || row.kind === "assignment_change") return preparePlanMail(trx, row.id, reg, { lang, to, name, a, manage, myUrl });
   const notMe = await mint("not_me", { personId: person.id, registrationId: reg.id, expiresAt: manageExpiry(reg.id) });
-  return texts.signupConfirmation(lang, to, name, a, reg.status === "waitlisted", manage, notMe);
+  return texts.signupConfirmation(lang, to, name, a, reg.status === "waitlisted", manage, notMe, { label, myUrl });
 }
 
 /** The mail tells the plan as it is when sent. Taken back before anyone was told: nothing to say. */
 async function preparePlanMail(
-  trx: Trx, rowId: number, reg: { id: number; shift_id: number | null }, m: { lang: Language; to: string; name: string; a: texts.Assignment; manage: string },
+  trx: Trx, rowId: number, reg: { id: number; shift_id: number | null }, m: { lang: Language; to: string; name: string; a: texts.Assignment; manage: string; myUrl: string },
 ): Promise<Prepared> {
   const plan = await planMail(trx, rowId, reg.id);
   if (plan.superseded) return { drop: "superseded" };
-  if (!plan.toldBefore) return reg.shift_id === null ? { drop: "status" } : texts.assignment(m.lang, m.to, m.name, m.a, m.manage);
-  return texts.assignmentChange(m.lang, m.to, m.name, m.a, reg.shift_id !== null, m.manage);
+  if (!plan.toldBefore) return reg.shift_id === null ? { drop: "status" } : texts.assignment(m.lang, m.to, m.name, m.a, m.manage, m.myUrl);
+  return texts.assignmentChange(m.lang, m.to, m.name, m.a, reg.shift_id !== null, m.manage, m.myUrl);
 }
 
 /** Reminder: the person's registered places that day (visible events), in time order; none left drops it. */
@@ -193,7 +195,7 @@ function prepare(trx: Trx, row: Row, origin: string, now: Date): Promise<Prepare
   if (row.kind === "reminder") return prepareReminder(trx, row, mint);
   if (row.kind === "verify_device" || row.kind === "add_email") return preparePersonLink(trx, row, mint, now);
   if (row.kind === "guest_verify" || row.kind === "recovery") return preparePendingLink(trx, row, mint, now);
-  return prepareRegistrationMail(trx, row, mint);
+  return prepareRegistrationMail(trx, row, origin, mint);
 }
 
 export interface DeliveryReport { sent: number; dropped: number; failed: number }

@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
-  adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, copyEvent, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
+  adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, registrationsCsvFilename, copyEvent, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
   saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
@@ -217,9 +217,11 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
   app.get("/api/helfer/events/:id/registrations.csv", read, async (request, reply) => {
     const id = param(request, "id");
     const csv = await registrationsCsv(database, id);
+    const ev = await database.selectFrom("event").select(["name", "season"]).where("id", "=", id).executeTakeFirst();
+    const filename = ev ? registrationsCsvFilename(ev.name, ev.season, id) : `anmeldungen-anlass-${id}.csv`;
     await record(request, "helfer.export", `event:${id}`);
     return reply.header("Content-Type", "text/csv; charset=utf-8")
-      .header("Content-Disposition", `attachment; filename="anmeldungen-anlass-${id}.csv"`).send(csv);
+      .header("Content-Disposition", `attachment; filename="${filename}"`).send(csv);
   });
 
   app.post("/api/helfer/registrations/status", write, async (request) => {
@@ -246,8 +248,9 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
 
   // Only the add form uses it, and it lists every active person: write level.
   app.get("/api/helfer/persons", write, async (request) => {
-    const q = (request.query as { q?: unknown }).q;
-    return { persons: await findPersons(database, typeof q === "string" ? q.slice(0, 100) : "") };
+    const query = request.query as { q?: unknown; season?: unknown };
+    const season = query.season === undefined ? undefined : seasonOf(request);
+    return { persons: await findPersons(database, typeof query.q === "string" ? query.q.slice(0, 100) : "", season) };
   });
 
   app.post("/api/helfer/registrations", write, async (request) => {

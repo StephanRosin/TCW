@@ -7,6 +7,14 @@ Nach der ersten Anmeldung bekommst du eine zweite Mail. Mit ihr merkt sich dein 
 2. Erledigt. Unter **Meine Einsätze** siehst du jetzt deine Einsätze.
    ![Gerät bestätigt](bilder/link-bestaetigt.png)
 
+## Neues Handy oder anderer Browser
+
+Dafür musst du dich nicht neu anmelden.
+
+1. Tippe oben auf **Meine Einsätze**, gib deine Adresse ein und tippe auf **Bestätigungslink senden**.
+   ![Link für ein neues Gerät anfordern](bilder/zugang.png)
+2. Öffne die Mail auf diesem Gerät und bestätige es wie oben.
+
 ## Gut zu wissen
 
 - Gemerkt wird der Browser, in dem du den Link öffnest. Öffnet dein Mailprogramm Links in einem eigenen

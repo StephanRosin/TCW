@@ -34,7 +34,33 @@ function fromLocalInput(value: string): string | null | undefined {
 /** Number fields keep their text, so they can be emptied while typing; "" goes to the server as NaN and is refused there. */
 const num = (text: string): number => (text.trim() === "" ? Number.NaN : Number(text));
 const TITLE_ID = "helfer-event-title";
-const focusTitle = (): void => { setTimeout(() => document.getElementById(TITLE_ID)?.focus()); };
+/** Title and the first control below it in view (focus alone may leave the form under the fold), then focus the title. */
+const focusTitle = (): void => {
+  setTimeout(() => {
+    const title = document.getElementById(TITLE_ID);
+    title?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    title?.focus({ preventScroll: true });
+  });
+};
+/** Today as YYYY-MM-DD in the browser's zone, to tell past days from coming ones. */
+const today = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
+/**
+ * Belegung statt Verlauf (1.3): taken counts the occupying statuses, waitlist the reserve; cancelled rows only stay
+ * in `registrations` (history, locks, delete). On a past day "erledigt" is what was done, "noch zu prüfen" the rows
+ * still registered; not_needed/no_show occupy a place but never count as done.
+ */
+type Counts = Pick<AdminDay, "taken" | "waitlist" | "registered" | "completed">;
+const countText = (c: Counts, past: boolean): string => (past
+  ? `${c.completed} erledigt${c.registered > 0 ? ` · ${c.registered} noch zu prüfen` : ""}`
+  : `${c.taken} belegt${c.waitlist ? ` · ${c.waitlist} Reserve` : ""}`);
+const dayCounts = (d: Counts & Pick<AdminDay, "day">, now = today()): string => countText(d, d.day < now);
+/** The event over all its days: per-day registrations add up (one person on two days counts twice). */
+function eventCounts(e: Pick<AdminEvent, "days">, now = today()): string {
+  if (e.days.length === 0) return "–";
+  const sum = (k: keyof Counts): number => e.days.reduce((n, d) => n + d[k], 0);
+  return countText({ taken: sum("taken"), waitlist: sum("waitlist"), registered: sum("registered"), completed: sum("completed") }, e.days.every((d) => d.day < now));
+}
 
 type EventDraft = Omit<EventInput, "points" | "cancelCutoffHours"> & { points: string; cancelCutoffHours: string };
 const toDraft = (e: EventInput): EventDraft => ({ ...e, points: String(e.points), cancelCutoffHours: String(e.cancelCutoffHours) });
@@ -146,6 +172,8 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
   const set = <K extends keyof SlotDraft>(key: K, value: SlotDraft[K]): void => setD((x) => ({ ...x, [key]: value }));
   const name = slot?.label ?? (kind === "shift" ? "neue Schicht" : "neues Zeitfenster");
   const ready = d.label.trim() !== "" && d.starts !== "" && d.ends !== "";
+  const dirty = slot !== null && (d.label !== slot.label || d.starts !== slot.starts || d.ends !== slot.ends
+    || (shift !== null && (d.min !== String(shift.min) || d.max !== String(shift.max))));
   const save = (): void => {
     if (busy || !ready) return;
     void run(async () => {
@@ -167,7 +195,7 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
   const occupied = shift ? shiftLoad(shift) : `${(slot as AdminWindow | null)?.used ?? 0} gemeldet`;
   return (
     <>
-      <tr onKeyDown={editable ? onKey : undefined}>
+      <tr onKeyDown={editable ? onKey : undefined} className={dirty ? "is-dirty" : undefined}>
         <td><input aria-label={`Bezeichnung ${name}`} maxLength={60} value={d.label} disabled={!editable} onChange={(x) => set("label", x.target.value)} /></td>
         <td><TimeField label={`Beginn ${name}`} value={d.starts} disabled={!editable} onChange={(v) => set("starts", v)} /></td>
         <td><TimeField label={`Ende ${name}`} value={d.ends} disabled={!editable} onChange={(v) => set("ends", v)} /></td>
@@ -179,8 +207,8 @@ function SlotRow({ slot, kind, dayId, editable, onChanged, onDeleted }: Readonly
         <td className="num">{slot ? occupied : ""}</td>
         {editable && (
           <td className="toolbar">
-            <button type="button" className="tcw-btn" aria-label={`${slot ? "Speichern" : "Hinzufügen"}: ${name}`} aria-disabled={!ready} onClick={save}>{slot ? "Speichern" : "Hinzufügen"}</button>
-            {slot && <button type="button" className="tcw-btn tcw-btn--danger" aria-label={`Löschen: ${name}`} onClick={remove}>Löschen</button>}
+            <button type="button" className={`tcw-btn${dirty ? " tcw-btn--primary" : ""}`} aria-label={`${slot ? "Speichern" : "Hinzufügen"}: ${name}`} aria-disabled={!ready} onClick={save}>{slot ? "Speichern" : "Hinzufügen"}</button>
+            {slot && <button type="button" className="tcw-btn tcw-btn--subtle-danger" aria-label={`Löschen: ${name}`} onClick={remove}>Löschen</button>}
           </td>
         )}
       </tr>
@@ -231,7 +259,7 @@ function DayCard({ event, day, open, editable, onChanged, onDeleted }: Readonly<
       <summary>
         <h4 id={headingId} tabIndex={-1}>{label}</h4>
         <span className="hint">
-          {collect ? `${day.windows.length} Zeitfenster, ` : ""}{day.shifts.length} {day.shifts.length === 1 ? "Schicht" : "Schichten"} · {day.taken} eingetragen{day.waitlist ? `, ${day.waitlist} auf Reserve` : ""}
+          {collect ? `${day.windows.length} Zeitfenster, ` : ""}{day.shifts.length} {day.shifts.length === 1 ? "Schicht" : "Schichten"} · {dayCounts(day)}
         </span>
       </summary>
       {editable && (
@@ -259,7 +287,8 @@ function dayFill(mode: AdminEvent["mode"], d: AdminDay): { taken: number; min: n
 
 type Tab = "overview" | "details" | "days" | "people";
 
-type Step = { text: string; tab: Tab; action: string };
+/** place: the shift ("s<id>") or day ("d<id>") "Helfer eintragen" opens with. */
+type Step = { text: string; tab: Tab; action: string; place?: string };
 const missing = (n: number): string => `${n} ${n === 1 ? "fehlt" : "fehlen"} bis zum Minimum.`;
 
 /** Days without a shift, collect days without a window. */
@@ -277,11 +306,11 @@ function setupSteps(event: AdminEvent): Step[] {
 /** Direct: per shift, so a full shift does not hide an empty one. Collect: per day, the planner assigns later. */
 function shortfallSteps(event: AdminEvent): Step[] {
   if (!event.visible) return [];
-  const step = (text: string): Step => ({ text, tab: "people", action: "Helfer eintragen" });
+  const step = (text: string, place: string): Step => ({ text, tab: "people", action: "Helfer eintragen", place });
   return event.days.flatMap((d) => {
-    if (event.mode === "direct") return d.shifts.filter((s) => s.taken < s.min).map((s) => step(`${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`));
+    if (event.mode === "direct") return d.shifts.filter((s) => s.taken < s.min).map((s) => step(`${dayLabel(d.day)}, ${s.label}: ${missing(s.min - s.taken)}`, `s${s.id}`));
     const f = dayFill(event.mode, d);
-    return d.shifts.length > 0 && f.taken < f.min ? [step(`${dayLabel(d.day)}: ${missing(f.min - f.taken)}`)] : [];
+    return d.shifts.length > 0 && f.taken < f.min ? [step(`${dayLabel(d.day)}: ${missing(f.min - f.taken)}`, `d${d.id}`)] : [];
   });
 }
 
@@ -304,8 +333,8 @@ function StateToggle({ on, editable, label, icon, text, action, onToggle }: Read
   );
 }
 
-function EventOverview({ event, editable, onChanged, go }: Readonly<{
-  event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab) => void;
+function EventOverview({ event, editable, onChanged, go, onOpenPlanner }: Readonly<{
+  event: AdminEvent; editable: boolean; onChanged: () => void; go: (tab: Tab, place?: string) => void; onOpenPlanner: (dayId: number) => void;
 }>): JSX.Element {
   const { status, busy, run } = useMutation(onChanged);
   const { id, registrations: _registrations, days, ...rest } = event;
@@ -349,11 +378,18 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
             return (
               <li key={d.id}>
                 <span className="fill-list__day">{dayLabel(d.day)}</span>
-                <span>{f.taken} von {f.max}{event.mode === "direct" && f.min < f.max ? ` (Minimum ${f.min})` : ""}{d.waitlist ? `, ${d.waitlist} auf Reserve` : ""}</span>
+                <span>
+                  {f.taken} von {f.max}{event.mode === "direct" && f.min < f.max ? ` (Minimum ${f.min})` : ""}{d.waitlist ? `, ${d.waitlist} auf Reserve` : ""}
+                  {" "}<span className="sr-only">{f.taken >= f.min ? "Minimum erreicht" : "unter dem Minimum"}</span>
+                  <span aria-hidden="true">{f.taken >= f.min ? " ✓" : " !"}</span>
+                </span>
                 <span className="fill-bar" aria-hidden="true">
                   <span className={f.taken >= f.min ? "fill-bar__value fill-bar__value--ok" : "fill-bar__value"} style={{ width: `${Math.min(100, (100 * f.taken) / max)}%` }} />
                   {f.min > 0 && f.min < f.max && <span className="fill-bar__min" style={{ left: `${(100 * f.min) / max}%` }} />}
                 </span>
+                {event.mode === "collect" && (
+                  <button type="button" className="tcw-btn" onClick={() => onOpenPlanner(d.id)}>Zum Schichtplaner</button>
+                )}
               </li>
             );
           })}
@@ -367,7 +403,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
             {steps.map((step) => (
               <li key={step.text}>
                 <span>{step.text}</span>
-                {editable && <button type="button" className="tcw-btn" onClick={() => go(step.tab)}>{step.action}</button>}
+                {editable && <button type="button" className="tcw-btn" onClick={() => go(step.tab, step.place)}>{step.action}</button>}
               </li>
             ))}
           </ul>
@@ -377,7 +413,7 @@ function EventOverview({ event, editable, onChanged, go }: Readonly<{
 }
 
 /** "Neuer Anlass" in two steps: start empty or from an earlier event, then the details or the copy's name. */
-function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; onCreated: (id: number, message: string) => void; onCancel: () => void }>): JSX.Element {
+function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; onCreated: (id: number, message: string, tab?: Tab) => void; onCancel: () => void }>): JSX.Element {
   const [source, setSource] = useState<"blank" | "copy" | null>(null);
   const earlier = useAsync(async () => {
     const seasons = await helferApi.seasons();
@@ -400,7 +436,7 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
     if (busy || from === "") return;
     void run(async () => {
       const { id } = await helferApi.copyEvent(Number(from), season, name);
-      onCreated(id, "Übernommen. Bitte Tage und Schichten prüfen; der Anlass bleibt verborgen, bis du ihn sichtbar schaltest.");
+      onCreated(id, "Übernommen, ohne Anmeldungen und verborgen. Unter „Schichten“ Tage und Maxima prüfen, dann hier „Sichtbar schalten“.", "overview");
     }, "Übernommen.");
   };
   return (
@@ -449,15 +485,18 @@ function NewEvent({ season, onCreated, onCancel }: Readonly<{ season: number; on
 
 const TABS: Array<[Tab, string]> = [["overview", "Übersicht"], ["details", "Angaben"], ["days", "Schichten"], ["people", "Helfer"]];
 
-function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readonly<{
-  event: AdminEvent; editable: boolean; startTab: Tab; onChanged: () => void; onDeleted: () => void;
+function EventDetail({ event, editable, startTab, onChanged, onDeleted, onOpenPlanner }: Readonly<{
+  event: AdminEvent; editable: boolean; startTab: Tab; onChanged: () => void; onDeleted: () => void; onOpenPlanner: (dayId: number) => void;
 }>): JSX.Element {
+  const { id, registrations, days, ...rest } = event;
   const [tab, setTab] = useState<Tab>(startTab);
+  /** "Helfer eintragen" is closed by default (the tab starts with the list); a value opens it, "" without a preset place. */
+  const [adding, setAdding] = useState<string | null>(null);
+  const live = days.reduce((n, d) => n + d.taken + d.waitlist, 0);
   const [newDay, setNewDay] = useState("");
   const [notice, setNotice] = useState("");
   const { status, busy, run } = useMutation(onChanged);
   const dayDeleted = (message: string): void => { setNotice(message); setTimeout(() => document.getElementById("helfer-days")?.focus()); };
-  const { id, registrations, days, ...rest } = event;
   const addDay = (x: FormEvent): void => {
     x.preventDefault();
     if (busy) return;
@@ -469,13 +508,17 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readon
       <nav className="toolbar event-tabs" aria-label="Anlass">
         {TABS.map(([key, label]) => (
           <button key={key} type="button" className="tcw-btn" aria-pressed={tab === key} onClick={() => setTab(key)}>
-            {label}{key === "people" && registrations > 0 ? ` (${registrations})` : ""}
+            {label}{key === "people" && live > 0 ? ` (${live})` : ""}
           </button>
         ))}
       </nav>
       <div id="event-panel-overview" tabIndex={-1} hidden={tab !== "overview"}>
-        <EventOverview event={event} editable={editable} onChanged={onChanged}
-          go={(t) => { setTab(t); setTimeout(() => document.getElementById(`event-panel-${t}`)?.focus()); }} />
+        <EventOverview event={event} editable={editable} onChanged={onChanged} onOpenPlanner={onOpenPlanner}
+          go={(t, place) => {
+            setTab(t);
+            if (place !== undefined) setAdding(place);
+            setTimeout(() => document.getElementById(`event-panel-${t}`)?.focus());
+          }} />
       </div>
       <div id="event-panel-details" tabIndex={-1} hidden={tab !== "details"}>
         {editable
@@ -504,16 +547,23 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readon
         <StatusMessage status={status} />
       </div>
       <div id="event-panel-people" tabIndex={-1} hidden={tab !== "people"}>
-        {editable && days.length > 0 && (
-          <HelferAdd onAdded={onChanged} places={event.mode === "direct"
-            ? days.flatMap((d) => d.shifts.map((s) => ({ value: `s${s.id}`, label: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends} (${shiftLoad(s)})` })))
-            : days.map((d) => ({ value: `d${d.id}`, label: dayLabel(d.day) }))} />
+        {editable && days.length > 0 && adding === null && (
+          <div className="toolbar">
+            <button type="button" className="tcw-btn" onClick={() => setAdding("")}>Helfer eintragen</button>
+          </div>
+        )}
+        {editable && days.length > 0 && adding !== null && (
+          <HelferAdd key={adding} onAdded={onChanged} season={event.season} initialPlace={adding || undefined}
+            onClose={() => { setAdding(null); setTimeout(() => document.getElementById("event-panel-people")?.focus()); }}
+            places={event.mode === "direct"
+              ? days.flatMap((d) => d.shifts.map((s) => ({ value: `s${s.id}`, label: `${dayLabel(d.day)} · ${s.label} · ${s.starts}–${s.ends} (${shiftLoad(s)})` })))
+              : days.map((d) => ({ value: `d${d.id}`, label: dayLabel(d.day) }))} />
         )}
         {registrations === 0 && <p className="hint">Noch keine Anmeldungen.</p>}
         {registrations > 0 && (
           <HelferRegistrations key={id} eventId={id} editable={editable} onChanged={onChanged}
             moveTargets={event.mode === "direct" ? days.flatMap((d) => d.shifts.map((s) => ({
-              id: s.id, dayId: d.id, label: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends} (${shiftLoad(s)})`,
+              id: s.id, dayId: d.id, name: `${dayLabel(d.day)} ${s.label} ${s.starts}–${s.ends}`, load: shiftLoad(s), waitlist: s.waitlist,
             }))) : []}
             stamp={days.map((d) => `${d.taken}/${d.waitlist}`).join(",")} />
         )}
@@ -524,14 +574,24 @@ function EventDetail({ event, editable, startTab, onChanged, onDeleted }: Readon
 
 export type EventPick = number | "new" | null;
 
+/** "Sa 12.6.2027" or "Fr 11.6.2027 – So 13.6.2027"; "" without a day. */
+const eventDates = (e: AdminEvent): string => {
+  if (e.days.length === 0) return "";
+  const first = dayLabel(e.days[0]!.day);
+  return e.days.length === 1 ? first : `${first} – ${dayLabel(e.days.at(-1)!.day)}`;
+};
+
 /** `selected` lives in Helfer.tsx, so switching to the planner and back keeps the open event. */
-export function HelferEvents({ season, picker, editable, selected, setSelected }: Readonly<{
+export function HelferEvents({ season, picker, editable, selected, setSelected, onOpenPlanner }: Readonly<{
   season: number; picker: JSX.Element; editable: boolean; selected: EventPick; setSelected: (pick: EventPick) => void;
+  onOpenPlanner: (dayId: number) => void;
 }>): JSX.Element {
   const events = useAsync(() => helferApi.events(season));
   // Messages that outlive the form they came from (created, deleted).
   const [notice, setNotice] = useState("");
-  const list = events.data ?? [];
+  // By first day; events without a day (drafts) last, by name.
+  const list = [...(events.data ?? [])].sort((a, b) =>
+    (a.days[0]?.day ?? "\uffff").localeCompare(b.days[0]?.day ?? "\uffff") || a.name.localeCompare(b.name, "de"));
   const current = typeof selected === "number" ? list.find((e) => e.id === selected) : undefined;
   const [startTab, setStartTab] = useState<Tab>("overview");
   const open = (id: number | "new", message = "", tab: Tab = "overview"): void => { setSelected(id); setNotice(message); setStartTab(tab); focusTitle(); };
@@ -546,7 +606,7 @@ export function HelferEvents({ season, picker, editable, selected, setSelected }
       {notice && selected === null && <output className="msg msg--ok">{notice}</output>}
       <TableScroll label="Anlässe">
         <table className="grid">
-          <thead><tr><th className="icon-col"><span className="sr-only">{editable ? "Bearbeiten" : "Ansehen"}</span></th><th>Anlass</th><th>Tage</th><th>Anmeldungen</th><th>Sichtbar</th></tr></thead>
+          <thead><tr><th className="icon-col"><span className="sr-only">{editable ? "Bearbeiten" : "Ansehen"}</span></th><th>Anlass</th><th>Datum</th><th>Belegung</th><th>Sichtbar</th></tr></thead>
           <tbody>
             {list.map((e) => (
               <tr key={e.id} aria-current={e.id === selected ? "true" : undefined}>
@@ -557,9 +617,11 @@ export function HelferEvents({ season, picker, editable, selected, setSelected }
                     {editable ? <PencilIcon /> : <EyeIcon />}
                   </button>
                 </td>
-                <td>{e.name}</td>
-                <td className="num">{e.days.length}</td>
-                <td className="num">{e.registrations}</td>
+                <td>
+                  <button type="button" className="link-btn" aria-label={`${editable ? "Bearbeiten" : "Ansehen"}: ${e.name}`} onClick={() => open(e.id)}>{e.name}</button>
+                </td>
+                <td>{eventDates(e) || <span className="hint">ohne Datum</span>}</td>
+                <td className="num">{eventCounts(e)}</td>
                 <td className={e.visible ? "list-state list-state--on" : "list-state"} title={e.visible ? "sichtbar" : "verborgen"}>
                   {e.visible ? <EyeIcon /> : <EyeOffIcon />}<span className="sr-only">{e.visible ? "sichtbar" : "verborgen"}</span>
                 </td>
@@ -574,10 +636,10 @@ export function HelferEvents({ season, picker, editable, selected, setSelected }
       )}
       {notice && selected !== null && <output className="msg msg--ok">{notice}</output>}
       {selected === "new" && (
-        <NewEvent season={season} onCreated={(id, message) => { open(id, message, "days"); events.reload(); }} onCancel={() => { setSelected(null); setTimeout(() => document.getElementById("helfer-events")?.focus()); }} />
+        <NewEvent season={season} onCreated={(id, message, tab = "days") => { open(id, message, tab); events.reload(); }} onCancel={() => { setSelected(null); setTimeout(() => document.getElementById("helfer-events")?.focus()); }} />
       )}
       {current && (
-        <EventDetail key={current.id} event={current} editable={editable} startTab={startTab} onChanged={() => { setNotice(""); events.reload(); }}
+        <EventDetail key={current.id} event={current} editable={editable} startTab={startTab} onOpenPlanner={onOpenPlanner} onChanged={() => { setNotice(""); events.reload(); }}
           onDeleted={() => {
             setSelected(null); setNotice(`Anlass „${current.name}“ gelöscht.`); events.reload();
             setTimeout(() => document.getElementById("helfer-events")?.focus());

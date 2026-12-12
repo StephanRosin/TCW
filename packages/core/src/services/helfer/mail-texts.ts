@@ -30,9 +30,10 @@ export function mailLanguage(value: unknown): Language {
 interface Wording {
   /** Intl locale for the date. fr/it without the Swiss variant: fr-CH and it-CH put a comma after the weekday. */
   locale: string;
-  subject: (prefix: string, a: Assignment) => string;
+  subject: (prefix: string, a: Assignment, label?: string) => string;
   hello: (firstName: string) => string;
   manage: string;
+  myShifts: string;
   wholeDay: string;
   /** Collect mode: what the helper reported, and that the plan follows. */
   planFollows: (reported: string) => string;
@@ -43,7 +44,7 @@ interface Wording {
   assignment: { subject: string; text: string; cantMake: string };
   change: { subject: string; moved: string; takenBack: string };
   cancelled: { subject: string; text: string; mistake: string };
-  verifyDevice: { subject: string; text: string; label: string; ignore: string };
+  verifyDevice: { subject: (label: string) => string; text: (label: string) => string; label: string; ignore: string };
   guestVerify: { subject: string; text: (withDetails: boolean) => string; label: string; ignore: string };
   recovery: { subject: string; text: (withDetails: boolean) => string; question: string; label: string; ignore: string };
   addEmail: { subject: string; text: string; label: string; ignore: string };
@@ -56,9 +57,10 @@ const FR_COLON = "\u00A0:";
 const WORDING: Record<Language, Wording> = {
   de: {
     locale: "de-CH",
-    subject: (prefix, a) => `${prefix}: ${a.event}, ${a.date}`,
+    subject: (prefix, a, label) => `${prefix}: ${a.event}, ${a.date}${label ? ` (${label})` : ""}`,
     hello: (name) => `Hallo ${name}`,
     manage: "Anmeldung ansehen oder abmelden",
+    myShifts: "Meine Einsätze und Kalender",
     wholeDay: "Ganzer Tag",
     planFollows: (reported) => `${reported}, die Einteilung folgt`,
     task: (name) => `Aufgabe: ${name}`,
@@ -96,15 +98,15 @@ const WORDING: Record<Language, Wording> = {
       mistake: "Falls das ein Versehen war, kannst du dich auf der Helferseite wieder anmelden, solange es Plätze hat.",
     },
     verifyDevice: {
-      subject: "Gerät bestätigen",
-      text: "Mit diesem Link merkt sich dein Gerät, wer du bist. Danach kannst du dich ohne Adresse anmelden und deine Einsätze sehen. Der Link gilt 24 Stunden.",
+      subject: (label) => `Gerät bestätigen (${label})`,
+      text: (label) => `Mit diesem Link merkt sich dein Gerät, dass du ${label} bist. Öffne ihn in dem Browser, in dem du deine Einsätze und den Kalender sehen möchtest. Das Öffnen dieser Mail ändert noch nichts. Der Link gilt 24 Stunden.`,
       label: "Gerät bestätigen",
       ignore: "Hast du das nicht angefordert, kannst du diese Mail ignorieren.",
     },
     guestVerify: {
       subject: "Adresse bestätigen",
       text: (d) => `Bitte bestätige deine Adresse. Danach tragen wir deine Anmeldung ein${end(d)}`,
-      label: "Adresse bestätigen und anmelden",
+      label: "Anmeldung prüfen",
       ignore: "Der Link gilt 24 Stunden. Hast du dich nicht angemeldet, kannst du diese Mail ignorieren. Ohne Bestätigung speichern wir nichts.",
     },
     recovery: {
@@ -123,9 +125,10 @@ const WORDING: Record<Language, Wording> = {
   },
   en: {
     locale: "en-GB",
-    subject: (prefix, a) => `${prefix}: ${a.event}, ${a.date}`,
+    subject: (prefix, a, label) => `${prefix}: ${a.event}, ${a.date}${label ? ` (${label})` : ""}`,
     hello: (name) => `Hi ${name}`,
     manage: "View or cancel your sign-up",
+    myShifts: "My shifts and calendar",
     wholeDay: "Whole day",
     planFollows: (reported) => `${reported}, shift details to follow`,
     task: (name) => `task: ${name}`,
@@ -163,15 +166,15 @@ const WORDING: Record<Language, Wording> = {
       mistake: "If this was a mistake, you can sign up again on the helper page as long as there are places left.",
     },
     verifyDevice: {
-      subject: "Confirm your device",
-      text: "With this link your device will remember who you are. You can then sign up without your address and see your shifts. The link is valid for 24 hours.",
+      subject: (label) => `Confirm your device (${label})`,
+      text: (label) => `With this link your device will remember that you are ${label}. Open it in the browser where you want to view your shifts and calendar. Opening this email changes nothing yet. The link is valid for 24 hours.`,
       label: "Confirm device",
       ignore: "If you didn't ask for this, you can ignore this email.",
     },
     guestVerify: {
       subject: "Confirm your address",
       text: (d) => `Please confirm your address. We'll then record your sign-up${end(d)}`,
-      label: "Confirm address and sign up",
+      label: "Review sign-up",
       ignore: "The link is valid for 24 hours. If you didn't sign up, you can ignore this email. Without confirmation we store nothing.",
     },
     recovery: {
@@ -190,9 +193,10 @@ const WORDING: Record<Language, Wording> = {
   },
   fr: {
     locale: "fr",
-    subject: (prefix, a) => `${prefix}${FR_COLON} ${a.event}, ${a.date}`,
+    subject: (prefix, a, label) => `${prefix}${FR_COLON} ${a.event}, ${a.date}${label ? ` (${label})` : ""}`,
     hello: (name) => `Bonjour ${name}`,
     manage: "Voir ou annuler mon inscription",
+    myShifts: "Mes engagements et calendrier",
     wholeDay: "Toute la journée",
     planFollows: (reported) => `${reported}, la répartition suivra`,
     task: (name) => `tâche${FR_COLON} ${name}`,
@@ -230,15 +234,15 @@ const WORDING: Record<Language, Wording> = {
       mistake: "S’il s’agit d’une erreur, tu peux te réinscrire sur la page des bénévoles tant qu’il reste des places.",
     },
     verifyDevice: {
-      subject: "Confirmer ton appareil",
-      text: "Avec ce lien, ton appareil retient qui tu es. Tu pourras ensuite t’inscrire sans adresse et voir tes engagements. Le lien est valable 24 heures.",
+      subject: (label) => `Confirmer ton appareil (${label})`,
+      text: (label) => `Avec ce lien, ton appareil retient que tu es ${label}. Ouvre-le dans le navigateur où tu souhaites consulter tes engagements et ton calendrier. L’ouverture de cet e-mail ne modifie rien. Le lien est valable 24 heures.`,
       label: "Confirmer l’appareil",
       ignore: "Si tu n’as rien demandé, tu peux ignorer cet e-mail.",
     },
     guestVerify: {
       subject: "Confirmer ton adresse",
       text: (d) => `Merci de confirmer ton adresse. Nous enregistrerons ensuite ton inscription${d ? FR_COLON : "."}`,
-      label: "Confirmer l’adresse et m’inscrire",
+      label: "Vérifier l’inscription",
       ignore: "Le lien est valable 24 heures. Si tu ne t’es pas inscrit·e, tu peux ignorer cet e-mail. Sans confirmation, nous n’enregistrons rien.",
     },
     recovery: {
@@ -257,9 +261,10 @@ const WORDING: Record<Language, Wording> = {
   },
   it: {
     locale: "it",
-    subject: (prefix, a) => `${prefix}: ${a.event}, ${a.date}`,
+    subject: (prefix, a, label) => `${prefix}: ${a.event}, ${a.date}${label ? ` (${label})` : ""}`,
     hello: (name) => `Ciao ${name}`,
     manage: "Vedi o annulla l’iscrizione",
+    myShifts: "I miei turni e calendario",
     wholeDay: "Tutto il giorno",
     planFollows: (reported) => `${reported}, i turni seguiranno`,
     task: (name) => `compito: ${name}`,
@@ -297,15 +302,15 @@ const WORDING: Record<Language, Wording> = {
       mistake: "Se è stato un errore, puoi iscriverti di nuovo sulla pagina dei volontari finché ci sono posti.",
     },
     verifyDevice: {
-      subject: "Conferma il dispositivo",
-      text: "Con questo link il tuo dispositivo ricorda chi sei. Poi potrai iscriverti senza indirizzo e vedere i tuoi turni. Il link è valido 24 ore.",
+      subject: (label) => `Conferma il dispositivo (${label})`,
+      text: (label) => `Con questo link il tuo dispositivo ricorda che sei ${label}. Aprilo nel browser in cui vuoi vedere i tuoi turni e il calendario. Aprire questa e-mail non modifica nulla. Il link è valido 24 ore.`,
       label: "Conferma dispositivo",
       ignore: "Se non l’hai richiesto, puoi ignorare questa e-mail.",
     },
     guestVerify: {
       subject: "Conferma il tuo indirizzo",
       text: (d) => `Conferma il tuo indirizzo. Poi registriamo la tua iscrizione${end(d)}`,
-      label: "Conferma indirizzo e iscriviti",
+      label: "Verifica l’iscrizione",
       ignore: "Il link è valido 24 ore. Se non ti sei iscritto/a, puoi ignorare questa e-mail. Senza conferma non salviamo nulla.",
     },
     recovery: {
@@ -373,13 +378,16 @@ export function render(lang: Language, to: string, subject: string, blocks: Bloc
 
 const details = (a: Assignment): string => `${a.event}\n${a.date}\n${a.what}`;
 
-export function signupConfirmation(lang: Language, to: string, firstName: string, a: Assignment, waitlisted: boolean, manage: string, notMe: string): OutgoingMail {
+export function signupConfirmation(
+  lang: Language, to: string, firstName: string, a: Assignment, waitlisted: boolean, manage: string, notMe: string, opts?: { label?: string; myUrl?: string },
+): OutgoingMail {
   const w = WORDING[lang];
-  return render(lang, to, w.subject(waitlisted ? w.signup.subjectWaitlisted : w.signup.subject, a), [
+  return render(lang, to, w.subject(waitlisted ? w.signup.subjectWaitlisted : w.signup.subject, a, opts?.label), [
     w.hello(firstName),
     waitlisted ? w.signup.waitlisted : w.signup.registered,
     details(a),
     { link: manage, label: w.manage },
+    ...(opts?.myUrl ? [{ link: opts.myUrl, label: w.myShifts }] : []),
     w.signup.notMeHint,
     { link: notMe, label: w.signup.notMe },
   ]);
@@ -397,25 +405,28 @@ export function reminder(lang: Language, to: string, firstName: string, items: {
   ]);
 }
 
-export function promoted(lang: Language, to: string, firstName: string, a: Assignment, manage: string): OutgoingMail {
+export function promoted(lang: Language, to: string, firstName: string, a: Assignment, manage: string, myUrl?: string): OutgoingMail {
   const w = WORDING[lang];
   return render(lang, to, w.subject(w.promoted.subject, a), [
     w.hello(firstName), w.promoted.text, details(a), w.promoted.cantMake, { link: manage, label: w.manage },
+    ...(myUrl ? [{ link: myUrl, label: w.myShifts }] : []),
   ]);
 }
 
-export function assignment(lang: Language, to: string, firstName: string, a: Assignment, manage: string): OutgoingMail {
+export function assignment(lang: Language, to: string, firstName: string, a: Assignment, manage: string, myUrl?: string): OutgoingMail {
   const w = WORDING[lang];
   return render(lang, to, w.subject(w.assignment.subject, a), [
     w.hello(firstName), w.assignment.text, details(a), w.assignment.cantMake, { link: manage, label: w.manage },
+    ...(myUrl ? [{ link: myUrl, label: w.myShifts }] : []),
   ]);
 }
 
 /** A published assignment moved (or was taken back: the helper stays registered for the day). */
-export function assignmentChange(lang: Language, to: string, firstName: string, a: Assignment, assigned: boolean, manage: string): OutgoingMail {
+export function assignmentChange(lang: Language, to: string, firstName: string, a: Assignment, assigned: boolean, manage: string, myUrl?: string): OutgoingMail {
   const w = WORDING[lang];
   return render(lang, to, w.subject(w.change.subject, a), [
     w.hello(firstName), assigned ? w.change.moved : w.change.takenBack, details(a), { link: manage, label: w.manage },
+    ...(myUrl ? [{ link: myUrl, label: w.myShifts }] : []),
   ]);
 }
 
@@ -424,9 +435,9 @@ export function cancelled(lang: Language, to: string, firstName: string, a: Assi
   return render(lang, to, w.subject(w.cancelled.subject, a), [w.hello(firstName), w.cancelled.text, details(a), w.cancelled.mistake]);
 }
 
-export function verifyDevice(lang: Language, to: string, link: string): OutgoingMail {
-  const w = WORDING[lang].verifyDevice;
-  return render(lang, to, w.subject, [w.text, { link, label: w.label }, w.ignore]);
+export function verifyDevice(lang: Language, to: string, label: string, link: string): OutgoingMail {
+  const w = WORDING[lang];
+  return render(lang, to, w.verifyDevice.subject(label), [w.hello(label), w.verifyDevice.text(label), { link, label: w.verifyDevice.label }, w.verifyDevice.ignore]);
 }
 
 export function guestVerify(lang: Language, to: string, a: Assignment | null, link: string): OutgoingMail {

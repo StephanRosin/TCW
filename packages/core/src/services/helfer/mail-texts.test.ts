@@ -27,11 +27,14 @@ test("every mail kind renders in every language, with <html lang> and no German 
   for (const lang of LANGS) {
     const a = sample(lang);
     const mails = [
-      texts.signupConfirmation(lang, TO, "Lea", a, false, LINK, LINK), texts.signupConfirmation(lang, TO, "Lea", a, true, LINK, LINK),
+      texts.signupConfirmation(lang, TO, "Lea", a, false, LINK, LINK, { label: "Lea M.", myUrl: "https://helfer.test/einsaetze" }),
+      texts.signupConfirmation(lang, TO, "Lea", a, true, LINK, LINK, { label: "Lea M.", myUrl: "https://helfer.test/einsaetze" }),
       texts.reminder(lang, TO, "Lea", [{ assignment: a, manage: LINK }, { assignment: a, manage: LINK }]),
-      texts.promoted(lang, TO, "Lea", a, LINK), texts.assignment(lang, TO, "Lea", a, LINK),
-      texts.assignmentChange(lang, TO, "Lea", a, true, LINK), texts.assignmentChange(lang, TO, "Lea", a, false, LINK),
-      texts.cancelled(lang, TO, "Lea", a), texts.verifyDevice(lang, TO, LINK), texts.guestVerify(lang, TO, a, LINK),
+      texts.promoted(lang, TO, "Lea", a, LINK, "https://helfer.test/einsaetze"),
+      texts.assignment(lang, TO, "Lea", a, LINK, "https://helfer.test/einsaetze"),
+      texts.assignmentChange(lang, TO, "Lea", a, true, LINK, "https://helfer.test/einsaetze"),
+      texts.assignmentChange(lang, TO, "Lea", a, false, LINK, "https://helfer.test/einsaetze"),
+      texts.cancelled(lang, TO, "Lea", a), texts.verifyDevice(lang, TO, "Lea M.", LINK), texts.guestVerify(lang, TO, a, LINK),
       texts.guestVerify(lang, TO, null, LINK), texts.recovery(lang, TO, a, LINK), texts.addEmail(lang, TO, LINK),
     ];
     for (const mail of mails) {
@@ -43,14 +46,16 @@ test("every mail kind renders in every language, with <html lang> and no German 
 });
 
 test("subjects per language", () => {
-  assert.deepEqual(LANGS.map((l) => texts.signupConfirmation(l, TO, "Lea", sample(l), false, LINK, LINK).subject), [
-    "Angemeldet: Opening, Samstag, 17. April 2027",
-    "Signed up: Opening, Saturday, 17 April 2027",
-    "Inscription confirmée\u00A0: Opening, samedi 17 avril 2027",
-    "Iscrizione confermata: Opening, sabato 17 aprile 2027",
+  assert.deepEqual(LANGS.map((l) => texts.signupConfirmation(l, TO, "Lea", sample(l), false, LINK, LINK, { label: "Lea M." }).subject), [
+    "Angemeldet: Opening, Samstag, 17. April 2027 (Lea M.)",
+    "Signed up: Opening, Saturday, 17 April 2027 (Lea M.)",
+    "Inscription confirmée\u00A0: Opening, samedi 17 avril 2027 (Lea M.)",
+    "Iscrizione confermata: Opening, sabato 17 aprile 2027 (Lea M.)",
   ]);
-  assert.ok(texts.verifyDevice("fr", TO, LINK).text.includes(`Confirmer l’appareil\u00A0:\n${LINK}`), "French link label with a space before the colon");
-  assert.deepEqual(LANGS.map((l) => texts.verifyDevice(l, TO, LINK).subject), ["Gerät bestätigen", "Confirm your device", "Confirmer ton appareil", "Conferma il dispositivo"]);
+  assert.ok(texts.verifyDevice("fr", TO, "Lea M.", LINK).text.includes(`Confirmer l’appareil\u00A0:\n${LINK}`), "French link label with a space before the colon");
+  assert.deepEqual(LANGS.map((l) => texts.verifyDevice(l, TO, "Lea M.", LINK).subject), [
+    "Gerät bestätigen (Lea M.)", "Confirm your device (Lea M.)", "Confirmer ton appareil (Lea M.)", "Conferma il dispositivo (Lea M.)",
+  ]);
 });
 
 test("mailLanguage: only de, en, fr, it; anything else is German", () => {

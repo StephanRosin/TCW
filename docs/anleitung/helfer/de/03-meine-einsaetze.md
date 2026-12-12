@@ -7,7 +7,7 @@
 
 ## Gut zu wissen
 
-- Mit **Kalender (.ics)** oder **Google Kalender** trägst du einen Einsatz in deinen Kalender ein, mit
+- Mit **In Kalender speichern** oder **Google Kalender** trägst du einen Einsatz in deinen Kalender ein, mit
   Zeit und Ort.
 - Weiter unten stehen die Einsätze dieser Saison. Spielst du Interclub, folgen die **Teampunkte** deines
   Teams mit einer Prognose, die alle festen Anmeldungen mitzählt. Punkte zählen, sobald

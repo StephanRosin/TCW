@@ -7,6 +7,14 @@ Dopo la prima iscrizione ricevi una seconda e-mail. Con questa il tuo telefono s
 2. Fatto. In **I miei turni** ora vedi i tuoi turni.
    ![Dispositivo confermato](bilder/link-bestaetigt.png)
 
+## Nuovo telefono o altro browser
+
+Non serve iscriversi di nuovo.
+
+1. Tocca **I miei turni** in alto, inserisci il tuo indirizzo e tocca **Invia link di conferma**.
+   ![Richiedere un link per un nuovo dispositivo](bilder/zugang.png)
+2. Apri l’e-mail su questo dispositivo e confermalo come sopra.
+
 ## Buono a sapersi
 
 - A ricordarsi di te è il browser in cui apri il link. Se la tua app di posta apre i link in una

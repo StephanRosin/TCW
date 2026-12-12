@@ -10,9 +10,9 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import {
-  cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectToken,
+  cancelAsMember, confirmAddEmail, ConflictError, currentSeason, databaseHealth, devicePersons, DEVICE_MS, forgetDevice, inspectPendingToken, inspectToken,
   listMemberEvents, lookupByEmail, mailLanguage, memberRegistrations, memberTeam, memberTeams, notMe, openTcwDb, recover, requestAddEmail,
-  requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
+  requestDeviceAccess, requestDeviceVerification, requestRecovery, sendGuestLink, SERVER_LOGGER_OPTIONS, signUpMember, signUpMemberDays, startGuest, ValidationError, verifyDevice,
   verifyGuest, type TcwDb,
 } from "@tcw/core";
 import { clientIp, publicRateLimit } from "@tcw/auth";
@@ -157,6 +157,13 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
     return { persons: await lookupByEmail(database, { email: str(request.body, "email"), ip: ipOf(request), now: now() }) };
   });
 
+  /** Standalone device verification from "Meine Einsätze": never creates a sign-up or guest and never reveals existence. */
+  app.post("/api/device/request", async (request) => {
+    await turnstile(request);
+    await requestDeviceAccess(database, { email: str(request.body, "email"), ip: ipOf(request), now: now() });
+    return { ok: true };
+  });
+
   app.post("/api/signup", async (request) => {
     const body = request.body;
     const deviceToken = readDevice(request);
@@ -218,10 +225,17 @@ export async function buildHelferApp(config: HelferConfig, database: TcwDb = ope
       return { valid: true, label: t.label, registration: registration ?? null };
     }
     if (!PURPOSES.includes(purpose as Purpose)) throw new ValidationError("Ungültige Anfrage.");
-    // A guest link has no person yet: the page offers the button, the POST tells whether it worked.
-    if (purpose === "guest_verify") return { valid: true, label: null };
-    const t = await inspectToken(database, token, purpose as Exclude<Purpose, "guest_verify">, now());
-    return t ? { valid: true, label: t.label } : { valid: false };
+    if (purpose === "guest_verify" || purpose === "recovery") {
+      const p = await inspectPendingToken(database, token, purpose, now());
+      return p ? { valid: true, label: p.label, preview: p.preview } : { valid: false };
+    }
+    const t = await inspectToken(database, token, purpose as Exclude<Purpose, "guest_verify" | "recovery">, now());
+    if (!t) return { valid: false };
+    if (purpose === "verify_device") {
+      const existing = await devicePersons(database, readDevice(request), now());
+      return { valid: true, label: t.label, existingLabels: existing.map((p) => p.label), alreadyKnown: existing.some((p) => p.id === t.personId) };
+    }
+    return { valid: true, label: t.label };
   });
 
   app.post("/api/link/redeem", async (request, reply) => {

@@ -7,6 +7,14 @@ After your first sign-up you get a second email. With it, your phone remembers w
 2. Done. Under **My shifts** you now see your shifts.
    ![Device confirmed](bilder/link-bestaetigt.png)
 
+## New phone or another browser
+
+You don't need to sign up again for this.
+
+1. Tap **My shifts** at the top, enter your address and tap **Send confirmation link**.
+   ![Request a link for a new device](bilder/zugang.png)
+2. Open the email on this device and confirm it as above.
+
 ## Good to know
 
 - The browser that opens the link is the one that remembers you. If your mail app opens links in a

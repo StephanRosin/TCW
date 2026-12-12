@@ -20,7 +20,11 @@ export interface Task { id: number; name: string; description: string; colour: s
 
 export interface AdminShift { id: number; label: string; starts: string; ends: string; min: number; max: number; sort: number; taken: number; waitlist: number; hasNeeds: boolean }
 export interface AdminWindow { id: number; label: string; starts: string; ends: string; sort: number; used: number }
-export interface AdminDay { id: number; day: string; need: number | null; taken: number; waitlist: number; shifts: AdminShift[]; windows: AdminWindow[] }
+export interface AdminDay {
+  id: number; day: string; need: number | null; taken: number; waitlist: number;
+  registered: number; completed: number; notNeeded: number; noShow: number; cancelled: number;
+  shifts: AdminShift[]; windows: AdminWindow[];
+}
 export interface AdminEvent {
   id: number; season: number; name: string; description: string; location: string; link: string; points: number; mode: "direct" | "collect";
   visible: boolean; cancelCutoffHours: number; signupsCloseAt: string | null; registrations: number; days: AdminDay[];
@@ -29,7 +33,7 @@ export type EventInput = Omit<AdminEvent, "id" | "registrations" | "days"> & { i
 
 export interface EventRegistration {
   id: number; personId: number; name: string; team: string | null; dayId: number; day: string; shiftId: number | null;
-  shift: string | null; task: string | null; availability: string | null; status: string; verified: boolean; note: string; waitlistPosition: number | null;
+  shift: string | null; task: string | null; availability: string | null; status: string; verified: boolean; hasEmail: boolean; note: string; waitlistPosition: number | null;
 }
 export type StatusResult = { id: number; ok: true; status: string } | { id: number; ok: false; error: string; full?: true };
 
@@ -59,7 +63,10 @@ export const helferApi = {
   saveWindow: (w: { id?: number; dayId: number; label: string; starts: string; ends: string; sort?: number }) => send<{ id: number }>("POST", "/api/helfer/windows", w),
   deleteWindow: (id: number) => request(`/api/helfer/windows/${id}`, { method: "DELETE" }),
   registrations: (eventId: number) => request<{ registrations: EventRegistration[] }>(`/api/helfer/events/${eventId}/registrations`).then((d) => d.registrations),
-  findPersons: (q: string) => request<{ persons: { id: number; name: string; kind: string }[] }>(`/api/helfer/persons?q=${encodeURIComponent(q)}`).then((d) => d.persons),
+  findPersons: (q: string, season?: number) =>
+    request<{ persons: { id: number; name: string; kind: string; team: string | null }[] }>(
+      `/api/helfer/persons?q=${encodeURIComponent(q)}${season === undefined ? "" : `&season=${season}`}`,
+    ).then((d) => d.persons),
   add: (input: { personId?: number; newPerson?: string; shiftId?: number; dayId?: number; status: "registered" | "completed"; overCapacity?: boolean }) =>
     send<{ id: number; personId: number }>("POST", "/api/helfer/registrations", input),
   move: (registrationId: number, toShiftId: number, overCapacity = false) =>

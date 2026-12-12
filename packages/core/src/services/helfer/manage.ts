@@ -24,7 +24,7 @@ const reported = (wholeDay: boolean, windows: string | null): string | null => (
 
 export interface EventRegistration {
   id: number; personId: number; name: string; team: string | null; dayId: number; day: string; shiftId: number | null;
-  shift: string | null; task: string | null; availability: string | null; status: Status; verified: boolean; note: string;
+  shift: string | null; task: string | null; availability: string | null; status: Status; verified: boolean; hasEmail: boolean; note: string;
   /** 1-based place on the reserve of its shift (direct) or day (collect); null when not waiting. */
   waitlistPosition: number | null;
 }
@@ -45,6 +45,7 @@ export async function eventRegistrations(db: TcwDb, eventId: number): Promise<Ev
       "registration.id", "registration.person_id", "person.name", "registration.day_id", "registration.shift_id", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day"),
       "shift.label", "shift.starts", "shift.ends", "task.name as task", "registration.status", "registration.verified", "registration.note",
       "registration.whole_day", "team.gender", "team.category", "team.liga",
+      sql<boolean>`EXISTS (SELECT 1 FROM core.person_email pe WHERE pe.person_id = person.id)`.as("hasEmail"),
       sql<string | null>`(SELECT string_agg(w.label, ', ' ORDER BY w.starts) FROM helfer.registration_window rw
         JOIN helfer.availability_window w ON w.id = rw.window_id WHERE rw.registration_id = registration.id)`.as("windows"),
       // Same queue as promotion: per shift in direct mode, per day in collect mode, FIFO by waitlisted_at.
@@ -62,7 +63,7 @@ export async function eventRegistrations(db: TcwDb, eventId: number): Promise<Ev
     dayId: r.day_id, day: r.day, shiftId: r.shift_id,
     shift: r.label && r.starts && r.ends ? `${r.label}, ${hhmm(r.starts)}–${hhmm(r.ends)}` : null, task: r.task,
     availability: event.mode === "collect" ? reported(r.whole_day, r.windows) : null,
-    status: r.status as Status, verified: r.verified, note: r.note, waitlistPosition: r.position,
+    status: r.status as Status, verified: r.verified, hasEmail: r.hasEmail, note: r.note, waitlistPosition: r.position,
   }));
 }
 
@@ -165,14 +166,26 @@ export function moveRegistration(
   });
 }
 
-/** Persons for "Helfer eintragen": active persons whose name contains the text, at most 20. */
-export async function findPersons(db: TcwDb, text: string): Promise<{ id: number; name: string; kind: string }[]> {
+/** Persons for "Helfer eintragen": active persons whose name contains the text, at most 20, with primary team of the season. */
+export async function findPersons(db: TcwDb, text: string, season?: number): Promise<{ id: number; name: string; kind: string; team: string | null }[]> {
   const needle = text.trim();
   if (needle.length < 2) return [];
+  const targetSeason = season ?? (await db.selectFrom("season").select("year").where("is_current", "=", true).executeTakeFirst())?.year;
   // The text is matched literally: escape LIKE's wildcards.
   const pattern = `%${needle.replaceAll("\\", String.raw`\\`).replaceAll("%", String.raw`\%`).replaceAll("_", String.raw`\_`)}%`;
-  return db.selectFrom("person").select(["id", "name", "kind"]).where("active", "=", true)
-    .where("name", "ilike", pattern).orderBy("name").orderBy("id").limit(20).execute();
+  const rows = await db.selectFrom("person")
+    .leftJoin("team_assignment", (j) => {
+      const base = j.onRef("team_assignment.person_id", "=", "person.id").on("team_assignment.is_primary", "=", true);
+      return targetSeason === undefined ? base.on(sql<boolean>`false`) : base.on("team_assignment.season", "=", targetSeason);
+    })
+    .leftJoin("team", "team.id", "team_assignment.team_id")
+    .select(["person.id", "person.name", "person.kind", "team.gender", "team.category", "team.liga"])
+    .where("person.active", "=", true)
+    .where("person.name", "ilike", pattern).orderBy("person.name").orderBy("person.id").limit(20).execute();
+  return rows.map((r) => ({
+    id: r.id, name: r.name, kind: r.kind,
+    team: r.gender && r.category ? buildTeamTitle(r.gender, r.category, r.liga ?? "") : null,
+  }));
 }
 
 /**

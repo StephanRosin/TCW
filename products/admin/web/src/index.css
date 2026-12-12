@@ -610,3 +610,12 @@ table.grid,
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+
+/* Helfer UX (Plan 1.3–3): name as the open control, quiet delete, unsaved shift rows, closable messages. */
+.link-btn { padding: 0; border: 0; background: none; font: inherit; color: var(--color-link); text-align: left; text-decoration: underline; cursor: pointer; min-height: 44px; }
+.tcw-btn--subtle-danger { color: var(--color-danger); background: transparent; border-color: transparent; }
+.tcw-btn--subtle-danger:hover { border-color: var(--color-danger); }
+.grid tr.is-dirty td { background: var(--color-surface-2); }
+.msg__close { margin-left: 0.5rem; }
+.regs-head__csv { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.fill-list li .tcw-btn { justify-self: start; }

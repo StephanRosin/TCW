@@ -25,8 +25,9 @@ export function dayState(c: MemberCollectDay, { t, tp }: T): string {
   return missing > 0 ? tp("badge.missing", missing) : t("collect.enough");
 }
 
-/** "eingetragen" / "auf Reserve" for one day; anything else counts as reported. */
+/** "Verfügbarkeit gemeldet" / "auf Reserve" for one day; anything else counts as reported. */
 const dayStatus = (status: string, t: T["t"]): string => (status === "registered" || status === "waitlisted" ? t(`collect.status.${status}`) : t("collect.status.reported"));
+const dayIsReserve = (c: MemberCollectDay): boolean => (c.need !== null && c.taken >= c.need) || c.waitlist > 0;
 
 interface Props { event: MemberEvent; startDay: number; persons: PersonChoice[]; siteKey: string | null; onDone: (ok: boolean) => void }
 
@@ -67,22 +68,38 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
       const r = picked.get(d.id)!;
       return r.wholeDay ? t("collect.wholeDay") : d.collect.windows.filter((w) => r.windowIds.includes(w.id)).map((w) => w.label).join(", ");
     };
-    const submitMember = async (body: MemberBody): Promise<Done> => {
+    const submitMember = async (body: MemberBody, personLabel: string): Promise<Done> => {
       const r = await api.signupDays({ ...body, days: reports });
       const lines = r.days.map((x) => {
         const d = days.find((y) => y.id === x.dayId)!;
-        return `${f.shortDate(d.day)}: ${"error" in x ? serverText(x.error) : dayStatus(x.status, t)}`;
+        if ("error" in x) return `${f.shortDate(d.day)}: ${serverText(x.error)}`;
+        const detail = x.status === "waitlisted" ? t("collect.resultReserve") : t("collect.resultRegistered");
+        return `${f.shortDate(d.day)} (${label(d)}): ${detail}`;
       });
       const ok = r.days.filter((x) => !("error" in x)).length;
       return ok === 0
-        ? { title: "collect.failed", lines, verifyMail: r.verifyMail, failed: true }
-        : { title: "collect.doneDays", count: ok, lines, verifyMail: r.verifyMail };
+        ? { title: "collect.failed", lines, verifyMail: r.verifyMail, failed: true, personLabel }
+        : { title: "collect.doneDays", count: ok, lines, verifyMail: r.verifyMail, personLabel };
     };
+    const anyReserve = chosen.some((d) => dayIsReserve(d.collect));
+    const alreadyInAll = new Set(
+      persons.filter((p) => chosen.every((d) => d.collect.mine.some((m) => m.personId === p.id))).map((p) => p.id),
+    );
     return (
       <SignUp
-        summary={<ul className="picked">{chosen.map((d) => <li key={d.id}>{f.dateText(d.day)} · {label(d)}</li>)}</ul>}
+        summary={(
+          <ul className="picked">
+            {chosen.map((d) => (
+              <li key={d.id}>
+                {f.dateText(d.day)} · {label(d)}
+                {dayIsReserve(d.collect) ? ` (${t("collect.status.waitlisted")})` : ` (${t("collect.status.availability")})`}
+              </li>
+            ))}
+          </ul>
+        )}
+        notice={anyReserve ? t("collect.reserveSummaryNotice") : undefined}
         guestNotice={chosen.length > 1 ? t("collect.guestFirstDay", { day: f.shortDate(chosen[0]!.day) }) : undefined}
-        devicePersons={persons} siteKey={siteKey}
+        devicePersons={persons} alreadyInIds={alreadyInAll} siteKey={siteKey}
         submitMember={submitMember}
         submitGuest={(body) => api.guest({ ...body, day: reports[0]! })}
         onDone={onDone}
@@ -135,13 +152,13 @@ export function CollectSheet({ event, startDay, persons, siteKey, onDone }: Read
               <span>{w.label}</span> <span className="num">{f.time(w.starts, w.ends)}</span>
             </label>
           ))}
-          {((c.need !== null && c.taken >= c.need) || c.waitlist > 0) && <p className="hint">{t("collect.enoughHint")}</p>}
+          {dayIsReserve(c) && <p className="hint">{t("collect.enoughHint")}</p>}
         </fieldset>
       )}
       <p className="hint">{t("collect.planHint")}</p>
       <div className="sheet__bar">
         <button type="button" className="tcw-btn tcw-btn--primary big" disabled={chosen.length === 0} onClick={() => setSigning(true)}>
-          {chosen.length === 0 ? t("collect.pickDay") : tp("collect.submit", chosen.length)}
+          {chosen.length === 0 ? t("collect.pickDay") : (chosen.every((d) => dayIsReserve(d.collect)) ? t("shift.toReserve") : tp("collect.submit", chosen.length))}
         </button>
       </div>
     </div>

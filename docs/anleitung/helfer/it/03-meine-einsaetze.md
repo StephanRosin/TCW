@@ -7,7 +7,7 @@
 
 ## Buono a sapersi
 
-- Con **Calendario (.ics)** o **Google Calendar** aggiungi un turno al tuo calendario, con orario e luogo.
+- Con **Salva nel calendario** o **Google Calendar** aggiungi un turno al tuo calendario, con orario e luogo.
 - Più in basso ci sono i turni di questa stagione. Se giochi l’interclub, seguono i **Punti squadra**
   della tua squadra, con una previsione che conta tutte le iscrizioni confermate. I punti contano appena i
   responsabili hanno confermato che il turno si è svolto. Contano una volta per evento, anche se

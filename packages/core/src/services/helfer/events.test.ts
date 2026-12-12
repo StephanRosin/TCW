@@ -225,3 +225,32 @@ test("events: copied dates keep the weekday and stay within 3 days of the same d
     assert.equal(new Date(`${out}T12:00:00Z`).getUTCDay(), new Date(`${iso}T12:00:00Z`).getUTCDay());
   }
 });
+
+test("adminEvents: occupancy per day apart from the history (plan 1.3)", async () => {
+  await withDb(async (db) => {
+    const event = await saveEvent(db, { ...base, name: "Green Day", mode: "direct" });
+    const day = await saveDay(db, { eventId: event, day: "2027-06-20", need: null }, NOW);
+    const shift = await saveShift(db, { dayId: day, label: "Bar", starts: "09:00", ends: "12:00", min: 1, max: 5 }, NOW);
+    const ids: number[] = [];
+    for (let i = 1; i <= 7; i++) {
+      const person = await personWithEmail(db, `Person${i} Muster`, `p${i}@example.test`);
+      ids.push((await signUpDirect(db, { personId: person, shiftId: shift, verified: true, now: NOW })).id);
+    }
+    // Five fixed, two on the reserve; one of the reserve cancels.
+    await db.updateTable("registration").set({ status: "cancelled" }).where("id", "=", ids[6]!).execute();
+    let [e] = await adminEvents(db, 2027);
+    assert.deepEqual(
+      { taken: e!.days[0]!.taken, waitlist: e!.days[0]!.waitlist, cancelled: e!.days[0]!.cancelled, history: e!.registrations },
+      { taken: 5, waitlist: 1, cancelled: 1, history: 7 },
+    );
+
+    // Afterwards: three done, one absent, one not needed; the absent and the not needed still occupy but are not done.
+    await db.updateTable("registration").set({ status: "completed" }).where("id", "in", ids.slice(0, 3)).execute();
+    await db.updateTable("registration").set({ status: "no_show" }).where("id", "=", ids[3]!).execute();
+    await db.updateTable("registration").set({ status: "not_needed" }).where("id", "=", ids[4]!).execute();
+    [e] = await adminEvents(db, 2027);
+    const d = e!.days[0]!;
+    assert.deepEqual({ completed: d.completed, noShow: d.noShow, notNeeded: d.notNeeded, registered: d.registered, taken: d.taken },
+      { completed: 3, noShow: 1, notNeeded: 1, registered: 0, taken: 5 });
+  });
+});

@@ -20,7 +20,7 @@ import { ConflictError, ValidationError } from "../admin/errors.js";
 import { lockPersonsShared } from "../admin/persons-admin.js";
 import {
   countHit, DAY_MS, deviceKnows, hashOf, holdsAddress, LINK_MS, linkDevice, lockTokenPerson, newToken, normalEmail,
-  redeem, rememberLanguage, signUpMember, TOO_MANY, type SignUpRequest,
+  plausibleEmail, redeem, rememberLanguage, shortName, signUpMember, TOO_MANY, type SignUpRequest,
 } from "./identity.js";
 import { mailLanguage } from "./mail-texts.js";
 import { enqueueMail } from "./outbox.js";
@@ -31,11 +31,58 @@ export const GUEST_LIMITS = {
   startPerIp: 20, guestMailsPerEmail: 3, recoveryPerPerson: 3, recoveryPerIp: 10, recoveryGlobal: 50, addEmailPerPerson: 3,
 } as const;
 const GUEST_EMAIL_LOCK = 72_390_031;
-/** One "@", a dot inside the domain, no spaces; without a regex (no backtracking on long input). */
-function plausibleEmail(email: string): boolean {
-  const at = email.indexOf("@");
-  const dot = email.lastIndexOf(".");
-  return email.length <= 254 && at > 0 && at === email.lastIndexOf("@") && dot > at + 1 && dot < email.length - 1 && !/\s/.test(email);
+
+/** Read-only event context for a valid guest_verify or recovery link (no typed user text). */
+export interface PendingPreview {
+  event: string;
+  day: string;
+  shift: { label: string; starts: string; ends: string } | null;
+  availability: string | null;
+}
+
+const hhmm = (t: string): string => t.slice(0, 5);
+
+/** Read-only preview of a pending guest or recovery link; null when unknown, used, expired or already completed. */
+export async function inspectPendingToken(
+  db: TcwDb, token: string, purpose: "guest_verify" | "recovery", now: Date,
+): Promise<{ label: string | null; preview: PendingPreview | null } | null> {
+  const row = await db.selectFrom("member_token")
+    .innerJoin("pending_guest", "pending_guest.id", "member_token.pending_id")
+    .leftJoin("person", "person.id", "member_token.person_id")
+    .select(["pending_guest.signup", "person.name as personName", "person.active as personActive"])
+    .where("member_token.token_hash", "=", hashOf(token))
+    .where("member_token.purpose", "=", purpose)
+    .where("member_token.used_at", "is", null)
+    .where("member_token.expires_at", ">", now)
+    .where("pending_guest.completed_at", "is", null)
+    .where("pending_guest.expires_at", ">", now)
+    .executeTakeFirst();
+  if (!row) return null;
+  if (purpose === "recovery" && (!row.personName || !row.personActive)) return null;
+  const signup = JSON.parse(row.signup) as GuestSignup;
+  let preview: PendingPreview | null = null;
+  if (signup.mode === "direct") {
+    const s = await db.selectFrom("shift")
+      .innerJoin("event_day", "event_day.id", "shift.day_id")
+      .innerJoin("event", "event.id", "event_day.event_id")
+      .select(["event.name", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day"), "shift.label", "shift.starts", "shift.ends"])
+      .where("shift.id", "=", signup.shiftId).executeTakeFirst();
+    if (s) preview = { event: s.name, day: s.day, shift: { label: s.label, starts: hhmm(s.starts), ends: hhmm(s.ends) }, availability: null };
+  } else {
+    const d = await db.selectFrom("event_day")
+      .innerJoin("event", "event.id", "event_day.event_id")
+      .select(["event.name", sql<string>`to_char(event_day.day, 'YYYY-MM-DD')`.as("day")])
+      .where("event_day.id", "=", signup.dayId).executeTakeFirst();
+    if (d) {
+      let availability = "Ganzer Tag";
+      if (!signup.wholeDay && signup.windowIds.length > 0) {
+        const ws = await db.selectFrom("availability_window").select("label").where("id", "in", signup.windowIds).orderBy("sort").orderBy("starts").execute();
+        availability = ws.map((w) => w.label).join(", ");
+      }
+      preview = { event: d.name, day: d.day, shift: null, availability };
+    }
+  }
+  return { label: purpose === "recovery" && row.personName ? shortName(row.personName) : null, preview };
 }
 
 /** The sign-up a guest wants, without person, verification and address (they follow from the flow). */

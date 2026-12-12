@@ -143,11 +143,14 @@ test("guest: form, verification link, the device knows the guest; 'Das war ich n
     const mails = await deliver(admin, NOW);
     assert.equal(mails.filter((m) => m.to === "gina@example.test").length, 1);
     const token = tokenIn(mails, "guest_verify");
-    assert.deepEqual((await post(app, "/api/link/inspect", { purpose: "guest_verify", token })).json(), { valid: true, label: null });
+    assert.deepEqual((await post(app, "/api/link/inspect", { purpose: "guest_verify", token })).json(), {
+      valid: true, label: null, preview: { event: "Clubturnier", day: "2027-06-12", shift: { label: "Bar", starts: "09:00", ends: "13:00" }, availability: null },
+    });
     const done = await post(app, "/api/link/redeem", { purpose: "guest_verify", token });
     assert.equal(done.json().ok, true, done.body);
     assert.deepEqual(done.json().signup, { status: "registered" });
     assert.equal((await get(app, "/api/my", cookieOf(done))).json().persons[0].label, "Gina G.");
+    assert.equal((await post(app, "/api/link/inspect", { purpose: "guest_verify", token })).json().valid, false, "used guest link hides details");
     assert.equal((await post(app, "/api/link/redeem", { purpose: "guest_verify", token })).json().ok, false, "single use");
 
     // Lea signs up without a device; the confirmation carries "Das war ich nicht".
@@ -166,7 +169,7 @@ test("language: mails follow the language the app sends; anything else is German
     await post(app, "/api/signup", { personId: leaId, shiftId, email: "lea@example.test", remember: true, language: "it" });
     assert.equal(await language(leaId), "it");
     const mails = await deliver(admin, NOW);
-    assert.deepEqual(mails.map((m) => m.subject).sort(), ["Conferma il dispositivo", "Iscrizione confermata: Clubturnier, sabato 12 giugno 2027"]);
+    assert.deepEqual(mails.map((m) => m.subject).sort(), ["Conferma il dispositivo (Lea M.)", "Iscrizione confermata: Clubturnier, sabato 12 giugno 2027 (Lea M.)"]);
     assert.ok(mails.every((m) => m.html.includes('<html lang="it">')));
 
     const cookie = cookieOf(await post(app, "/api/link/redeem", { purpose: "verify_device", token: tokenIn(mails, "verify_device") }));
@@ -275,5 +278,78 @@ test("collect mode: several days at once, need and reserve, counts without names
     const guest = await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina@example.test", day: { dayId: d2, wholeDay: true, windowIds: [] } });
     assert.equal(guest.statusCode, 200, guest.body);
     assert.equal((await post(app, "/api/guest", { firstName: "Gina", lastName: "Gast", email: "gina2@example.test", day: { dayId: d2, wholeDay: true, windowIds: [morning] } })).statusCode, 400, "both: refused");
+  });
+});
+
+test("M5 standalone device access: existing sign-up reachable on new device without booking, families stay separate, removed address rejected", async () => {
+  await withApp(async ({ app, admin, shiftId, leaId }) => {
+    // Existing registration before the new device arrives; also a second family member on the same address (no team).
+    const { id: tomId } = await admin.insertInto("person").values({ name: "Tom Muster", language: "fr" }).returning("id").executeTakeFirstOrThrow();
+    await admin.insertInto("person_email").values({ person_id: tomId, email: "lea@example.test" }).execute();
+    await admin.updateTable("person").set({ language: "en" }).where("id", "=", leaId).execute();
+    const day = await admin.selectFrom("shift").select("day_id").where("id", "=", shiftId).executeTakeFirstOrThrow();
+    const ev = await admin.selectFrom("event_day").select("event_id").where("id", "=", day.day_id).executeTakeFirstOrThrow();
+    await admin.insertInto("registration").values({ person_id: leaId, event_id: ev.event_id, day_id: day.day_id, shift_id: shiftId, status: "registered", verified: true }).execute();
+    await admin.insertInto("registration").values({ person_id: tomId, event_id: ev.event_id, day_id: day.day_id, shift_id: shiftId, status: "registered", verified: true }).execute();
+    const regsBefore = await admin.selectFrom("registration").select(["id", "person_id", "status"]).orderBy("id").execute();
+
+    // Unknown email: identical neutral response, no mail queued, no guest created.
+    const unknown = await post(app, "/api/device/request", { email: "nobody@example.test", language: "it" });
+    assert.equal(unknown.statusCode, 200);
+    assert.deepEqual(unknown.json(), { ok: true });
+    assert.equal((await deliver(admin, NOW)).length, 0);
+
+    // Known family email: one labelled mail per active person; stored language untouched!
+    const req = await post(app, "/api/device/request", { email: "LEA@example.test", language: "it" });
+    assert.equal(req.statusCode, 200);
+    assert.deepEqual(req.json(), { ok: true });
+    assert.equal((await admin.selectFrom("person").select("language").where("id", "=", leaId).executeTakeFirstOrThrow()).language, "en");
+    assert.equal((await admin.selectFrom("person").select("language").where("id", "=", tomId).executeTakeFirstOrThrow()).language, "fr");
+    const mails = await deliver(admin, NOW);
+    assert.equal(mails.length, 2, "one separate link per family member");
+    assert.deepEqual(mails.map((m) => m.subject).sort(), ["Confirm your device (Lea M.)", "Confirmer ton appareil (Tom M.)"]);
+
+    // Inspecting Lea's link changes nothing; redeeming adds only Lea (Tom stays hidden).
+    const leaMail = mails.find((m) => m.subject.includes("Lea M."))!;
+    const tomMail = mails.find((m) => m.subject.includes("Tom M."))!;
+    const leaToken = tokenIn([leaMail], "verify_device");
+    const tomToken = tokenIn([tomMail], "verify_device");
+    assert.deepEqual((await post(app, "/api/link/inspect", { purpose: "verify_device", token: leaToken })).json(), {
+      valid: true, label: "Lea M.", existingLabels: [], alreadyKnown: false,
+    });
+    const rLea = await post(app, "/api/link/redeem", { purpose: "verify_device", token: leaToken });
+    assert.equal(rLea.json().ok, true);
+    const cookie = cookieOf(rLea);
+
+    // Only Lea's shift and team are visible; calendar works; registrations untouched!
+    const myLea = (await get(app, "/api/my", cookie)).json();
+    assert.deepEqual(myLea.persons.map((p: { label: string }) => p.label), ["Lea M."]);
+    assert.deepEqual(myLea.registrations.map((r: { personId: number }) => r.personId), [leaId]);
+    assert.equal(myLea.teams.length, 1);
+    assert.equal((await get(app, `/api/my/calendar/${myLea.registrations[0].id}`, cookie)).statusCode, 200);
+    assert.deepEqual(await admin.selectFrom("registration").select(["id", "person_id", "status"]).orderBy("id").execute(), regsBefore);
+
+    // Parallel/duplicate redeem of Lea's single-use link fails.
+    assert.equal((await post(app, "/api/link/redeem", { purpose: "verify_device", token: leaToken }, cookie)).json().ok, false);
+
+    // Inspecting Tom's link on Lea's device shows Lea is already stored ("add profile").
+    assert.deepEqual((await post(app, "/api/link/inspect", { purpose: "verify_device", token: tomToken }, cookie)).json(), {
+      valid: true, label: "Tom M.", existingLabels: ["Lea M."], alreadyKnown: false,
+    });
+    // Redeeming Tom's link adds Tom to the same device; Tom has no team, yet calendar works for his shift too.
+    const rTom = await post(app, "/api/link/redeem", { purpose: "verify_device", token: tomToken }, cookie);
+    assert.equal(rTom.json().ok, true);
+    const myBoth = (await get(app, "/api/my", cookie)).json();
+    assert.deepEqual(myBoth.persons.map((p: { label: string }) => p.label), ["Lea M.", "Tom M."]);
+    const tomReg = myBoth.registrations.find((r: { personId: number }) => r.personId === tomId);
+    assert.equal((await get(app, `/api/my/calendar/${tomReg.id}`, cookie)).statusCode, 200);
+
+    // Removed address invalidates a minted verify_device link before redemption.
+    await post(app, "/api/device/request", { email: "lea@example.test" });
+    const mails2 = await deliver(admin, NOW);
+    const leaToken2 = tokenIn([mails2.find((m) => m.subject.includes("Lea M."))!], "verify_device");
+    await admin.deleteFrom("person_email").where("person_id", "=", leaId).where("email", "=", "lea@example.test").execute();
+    assert.equal((await post(app, "/api/link/inspect", { purpose: "verify_device", token: leaToken2 })).json().valid, false);
+    assert.equal((await post(app, "/api/link/redeem", { purpose: "verify_device", token: leaToken2 })).json().ok, false);
   });
 });

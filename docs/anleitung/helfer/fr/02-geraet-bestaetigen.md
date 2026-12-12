@@ -8,6 +8,14 @@ de toi.
 2. C’est fait. Sous **Mes engagements**, tu vois maintenant tes engagements.
    ![Appareil confirmé](bilder/link-bestaetigt.png)
 
+## Nouveau téléphone ou autre navigateur
+
+Pas besoin de te réinscrire pour cela.
+
+1. Touche **Mes engagements** en haut, saisis ton adresse et touche **Envoyer le lien de confirmation**.
+   ![Demander un lien pour un nouvel appareil](bilder/zugang.png)
+2. Ouvre l’e-mail sur cet appareil et confirme-le comme ci-dessus.
+
 ## Bon à savoir
 
 - C’est le navigateur dans lequel tu ouvres le lien qui se souvient de toi. Si ton application de

@@ -26,6 +26,8 @@ export function App(): JSX.Element {
   const [tab, setTab] = useState<Tab>(() => tabOf(location.pathname));
   const [data, setData] = useState<{ persons: PersonChoice[]; events: MemberEvent[] } | null>(null);
   const [teams, setTeams] = useState<{ person: PersonChoice; team: MemberTeam }[]>([]);
+  const [teamsLoading, setTeamsLoading] = useState(false);
+  const [teamsStale, setTeamsStale] = useState(false);
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Own state: load() clears error, but the config is fetched only once.
@@ -33,24 +35,44 @@ export function App(): JSX.Element {
   // Each load() gets a number; an answer that is no longer the latest changes nothing.
   const latest = useRef(0);
 
-  const load = useCallback((): void => {
+  const load = useCallback((): Promise<void> => {
     const run = ++latest.current;
     setError(null);
-    api.events().then(async (d) => {
+    setTeamsLoading(true);
+    return api.events().then(async (d) => {
       if (run !== latest.current) return;
       setData(d);
+      if (d.persons.length === 0) {
+        setTeams([]);
+        setTeamsStale(false);
+        setTeamsLoading(false);
+        return;
+      }
       const found = await Promise.allSettled(d.persons.map(async (person) => ({ person, team: (await api.team(person.id)).team })));
       if (run !== latest.current) return;
-      // A failed team shows a notice; the teams that did load stay.
+      const partialFailure = found.some((r) => r.status === "rejected");
+      // Keep fulfilled teams; on partial failure mark the forecast as stale and offer reload.
       setTeams(found.flatMap((r) => (r.status === "fulfilled" && r.value.team !== null ? [{ person: r.value.person, team: r.value.team }] : [])));
-      if (found.some((r) => r.status === "rejected")) setError("app.teamError");
-    }, () => { if (run === latest.current) setError("app.loadError"); }).catch((e: unknown) => {
+      setTeamsStale(partialFailure);
+      setTeamsLoading(false);
+      if (partialFailure) setError("app.teamError");
+    }, () => {
+      if (run === latest.current) {
+        setTeamsLoading(false);
+        setTeamsStale(true);
+        setError("app.loadError");
+      }
+    }).catch((e: unknown) => {
       console.error(e);
-      if (run === latest.current) setError("app.loadError");
+      if (run === latest.current) {
+        setTeamsLoading(false);
+        setTeamsStale(true);
+        setError("app.loadError");
+      }
     });
   }, []);
   useEffect(() => {
-    load();
+    void load();
     void api.config().then((c) => setSiteKey(c.turnstileSiteKey), (e: unknown) => { console.error(e); setConfigFailed(true); });
     const onPop = (): void => setTab(tabOf(location.pathname));
     addEventListener("popstate", onPop);
@@ -64,7 +86,7 @@ export function App(): JSX.Element {
     if (link) { location.href = PATHS[next]; return; }
     history.pushState(null, "", PATHS[next]);
     setTab(next);
-    if (next === "events") load();
+    if (next === "events" || next === "team") void load();
   };
   const persons = data?.persons ?? [];
   const first = persons.length > 0 && !link ? persons.map((p) => p.label.split(" ")[0]).join(", ") : null;
@@ -79,13 +101,19 @@ export function App(): JSX.Element {
 
   const content = (): JSX.Element | null => {
     if (link) return <LinkPage purpose={link.purpose} token={link.token} />;
+    const toEvents = (): void => { go("events"); setTimeout(() => document.querySelector<HTMLElement>("h1")?.focus()); };
+    const onForget = (): void => { setTeams([]); setTeamsStale(false); go("events"); };
     if (tab === "einsaetze") {
-      // The button that switched is gone with the page: focus the page heading, as Sheet does.
-      const toEvents = (): void => { go("events"); setTimeout(() => document.querySelector<HTMLElement>("h1")?.focus()); };
-      return <My onForget={() => { setTeams([]); go("events"); }} onEvents={toEvents} />;
+      return <My siteKey={siteKey} onForget={onForget} onEvents={toEvents} onSync={load} />;
     }
-    if (tab === "team" && teams.length > 0) return <Team teams={teams} />;
-    if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={load} />;
+    if (tab === "team") {
+      if (!data) return error ? null : <div className="skeleton" aria-busy="true" />;
+      // Direct /team without a verified device leads straight to the device-verification entry.
+      if (persons.length === 0) return <My siteKey={siteKey} onForget={onForget} onEvents={toEvents} onSync={load} />;
+      if (teamsLoading && teams.length === 0) return <div className="skeleton" aria-busy="true" />;
+      return <Team teams={teams} loading={teamsLoading} stale={teamsStale} onRetry={() => void load()} />;
+    }
+    if (data) return <Events events={data.events} persons={persons} siteKey={siteKey} reload={() => void load()} />;
     return error ? null : <div className="skeleton" aria-busy="true" />;
   };
   const years = new Set(data?.events.flatMap((event) => event.days.map(({ day }) => day.slice(0, 4))));
@@ -126,9 +154,9 @@ export function App(): JSX.Element {
             {initials && <span className="avatar" aria-hidden="true">{initials}</span>}
             <div className="greeting-card__who">
               <h2 className="greeting" tabIndex={-1}>{t("app.hello", { name: first })}</h2>
-              <p className="greeting__sub">{t("app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>
+              <p className="greeting__sub">{t(persons.length > 1 ? "app.knownAsPlural" : "app.knownAs", { names: persons.map((p) => p.label).join(", ") })}</p>
             </div>
-            {tab === "events" && ownTeams.map((team) => (
+            {tab === "events" && !teamsLoading && ownTeams.map((team) => (
               <div key={team.id} className="greeting-card__team">
                 <span className="greeting-card__team-name">{team.name}</span>
                 <PointsMeter team={team} />

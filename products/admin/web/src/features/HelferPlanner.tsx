@@ -174,13 +174,14 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
     && (windowFilter === "" || r.wholeDay || r.windowIds.includes(Number(windowFilter)))
     && (needle === "" || r.name.toLowerCase().includes(needle)));
   const reserve = day.registrations.filter((r) => r.status === "waitlisted");
+  const unplanned = registered.filter((r) => r.plannedShiftId === null).length;
   const row = (r: PlannerRegistration): JSX.Element => {
     const n = notes[r.id];
     return (
       <li key={r.id} className={`plan-row${r.changed ? " is-changed" : ""}`}>
         <span className="plan-row__name">
           {r.name}
-          {!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}
+          {!r.verified && <span className="badge" title="Angemeldet, bevor das Gerät per Mail bestätigt war. Nur zur Information, du musst nichts freigeben.">Gerät bei Anmeldung unbestätigt</span>}
           {r.changed && <span className="badge">geändert</span>}
         </span>
         <span className="plan-row__meta">{r.team ?? "kein Team"} · {availability(r, day)}{r.note && ` · „${r.note}“`}</span>
@@ -200,7 +201,11 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
     <div className="planner" ref={top}>
       <div className="toolbar">
         <strong tabIndex={-1} className="planner__title">{day.event}, {dayLabel(day.day)}</strong>
-        <span className="hint">{registered.length} eingetragen{day.need === null ? "" : ` von ${day.need} gebraucht`} · {reserve.length} auf Reserve</span>
+        {/* Three separate things: who still needs a shift, what is not yet published (mails), the day's need. */}
+        <span className="hint">
+          {unplanned} nicht eingeteilt · {day.unpublished === 0 ? "keine unveröffentlichten Änderungen" : `${day.unpublished} unveröffentlicht`}
+          {" · "}{registered.length} eingetragen{day.need === null ? "" : ` von ${day.need} gebraucht`} · {reserve.length} auf Reserve
+        </span>
         {editable && (
           confirmPublish ? (
             <span className="toolbar">
@@ -216,7 +221,7 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
           ) : (
             <button type="button" className="tcw-btn tcw-btn--primary" disabled={busy || day.unpublished === 0} onClick={() => setConfirmPublish(true)}
               ref={(el) => { if (el && publishRef.current) { publishRef.current = false; el.focus(); } }}>
-              {day.unpublished === 0 ? "Alles veröffentlicht" : <>Einteilung veröffentlichen ({day.unpublished})<MailMark /></>}
+              {publishLabel(day.unpublished, registered.some((r) => r.shiftId !== null))}
             </button>
           )
         )}
@@ -238,6 +243,7 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
           {reserve.length > 0 && (
             <>
               <h3>Reserve ({reserve.length})</h3>
+              <p className="hint">Die Reserve wird hier nicht eingeteilt. Nachrücken unter Anlässe → Helfer mit „Nachrücken“; die Reihenfolge bleibt erhalten.</p>
               <ul className="plan-list">{reserve.map((r) => (
                 <li key={r.id} className="plan-row"><span className="plan-row__name">{r.name}</span><span className="plan-row__meta">{r.team ?? "kein Team"} · {availability(r, day)}</span></li>
               ))}</ul>
@@ -249,8 +255,12 @@ function DayPlan({ dayId, days, tasks, editable, onChanged }: Readonly<{ dayId: 
           {day.shifts.length === 0 && <p className="hint">Für diesen Tag gibt es noch keine Schichten.</p>}
           {day.shifts.map((s) => (
             <div key={s.id} className="plan-shift">
-              <div className="plan-shift__head"><strong>{s.label}</strong> {s.starts}–{s.ends} <span className="hint">{s.planned}/{s.max}</span></div>
-              {s.needs.length > 0 && <div className="hint">{s.needs.map((n) => `${n.task} ${n.planned}/${n.count}`).join(" · ")}</div>}
+              <div className="plan-shift__head"><strong>{s.label}</strong> {s.starts}–{s.ends} <span className="hint">{s.planned} eingeteilt · maximal {s.max} Plätze</span></div>
+              {s.needs.length > 0 && (
+                <div className="hint">
+                  {s.needs.map((n) => `${n.planned >= n.count ? "✓" : "!"} ${n.task} ${n.planned} von ${n.count} besetzt`).join(" · ")}
+                </div>
+              )}
               <ul className="plan-list">{registered.filter((r) => r.plannedShiftId === s.id).map(row)}</ul>
               {editable && <NeedsEditor key={s.needs.map((n) => `${n.taskId}:${n.count}`).join()} shift={s} tasks={tasks} onSaved={refresh} />}
             </div>
@@ -313,6 +323,12 @@ function TaskCatalogue({ tasks, editable, onChanged }: Readonly<{ tasks: Task[];
 }
 
 /** `dayId` lives in Helfer.tsx, so switching to the events and back keeps the chosen day. */
+/** "Alles veröffentlicht" only once something was published; before the first assignment there is simply nothing to send. */
+function publishLabel(unpublished: number, anyPublished: boolean): JSX.Element | string {
+  if (unpublished > 0) return <>Einteilung veröffentlichen ({unpublished})<MailMark /></>;
+  return anyPublished ? "Alles veröffentlicht" : "Nichts zu veröffentlichen";
+}
+
 export function HelferPlanner({ season, picker, editable, dayId, setDayId }: Readonly<{
   season: number; picker: JSX.Element; editable: boolean; dayId: number | null; setDayId: (id: number | null) => void;
 }>): JSX.Element {

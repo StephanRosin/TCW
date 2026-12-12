@@ -5,7 +5,9 @@ import { ApiError, GENERIC_ERROR, type MemberShift } from "./api.js";
 import { useServerText } from "./format.js";
 
 /** Schilder-Reihe: one tag per place. Taken = filled (never a name), own = "Du", free below the minimum = dashed accent. */
-export function TagRow({ shift, ownIds, label: spoken, count = true }: Readonly<{ shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string; count?: boolean }>): JSX.Element {
+export function TagRow({ shift, ownIds, label: spoken, count = true, explainMin = false }: Readonly<{
+  shift: Pick<MemberShift, "taken" | "max" | "min" | "waitlist" | "mine">; ownIds: Set<number>; label?: string; count?: boolean; explainMin?: boolean;
+}>): JSX.Element {
   const { t, tp } = useI18n();
   const own = shift.mine.filter((m) => m.status === "registered" && ownIds.has(m.personId)).length;
   const others = Math.max(0, shift.taken - own);
@@ -17,11 +19,15 @@ export function TagRow({ shift, ownIds, label: spoken, count = true }: Readonly<
   const free = Math.max(0, shift.max - shift.taken);
   const label = [tp("tags.taken", shift.taken, { max: shift.max }), free > 0 ? tp("tags.free", free) : t("tags.full")];
   if (shift.waitlist > 0) label.push(t("tags.onReserve", { n: shift.waitlist }));
+  const showMinHint = explainMin && shift.min > 0 && shift.min < shift.max;
   return (
-    <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
-      {tags.map((tag, i) => <span key={i} className={`tag tag--${tag.kind}`}>{tag.kind === "own" ? t("tags.you") : ""}</span>)}
-      {count && <span className="tags__count num">{t("tags.count", { n: shift.taken, max: shift.max })}</span>}
-      {shift.waitlist > 0 && <span className="tags__reserve">{t("tags.reserve", { n: shift.waitlist })}</span>}
+    <div className="tags-wrap">
+      <div className="tags" role="img" aria-label={spoken ?? label.join(", ")}>
+        {tags.map((tag, i) => <span key={i} className={`tag tag--${tag.kind}`}>{tag.kind === "own" ? t("tags.you") : ""}</span>)}
+        {count && <span className="tags__count num">{t("tags.count", { n: shift.taken, max: shift.max })}</span>}
+        {shift.waitlist > 0 && <span className="tags__reserve">{t("tags.reserve", { n: shift.waitlist })}</span>}
+      </div>
+      {showMinHint && <p className="tags__hint">{t("tags.minMax", { min: shift.min, max: shift.max })}</p>}
     </div>
   );
 }
@@ -141,8 +147,10 @@ export function Message({ kind, children }: Readonly<{ kind: "success" | "error"
   return <div className={`msg msg--${kind}${kind === "success" ? " reveal" : ""}`} role={kind === "error" ? "alert" : "status"}>{children}</div>;
 }
 
-/** A button that asks once more before it acts ("Wirklich austragen?"). */
-export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ label: string; confirm: string; onConfirm: () => Promise<void>; danger?: boolean }>): JSX.Element {
+/** A button that asks once more before it acts ("Wirklich austragen?"). Cancel sits in the initial tap area so a double-tap never confirms by accident. */
+export function ConfirmButton({ label, confirm, context, onConfirm, danger }: Readonly<{
+  label: string; confirm: string; context?: string; onConfirm: () => Promise<void>; danger?: boolean;
+}>): JSX.Element {
   const { t } = useI18n();
   const serverText = useServerText();
   const [asking, setAsking] = useState(false);
@@ -152,6 +160,7 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
   const trigger = useRef<HTMLButtonElement>(null);
   const back = (): void => { setAsking(false); setTimeout(() => trigger.current?.focus()); };
   const act = (): void => {
+    if (busy) return;
     setBusy(true);
     setFailed(null);
     void onConfirm().catch((e: unknown) => {
@@ -168,9 +177,12 @@ export function ConfirmButton({ label, confirm, onConfirm, danger }: Readonly<{ 
     );
   }
   return (
-    <span className="confirm">
-      <button type="button" className="tcw-btn tcw-btn--danger" disabled={busy} onClick={act}>{confirm}</button>
-      <button type="button" className="tcw-btn" onClick={back}>{t("common.cancel")}</button>
-    </span>
+    <div className="confirm-box" role="group" aria-label={label}>
+      {context && <p className="confirm-box__context">{context}</p>}
+      <div className="confirm-box__actions">
+        <button type="button" className="tcw-btn" disabled={busy} onClick={back}>{t("common.cancel")}</button>
+        <button type="button" className="tcw-btn tcw-btn--danger" disabled={busy} onClick={act}>{confirm}</button>
+      </div>
+    </div>
   );
 }

@@ -52,7 +52,17 @@ function summarise(results: StatusResult[], rows: EventRegistration[], label: st
   return { text: parts.filter(Boolean).join(" "), isError: failed.length > 0, full: failed.filter((f) => f.full).map((f) => f.id) };
 }
 
-export interface MoveTarget { id: number; dayId: number; label: string }
+/** name without counts (for the success text, which must not repeat stale numbers); load "3/4, 1 Reserve" for the choice. */
+export interface MoveTarget { id: number; dayId: number; name: string; load: string; waitlist: number }
+/** Today as YYYY-MM-DD in the browser's zone: "Erledigt" is the first choice only once the day has come. */
+const today = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
+/** What a move does, said before it happens (1.4): who, from where to where, who gets a mail, who may move up. */
+function moveQuestion(r: Pick<EventRegistration, "name" | "shift" | "hasEmail">, target: MoveTarget, from: MoveTarget | undefined): string {
+  const mail = r.hasEmail ? `${r.name} bekommt eine Mail.` : `${r.name} hat keine Mail-Adresse und wird nicht benachrichtigt.`;
+  const up = from && from.waitlist > 0 ? ` Auf der bisherigen Schicht kann die erste Person von der Reserve nachrücken (solange die Anmeldung offen ist und die Schicht mehr als 24 Stunden entfernt liegt); sie bekommt dann eine Mail.` : "";
+  return `${r.name} verschieben?\n\nBisher: ${r.shift ?? "–"}\nNeu: ${target.name}\n\n${mail}${up}`;
+}
 
 export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveTargets }: Readonly<{
   eventId: number; editable: boolean; onChanged: () => void;
@@ -144,6 +154,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         setBusy(false);
       });
   };
+  const dismiss = <button type="button" className="tcw-btn msg__close" onClick={() => setOutcome(null)}>Schliessen</button>;
   const message = (o: Outcome): JSX.Element => (o.isError ? (
     <div className="msg msg--err" role="alert" tabIndex={-1}>
       {o.text}{" "}
@@ -151,24 +162,28 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
         <button type="button" className="tcw-btn" onClick={() => apply("registered", "Trotzdem eingetragen", o.full, true, o.row)}>
           Trotzdem eintragen ({o.full.length})
         </button>
-      )}
+      )}{" "}{dismiss}
     </div>
-  ) : <output className="msg msg--ok" tabIndex={-1}>{o.text}</output>);
+  ) : <output className="msg msg--ok" tabIndex={-1}>{o.text} {dismiss}</output>);
 
   /** True when moved; a refusal keeps the choice in the select. */
   const move = async (r: EventRegistration, toShiftId: number): Promise<boolean> => {
     if (busy) return false;
     setBusy(true);
-    const target = moveTargets.find((t) => t.id === toShiftId)?.label ?? "";
+    const target = moveTargets.find((t) => t.id === toShiftId);
+    if (!target || !window.confirm(moveQuestion(r, target, moveTargets.find((t) => t.id === r.shiftId)))) {
+      setBusy(false);
+      return false;
+    }
     try {
       try {
         await helferApi.move(r.id, toShiftId);
       } catch (e) {
         // Only a full shift may be overridden; a clash with another shift of the helper may not.
-        if (!(e instanceof ApiError && e.full && window.confirm(`${target}: ${e.message} Trotzdem verschieben?`))) throw e;
+        if (!(e instanceof ApiError && e.full && window.confirm(`${target.name}: ${e.message} Trotzdem verschieben?`))) throw e;
         await helferApi.move(r.id, toShiftId, true);
       }
-      setOutcome({ text: `${r.name} verschoben nach ${target}. Die Mail ist unterwegs.`, isError: false, full: [], row: r.id });
+      setOutcome({ text: `${r.name} verschoben nach ${target.name}.${r.hasEmail ? " Die Mail ist unterwegs." : ""}`, isError: false, full: [], row: r.id });
       regs.reload();
       onChanged();
       return true;
@@ -183,8 +198,11 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
   return (
     <section aria-labelledby="helfer-regs-title">
       <div className="regs-head">
-        <h4 id="helfer-regs-title">Anmeldungen ({rows.length})</h4>
-        <a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Als CSV herunterladen</a>
+        <h4 id="helfer-regs-title">Anmeldungen <span className="hint">({rows.length} Einträge, inkl. Abmeldungen)</span></h4>
+        <span className="regs-head__csv">
+          <a className="tcw-btn" href={`/api/helfer/events/${eventId}/registrations.csv`} download>Alle Anmeldungen als CSV</a>
+          <span className="hint">unabhängig vom Filter</span>
+        </span>
       </div>
       {/* Day and status filter on one line: both narrow the same table. */}
       <div className="toolbar regs-filter">
@@ -232,7 +250,11 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                     )}
                     <td>
                       <span className="reg__name">{r.name}</span>{r.team && <span className="hint"> · {r.team}</span>}
-                      {!r.verified && <span className="badge" title="Von einem nicht bestätigten Gerät angemeldet">unbestätigt</span>}
+                      {!r.verified && r.status !== "cancelled" && (
+                        <span className="badge" title="Angemeldet, bevor das Gerät per Mail bestätigt war. Nur zur Information, du musst nichts freigeben.">
+                          Gerät bei Anmeldung unbestätigt
+                        </span>
+                      )}
                       <span className={`reg-state reg-state--${r.status}`}>{STATUS_TEXT[r.status] ?? r.status}{r.waitlistPosition !== null && ` (${r.waitlistPosition}.)`}</span>
                       <span className="narrow-only hint">{place}{r.note && ` · ${r.note}`}</span>
                     </td>
@@ -251,7 +273,7 @@ export function HelferRegistrations({ eventId, stamp, editable, onChanged, moveT
                         <fieldset className="reg-actions__row">
                           <legend className="sr-only">{r.name}: Status setzen</legend>
                           {NEXT[r.status]?.map((to, i) => (
-                            <button key={to} type="button" className={`tcw-btn${i === 0 ? " tcw-btn--primary" : ""}${to === "cancelled" ? " tcw-btn--danger" : ""}`}
+                            <button key={to} type="button" className={`tcw-btn${i === 0 && (to !== "completed" || r.day <= today()) ? " tcw-btn--primary" : ""}${to === "cancelled" ? " tcw-btn--danger" : ""}`}
                               onClick={() => apply(to, rowLabel(r.status, to), [r.id], false, r.id)}>
                               {rowLabel(r.status, to)}{mails(to, [r.id]) > 0 && <MailMark />}
                             </button>
@@ -301,7 +323,7 @@ function MoveControl({ name, targets, onMove }: Readonly<{ name: string; targets
     <span className="move-control">
       <select aria-label={`${name} verschieben nach`} value={to} onChange={(e) => setTo(e.target.value)}>
         <option value="">Verschieben nach …</option>
-        {targets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        {targets.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.load})</option>)}
       </select>
       <button type="button" className="tcw-btn" aria-label={`${name} verschieben, schickt Mail`} aria-disabled={to === ""}
         onClick={() => { if (to) void onMove(Number(to)).then((done) => { if (done) setTo(""); }); }}>
