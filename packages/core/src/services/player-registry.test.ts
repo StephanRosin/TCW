@@ -203,3 +203,13 @@ test("upsertPlayer: gleichzeitige Aufrufe für denselben Namen legen nur eine Ze
     assert.equal(new Set(ids).size, 1);
     assert.equal((await rows(db)).length, 1);
   }));
+
+test("upsertPlayer: Turnier-Klassierung füllt nur eine leere, überschreibt die aktuelle nicht", () =>
+  withDb(async (db) => {
+    const url = "https://www.mytennis.ch/de/spieler/424242";
+    await upsertPlayer(db, { name: "Turnier Tina", url, klassierungIfEmpty: true, klassierung: "R7" });
+    assert.equal((await rows(db))[0]!.klassierung, "R7");
+    await upsertPlayer(db, { name: "Turnier Tina", url, klassierung: "R5" });
+    await upsertPlayer(db, { name: "Turnier Tina", url, klassierungIfEmpty: true, klassierung: "R7" });
+    assert.equal((await rows(db))[0]!.klassierung, "R5");
+  }));

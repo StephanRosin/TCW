@@ -12,6 +12,8 @@ export interface RegistryUpsert {
   name: string;
   url?: string | null;
   klassierung?: string | null;
+  /** The ranking is a snapshot (tournament entry): it only fills an empty one, never replaces the current value. */
+  klassierungIfEmpty?: boolean;
   license?: string | null;
   member?: boolean;
   memberSource?: "roster" | "ic-home" | "admin";
@@ -118,7 +120,9 @@ async function upsertPlayerLocked(db: TcwDb, input: RegistryUpsert): Promise<num
         name_key: nameKey,
         display_name: displayName,
         profile_url: sql`coalesce(${url}, profile_url)`,
-        klassierung: sql`coalesce(${input.klassierung ?? null}, klassierung)`,
+        klassierung: input.klassierungIfEmpty
+          ? sql`coalesce(klassierung, ${input.klassierung ?? null})`
+          : sql`coalesce(${input.klassierung ?? null}, klassierung)`,
         license_number: sql`coalesce(${input.license ?? null}, license_number)`,
         is_tcw_member: isMember,
         member_source: memberSource,

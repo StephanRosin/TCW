@@ -110,8 +110,9 @@ interface RegistryRankRow {
 /**
  * Schreibt eine geänderte Klassierung ins Register (`player_registry`) und
  * protokolliert sie in `ranking_changes`. Bei unveränderter Klassierung wird
- * nichts geschrieben (Rückgabe `false`). Netzfrei und daher ohne
- * MyTennis-Netzwerkzugriff testbar.
+ * nichts geschrieben (Rückgabe `false`). Stellt der neue Wert nur den zuletzt
+ * protokollierten wieder her (das Register war veraltet), wird das Register
+ * korrigiert, aber kein zweites Mal protokolliert. Netzfrei testbar.
  */
 export async function applyRegistryKlassierung(db: TcwDb, row: RegistryRankRow, newRank: string): Promise<boolean> {
   const old = (row.klassierung ?? "").toUpperCase();
@@ -122,6 +123,15 @@ export async function applyRegistryKlassierung(db: TcwDb, row: RegistryRankRow, 
       .set({ klassierung: newRank, updated_at: sqliteNow() })
       .where("id", "=", row.id)
       .execute();
+    const last = await trx
+      .selectFrom("ranking_changes")
+      .select("new_klassierung")
+      .where("player_id", "=", row.id)
+      .orderBy("changed_at", "desc")
+      .orderBy("id", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    if (last?.new_klassierung.toUpperCase() === newRank.toUpperCase()) return;
     await trx
       .insertInto("ranking_changes")
       .values({

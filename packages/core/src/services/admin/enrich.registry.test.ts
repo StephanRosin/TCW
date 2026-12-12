@@ -102,3 +102,25 @@ test("selectKlassierungCandidates: alle Register-Einträge mit Profil-URL (Mitgl
     await close();
   }
 });
+
+test("applyRegistryKlassierung: stellt einen veralteten Registerwert wieder her, ohne ihn erneut zu protokollieren", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const url = "https://www.mytennis.ch/de/spieler/54321";
+    const id = await upsertPlayer(db, { name: "Beat Beispiel", url, klassierung: "R4" });
+    const row = { id, display_name: "Beat Beispiel", profile_url: url, klassierung: "R4" };
+    assert.equal(await applyRegistryKlassierung(db, row, "R5"), true);
+    // Ein Import setzt das Register auf den alten Wert zurück, das Protokoll bleibt bei R5.
+    await db.updateTable("player_registry").set({ klassierung: "R4" }).where("id", "=", id).execute();
+    assert.equal(await applyRegistryKlassierung(db, row, "R5"), true);
+    const { klassierung } = await db.selectFrom("player_registry").select("klassierung").where("id", "=", id).executeTakeFirstOrThrow();
+    assert.equal(klassierung, "R5");
+    const log = await db.selectFrom("ranking_changes").select(["old_klassierung", "new_klassierung"]).execute();
+    assert.deepEqual(log, [{ old_klassierung: "R4", new_klassierung: "R5" }]);
+    // Eine echte neue Änderung wird weiter protokolliert.
+    assert.equal(await applyRegistryKlassierung(db, { ...row, klassierung: "R5" }, "R6"), true);
+    assert.equal((await db.selectFrom("ranking_changes").select("id").execute()).length, 2);
+  } finally {
+    await close();
+  }
+});

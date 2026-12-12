@@ -397,6 +397,7 @@ export async function replaceTournamentData(
         url: player.playerUrl,
         license: player.licenseNumber,
         klassierung: player.ranking,
+        klassierungIfEmpty: true,
       });
       let regId2 = 0;
       if (player.playerName2) {
@@ -405,6 +406,7 @@ export async function replaceTournamentData(
           url: player.playerUrl2,
           license: player.licenseNumber2,
           klassierung: player.ranking2,
+          klassierungIfEmpty: true,
         });
       }
       if (regId > 0 || regId2 > 0) {
