@@ -168,9 +168,9 @@ export function DeskPanel(): JSX.Element {
     }
   };
 
-  const save = async (before: WaidcupDeskPerson, after: WaidcupDeskPerson, change: DeskChange): Promise<void> => {
-    if (!data || (before.status === after.status && before.present === after.present)) return;
-    const { personKey, status, present } = before;
+  const save = async (expected: WaidcupDeskPerson, target: WaidcupDeskPerson, change: DeskChange): Promise<void> => {
+    if (!data || (expected.status === target.status && expected.present === target.present)) return;
+    const { personKey, status, present } = expected;
     setUndo((u) => (u?.before.personKey === personKey ? null : u));
     setSaving((prev) => new Set(prev).add(personKey));
     setError(null);
@@ -178,14 +178,14 @@ export function DeskPanel(): JSX.Element {
       const saved = await waidcupApi.admin.changeDesk(data.day, personKey, { status, present }, change);
       if (!saved) {
         setUndo(null);
-        setError(`${before.name} wurde inzwischen geändert oder der Spieltag ist vorbei. Bitte Stand prüfen.`);
+        setError(`${expected.name} wurde inzwischen geändert oder der Spieltag ist vorbei. Bitte Stand prüfen.`);
         setData(await waidcupApi.admin.desk());
         return;
       }
-      setData((prev) => (prev?.day === data.day ? restorePerson(prev, after) : prev));
-      if (change.action !== "revert" && filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) {
-        const text = `${before.name} ${change.action === "payments" ? "bezahlt" : "anwesend"}`;
-        setUndo({ before, after, text, day: data.day });
+      setData((prev) => (prev?.day === data.day ? restorePerson(prev, target) : prev));
+      if (change.action !== "revert" && filter === "today" && inFilter(expected, "today") && !inFilter(target, "today")) {
+        const text = `${expected.name} ${change.action === "payments" ? "bezahlt" : "anwesend"}`;
+        setUndo({ before: expected, after: target, text, day: data.day });
       }
     } catch {
       setError("Stand unklar. Bitte Seite neu laden und Eintrag prüfen.");

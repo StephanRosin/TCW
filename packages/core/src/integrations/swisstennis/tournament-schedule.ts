@@ -92,32 +92,35 @@ export async function loadTournamentSchedule(
   endTime: string,
   maxDays = 70,
 ): Promise<ScheduleIndex> {
-  const index: ScheduleIndex = new Map();
+  const dates: string[] = [];
   const start = parseApiDate(startTime);
   const end = parseApiDate(endTime);
-  if (start === "" || end === "") return index;
+  if (start === "" || end === "") return new Map();
 
   const day = new Date(`${start}T12:00:00Z`);
   const last = new Date(`${end}T12:00:00Z`);
   for (let days = 0; day <= last && days < maxDays; days += 1) {
-    const iso = day.toISOString().slice(0, 10);
-    await loadGamePlanDay(index, iso, tournamentId, fetchJson);
+    dates.push(day.toISOString().slice(0, 10));
     day.setUTCDate(day.getUTCDate() + 1);
   }
-  return index;
+  return loadGamePlanDays(fetchJson, tournamentId, dates);
 }
 
-/** Ein leerer Spieltag ist gültig. Bei einem Ausfall darf kein Teilstand gespeichert werden. */
-export async function loadGamePlanDay(
-  index: ScheduleIndex,
-  isoDate: string,
-  tournamentId: number,
+/** Tagesweise in Reihenfolge aufbauen: Der erste Termin je Paarung zählt. Bei Ausfall sofort abbrechen. */
+export function loadGamePlanDays(
   fetchJson: (url: string) => Promise<unknown>,
-): Promise<void> {
-  const [year, month, day] = isoDate.split("-");
-  try {
-    addGamePlanDay(index, isoDate, await fetchJson(gamePlanUrl(tournamentId, `${day}.${month}.${year}`)));
-  } catch (error) {
-    throw new Error(`Spielplan ${isoDate}: ${toErrorMessage(error)}`, { cause: error });
-  }
+  tournamentId: number,
+  dates: string[],
+): Promise<ScheduleIndex> {
+  return dates.reduce(async (previous, isoDate) => {
+    const index = await previous;
+    const [year, month, day] = isoDate.split("-");
+    try {
+      const url = gamePlanUrl(tournamentId, `${day}.${month}.${year}`);
+      addGamePlanDay(index, isoDate, await fetchJson(url));
+      return index;
+    } catch (error) {
+      throw new Error(`Spielplan ${isoDate}: ${toErrorMessage(error)}`, { cause: error });
+    }
+  }, Promise.resolve<ScheduleIndex>(new Map()));
 }

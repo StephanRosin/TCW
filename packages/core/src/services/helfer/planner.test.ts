@@ -255,7 +255,7 @@ test("Planer prüft andere Anlässe im Entwurf und erneut bei Veröffentlichung"
     const shift = await db.insertInto("shift").values({ day_id: day.id, label: "Bar", starts: "13:00", ends: "18:00", max: 2 }).returning("id").executeTakeFirstOrThrow();
     await signUpDirect(db, { shiftId: shift.id, personId, verified: true, now: NOW });
 
-    await assert.rejects(publish(), /andere Schicht/);
+    await assert.rejects(publish(), /Lea Muster.*Spät.*Bar/);
     const reg = await db.selectFrom("registration").select(["shift_id", "planned_shift_id"]).where("id", "=", registrationId).executeTakeFirstOrThrow();
     assert.deepEqual(reg, { shift_id: null, planned_shift_id: c.evening });
     await assert.rejects(plan(c.evening, null), /andere Schicht/);

@@ -189,6 +189,25 @@ export function covers(windows: { starts: string; ends: string }[], shift: { sta
   return reached >= shift.ends;
 }
 
+/** Eine Direktbuchung kann nach der Planung dazugekommen sein. Alle Änderungen vor der ersten Mail prüfen. */
+async function assertDraftFree(trx: Trx, day: string, changedIds: number[]): Promise<void> {
+  const clash = await trx.selectFrom("registration as draft")
+    .innerJoin("shift as planned", "planned.id", "draft.planned_shift_id")
+    .innerJoin("registration as other", "other.person_id", "draft.person_id")
+    .innerJoin("shift as booked", "booked.id", "other.shift_id")
+    .innerJoin("event_day", "event_day.id", "booked.day_id")
+    .innerJoin("person", "person.id", "draft.person_id")
+    .select(["person.name", "planned.label as planned", "booked.label as booked"])
+    .where("draft.id", "in", changedIds)
+    .whereRef("other.id", "!=", "draft.id")
+    .where("other.status", "in", ["registered", "waitlisted"])
+    .where("event_day.day", "=", day)
+    .whereRef("booked.starts", "<", "planned.ends")
+    .whereRef("booked.ends", ">", "planned.starts")
+    .executeTakeFirst();
+  if (clash) throw new ConflictError(`${clash.name} ist während „${clash.planned}“ bereits für „${clash.booked}“ eingetragen.`);
+}
+
 export interface PublishResult { assigned: number; changed: number }
 
 /**
@@ -205,18 +224,14 @@ export function publishDay(db: TcwDb, input: { dayId: number; adminId: number; n
     if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
     // Direct mode has no draft: publishing would wipe every chosen shift.
     if (day.mode !== "collect") throw new ValidationError("Der Planer ist nur für Anlässe mit Verfügbarkeiten.");
-    const rows = await trx.selectFrom("registration")
-      .leftJoin("shift", "shift.id", "registration.planned_shift_id")
-      .select(["registration.id", "person_id", "shift_id", "planned_shift_id", "planned_task_id", "shift.starts", "shift.ends"])
-      .where("registration.day_id", "=", input.dayId).where("status", "=", "registered")
+    const rows = await trx.selectFrom("registration").select(["id", "person_id", "shift_id", "planned_shift_id", "planned_task_id"])
+      .where("day_id", "=", input.dayId).where("status", "=", "registered")
       .where(sql<boolean>`(planned_shift_id IS DISTINCT FROM shift_id OR planned_task_id IS DISTINCT FROM task_id)`)
-      .orderBy("registration.id").execute();
+      .orderBy("id").execute();
     const result: PublishResult = { assigned: 0, changed: 0 };
+    if (rows.length === 0) return result;
+    await assertDraftFree(trx, day.day, rows.map((r) => r.id));
     for (const r of rows) {
-      // Zwischen Entwurf und Veröffentlichung kann ein weiterer Einsatz dazugekommen sein.
-      if (r.starts !== null && r.ends !== null) {
-        await assertNoClash(trx, r.person_id, { day: day.day, starts: r.starts, ends: r.ends }, r.id);
-      }
       await trx.updateTable("registration").set({ shift_id: r.planned_shift_id, task_id: r.planned_task_id, updated_at: input.now }).where("id", "=", r.id).execute();
       // A row differs, so a first publish always has a planned shift.
       const first = r.shift_id === null;

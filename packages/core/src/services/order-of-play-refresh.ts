@@ -15,10 +15,7 @@ import {
   poolsUrl,
   tournamentInfoUrl,
 } from "../integrations/swisstennis/tournament-urls.js";
-import {
-  loadGamePlanDay,
-  type ScheduleIndex,
-} from "../integrations/swisstennis/tournament-schedule.js";
+import { loadGamePlanDays } from "../integrations/swisstennis/tournament-schedule.js";
 import {
   mapTournamentMeta,
   type TournamentEventMeta,
@@ -94,10 +91,7 @@ export async function refreshOrderOfPlay(
   // Termine kommen aus dem Spielplan, und der liefert nur einzelne Tage.
   // Hier reichen heute und morgen - genau die Tage, um die es geht.
   const dates = orderOfPlayDates(now, 1);
-  const schedule: ScheduleIndex = new Map();
-  for (const isoDate of dates) {
-    await loadGamePlanDay(schedule, isoDate, tournamentId, (url) => client.fetchTournamentData(url));
-  }
+  const schedule = await loadGamePlanDays((url) => client.fetchTournamentData(url), tournamentId, dates);
 
   const records: MatchRecord[] = [];
   const extras: EventExtras[] = [];
