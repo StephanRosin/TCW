@@ -16,22 +16,26 @@ interface SeedMatch {
   time?: string;
   p1?: string;
   p2?: string;
+  mixed?: [string, string];
 }
 
 async function seed(db: TcwDb, matches: SeedMatch[]): Promise<void> {
   await db
     .insertInto("tournament_events")
-    .values({ tournament_id: TID, event_id: 1, tournament_name: "Waidcup", event_name: "MS A", discipline: "MS", source_descr: null, sort_order: 0, updated_at: "x" })
+    .values(["MS", "DM"].map((discipline, index) => ({
+      tournament_id: TID, event_id: index + 1, tournament_name: "Waidcup", event_name: discipline,
+      discipline, source_descr: null, sort_order: index, updated_at: "x",
+    })))
     .execute();
   await db
     .insertInto("tournament_matches")
     .values(
       matches.map((m) => ({
         tournament_id: TID,
-        event_id: 1,
+        event_id: m.mixed ? 2 : 1,
         match_key: m.key,
         tournament_name: "Waidcup",
-        event_name: "MS A",
+        event_name: m.mixed ? "DM" : "MS",
         mode: "Draw",
         pool_name: "",
         round_name: "",
@@ -39,9 +43,9 @@ async function seed(db: TcwDb, matches: SeedMatch[]): Promise<void> {
         scheduled_time: m.time ?? "10:00",
         court: "Platz 1",
         player1_name: m.p1 ?? "A",
-        player1_name_2: "",
+        player1_name_2: m.mixed?.[0] ?? "",
         player2_name: m.p2 ?? "B",
-        player2_name_2: "",
+        player2_name_2: m.mixed?.[1] ?? "",
         result: "",
         status: "open",
         winner_side: 0,
@@ -87,4 +91,20 @@ test("getWaidcupDesk: führt turnierweite Kosten/Status mit tagesbezogener Anwes
   } finally {
     await close();
   }
+});
+
+test("Mixed kostet einzeln CHF 25 und zusätzlich zum Einzel CHF 15", async (t) => {
+  const { db, close } = await openTestDb();
+  t.after(close);
+  await seed(db, [
+    { key: "single", p1: "See Jan (R4)", p2: "Berg Tom (R5)" },
+    { key: "mixed", p1: "Jan See", p2: "Berg Tom", mixed: ["Weiss Xenia", "Roth Anna"] },
+  ]);
+  const desk = await getWaidcupDesk(db, TID, DAY);
+  assert.deepEqual(desk.persons.map((p) => p.cost).sort((a, b) => a - b), [25, 25, 75, 75]);
+  assert.equal(desk.totalOpen, 200);
+  await setWaidcupPayment(db, TID, waidcupPersonKey("See Jan"), "paid", DAY);
+  await setWaidcupPayment(db, TID, waidcupPersonKey("Roth Anna"), "cancelled", DAY);
+  const { totalPaid, totalCancelled, totalOpen } = await getWaidcupDesk(db, TID, DAY);
+  assert.deepEqual([totalPaid, totalCancelled, totalOpen], [75, 25, 100]);
 });

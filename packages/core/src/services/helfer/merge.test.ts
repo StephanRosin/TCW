@@ -116,3 +116,26 @@ test("merge rank: the reserve beats no-show", async () => {
     assert.deepEqual(s.map((r) => r.status), ["cancelled", "waitlisted"]);
   });
 });
+
+for (const reserve of [false, true]) {
+  test(`merge: Überschneidung mit ${reserve ? "Reserveplatz" : "fester Schicht"} lässt beide Buchungen stehen`, async () => {
+    await withDb(async (db) => {
+      const eventId = await saveEvent(db, { ...base, name: "Fest", mode: "direct" });
+      const dayId = await saveDay(db, { eventId, day: "2027-06-20", need: null }, NOW);
+      const bar = await saveShift(db, { dayId, label: "Bar", starts: "18:00", ends: "22:00", min: 0, max: 1 }, NOW);
+      const grill = await saveShift(db, { dayId, label: "Grill", starts: "19:00", ends: "21:00", min: 0, max: 1 }, NOW);
+      const dup = await personWithEmail(db, "Lea Muster", "alt@example.test");
+      await db.updateTable("person").set({ imported_at: NOW }).where("id", "=", dup).execute();
+      const lea = await personWithEmail(db, "Lea Muster", "lea@example.test");
+      const book = (personId: number, shiftId: number) => signUpDirect(db, { personId, shiftId, verified: true, now: NOW });
+      await book(dup, bar);
+      if (reserve) await book(await personWithEmail(db, "Tom Muster", "tom@example.test"), grill);
+      await book(lea, grill);
+      const registrations = () => db.selectFrom("registration").selectAll().orderBy("id").execute();
+      const before = await registrations();
+      assert.equal(before.at(-1)?.status, reserve ? "waitlisted" : "registered");
+      await assert.rejects(mergePersons(db, dup, lea, { adminId: ADMIN, now: NOW }), /Bar.*Grill/);
+      assert.deepEqual(await registrations(), before);
+    });
+  });
+}

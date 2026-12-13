@@ -12,7 +12,8 @@ import type { WaidcupLiveMatch } from "@tcw/shared";
 import { ResourceView, useI18n, useResource } from "@tcw/tournament-ui";
 import { orderOfPlayKioskHash } from "../../app/navigation.js";
 import { waidcupApi } from "../../api/client.js";
-import { ScheduleTable, buildGrid, currentBandTime, formatDate } from "./OrderOfPlaySchedule.js";
+import { currentBandTime, formatDate } from "../../lib/schedule.js";
+import { ScheduleTable, buildGrid } from "./OrderOfPlaySchedule.js";
 import { TournamentResults } from "./TournamentResults.js";
 
 const NOW_TICK_MS = 30_000;

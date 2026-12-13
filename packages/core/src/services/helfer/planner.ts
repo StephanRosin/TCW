@@ -11,7 +11,7 @@ import type { TcwDb } from "../../db/kysely.js";
 import { ConflictError, ValidationError } from "../admin/errors.js";
 import { buildTeamTitle } from "../teams-service.js";
 import { enqueueMail } from "./outbox.js";
-import { lockPerson, writeHistory, type Trx } from "./registrations.js";
+import { assertNoClash, lockPerson, writeHistory, type Trx } from "./registrations.js";
 
 const hhmm = (t: string): string => t.slice(0, 5);
 
@@ -133,11 +133,11 @@ export function assign(db: TcwDb, input: AssignInput): Promise<void> {
       .where("registration.id", "=", input.registrationId).forUpdate("registration").executeTakeFirstOrThrow();
     if (reg.mode !== "collect") throw new ValidationError("Der Planer ist nur für Anlässe mit Verfügbarkeiten.");
     if (reg.status !== "registered") throw new ConflictError("Nur eingetragene Helfer können eingeteilt werden.");
-    await trx.selectFrom("event_day").select("id").where("id", "=", reg.day_id).forUpdate().executeTakeFirstOrThrow();
+    const { day } = await trx.selectFrom("event_day").select("day").where("id", "=", reg.day_id).forUpdate().executeTakeFirstOrThrow();
     if (input.shiftId === null) {
       if (input.taskId !== null) throw new ValidationError("Eine Aufgabe braucht eine Schicht.");
     } else {
-      await checkPlace(trx, { ...input, shiftId: input.shiftId, dayId: reg.day_id, wholeDay: reg.whole_day });
+      await checkPlace(trx, { ...input, shiftId: input.shiftId, dayId: reg.day_id, wholeDay: reg.whole_day, day, personId: ref.person_id });
     }
     await trx.updateTable("registration").set({ planned_shift_id: input.shiftId, planned_task_id: input.taskId, updated_at: input.now })
       .where("id", "=", reg.id).execute();
@@ -153,9 +153,12 @@ function planDetail(input: AssignInput): string {
   return input.override ? "Planung: eingeteilt, ausserhalb der gemeldeten Zeit" : "Planung: eingeteilt";
 }
 
-async function checkPlace(trx: Trx, input: AssignInput & { shiftId: number; dayId: number; wholeDay: boolean }): Promise<void> {
+async function checkPlace(trx: Trx, input: AssignInput & {
+  shiftId: number; dayId: number; wholeDay: boolean; day: string; personId: number;
+}): Promise<void> {
   const shift = await trx.selectFrom("shift").select(["id", "day_id", "max", "starts", "ends"]).where("id", "=", input.shiftId).forUpdate().executeTakeFirst();
   if (shift?.day_id !== input.dayId) throw new ValidationError("Diese Schicht gehört nicht zu diesem Tag.");
+  await assertNoClash(trx, input.personId, { ...shift, day: input.day }, input.registrationId);
   const others = trx.selectFrom("registration").select((eb) => eb.fn.countAll<number>().as("n"))
     .where("planned_shift_id", "=", shift.id).where("status", "=", "registered").where("id", "<>", input.registrationId);
   if ((await others.executeTakeFirstOrThrow()).n >= shift.max) throw new ConflictError("Diese Schicht ist voll.");
@@ -197,17 +200,23 @@ export function publishDay(db: TcwDb, input: { dayId: number; adminId: number; n
     const persons = await trx.selectFrom("registration").select("person_id").distinct()
       .where("day_id", "=", input.dayId).where("status", "=", "registered").orderBy("person_id").execute();
     for (const p of persons) await lockPerson(trx, p.person_id);
-    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select("event.mode")
+    const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select(["event.mode", "event_day.day"])
       .where("event_day.id", "=", input.dayId).forUpdate("event_day").executeTakeFirst();
     if (!day) throw new ValidationError("Diesen Tag gibt es nicht.");
     // Direct mode has no draft: publishing would wipe every chosen shift.
     if (day.mode !== "collect") throw new ValidationError("Der Planer ist nur für Anlässe mit Verfügbarkeiten.");
-    const rows = await trx.selectFrom("registration").select(["id", "person_id", "shift_id", "planned_shift_id", "planned_task_id"])
-      .where("day_id", "=", input.dayId).where("status", "=", "registered")
+    const rows = await trx.selectFrom("registration")
+      .leftJoin("shift", "shift.id", "registration.planned_shift_id")
+      .select(["registration.id", "person_id", "shift_id", "planned_shift_id", "planned_task_id", "shift.starts", "shift.ends"])
+      .where("registration.day_id", "=", input.dayId).where("status", "=", "registered")
       .where(sql<boolean>`(planned_shift_id IS DISTINCT FROM shift_id OR planned_task_id IS DISTINCT FROM task_id)`)
-      .orderBy("id").execute();
+      .orderBy("registration.id").execute();
     const result: PublishResult = { assigned: 0, changed: 0 };
     for (const r of rows) {
+      // Zwischen Entwurf und Veröffentlichung kann ein weiterer Einsatz dazugekommen sein.
+      if (r.starts !== null && r.ends !== null) {
+        await assertNoClash(trx, r.person_id, { day: day.day, starts: r.starts, ends: r.ends }, r.id);
+      }
       await trx.updateTable("registration").set({ shift_id: r.planned_shift_id, task_id: r.planned_task_id, updated_at: input.now }).where("id", "=", r.id).execute();
       // A row differs, so a first publish always has a planned shift.
       const first = r.shift_id === null;

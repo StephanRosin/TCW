@@ -159,7 +159,7 @@ export function createTournamentService(config: AppConfig, database: TcwDb): Tou
       // Termine stehen nicht mehr bei der Partie, sondern nur im Spielplan.
       // Einmal je Turnier laden und ueber die Namen zuordnen.
       const schedule = await loadTournamentSchedule(
-        (url) => client.fetchTournamentData(url),
+        (url) => client.fetchTournamentData(url, { allowStale: false }),
         tournamentId,
         meta.startTime,
         meta.endTime,

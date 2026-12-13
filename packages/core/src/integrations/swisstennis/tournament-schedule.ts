@@ -9,6 +9,7 @@
  *
  * Zugeordnet wird über die Namen, weil die Partien keine gemeinsame ID haben.
  */
+import { toErrorMessage } from "@tcw/shared";
 import { asArray, cleanText } from "./normalize.js";
 import { gamePlanUrl } from "./tournament-urls.js";
 
@@ -100,13 +101,23 @@ export async function loadTournamentSchedule(
   const last = new Date(`${end}T12:00:00Z`);
   for (let days = 0; day <= last && days < maxDays; days += 1) {
     const iso = day.toISOString().slice(0, 10);
-    const [year, month, dayOfMonth] = iso.split("-");
-    try {
-      addGamePlanDay(index, iso, await fetchJson(gamePlanUrl(tournamentId, `${dayOfMonth}.${month}.${year}`)));
-    } catch {
-      // Ein einzelner Tag ohne Antwort darf den ganzen Spielplan nicht kippen.
-    }
+    await loadGamePlanDay(index, iso, tournamentId, fetchJson);
     day.setUTCDate(day.getUTCDate() + 1);
   }
   return index;
+}
+
+/** Ein leerer Spieltag ist gültig. Bei einem Ausfall darf kein Teilstand gespeichert werden. */
+export async function loadGamePlanDay(
+  index: ScheduleIndex,
+  isoDate: string,
+  tournamentId: number,
+  fetchJson: (url: string) => Promise<unknown>,
+): Promise<void> {
+  const [year, month, day] = isoDate.split("-");
+  try {
+    addGamePlanDay(index, isoDate, await fetchJson(gamePlanUrl(tournamentId, `${day}.${month}.${year}`)));
+  } catch (error) {
+    throw new Error(`Spielplan ${isoDate}: ${toErrorMessage(error)}`, { cause: error });
+  }
 }

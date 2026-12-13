@@ -11,8 +11,8 @@
  */
 import { useEffect, useMemo, useState, type InputHTMLAttributes, type JSX } from "react";
 import type { WaidcupDeskPerson, WaidcupDeskResponse, WaidcupPaymentStatus } from "@tcw/shared";
-import { waidcupApi } from "../../api/client.js";
-import { applyPresent, applyStatus, restorePerson, withStatus } from "./deskState.js";
+import { waidcupApi, type DeskChange } from "../../api/client.js";
+import { restorePerson, withStatus } from "./deskState.js";
 
 type Filter = "today" | "unpaid" | "all";
 type SortKey = "name" | "match" | "cost";
@@ -24,6 +24,7 @@ const UNDO_MS = 8000;
 
 /** Letzte Änderung, die eine Zeile aus dem Heute-Filter genommen hat: Stand davor und genau danach. */
 interface UndoEntry {
+  day: string;
   before: WaidcupDeskPerson;
   after: WaidcupDeskPerson;
   text: string;
@@ -167,79 +168,48 @@ export function DeskPanel(): JSX.Element {
     }
   };
 
-  const busyGuard = (personKey: string, run: () => Promise<void>): Promise<void> => {
+  const save = async (before: WaidcupDeskPerson, after: WaidcupDeskPerson, change: DeskChange): Promise<void> => {
+    if (!data || (before.status === after.status && before.present === after.present)) return;
+    const { personKey, status, present } = before;
+    setUndo((u) => (u?.before.personKey === personKey ? null : u));
     setSaving((prev) => new Set(prev).add(personKey));
     setError(null);
-    return run().finally(() => {
+    try {
+      const saved = await waidcupApi.admin.changeDesk(data.day, personKey, { status, present }, change);
+      if (!saved) {
+        setUndo(null);
+        setError(`${before.name} wurde inzwischen geändert oder der Spieltag ist vorbei. Bitte Stand prüfen.`);
+        setData(await waidcupApi.admin.desk());
+        return;
+      }
+      setData((prev) => (prev?.day === data.day ? restorePerson(prev, after) : prev));
+      if (change.action !== "revert" && filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) {
+        const text = `${before.name} ${change.action === "payments" ? "bezahlt" : "anwesend"}`;
+        setUndo({ before, after, text, day: data.day });
+      }
+    } catch {
+      setError("Stand unklar. Bitte Seite neu laden und Eintrag prüfen.");
+      setData(null);
+      setUndo(null);
+    } finally {
       setSaving((prev) => {
         const copy = new Set(prev);
         copy.delete(personKey);
         return copy;
       });
-    });
+    }
   };
 
-  /** Bietet „Rückgängig" an, wenn die Änderung die Zeile aus dem Heute-Filter nimmt. */
-  const offerUndo = (before: WaidcupDeskPerson, after: WaidcupDeskPerson, text: string): void => {
-    if (filter === "today" && inFilter(before, "today") && !inFilter(after, "today")) setUndo({ before, after, text });
-  };
-  /** Jede weitere Änderung derselben Person macht ein älteres Rückgängig ungültig. */
-  const dropUndoFor = (personKey: string): void => setUndo((u) => (u?.before.personKey === personKey ? null : u));
+  const changeStatus = (person: WaidcupDeskPerson, status: WaidcupPaymentStatus): Promise<void> =>
+    save(person, withStatus(person, status), { action: "payments", status });
 
-  const changeStatus = (person: WaidcupDeskPerson, next: WaidcupPaymentStatus): Promise<void> => {
-    if (person.status === next) return Promise.resolve();
-    dropUndoFor(person.personKey);
-    return busyGuard(person.personKey, async () => {
-      try {
-        await waidcupApi.admin.setPayment(person.personKey, next);
-        setData((prev) => (prev ? applyStatus(prev, person, next) : prev));
-        offerUndo(person, withStatus(person, next), `${person.name} bezahlt`);
-      } catch {
-        setError("Speichern fehlgeschlagen.");
-      }
-    });
-  };
+  const setPresent = (person: WaidcupDeskPerson, present: boolean): Promise<void> =>
+    save(person, { ...person, present }, { action: "checkin", present });
 
-  const setPresent = (person: WaidcupDeskPerson, present: boolean): Promise<void> => {
-    if (person.present === present) return Promise.resolve();
-    dropUndoFor(person.personKey);
-    return busyGuard(person.personKey, async () => {
-      try {
-        await waidcupApi.admin.setCheckin(person.personKey, present);
-        setData((prev) => (prev ? applyPresent(prev, person.personKey, present) : prev));
-        offerUndo(person, { ...person, present }, `${person.name} anwesend`);
-      } catch {
-        setError("Speichern fehlgeschlagen.");
-      }
-    });
-  };
-
-  /**
-   * Setzt auf `before` zurück, in einem Serveraufruf und nur, wenn die Person serverseitig noch genau im Stand
-   * `after` ist. Hat ein anderes Gerät inzwischen etwas geändert, bleibt alles, wie es ist.
-   */
-  const revert = ({ before, after }: UndoEntry): Promise<void> => {
+  const revert = async ({ before, after, day }: UndoEntry): Promise<void> => {
     setUndo(null);
-    const reload = (message: string): void => {
-      setError(message);
-      waidcupApi.admin
-        .desk()
-        .then(setData)
-        .catch(() => setError(`${message} Liste konnte nicht neu geladen werden.`));
-    };
-    return busyGuard(before.personKey, async () => {
-      try {
-        const done = await waidcupApi.admin.revert(
-          before.personKey,
-          { status: after.status, present: after.present },
-          { status: before.status, present: before.present },
-        );
-        if (done) setData((prev) => (prev ? restorePerson(prev, before) : prev));
-        else reload(`${before.name} wurde inzwischen geändert, nicht rückgängig gemacht.`);
-      } catch {
-        reload("Rückgängig fehlgeschlagen, Liste neu geladen.");
-      }
-    });
+    if (day !== data?.day) return;
+    await save(after, before, { action: "revert", restore: { status: before.status, present: before.present } });
   };
 
   const visible = useMemo(() => {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TcwDb } from "../../db/kysely.js";
 import { assign, covers, OUTSIDE_AVAILABILITY, plannerDay, publishDay } from "./planner.js";
-import { changeStatus, signUpCollect } from "./registrations.js";
+import { changeStatus, signUpCollect, signUpDirect } from "./registrations.js";
 import { copyNeeds, saveTask, setShiftNeeds } from "./tasks.js";
 import { deliver, personWithEmail, withDb } from "./test-mail.js";
 
@@ -237,5 +237,29 @@ test("correcting an outcome through 'registered' keeps the told shift and sends 
     const row = await db.selectFrom("registration").select(["shift_id", "task_id", "planned_shift_id", "planned_task_id"]).where("id", "=", lea).executeTakeFirstOrThrow();
     assert.deepEqual(row, { shift_id: c.morning, task_id: c.bar, planned_shift_id: c.morning, planned_task_id: c.bar });
     assert.deepEqual(await publishDay(db, { dayId: c.day, adminId: ADMIN, now: after }), { assigned: 0, changed: 0 });
+  });
+});
+
+test("Planer prüft andere Anlässe im Entwurf und erneut bei Veröffentlichung", async () => {
+  await withDb(async (db) => {
+    const c = await cupDay(db);
+    const registrationId = await report(db, "Lea Muster", c.day, []);
+    const { person_id: personId } = await db.selectFrom("registration").select("person_id").where("id", "=", registrationId).executeTakeFirstOrThrow();
+    const plan = (shiftId: number, taskId: number | null) =>
+      assign(db, { registrationId, shiftId, taskId, override: true, adminId: ADMIN, now: NOW });
+    const publish = () => publishDay(db, { dayId: c.day, adminId: ADMIN, now: NOW });
+    await plan(c.evening, null);
+
+    const event = await db.insertInto("event").values({ season: 2027, name: "Fest", points: 1, visible: true, mode: "direct" }).returning("id").executeTakeFirstOrThrow();
+    const day = await db.insertInto("event_day").values({ event_id: event.id, day: "2027-07-03", need: null }).returning("id").executeTakeFirstOrThrow();
+    const shift = await db.insertInto("shift").values({ day_id: day.id, label: "Bar", starts: "13:00", ends: "18:00", max: 2 }).returning("id").executeTakeFirstOrThrow();
+    await signUpDirect(db, { shiftId: shift.id, personId, verified: true, now: NOW });
+
+    await assert.rejects(publish(), /andere Schicht/);
+    const reg = await db.selectFrom("registration").select(["shift_id", "planned_shift_id"]).where("id", "=", registrationId).executeTakeFirstOrThrow();
+    assert.deepEqual(reg, { shift_id: null, planned_shift_id: c.evening });
+    await assert.rejects(plan(c.evening, null), /andere Schicht/);
+    await plan(c.morning, c.bar); // Ende um 13 Uhr, direkt anschliessend Bar
+    assert.deepEqual(await publish(), { assigned: 1, changed: 0 });
   });
 });

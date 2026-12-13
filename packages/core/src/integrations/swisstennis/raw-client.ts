@@ -107,7 +107,7 @@ export class SwisstennisClient {
    * mytennis.ch selbst benutzt – sie antwortet ohne Anmeldung, aber nur mit
    * `Origin` und `Referer` auf mytennis.ch.
    */
-  async fetchTournamentData(url: string): Promise<unknown> {
+  async fetchTournamentData(url: string, { allowStale = true } = {}): Promise<unknown> {
     const cached = this.cache.get(url);
     const now = Date.now();
     if (cached && now - cached.fetchedAt < this.ttlMs) {
@@ -118,7 +118,7 @@ export class SwisstennisClient {
       this.cache.set(url, { fetchedAt: now, payload });
       return payload;
     } catch (error) {
-      if (cached) {
+      if (cached && allowStale) {
         return cached.payload;
       }
       throw error;

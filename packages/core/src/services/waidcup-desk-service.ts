@@ -9,7 +9,7 @@
  */
 import type { WaidcupDeskPerson, WaidcupDeskResponse } from "@tcw/shared";
 import type { TcwDb } from "../db/kysely.js";
-import { getWaidcupCheckin } from "./waidcup-checkin-service.js";
+import { personsPlayingOn, readPresentPersonKeys } from "./waidcup-checkin-service.js";
 import { getWaidcupPayments } from "./waidcup-payments-service.js";
 
 export async function getWaidcupDesk(
@@ -18,8 +18,9 @@ export async function getWaidcupDesk(
   day: string,
 ): Promise<WaidcupDeskResponse> {
   const payments = await getWaidcupPayments(database, tournamentId);
-  const checkin = await getWaidcupCheckin(database, tournamentId, day);
-  const todayByKey = new Map(checkin.persons.map((person) => [person.personKey, person]));
+  const todayByKey = await personsPlayingOn(database, tournamentId, day);
+  // Auch eine Zahlung vor dem ersten Spieltag kann bereits einen Check-in gesetzt haben.
+  const present = await readPresentPersonKeys(database, tournamentId, day);
 
   const persons: WaidcupDeskPerson[] = payments.persons.map((person) => {
     const today = todayByKey.get(person.personKey);
@@ -32,9 +33,9 @@ export async function getWaidcupDesk(
       firstMatchDate: person.firstMatchDate,
       firstMatchTime: person.firstMatchTime,
       playsToday: today !== undefined,
-      todayMatchTime: today?.matchTime ?? "",
-      todayMatchCourt: today?.matchCourt ?? "",
-      present: today?.present ?? false,
+      todayMatchTime: today?.time ?? "",
+      todayMatchCourt: today?.court ?? "",
+      present: present.has(person.personKey),
     };
   });
 

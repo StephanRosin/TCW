@@ -14,9 +14,8 @@ import { LiveMatchRows } from "./../live/LiveBoard.js";
 import {
   ScheduleTable,
   buildGrid,
-  currentBandTime,
-  formatDate,
 } from "../orderofplay/OrderOfPlaySchedule.js";
+import { currentBandTime, formatDate, tournamentClock } from "../../lib/schedule.js";
 import { TournamentResults } from "../orderofplay/TournamentResults.js";
 
 const REFRESH_MS = 30_000;
@@ -59,16 +58,6 @@ function PlayIcon(): JSX.Element {
   );
 }
 
-const pad2 = (value: number): string => String(value).padStart(2, "0");
-
-function clockLabel(date: Date, language: string): string {
-  return formatClock(`${pad2(date.getHours())}:${pad2(date.getMinutes())}`, language);
-}
-
-function dateLabel(date: Date, locale: string): string {
-  return formatDay(`${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`, locale);
-}
-
 /** Gemeinsamer Rahmen (Kopf mit Marke, Titel, Umschaltern, Uhr) + Inhalt. */
 function KioskShell({
   mode,
@@ -93,6 +82,7 @@ function KioskShell({
   children: ReactNode;
 }>): JSX.Element {
   const { t, language, locale } = useI18n();
+  const clock = tournamentClock(now);
   return (
     <div className={`kiosk${animated ? "" : " kiosk--no-anim"}`}>
       <header className="kiosk__head">
@@ -126,8 +116,8 @@ function KioskShell({
             {mode === "light" ? "🌙" : "☀️"}
           </button>
           <div className="kiosk__clock">
-            <span className="kiosk__time">{clockLabel(now, language)}</span>
-            <span className="kiosk__date">{dateLabel(now, locale)}</span>
+            <span className="kiosk__time">{formatClock(clock.time, language)}</span>
+            <span className="kiosk__date">{formatDay(clock.day, locale)}</span>
           </div>
         </div>
       </header>

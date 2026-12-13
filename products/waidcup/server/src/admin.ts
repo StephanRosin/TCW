@@ -13,9 +13,8 @@ import {
   getWaidcupDesk,
   readTournamentConfigs,
   refreshOrderOfPlay,
-  setWaidcupCheckin,
-  setWaidcupPayment,
-  revertWaidcupDesk,
+  changeWaidcupDesk,
+  type WaidcupDeskState,
   type AppConfig,
   type TcwDb,
   type TournamentConfig,
@@ -168,69 +167,42 @@ export function registerWaidcupAdmin(
     },
   );
 
-  app.post(
-    "/api/waidcup/admin/payments",
-    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (request, reply) => {
-      if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
-      if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
-      const body = (request.body ?? {}) as { personKey?: unknown; status?: unknown };
-      const status = body.status;
-      if (
-        !isValidPersonKey(body.personKey) ||
-        (status !== "open" && status !== "paid" && status !== "cancelled")
-      ) {
-        return reply.code(400).send({ error: "Ungültige Anfrage." });
-      }
-      const personKey = body.personKey;
-      const at = new Date().toISOString();
-      // „bezahlt" setzt die Person für HEUTE automatisch auf anwesend; beides oder keines.
-      await database.transaction().execute(async (trx) => {
-        await setWaidcupPayment(trx, config.waidcupTournamentId, personKey, status, at);
-        if (status === "paid") {
-          await setWaidcupCheckin(trx, config.waidcupTournamentId, personKey, todayIso(), true, at);
+  for (const action of ["payments", "checkin", "revert"] as const) {
+    app.post(
+      `/api/waidcup/admin/${action}`,
+      { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+      async (request, reply) => {
+        if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
+        if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
+        const body = (request.body ?? {}) as Record<string, unknown>;
+        const expected = deskState(body.expected);
+        const target = expected && deskTarget(action, expected, body);
+        if (!isValidPersonKey(body.personKey) || !expected || !target) {
+          return reply.code(400).send({ error: "Ungültige Anfrage. Bitte Seite neu laden." });
         }
-      });
-      return { ok: true };
-    },
-  );
-
-  app.post(
-    "/api/waidcup/admin/checkin",
-    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (request, reply) => {
-      if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
-      if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
-      const body = (request.body ?? {}) as { personKey?: unknown; present?: unknown };
-      if (!isValidPersonKey(body.personKey) || typeof body.present !== "boolean") {
-        return reply.code(400).send({ error: "Ungültige Anfrage." });
-      }
-      const { personKey, present } = body;
-      await setWaidcupCheckin(database, config.waidcupTournamentId, personKey, todayIso(), present, new Date().toISOString());
-      return { ok: true };
-    },
-  );
-
-  // Rückgängig: nur wenn die Person noch im Stand `expected` ist (sonst hat ein anderes Gerät oder eine spätere
-  // Aktion inzwischen etwas geändert → 409, nichts geschrieben).
-  app.post(
-    "/api/waidcup/admin/revert",
-    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (request, reply) => {
-      if (!enabled) return reply.code(503).send({ error: "Adminseite ist nicht konfiguriert." });
-      if (!isAuthed(request, secret)) return reply.code(401).send({ error: "Nicht angemeldet." });
-      const body = (request.body ?? {}) as { personKey?: unknown; expected?: unknown; restore?: unknown };
-      const expected = deskState(body.expected);
-      const restore = deskState(body.restore);
-      if (!isValidPersonKey(body.personKey) || !expected || !restore) return reply.code(400).send({ error: "Ungültige Anfrage." });
-      const ok = await revertWaidcupDesk(database, config.waidcupTournamentId, body.personKey, todayIso(), expected, restore, new Date().toISOString());
-      if (!ok) return reply.code(409).send({ error: "Inzwischen geändert, nicht rückgängig gemacht." });
-      return { ok: true };
-    },
-  );
+        const day = todayIso();
+        const ok = body.day === day && await changeWaidcupDesk(
+          database, config.waidcupTournamentId, body.personKey, day, expected, target, new Date().toISOString(),
+        );
+        if (!ok) return reply.code(409).send({ error: "Stand nicht mehr aktuell. Bitte Liste neu laden." });
+        return { ok: true };
+      },
+    );
+  }
 }
 
-function deskState(value: unknown): { status: "open" | "paid" | "cancelled"; present: boolean } | null {
+function deskTarget(
+  action: "payments" | "checkin" | "revert",
+  expected: WaidcupDeskState,
+  body: Record<string, unknown>,
+): WaidcupDeskState | null {
+  if (action === "revert") return deskState(body.restore);
+  if (action === "checkin") return deskState({ ...expected, present: body.present });
+  if (body.status === expected.status) return expected;
+  return deskState({ status: body.status, present: body.status === "paid" || expected.present });
+}
+
+function deskState(value: unknown): WaidcupDeskState | null {
   if (typeof value !== "object" || value === null) return null;
   const { status, present } = value as { status?: unknown; present?: unknown };
   if ((status !== "open" && status !== "paid" && status !== "cancelled") || typeof present !== "boolean") return null;

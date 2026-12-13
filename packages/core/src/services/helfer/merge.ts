@@ -5,6 +5,7 @@
  * The other one becomes `cancelled` without a mail (it is the same human), with a history note; a place
  * it held goes to the reserve as usual. Caller holds both person rows locked (`mergePersons`).
  */
+import { ConflictError } from "../admin/errors.js";
 import type { TcwDb } from "../../db/kysely.js";
 import { lockScope, promoteInScope, writeHistory, type Scope, type Trx } from "./registrations.js";
 import { OCCUPYING, type Status } from "./transitions.js";
@@ -43,6 +44,23 @@ function better(a: Twin, b: Twin): boolean {
   return false;
 }
 
+/** Nach der Auflösung identischer Buchungen nur neu entstehende Überschneidungen prüfen. */
+async function checkMergedShifts(trx: TcwDb | Trx, fromId: number, intoId: number): Promise<void> {
+  const shifts = await trx.selectFrom("registration")
+    .innerJoin("shift", "shift.id", "registration.shift_id")
+    .innerJoin("event_day", "event_day.id", "shift.day_id")
+    .select(["registration.person_id", "event_day.day", "shift.label", "shift.starts", "shift.ends"])
+    .where("registration.person_id", "in", [fromId, intoId])
+    .where("registration.status", "in", ["registered", "waitlisted"])
+    .orderBy("event_day.day").orderBy("shift.starts").execute();
+  const describe = (s: typeof shifts[number]) => `${s.label} (${s.starts.slice(0, 5)}–${s.ends.slice(0, 5)})`;
+  const existing = shifts.filter((s) => s.person_id === intoId);
+  for (const shift of shifts.filter((s) => s.person_id === fromId)) {
+    const clash = existing.find((s) => s.day === shift.day && s.starts < shift.ends && s.ends > shift.starts);
+    if (clash) throw new ConflictError(`Überschneidung am ${shift.day}: ${describe(shift)} und ${describe(clash)}. Bitte zuerst die Einteilung klären.`);
+  }
+}
+
 export async function moveHelferData(trx: TcwDb | Trx, fromId: number, intoId: number, actor: { adminId?: number; now: Date }): Promise<void> {
   await lockScopesOf(trx as Trx, [fromId, intoId]);
   const regs = await trx.selectFrom("registration").innerJoin("event", "event.id", "registration.event_id")
@@ -70,6 +88,7 @@ export async function moveHelferData(trx: TcwDb | Trx, fromId: number, intoId: n
       freed.push(loser.mode === "direct" && loser.shift_id !== null ? { kind: "shift", id: loser.shift_id } : { kind: "day", id: loser.day_id });
     }
   }
+  await checkMergedShifts(trx, fromId, intoId);
   await trx.updateTable("registration").set({ person_id: intoId }).where("person_id", "=", fromId).execute();
   // Links for a registration (manage, not_me) follow it; identity links (device, address, recovery) die with the person.
   await trx.updateTable("member_token").set({ person_id: intoId }).where("person_id", "=", fromId).where("registration_id", "is not", null).execute();

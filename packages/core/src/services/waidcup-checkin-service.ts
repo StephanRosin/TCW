@@ -57,7 +57,7 @@ function considerPlayer(
 }
 
 /** Personen mit einem für `day` angesetzten Match (nur bekannte Spieler). */
-async function personsPlayingOn(database: TcwDb, tournamentId: number, day: string): Promise<Map<string, PersonAcc>> {
+export async function personsPlayingOn(database: TcwDb, tournamentId: number, day: string): Promise<Map<string, PersonAcc>> {
   const rows = (await database
     .selectFrom("tournament_matches")
     .select(["scheduled_time", "court", "player1_name", "player1_name_2", "player2_name", "player2_name_2"])

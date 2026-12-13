@@ -7,6 +7,7 @@
  * Sektionen unterteilt ("Jetzt"/"Danach"), jede Sektion nach Platz sortiert.
  */
 import { formatTimeBand, type WaidcupLiveMatch, type WaidcupLiveResponse } from "@tcw/shared";
+import { courtNumber, formatDate, playerLine } from "../../lib/schedule.js";
 import { WAIDCUP_ADDRESS_LINES } from "./address.js";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -90,38 +91,9 @@ function courtSortKey(court: string): number {
   return digits ? Number(digits[0]) : Number.MAX_SAFE_INTEGER;
 }
 
-/** "Weiss Xenia (R5)" -> { label: "Weiss Xenia", ranking: "R5" }. */
-function splitRanking(name: string): { label: string; ranking: string } {
-  const m = /^(.*?)\(([^()]*)\)$/.exec(name.trim());
-  return m ? { label: m[1]!.trim(), ranking: m[2]!.trim() } : { label: name.trim(), ranking: "" };
-}
-
-/** Ein Spieler als "(R5) Weiss Xenia" (mehrzeilige Anzeige wie in der Web-UI). */
-function playerLine(name: string): string {
-  const { label, ranking } = splitRanking(name);
-  return ranking !== "" ? `(${ranking}) ${label}` : label;
-}
-
-/** Court-Nummer aus dem Platz-String. */
-function courtNumber(court: string): number {
-  return Number(/\d+/.exec(court)?.[0] ?? 0);
-}
-
 /** Match-Zelle wie in der Web-UI: jeder Spieler auf eigener Zeile, "vs" dazwischen. */
 function matchCellLines(m: WaidcupLiveMatch): string[] {
   return [...m.side1Names.map(playerLine), "vs", ...m.side2Names.map(playerLine)];
-}
-
-/** ISO-Datum -> "Freitag, 3. Juli 2026" (Locale des Nutzers). */
-function formatDate(iso: string | undefined, language: string): string {
-  const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
-  if (!p) return "";
-  return new Date(Number(p[1]), Number(p[2]) - 1, Number(p[3])).toLocaleDateString(language, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 }
 
 function buildSection(

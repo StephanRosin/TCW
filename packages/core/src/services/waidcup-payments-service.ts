@@ -15,6 +15,7 @@
 import {
   cleanPlayerName,
   playerNameKey,
+  waidcupPersonKey,
   type PoolStanding,
   type TournamentBracket,
   type WaidcupPaymentPerson,
@@ -51,10 +52,6 @@ interface PersonAcc {
 interface FirstMatch {
   date: string;
   time: string;
-}
-
-function personKeyFor(name: string): string {
-  return `name:${playerNameKey(name)}`;
 }
 
 /** Frühestes terminiertes Match je Spieler-Namens-Schlüssel. */
@@ -95,7 +92,7 @@ async function firstMatchByPlayer(database: TcwDb, tournamentId: number): Promis
 function addPlayer(persons: Map<string, PersonAcc>, rawName: string, discipline: string): void {
   const clean = cleanPlayerName(rawName);
   if (clean === "" || BYE.test(clean)) return;
-  const key = personKeyFor(clean);
+  const key = waidcupPersonKey(clean);
   let person = persons.get(key);
   if (!person) {
     person = { name: clean, nameKey: playerNameKey(rawName), disciplines: new Set() };
@@ -276,23 +273,20 @@ export interface WaidcupDeskState {
   present: boolean;
 }
 
-/**
- * Rückgängig am Empfang: setzt Zahlung und heutige Anwesenheit einer Person auf `restore`, aber nur, wenn
- * beides noch genau `expected` ist (der Stand direkt nach der rückgängig zu machenden Aktion). Sonst hat
- * inzwischen jemand anders etwas geändert: nichts wird geschrieben, Ergebnis false. Beides oder keines.
- */
-export function revertWaidcupDesk(
+/** Zahlung, Check-in und Rücknahme vergleichen und ändern denselben Stand unter derselben Sperre. */
+export function changeWaidcupDesk(
   database: TcwDb,
   tournamentId: number,
   personKey: string,
   day: string,
   expected: WaidcupDeskState,
-  restore: WaidcupDeskState,
+  target: WaidcupDeskState,
   at: string,
 ): Promise<boolean> {
+  if (expected.status === target.status && expected.present === target.present) return Promise.resolve(false);
   const lockKey = `waidcup-desk:${tournamentId}:${personKey}`;
   return database.transaction().execute(async (trx) => {
-    // Fehlende Zeilen lassen sich nicht sperren: eine Sperre pro Person reiht zwei Rückgängig hintereinander.
+    // Fehlende Zeilen lassen sich nicht sperren: auch die erste Zahlung und der erste Check-in brauchen die Personensperre.
     await sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.execute(trx);
     const payment = await trx.selectFrom("waidcup_payments").select("status")
       .where("tournament_id", "=", tournamentId).where("person_key", "=", personKey).executeTakeFirst();
@@ -300,8 +294,8 @@ export function revertWaidcupDesk(
       .where("tournament_id", "=", tournamentId).where("person_key", "=", personKey).where("day", "=", day).executeTakeFirst();
     const status: WaidcupPaymentStatus = payment?.status === "paid" || payment?.status === "cancelled" ? payment.status : "open";
     if (status !== expected.status || (checkin !== undefined) !== expected.present) return false;
-    if (status !== restore.status) await setWaidcupPayment(trx, tournamentId, personKey, restore.status, at);
-    if (expected.present !== restore.present) await setWaidcupCheckin(trx, tournamentId, personKey, day, restore.present, at);
+    if (status !== target.status) await setWaidcupPayment(trx, tournamentId, personKey, target.status, at);
+    if (expected.present !== target.present) await setWaidcupCheckin(trx, tournamentId, personKey, day, target.present, at);
     return true;
   });
 }

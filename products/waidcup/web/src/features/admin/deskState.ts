@@ -4,10 +4,9 @@
  */
 import type { WaidcupDeskPerson, WaidcupDeskResponse, WaidcupPaymentStatus } from "@tcw/shared";
 
-/** Person mit neuem Zahlungsstatus; „bezahlt" checkt eine heute spielende Person serverseitig auch ein. */
+/** Person mit neuem Zahlungsstatus; „bezahlt" checkt die Person für heute auch ein. */
 export function withStatus(person: WaidcupDeskPerson, next: WaidcupPaymentStatus): WaidcupDeskPerson {
-  const autoPresent = next === "paid" && person.playsToday;
-  return { ...person, status: next, present: autoPresent ? true : person.present };
+  return { ...person, status: next, present: next === "paid" || person.present };
 }
 
 /** Neuen Zustand mit geändertem Zahlungsstatus einer Person (inkl. CHF-Totals). */

@@ -226,7 +226,7 @@ export async function placeFree(trx: Trx, scope: Scope): Promise<boolean> {
   return (await countIn(trx, scope, OCCUPYING)) < (await capacityOf(trx, scope)) && (await countIn(trx, scope, ["waitlisted"])) === 0;
 }
 
-/** Direct mode: no two live registrations of a person in overlapping shifts on the same date. */
+/** No two live registrations of a person in overlapping shifts on the same date. */
 export async function assertNoClash(trx: Trx, personId: number, shift: { day: string; starts: string; ends: string }, exceptId?: number): Promise<void> {
   // A reserve place counts: it may turn into a place.
   let q = trx

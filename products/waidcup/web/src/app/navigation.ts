@@ -48,10 +48,6 @@ export function viewFromHash(hash: string): MainView {
   return (MAIN_VIEWS as readonly string[]).includes(key) ? (key as MainView) : DEFAULT_VIEW;
 }
 
-export function isKioskHash(hash: string): boolean {
-  return hash.replace(/^#/, "").trim().split("/")[0] === KIOSK_HASH;
-}
-
 /** Was der Kiosk zeigen soll: Live-Board oder ein Order-of-Play-Tag. */
 export type KioskTarget = { kind: "live" } | { kind: "orderofplay"; day: "today" | "tomorrow" };
 

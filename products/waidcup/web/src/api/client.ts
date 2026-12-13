@@ -16,7 +16,12 @@ import type {
 import { displayEventName } from "../lib/events.js";
 
 /** Zahlung und heutige Anwesenheit einer Person am Empfang. */
-export interface DeskState { status: WaidcupPaymentStatus; present: boolean }
+interface DeskState { status: WaidcupPaymentStatus; present: boolean }
+
+export type DeskChange =
+  | { action: "payments"; status: WaidcupPaymentStatus }
+  | { action: "checkin"; present: boolean }
+  | { action: "revert"; restore: DeskState };
 
 async function fetchJson<TResponse>(url: string): Promise<TResponse> {
   const response = await fetch(url, { cache: "no-store" });
@@ -103,32 +108,16 @@ export const waidcupApi = {
       };
     },
     desk: async (): Promise<WaidcupDeskResponse> => fetchJson("/api/waidcup/admin/desk"),
-    setPayment: async (personKey: string, status: WaidcupPaymentStatus): Promise<void> => {
-      const response = await fetch("/api/waidcup/admin/payments", {
+    changeDesk: async (day: string, personKey: string, expected: DeskState, change: DeskChange): Promise<boolean> => {
+      const { action, ...fields } = change;
+      const response = await fetch(`/api/waidcup/admin/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personKey, status }),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    },
-    /** Rückgängig in einem Schritt; false: inzwischen anders geändert (409), nichts geschrieben. */
-    revert: async (personKey: string, expected: DeskState, restore: DeskState): Promise<boolean> => {
-      const response = await fetch("/api/waidcup/admin/revert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personKey, expected, restore }),
+        body: JSON.stringify({ personKey, day, expected, ...fields }),
       });
       if (response.status === 409) return false;
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return true;
-    },
-    setCheckin: async (personKey: string, present: boolean): Promise<void> => {
-      const response = await fetch("/api/waidcup/admin/checkin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personKey, present }),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
     },
   },
 };

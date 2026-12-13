@@ -8,6 +8,7 @@
  * - `email=true`: feste Inline-Farben für die „Für E-Mail kopieren"-Vorlage –
  *   bewusst OHNE Ergebnis/Ball/Links, damit sich der Kopier-Export nicht ändert.
  */
+import { courtNumber, playerLine, splitRanking } from "../../lib/schedule.js";
 import type { CSSProperties, JSX } from "react";
 import { formatTimeBand, type WaidcupLiveMatch } from "@tcw/shared";
 import { PlayerLink, translateRound, useI18n } from "@tcw/tournament-ui";
@@ -16,12 +17,6 @@ export interface Grid {
   times: string[];
   courts: number[];
   byKey: Map<string, WaidcupLiveMatch>;
-}
-
-/** „Weiss Xenia (R5)" → { label: "Weiss Xenia", ranking: "R5" }. */
-function splitRanking(name: string): { label: string; ranking: string } {
-  const m = /^(.*?)\(([^()]*)\)$/.exec(name.trim());
-  return m ? { label: m[1]!.trim(), ranking: m[2]!.trim() } : { label: name.trim(), ranking: "" };
 }
 
 /** Eine Seite als „(R5) Weiss Xenia" bzw. Doppel „(R5/R4) A / B". */
@@ -51,12 +46,6 @@ function matchText(match: WaidcupLiveMatch, t: Translate): string {
   const has2 = match.side2Names.length > 0;
   if (!has1 && !has2) return tbdLabel(match, t);
   return `${has1 ? formatSide(match.side1Names) : "tbd"} vs. ${has2 ? formatSide(match.side2Names) : "tbd"}`;
-}
-
-/** Ein Spieler als „(R5) Nachname Vorname" (fürs mehrzeilige Anzeige-Layout). */
-function playerLine(name: string): string {
-  const { label, ranking } = splitRanking(name);
-  return ranking !== "" ? `(${ranking}) ${label}` : label;
 }
 
 /** Eine Spielerseite (ein/zwei Namen), bei Sieg fett hervorgehoben. Anwesende
@@ -154,10 +143,6 @@ function MatchFooter({ match }: Readonly<{ match: WaidcupLiveMatch }>): JSX.Elem
   return null;
 }
 
-function courtNumber(court: string): number {
-  return Number(/\d+/.exec(court)?.[0] ?? 0);
-}
-
 /**
  * Raster (Zeiten × Plätze) aus den Tagesmatches aufbauen.
  *
@@ -180,41 +165,6 @@ export function buildGrid(
     if (!byKey.has(key)) byKey.set(key, m);
   }
   return { times, courts, byKey };
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function localDateIso(now: Date): string {
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-}
-
-/**
- * Die zeitlich gerade „laufende" Zeit-Band-Zeile: die letzte Startzeit <= jetzt –
- * aber nur, wenn der angezeigte Tag wirklich heute ist. Sonst null (kein Ball).
- */
-export function currentBandTime(times: string[], dayIso: string | undefined, now: Date): string | null {
-  if (!dayIso || dayIso !== localDateIso(now)) return null;
-  const hhmm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-  let current: string | null = null;
-  for (const time of times) {
-    if (time <= hhmm) current = time;
-    else break;
-  }
-  return current;
-}
-
-/** ISO-Datum → „Freitag, 3. Juli 2026" (Locale des Nutzers). */
-export function formatDate(iso: string | undefined, language: string): string {
-  const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
-  if (!p) return "";
-  return new Date(Number(p[1]), Number(p[2]) - 1, Number(p[3])).toLocaleDateString(language, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 }
 
 /* --- Feste E-Mail-Farben (dürfen sich NICHT ans Theme anpassen) --- */

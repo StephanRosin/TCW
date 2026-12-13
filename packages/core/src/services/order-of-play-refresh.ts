@@ -12,12 +12,11 @@ import type { TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import {
   drawUrl,
-  gamePlanUrl,
   poolsUrl,
   tournamentInfoUrl,
 } from "../integrations/swisstennis/tournament-urls.js";
 import {
-  addGamePlanDay,
+  loadGamePlanDay,
   type ScheduleIndex,
 } from "../integrations/swisstennis/tournament-schedule.js";
 import {
@@ -97,12 +96,7 @@ export async function refreshOrderOfPlay(
   const dates = orderOfPlayDates(now, 1);
   const schedule: ScheduleIndex = new Map();
   for (const isoDate of dates) {
-    const [year, month, day] = isoDate.split("-");
-    try {
-      addGamePlanDay(schedule, isoDate, await client.fetchTournamentData(gamePlanUrl(tournamentId, `${day}.${month}.${year}`)));
-    } catch {
-      // Ein Tag ohne Antwort darf den Rest nicht kippen.
-    }
+    await loadGamePlanDay(schedule, isoDate, tournamentId, (url) => client.fetchTournamentData(url));
   }
 
   const records: MatchRecord[] = [];

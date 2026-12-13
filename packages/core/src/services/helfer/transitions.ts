@@ -7,8 +7,6 @@ export const STATUSES = ["registered", "waitlisted", "cancelled", "completed", "
 export type Status = (typeof STATUSES)[number];
 export type ActorKind = "member" | "admin" | "system";
 
-/** Confirmed outcomes: set by admins after the event; any helper admin may correct them. */
-export const OUTCOMES: readonly Status[] = ["completed", "not_needed", "no_show"];
 /** Statuses that take a place in a shift or on a day. */
 export const OCCUPYING: readonly Status[] = ["registered", "completed", "not_needed", "no_show"];
 /** Statuses that earn the event's points. */
