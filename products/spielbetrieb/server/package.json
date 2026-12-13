@@ -5,6 +5,7 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc -p tsconfig.json",
     "start": "tsx src/index.ts"

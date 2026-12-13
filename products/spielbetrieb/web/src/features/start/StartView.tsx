@@ -33,7 +33,6 @@ const ZONE = "Europe/Zurich";
 const HELFER_URL = "https://helfer.sterostxc.ch/";
 const APPS = [
   { key: "start.app.helfer", url: HELFER_URL },
-  { key: "start.app.punkte", url: "https://tcwhelfer.sterostxc.ch/" },
   { key: "start.app.cm", url: "https://tcw-cm.sterostxc.ch/", flag: "showCmLink" },
   { key: "start.app.waidcup", url: "https://waidcup.sterostxc.ch/", flag: "showWaidcupLink" },
 ] as const satisfies ReadonlyArray<{ key: string; url: string; flag?: keyof SiteSettings }>;

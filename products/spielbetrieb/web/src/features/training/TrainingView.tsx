@@ -1,9 +1,10 @@
 /**
- * Trainingsplan: Tageswahl (mobil horizontal scrollbar), Platzraster 1–4
+ * Trainingsplan: Tageswahl, Platzraster 1–4
  * für die Abendstunden und mehrsprachige Legende.
  */
 import { useState, type JSX } from "react";
 import { PUBLIC_TRAINING_COURTS, TRAINING_DAYS, formatTimeSpan, type TrainingDay } from "@tcw/shared";
+import { TrainingMobile } from "./TrainingMobile.js";
 import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
@@ -33,17 +34,19 @@ export function TrainingView(): JSX.Element {
   return (
     <section>
 
-      <div className="scroll-row" role="tablist" aria-label={t("training.daySelect")}>
+      <div className="scroll-row training-days" role="tablist" aria-label={t("training.daySelect")}>
         {TRAINING_DAYS.map((day) => (
           <button
             key={day}
             type="button"
             role="tab"
             className={`chip${day === activeDay ? " is-active" : ""}`}
+            aria-label={t(DAY_LABEL_KEYS[day])}
             aria-selected={day === activeDay}
             onClick={() => setActiveDay(day)}
           >
-            {t(DAY_LABEL_KEYS[day])}
+            <span className="training-days__long">{t(DAY_LABEL_KEYS[day])}</span>
+            <span className="training-days__short">{t(DAY_LABEL_KEYS[day]).slice(0, 2)}</span>
           </button>
         ))}
       </div>
@@ -53,7 +56,8 @@ export function TrainingView(): JSX.Element {
           const rows = data.days[activeDay] ?? [];
           return (
             <>
-              <div className="table-wrap">
+              <TrainingMobile key={activeDay + language} day={t(DAY_LABEL_KEYS[activeDay])} rows={rows} />
+              <div className="table-wrap training-desktop">
                 <table className="board training-grid">
                   <thead>
                     <tr>

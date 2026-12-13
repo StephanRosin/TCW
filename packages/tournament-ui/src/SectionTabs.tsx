@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { CompactMenu } from "./CompactHeader.js";
 import { useI18n } from "./I18nProvider.js";
 import { useSelectedInView } from "./useSelectedInView.js";
@@ -20,6 +20,8 @@ export type SectionEntry<View extends string> = SectionItem<View> | SectionGroup
 interface SectionProps<View extends string> {
   items: ReadonlyArray<SectionEntry<View>>;
   activeView: View;
+  mobile?: ReactNode;
+  animateSwipe?: boolean;
   onSelect: (view: View) => void;
 }
 
@@ -27,11 +29,11 @@ const MOBILE_TABS = 3;
 
 const isGroup = <View extends string>(entry: SectionEntry<View>): entry is SectionGroup<View> => "items" in entry;
 
-export function SectionTabs<View extends string>({ items, activeView, onSelect }: Readonly<SectionProps<View>>): JSX.Element {
+export function SectionTabs<View extends string>({ items, activeView, onSelect, mobile, animateSwipe }: Readonly<SectionProps<View>>): JSX.Element {
   const { t, language } = useI18n();
   const flat = items.flatMap((entry) => (isGroup(entry) ? entry.items : [entry]));
   const strip = useSelectedInView<HTMLDivElement>(`${activeView}:${flat.length}:${language}`);
-  useSwipeTabs(flat.map(({ view }) => view), activeView, onSelect);
+  useSwipeTabs(flat.map(({ view }) => view), activeView, onSelect, animateSwipe);
   const link = ({ view, labelKey }: SectionItem<View>): JSX.Element => (
     <button key={view} type="button" aria-current={view === activeView ? "page" : undefined} onClick={() => onSelect(view)}>
       {t(labelKey)}
@@ -55,12 +57,14 @@ export function SectionTabs<View extends string>({ items, activeView, onSelect }
         )}
       </div>
       <div className="sections__mobile">
-        {links.slice(0, MOBILE_TABS)}
-        {flat.length > MOBILE_TABS && (
-          <CompactMenu label={t("nav.more")} trigger={<span className="more">{t(current?.labelKey ?? "nav.more")}</span>}>
-            {links.slice(MOBILE_TABS)}
-          </CompactMenu>
-        )}
+        {mobile ?? (<>
+          {links.slice(0, MOBILE_TABS)}
+          {flat.length > MOBILE_TABS && (
+            <CompactMenu label={t("nav.more")} trigger={<span className="more">{t(current?.labelKey ?? "nav.more")}</span>}>
+              {links.slice(MOBILE_TABS)}
+            </CompactMenu>
+          )}
+        </>)}
       </div>
     </nav>
   );

@@ -8,10 +8,12 @@ import { KNOWN_TEXT_REPLACEMENTS, SUPPORTED_LANGUAGES } from "@tcw/shared";
 const products = join(import.meta.dirname, "../../../products");
 const dirs = readdirSync(products).map((p) => join(products, p, "web/public/i18n")).filter((d) => existsSync(d));
 
+dirs.push(join(import.meta.dirname, "helferpunkte"));
+
 test("i18n directories are found", () => assert.ok(dirs.length >= 3));
 
 for (const dir of dirs) {
-  test(`same keys in all languages: ${dir.split("/products/")[1]}`, () => {
+  test(`same keys in all languages: ${dir.replace(products, "")}`, () => {
     const keys = SUPPORTED_LANGUAGES.map((l) => Object.keys(JSON.parse(readFileSync(join(dir, `${l}.json`), "utf8")) as object).sort());
     for (const [i, k] of keys.entries()) assert.deepEqual(k, keys[0], `${SUPPORTED_LANGUAGES[i]} differs from de`);
     for (const k of keys[0]!.filter((x) => x.endsWith(".one"))) assert.ok(keys[0]!.includes(k.replace(/\.one$/, ".other")), k);

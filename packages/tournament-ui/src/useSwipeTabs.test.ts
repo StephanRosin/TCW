@@ -20,3 +20,11 @@ test("short, slow, diagonal swipes and unknown views do nothing", () => {
   assert.equal(swipeTarget(views, "teams", -120, 80, 300), null);
   assert.equal(swipeTarget(["a", "b"], "c" as "a", -120, 0, 300), null);
 });
+
+test("mobile drag: deliberate slow swipe, short flick and vertical scroll stay distinct", () => {
+  assert.equal(swipeTarget(views, "start", -180, 15, 1050, 390), "teams");
+  assert.equal(swipeTarget(views, "start", -60, 8, 200, 390), "teams");
+  assert.equal(swipeTarget(views, "teams", 60, 8, 1100, 390), null);
+  assert.equal(swipeTarget(views, "start", -120, 200, 200, 390), null);
+  assert.equal(swipeTarget(views, "start", -32, 2, 140, 320), null);
+});

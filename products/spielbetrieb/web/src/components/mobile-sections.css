@@ -1,0 +1,35 @@
+.sections .sections-menu { display: inline-flex; align-items: center; gap: 0.3rem; }
+.sections .sections-menu[data-current="true"] { color: var(--color-heading); box-shadow: inset 0 -3px var(--color-accent); }
+@media (max-width: 24rem) {
+  .club-layout .compact-header .sections__mobile { gap: 0.2rem; font-size: 0.94rem; }
+  .sections .sections-menu svg { width: 16px; }
+}
+html:has(.sections-sheet[open]) { overflow: hidden; }
+.sections-sheet {
+  padding: 0; margin: auto auto 0; width: min(100%, 36rem); max-width: none; max-height: 88dvh;
+  border: 0; border-radius: 24px 24px 0 0; background: var(--color-surface);
+  color: var(--color-text); overscroll-behavior: contain;
+}
+.sections-sheet::backdrop { background: var(--color-scrim); backdrop-filter: blur(4px); }
+.sections-sheet__body { padding: 1rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
+.sections-sheet__heading { display: flex; align-items: center; justify-content: space-between; }
+.sections-sheet h2 { font: 700 2rem/1 var(--font-title); margin: 0; color: var(--color-heading); }
+.sections-sheet h3 {
+  font: 600 0.92rem/1.2 var(--font-title); text-transform: uppercase; letter-spacing: 0.1em;
+  margin: 1rem 0 0.4rem; color: var(--color-text-muted);
+}
+.sections-sheet button {
+  display: flex; align-items: center; border: none; color: var(--color-heading); background: var(--color-surface-2);
+  min-height: 46px; padding: 0.5rem 0.85rem; border-radius: 12px; font: 600 1.125rem/1.15 var(--font-title);
+  text-align: left; overflow-wrap: anywhere;
+}
+.sections-sheet__heading button { width: 46px; border-radius: 50%; justify-content: center; }
+.sections-sheet svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.sections-sheet__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.sections-sheet__links button:only-child, .sections-sheet__links button:last-child:nth-child(odd) { grid-column: span 2; }
+.sections-sheet button[aria-current] { color: var(--color-btn-primary-text); background: var(--color-btn-primary-bg); }
+@media (prefers-reduced-motion: no-preference) {
+  .sections-sheet[open] { animation: open-sections 190ms ease-out; }
+  @keyframes open-sections { from { transform: translateY(100%); } }
+}
+@media (max-width: 74rem) { body:has(.club-layout) { overflow-x: clip; } }

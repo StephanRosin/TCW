@@ -3,6 +3,7 @@
  */
 import type {
   AgendaResponse,
+  HelferAuswertung,
   BracketResponse,
   CourtsResponse,
   CurrentWeather,
@@ -56,6 +57,7 @@ function resultsApi(basePath: string): ResultsApi {
 }
 
 export const publicApi = {
+  helferpunkte: () => fetchJson<HelferAuswertung>("/api/helferpunkte"),
   teams: () => fetchJson<PublicTeamsResponse>("/api/teams"),
   trainingPlan: () => fetchJson<TrainingPlanResponse>("/api/training-slots"),
   rankingChanges: () => fetchJson<RankingChangesResponse>("/api/ranking-changes"),

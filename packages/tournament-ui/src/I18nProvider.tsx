@@ -67,6 +67,17 @@ function interpolate(template: string, params?: Record<string, string | number>)
   return result;
 }
 
+export function createTranslator(translations: Translations | null, language: Language) {
+  const t = (key: string, params?: Record<string, string | number>): string =>
+    interpolate(translations?.[key] ?? key, params);
+  const rules = new Intl.PluralRules(LOCALES[language]);
+  const tp = (key: string, count: number, params?: Record<string, string | number>): string => {
+    const form = `${key}.${rules.select(count)}`;
+    return t(translations?.[form] === undefined ? `${key}.other` : form, { n: count, ...params });
+  };
+  return { t, tp };
+}
+
 async function loadTranslations(language: Language): Promise<Translations> {
   const response = await fetch(`/i18n/${language}.json`, { cache: "no-store" });
   if (!response.ok) {
@@ -123,13 +134,7 @@ export function I18nProvider({ children }: Readonly<{ children: ReactNode }>): J
   }, []);
 
   const value = useMemo<I18nContextValue>(() => {
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      interpolate(translations?.[key] ?? key, params);
-    const rules = new Intl.PluralRules(LOCALES[language]);
-    const tp = (key: string, count: number, params?: Record<string, string | number>): string => {
-      const form = `${key}.${rules.select(count)}`;
-      return t(translations?.[form] === undefined ? `${key}.other` : form, { n: count, ...params });
-    };
+    const { t, tp } = createTranslator(translations, language);
     return {
       language,
       locale: LOCALES[language],

@@ -17,130 +17,9 @@ h1, h2, h3, summary, legend { font-family: var(--font-title); line-height: 1.05;
 a { color: var(--color-link); }
 .leise { color: var(--color-text-muted); font-size: .9em; }
 .zahl { text-align: right !important; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-
-/* ---------- Einleitung mit Zähler über der Rangliste ---------- */
-.intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; padding-top: 1.5rem; }
-.intro-text { display: grid; gap: .75rem; justify-items: start; max-width: 34rem; }
-.intro-lead { margin: 0; font-size: 1.05rem; color: var(--color-text-muted); }
-.kopf-zahl { margin: 0; text-align: right; font-family: var(--font-title); text-transform: uppercase; animation: auftauchen .5s var(--ease) 1.4s both; }
-.kopf-zahl b { display: block; font-size: clamp(2.2rem, 5vw, 3rem); line-height: .9; color: var(--color-accent-text); font-variant-numeric: tabular-nums; }
-.kopf-zahl span { font-weight: 600; letter-spacing: .12em; font-size: .9rem; color: var(--color-text-muted); }
-
-/* On phones, keep the sign-up link visible when the header menu is closed. */
-@media (min-width: 48.01rem) { .intro-text .intro-link { display: none; } }
-
 /* ---------- Inhalt ---------- */
 .inhalt { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
-/* Rangliste auf einer Karte: Text nie direkt auf dem Foto-Schleier (DESIGN.md) */
-.oeffentlich fieldset.season__tabs { margin: 0; min-width: 0; }
 .oeffentlich .inhalt { width: min(71.25rem, 92%); padding: 2rem 0; }
-/* Die Rangliste in einer ruhigen Glasfläche; der Sandplatz darin bleibt deckend. */
-.wertung {
-  margin: 1.5rem auto; padding: 0 1.5rem 1.5rem; background: var(--glass-bg);
-  border: 1px solid var(--glass-border); border-radius: var(--glass-radius); box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-.leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: 1.5rem 0 1rem; }
-.stand { margin: 0; color: var(--color-text-muted); font-size: .95rem; }
-
-/* ---------- Der Platz ---------- */
-.platz {
-  /* Ausnahme laut DESIGN.md: Sandplatz und Ball sind die Ranglisten-Grafik und bleiben in beiden
-     Themen gleich, ebenso die Schattierungen in .bahn. */
-  --sand: #b5482a;
-  --kreide-linie: #ffffff;
-  --ball: #d8ec3f;
-  --ball-licht: #f1fb9a;
-  --ball-schatten: #a9bd1c;
-  --spalten: minmax(12rem, 16rem) 1fr 7.5rem;
-  margin-bottom: 3rem;
-}
-.achse, .team { display: grid; grid-template-columns: var(--spalten); column-gap: 1.25rem; }
-.achse { font-family: var(--font-title); font-size: .8rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--color-text-muted); padding-bottom: .35rem; }
-.achse > span { grid-column: 2; grid-row: 1; }
-.achse > span:last-child { justify-self: end; }
-.achse-netz { justify-self: center; color: var(--color-text); }
-
-.teams { list-style: none; margin: 0; padding: 0; }
-.team { min-height: 4.1rem; }
-.team:target .team-name a { background: var(--color-own-row); }
-.team-name { display: flex; flex-direction: column; justify-content: center; padding: .4rem 0; border-bottom: 1px solid var(--color-border); }
-.team-name a {
-  font-family: var(--font-title); font-weight: 700; font-size: 1.25rem; text-transform: uppercase; letter-spacing: .02em;
-  color: var(--color-heading); text-decoration: none; align-self: flex-start;
-}
-.team-name a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-.team-name span { font-size: .9rem; color: var(--color-text-muted); }
-.team-name span.ok { color: var(--color-success); font-weight: 700; }
-.team-name .team-captain { color: var(--color-text); font-size: .95rem; }
-
-.team-zahlen { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-family: var(--font-numeric); font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--color-border); }
-.team-punkte { font-size: 1.1rem; color: var(--color-text-muted); font-weight: 500; }
-.team-punkte b { font-size: 1.9rem; font-weight: 700; color: var(--color-heading); }
-.team-zahlen .fehlt { color: var(--color-accent-text); font-weight: 600; font-size: 1rem; }
-.team-zahlen .plus { color: var(--color-success); font-weight: 700; font-size: 1rem; }
-.team-zahlen .team-prognose { color: var(--color-text-muted); font-size: .9rem; }
-
-.bahn {
-  position: relative;
-  background:
-    /* Schleppnetz-Streifen im Sand */
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 14px, rgba(0, 0, 0, .03) 14px 28px),
-    var(--sand);
-  border: solid var(--kreide-linie); border-width: 2px 3px 0;
-}
-.team:first-child .bahn { border-top-width: 3px; }
-.team:last-child .bahn { border-bottom-width: 3px; }
-.bahn-spur { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .2)); }
-.bahn-prognose {
-  /* Prognose: gestrichelte helle Spur bis zu einem Umriss-Ball, unter Netz und Ball */
-  position: absolute; top: 50%; height: 4px; margin-top: -2px;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .6) 0 6px, transparent 6px 11px);
-}
-.bahn-prognose::after {
-  content: ""; position: absolute; right: -10px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%;
-  border: 2px dashed var(--ball); box-sizing: border-box; background: color-mix(in srgb, var(--ball) 20%, transparent);
-}
-.bahn-netz {
-  position: absolute; left: 50%; top: -2px; bottom: 0; width: 4px; margin-left: -2px; background: var(--kreide-linie);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .2);
-  transform-origin: top; animation: netz-zieht .35s ease-out calc(var(--i, 0) * 25ms) both;
-}
-.team:last-child .bahn-netz { bottom: -3px; }
-.bahn-ball {
-  position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
-  /* zwei Kreisbögen als Naht */
-  background:
-    radial-gradient(circle 14px at -6px 50%, transparent 11px, rgba(255, 255, 255, .9) 11.5px 13px, transparent 13.5px),
-    radial-gradient(circle 14px at 30px 50%, transparent 11px, rgba(255, 255, 255, .9) 11.5px 13px, transparent 13.5px),
-    radial-gradient(circle at 35% 30%, var(--ball-licht), var(--ball) 55%, var(--ball-schatten));
-  box-shadow: 0 3px 5px rgba(40, 10, 0, .45);
-  /* Der Aufschlag darf federn: einmaliger Moment der Grafik, kein Bedienelement (DESIGN.md, Motion). */
-  animation: aufschlag .55s cubic-bezier(.25, .9, .35, 1.25) calc(.4s + var(--i, 0) * 70ms) both;
-}
-.team-drueben .bahn-ball { box-shadow: 0 3px 5px rgba(40, 10, 0, .45), 0 0 0 3px color-mix(in srgb, var(--ball) 35%, transparent); }
-
-@keyframes netz-zieht { from { transform: scaleY(0); } }
-@keyframes aufschlag {
-  0% { opacity: 0; transform: translateY(-26px) scale(1.5); }
-  60% { opacity: 1; transform: translateY(2px) scale(.92); }
-  100% { transform: none; }
-}
-@keyframes auftauchen { from { opacity: 0; transform: translateY(8px); } }
-
-/* ---------- Erklärung ---------- */
-.erklaerung { border-top: 1px solid var(--color-border); padding: 1.25rem 0 2rem; }
-.erklaerung summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; }
-.erklaerung summary::-webkit-details-marker { display: none; }
-.erklaerung summary::before { content: "▸"; font-size: 1.2rem; color: var(--color-accent); transition: transform var(--dur) var(--ease); }
-.erklaerung[open] summary::before { transform: rotate(90deg); }
-.erklaerung h2 { font-size: 2rem; text-transform: uppercase; }
-.erklaerung-raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; margin-top: 1.25rem; }
-.erklaerung h3 { font-size: 1.3rem; text-transform: uppercase; color: var(--color-accent-text); margin: 0 0 .4rem; }
-.erklaerung h3:not(:first-child) { margin-top: 1.4rem; }
-.erklaerung p { margin: 0 0 .8rem; }
-
 /* ---------- Tabellen und Hinweise ---------- */
 .tabelle { width: 100%; border-collapse: collapse; font-size: .95rem; }
 .tabelle td, .tabelle th { padding: .35rem .5rem; border-bottom: 1px solid var(--color-border); text-align: left; }
@@ -159,27 +38,8 @@ a { color: var(--color-link); }
 
 /* ---------- Handy ---------- */
 @media (max-width: 760px) {
-  .intro { padding-top: 1rem; }
-  .kopf-zahl { text-align: left; display: flex; align-items: baseline; gap: .5rem; }
-  .kopf-zahl b { display: inline; font-size: 2rem; }
   .inhalt { padding: 0 1.1rem; }
   .oeffentlich .inhalt { padding-top: 1.4rem; }
-  .wertung { margin: 0; padding: 0 1rem 1rem; }
-  .leiste { padding: .6rem 0; border-bottom: 1px solid var(--color-border); }
-  .oeffentlich .season__tabs { width: 100%; }
-  .oeffentlich .season__tabs button { flex: 1; }
-  .stand { font-size: .85rem; }
-  /* The lane spans the full width under each team: the axis runs over that width once at the top. */
-  .achse { grid-template-columns: 1fr; font-size: .75rem; }
-  .achse > span { grid-column: 1; }
-  .team { grid-template-columns: 1fr auto; grid-template-areas: "name zahlen" "bahn bahn"; padding: .5rem 0 .75rem; min-height: 0; }
-  .team-name { grid-area: name; border: 0; padding: 0; }
-  .team-zahlen { grid-area: zahlen; border: 0; }
-  .team-name a { font-size: 1.1rem; min-height: 44px; display: inline-flex; align-items: center; }
-  .team-punkte b { font-size: 1.5rem; }
-  .bahn, .team:first-child .bahn, .team:last-child .bahn { grid-area: bahn; height: 26px; border-width: 2px; margin-top: .35rem; }
-  .bahn-netz, .team:last-child .bahn-netz { top: 0; bottom: 0; }
-  .erklaerung-raster { grid-template-columns: 1fr; gap: 1rem; }
   .hinweis ul { columns: 1; }
 }
 
@@ -292,7 +152,4 @@ input.schmal { width: 8rem; }
   .admin-link { display: inline-flex; align-items: center; min-height: 44px; }
   /* Reiter als eigene, seitlich scrollbare Zeile statt über den Rand */
   .reiter { order: 5; width: 100%; margin: 0; overflow-x: auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bahn-ball, .bahn-netz, .kopf-zahl { animation: none; }
 }
