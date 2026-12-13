@@ -10,7 +10,7 @@ interface Block {
 export function blocks(rows: TrainingRow[]): Block[] {
   const result: Block[] = [];
   for (const { time, courts } of rows) {
-    const [from = time, to = ""] = time.split(/\s*[-–]\s*/);
+    const [from = time, to = ""] = time.split(/[-–]/, 2).map((part) => part.trim());
     const last = result.at(-1);
     if (last && last.to === from && courts.length === last.courts.length && courts.every((name, i) => last.courts[i] === name)) {
       last.to = to;

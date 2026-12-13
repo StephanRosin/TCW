@@ -8,7 +8,7 @@ test("Trainingszeiten nur bei gleicher Belegung und ohne Lücke verbinden", () =
   const day = blocks([
     { time: "18:00-18:30", courts: full },
     { time: "18:30-19:00", courts: [...full] },
-    { time: "19:00–19:30", courts: changed },
+    { time: "19:00 – 19:30", courts: changed },
     { time: "20:00-20:30", courts: changed },
   ]);
   assert.deepEqual(day, [
