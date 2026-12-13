@@ -153,3 +153,17 @@ export function einzelFuerTeam(gender: string, category: string): number {
   if (gender === "Herren") return ["45+", "55+"].includes(category.trim()) ? 5 : 6;
   throw new Error(`Einzelzahl für Teams der Gruppe „${gender}“ unbekannt: Regel in einzelFuerTeam ergänzen.`);
 }
+
+/** The date with the same weekday nearest to the same day and month in `year` (29 Feb counts as 1 Mar). */
+export function sameWeekdayIn(iso: string, year: number): string {
+  const from = new Date(`${iso}T12:00:00Z`);
+  const to = new Date(Date.UTC(year, from.getUTCMonth(), from.getUTCDate(), 12));
+  let shift = (from.getUTCDay() - to.getUTCDay() + 7) % 7;
+  if (shift > 3) shift -= 7;
+  to.setUTCDate(to.getUTCDate() + shift);
+  return to.toISOString().slice(0, 10);
+}
+
+export interface PlanSlot { label: string; starts: string; ends: string }
+export interface PlanShift extends PlanSlot { min: number; max: number; sourceShiftId?: number }
+export interface PlanDay { day: string; need: number | null; shifts: PlanShift[]; windows: PlanSlot[] }

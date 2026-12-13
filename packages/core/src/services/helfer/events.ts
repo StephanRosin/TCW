@@ -9,11 +9,14 @@
  * updates it), the event last. Collect: sign-up and planner lock the day, then the shift; the admin does
  * the same. Counts are taken after locking.
  */
+import { sameWeekdayIn, type PlanDay, type PlanSlot } from "@tcw/shared";
 import { sql } from "kysely";
 import type { TcwDb } from "../../db/kysely.js";
 import { ValidationError } from "../admin/errors.js";
 import { capacityOf, lockScope, promoteInScope, type Trx } from "./registrations.js";
 import { OCCUPYING } from "./transitions.js";
+
+export { sameWeekdayIn };
 
 const hhmm = (t: string): string => t.slice(0, 5);
 const LIVE = ["registered", "waitlisted"] as const;
@@ -185,9 +188,13 @@ function validDate(day: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day; // 2027-02-30 rolls over
 }
 
-export async function saveDay(db: TcwDb, input: { id?: number; eventId: number; day: string; need: number | null }, now: Date): Promise<number> {
+function checkDay(input: Pick<PlanDay, "day" | "need">): void {
   if (!validDate(input.day)) throw new ValidationError("Ungültiges Datum.");
   if (input.need !== null && (!Number.isInteger(input.need) || input.need < 0 || input.need > 999)) throw new ValidationError("Bedarf: 0 bis 999.");
+}
+
+export async function saveDay(db: TcwDb, input: { id?: number; eventId: number; day: string; need: number | null }, now: Date): Promise<number> {
+  checkDay(input);
   return db.transaction().execute(async (trx) => {
     const event = await trx.selectFrom("event").select(["id", "mode", "season"]).where("id", "=", input.eventId).executeTakeFirst();
     if (!event) throw new ValidationError("Diesen Anlass gibt es nicht.");
@@ -231,6 +238,12 @@ export function deleteDay(db: TcwDb, id: number): Promise<void> {
 
 export interface ShiftInput { id?: number; dayId: number; label: string; starts: string; ends: string; min: number; max: number; sort?: number }
 
+function checkLimits(input: Pick<ShiftInput, "min" | "max">): void {
+  if (!Number.isInteger(input.min) || !Number.isInteger(input.max) || input.min < 0 || input.max < 1 || input.max > 99 || input.min > input.max) {
+    throw new ValidationError("Minimum 0 bis Maximum, Maximum 1 bis 99.");
+  }
+}
+
 function checkSlot(starts: string, ends: string): void {
   if (!TIME.test(starts) || !TIME.test(ends)) throw new ValidationError("Zeiten als HH:MM angeben.");
   if (ends <= starts) throw new ValidationError("Das Ende muss nach dem Anfang liegen (keine Schichten über Mitternacht).");
@@ -242,9 +255,7 @@ function checkSlot(starts: string, ends: string): void {
  */
 export async function saveShift(db: TcwDb, input: ShiftInput, now: Date): Promise<number> {
   checkSlot(input.starts, input.ends);
-  if (!Number.isInteger(input.min) || !Number.isInteger(input.max) || input.min < 0 || input.max < 1 || input.max > 99 || input.min > input.max) {
-    throw new ValidationError("Minimum 0 bis Maximum, Maximum 1 bis 99.");
-  }
+  checkLimits(input);
   const values = { label: text(input.label, 60, "Bezeichnung", true), starts: input.starts, ends: input.ends, min: input.min, max: input.max, sort: input.sort ?? 0 };
   return db.transaction().execute(async (trx) => {
     const day = await trx.selectFrom("event_day").innerJoin("event", "event.id", "event_day.event_id").select(["event_day.id", "event.mode"])
@@ -389,15 +400,54 @@ export function copyEvent(db: TcwDb, input: { fromEventId: number; season: numbe
   });
 }
 
-/** The date with the same weekday nearest to the same day and month in `year` (29 Feb counts as 1 Mar). */
-export function sameWeekdayIn(iso: string, year: number): string {
-  const from = new Date(`${iso}T12:00:00Z`);
-  const to = new Date(Date.UTC(year, from.getUTCMonth(), from.getUTCDate(), 12));
-  let shift = (from.getUTCDay() - to.getUTCDay() + 7) % 7;
-  if (shift > 3) shift -= 7;
-  to.setUTCDate(to.getUTCDate() + shift);
-  return to.toISOString().slice(0, 10);
-}
-
 const swissDate = (iso: string): string =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
+
+function slotValues(slot: PlanSlot, sort: number, dayId: number) {
+  checkSlot(slot.starts, slot.ends);
+  return { day_id: dayId, sort, label: text(slot.label, 60, "Bezeichnung", true), starts: slot.starts, ends: slot.ends };
+}
+
+async function insertPlanDay(trx: Trx, eventId: number, event: EventInput, day: PlanDay): Promise<void> {
+  checkDay(day);
+  if (Number(day.day.slice(0, 4)) !== event.season) throw new ValidationError("Tag ausserhalb der gewählten Saison.");
+  if (event.mode === "direct" && (day.windows.length || day.need !== null)) {
+    throw new ValidationError("Zeitfenster und Tagesbedarf gehören zum Modus Verfügbarkeit.");
+  }
+  const capacity = event.mode === "direct" ? day.shifts.length : day.need ?? day.shifts.reduce((sum, s) => sum + s.min, 0);
+  if (event.visible && !capacity) throw new ValidationError(`${swissDate(day.day)}: Schichten oder Helferbedarf fehlen.`);
+  const { id } = await trx.insertInto("event_day").values({ event_id: eventId, day: day.day, need: day.need }).returning("id").executeTakeFirstOrThrow();
+  if (day.windows.length) {
+    await trx.insertInto("availability_window").values(day.windows.map((w, i) => slotValues(w, i, id))).execute();
+  }
+  for (const [sort, shift] of day.shifts.entries()) {
+    checkLimits(shift);
+    const values = { ...slotValues(shift, sort, id), min: shift.min, max: shift.max };
+    const added = await trx.insertInto("shift").values(values).returning("id").executeTakeFirstOrThrow();
+    if (shift.sourceShiftId === undefined) continue;
+    // The original task breakdown, never registrations or assignments, follows the shift.
+    const needs = await trx.selectFrom("shift_task_need").select(["task_id", "count"]).where("shift_id", "=", shift.sourceShiftId).execute();
+    if (needs.reduce((n, item) => n + item.count, 0) !== shift.max) {
+      throw new ValidationError("Der Aufgabenbedarf der Vorlage hat sich geändert. Bitte die Vorlage neu laden.");
+    }
+    await trx.insertInto("shift_task_need").values(needs.map((n) => ({ ...n, shift_id: added.id }))).execute();
+  }
+}
+
+/** Create only. A member must never see an event with a partially saved schedule. */
+export async function createEventPlan(db: TcwDb, event: EventInput, days: PlanDay[]): Promise<number> {
+  if (event.id !== undefined) throw new ValidationError("Nur neue Anlässe können angelegt werden.");
+  if (event.visible && !days.length) throw new ValidationError("Zum Veröffentlichen fehlt ein Einsatztag.");
+  if (new Set(days.map((d) => d.day)).size !== days.length) throw new ValidationError("Jeden Einsatztag nur einmal angeben.");
+  const name = text(event.name, 120, "Name", true);
+  return db.transaction().execute(async (trx) => {
+    // Serialise retries and simultaneous submissions of the same name.
+    await sql`SELECT pg_advisory_xact_lock(${event.season}::int, hashtext(lower(${name})))`.execute(trx);
+    const duplicate = await trx.selectFrom("event").select("id").where("season", "=", event.season)
+      .where(sql<boolean>`lower(name) = lower(${name})`).executeTakeFirst();
+    if (duplicate) throw new ValidationError(`Einen Anlass „${name}“ gibt es in ${event.season} schon.`);
+    const id = await saveEvent(trx, event);
+    for (const day of days) await insertPlanDay(trx, id, event, day);
+    return id;
+  });
+}

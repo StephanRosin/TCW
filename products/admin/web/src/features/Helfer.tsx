@@ -1,5 +1,6 @@
 /** Modul Helfer: Anlässe verwalten und Schichtplaner, umschaltbar oben im Reiter. */
 import { useState, type JSX } from "react";
+import { presenceLink } from "./HelferAttendance.js";
 import { HelferEvents, type EventPick } from "./HelferEvents.js";
 import { HelferPlanner } from "./HelferPlanner.js";
 import { useSeasonPicker } from "./SeasonPicker.js";
@@ -22,6 +23,7 @@ export function Helfer({ editable }: Readonly<{ editable: boolean }>): JSX.Eleme
       <nav className="toolbar" aria-label="Helfer">
         <button type="button" className="tcw-btn" aria-pressed={view === "events"} onClick={() => setView("events")}>Anlässe</button>
         <button type="button" className="tcw-btn" aria-pressed={view === "planner"} onClick={() => setView("planner")}>Schichtplaner (Verfügbarkeiten)</button>
+        {season && <a className="tcw-btn" href={presenceLink(season)}>Präsenzliste</a>}
       </nav>
       {error && <LoadError text={error} onRetry={reload} />}
       {season === null && !error && <p className="hint">Lädt …</p>}

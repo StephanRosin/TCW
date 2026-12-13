@@ -13,6 +13,7 @@ import { TournamentsAdmin } from "./features/TournamentsAdmin.js";
 import { ActionsAdmin } from "./features/ActionsAdmin.js";
 import { SettingsAdmin } from "./features/SettingsAdmin.js";
 import { PersonsAdmin } from "./features/PersonsAdmin.js";
+import { HelferAttendance } from "./features/HelferAttendance.js";
 import { Helfer } from "./features/Helfer.js";
 import { UsersAdmin } from "./features/UsersAdmin.js";
 import { AccountAdmin } from "./features/AccountAdmin.js";
@@ -70,6 +71,10 @@ export function App(): JSX.Element {
   if (me === undefined) return <p>Lädt…</p>;
   // An invite or login link in the fragment always goes to the login screen first.
   if (me === null || /^#(invite|magic)=/.test(window.location.hash)) return <Login onLoggedIn={load} />;
+
+  if (/^#helfer\/praesenz(?:\/\d{4}(?:\/\d+)?)?$/.test(hash) && canRead(me.permissions, "helfer")) {
+    return <HelferAttendance hash={hash} editable={canWrite(me.permissions, "helfer")} />;
+  }
 
   const tabs = TABS.filter((tab) => tab.visible(me));
   const activeTab = tabs.find((tab) => `#${tab.key}` === hash) ?? tabs[0]!;

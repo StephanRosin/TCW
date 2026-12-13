@@ -6,7 +6,7 @@ import { openPgKysely, TCW_SEARCH_PATH } from "../../db/kysely.js";
 import { openTestDb } from "../../db/test-db.js";
 import type { TcwSchema } from "../../db/types.js";
 import { listMemberEvents } from "./member-views.js";
-import { copyEvent, sameWeekdayIn, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
+import { createEventPlan, copyEvent, sameWeekdayIn, deleteDay, deleteEvent, deleteShift, deleteWindow, saveDay, saveEvent, saveShift, saveWindow, adminEvents } from "./events.js";
 import { signUpCollect, signUpDirect } from "./registrations.js";
 import { setShiftNeeds, saveTask } from "./tasks.js";
 import { personWithEmail, withDb } from "./test-mail.js";
@@ -302,4 +302,45 @@ test("nextHelferEvent: skips a direct day without shifts, keeps a collect day; s
     await asPublic.destroy();
     await close();
   }
+});
+
+test("wizard: atomic schedule, hidden drafts, one publication and no partial saves", async () => {
+  await withDb(async (db) => {
+    const event = { ...base, mode: "direct" as const, name: "Opening" };
+    const shift = { label: "Netze", starts: "08:00", ends: "12:00", min: 2, max: 3 };
+    const day = { day: "2027-04-03", need: null, shifts: [shift], windows: [] };
+    await assert.rejects(createEventPlan(db, event, []), /Einsatztag/);
+    await assert.rejects(createEventPlan(db, event, [day, day]), /einmal/);
+    await assert.rejects(createEventPlan(db, event, [day, { ...day, day: "2027-04-04", shifts: [{ ...shift, max: 1 }] }]), /Maximum/);
+    assert.deepEqual(await adminEvents(db, 2027), []);
+    const draft = await createEventPlan(db, { ...event, visible: false }, []);
+    await assert.rejects(createEventPlan(db, { ...event, id: draft }, [day]), /neue Anlässe/);
+    assert.equal((await adminEvents(db, 2027))[0]?.visible, false);
+    const next = { ...event, name: "Closing" };
+    const results = await Promise.allSettled([createEventPlan(db, next, [day]), createEventPlan(db, next, [day])]);
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    const live = (await adminEvents(db, 2027)).find((e) => e.visible);
+    assert.equal(live?.days[0]?.shifts[0]?.label, "Netze");
+  });
+});
+
+test("wizard: collect copies needs and windows without registrations, refuses changed maximum", async () => {
+  await withDb(async (db) => {
+    const event = { ...base, mode: "collect" as const, name: "Waidcup" };
+    const window = { label: "Früh", starts: "08:00", ends: "12:00" };
+    const source = await saveEvent(db, { ...event, name: "Vorlage" });
+    const dayId = await saveDay(db, { eventId: source, day: "2027-07-01", need: 4 }, NOW);
+    const sourceShiftId = await saveShift(db, { ...window, dayId, min: 2, max: 4 }, NOW);
+    const taskId = await saveTask(db, { name: "Bar" });
+    await setShiftNeeds(db, sourceShiftId, [{ taskId, count: 4 }]);
+    const shift = { ...window, min: 2, max: 4, sourceShiftId };
+    const day = { day: "2027-07-21", need: null, shifts: [shift], windows: [window] };
+    await assert.rejects(createEventPlan(db, event, [{ ...day, need: 0 }]), /Helferbedarf/);
+    await assert.rejects(createEventPlan(db, event, [{ ...day, shifts: [{ ...shift, max: 3 }] }]), /Aufgabenbedarf/);
+    const id = await createEventPlan(db, event, [day]);
+    const created = (await adminEvents(db, 2027)).find((e) => e.id === id);
+    assert.equal(created?.registrations, 0);
+    assert.equal(created?.days[0]?.shifts[0]?.hasNeeds, true);
+    assert.equal(created?.days[0]?.windows[0]?.label, "Früh");
+  });
 });

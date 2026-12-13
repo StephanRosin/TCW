@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { audit, clientIp, type Actor, type AuthDb } from "@tcw/auth";
 import {
   adminAddRegistration, adminChangeStatus, adminEvents, assign, eventRegistrations, findPersons, moveRegistration, registrationsCsv, registrationsCsvFilename, copyEvent, copyNeeds, deleteDay, deleteEvent, deleteShift, deleteWindow, listTasks, plannerDay, plannerEvents, publishDay,
-  saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
+  createEventPlan, saveDay, saveEvent, saveShift, saveTask, saveWindow, setShiftNeeds, ValidationError, type TcwDb,
 } from "@tcw/core";
 
 interface HelferDependencies {
@@ -60,6 +60,28 @@ function needsOf(value: unknown): { taskId: number; count: number }[] {
     if (!Number.isInteger(n?.count)) throw new ValidationError("Ungültiger Bedarf.");
     return { taskId: idOf(n.taskId), count: n.count as number };
   });
+}
+
+function eventOf(b: Record<string, unknown>) {
+  const close = b.signupsCloseAt === null || b.signupsCloseAt === undefined ? null : new Date(str(b.signupsCloseAt, "Anmeldeschluss"));
+  if (close && Number.isNaN(close.getTime())) throw new ValidationError("Ungültiger Anmeldeschluss.");
+  if (typeof b.points !== "number") throw new ValidationError("Punkte fehlen.");
+  return {
+    id: b.id === undefined ? undefined : idOf(b.id), season: int(b.season, "Saison"), name: str(b.name, "Name"),
+    description: optStr(b.description), location: optStr(b.location), link: optStr(b.link), points: b.points, mode: b.mode as "direct" | "collect",
+    visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
+  };
+}
+
+function rows(value: unknown, limit: number): Record<string, unknown>[] {
+  if (!Array.isArray(value) || value.length > limit || value.some((v) => !v || typeof v !== "object" || Array.isArray(v))) {
+    throw new ValidationError("Ungültiger Einsatzplan.");
+  }
+  return value;
+}
+
+function slotOf(s: Record<string, unknown>) {
+  return { label: str(s.label, "Bezeichnung"), starts: str(s.starts, "Beginn"), ends: str(s.ends, "Ende") };
 }
 
 export function registerHelferRoutes(app: FastifyInstance, { database, authDb, trustedProxy }: HelferDependencies): void {
@@ -134,15 +156,23 @@ export function registerHelferRoutes(app: FastifyInstance, { database, authDb, t
 
   app.post("/api/helfer/events", write, async (request) => {
     const b = body(request);
-    const close = b.signupsCloseAt === null || b.signupsCloseAt === undefined ? null : new Date(str(b.signupsCloseAt, "Anmeldeschluss"));
-    if (close && Number.isNaN(close.getTime())) throw new ValidationError("Ungültiger Anmeldeschluss.");
-    if (typeof b.points !== "number") throw new ValidationError("Punkte fehlen.");
-    const id = await saveEvent(database, {
-      id: b.id === undefined ? undefined : idOf(b.id), season: int(b.season, "Saison"), name: str(b.name, "Name"),
-      description: optStr(b.description), location: optStr(b.location), link: optStr(b.link), points: b.points, mode: b.mode as "direct" | "collect",
-      visible: bool(b.visible, "Sichtbar"), cancelCutoffHours: int(b.cancelCutoffHours, "Abmeldefrist"), signupsCloseAt: close,
-    });
+    const id = await saveEvent(database, eventOf(b));
     await record(request, "helfer.event", `event:${id}`);
+    return { id };
+  });
+
+  app.post("/api/helfer/event-plans", write, async (request) => {
+    const b = body(request);
+    const event = eventOf(b);
+    const days = rows(b.days, 366).map((d) => ({
+      day: str(d.day, "Datum"), need: optInt(d.need, "Bedarf"),
+      windows: rows(d.windows, 100).map(slotOf),
+      shifts: rows(d.shifts, 100).map((s) => ({
+        ...slotOf(s), min: int(s.min, "Minimum"), max: int(s.max, "Maximum"), sourceShiftId: optId(s.sourceShiftId) ?? undefined,
+      })),
+    }));
+    const id = await createEventPlan(database, event, days);
+    await record(request, "helfer.event", `event:${id}`, event.visible ? "published" : "draft");
     return { id };
   });
 
