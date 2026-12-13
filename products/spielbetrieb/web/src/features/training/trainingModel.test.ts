@@ -1,21 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blocks, lanes, shortName } from "./trainingModel.js";
+import { lanes, shortName, trainingGrid } from "./trainingModel.js";
 
-test("Trainingszeiten nur bei gleicher Belegung und ohne Lücke verbinden", () => {
-  const full = ["A", "A", "B", "B"];
-  const changed = ["A", "A", "B", "12h"];
-  const day = blocks([
-    { time: "18:00-18:30", courts: full },
-    { time: "18:30-19:00", courts: [...full] },
-    { time: "19:00 – 19:30", courts: changed },
-    { time: "20:00-20:30", courts: changed },
+test("Freitagsdoppel bleibt auf vier Zeitzeilen und zwei einstündige Blöcke verteilt", () => {
+  const courts = ["Freitagsdoppel", "Freitagsdoppel", null, null];
+  const times = ["18:00-18:30", "18:30-19:00", "19:00 – 19:30", "19:30-20:00"];
+  const grid = trainingGrid(times.map((time) => ({ time, courts })));
+  assert.deepEqual(grid.map((row) => row.from), ["18:00", "18:30", "19:00", "19:30"]);
+  assert.deepEqual(grid.map((row) => row.cells.length), [2, 0, 2, 0]);
+  assert.deepEqual(grid[0]!.cells[0], { first: 1, count: 2, name: "Freitagsdoppel", rowSpan: 2, end: "19:00" });
+  assert.equal(grid[2]!.cells[0]!.end, "20:00");
+  assert.deepEqual(trainingGrid([{ time: "18:00-20:00", courts }]), grid);
+});
+
+test("Mittwoch bleibt die linke Hälfte verbunden, während rechts das Team wechselt", () => {
+  const grid = trainingGrid([
+    { time: "19:00-20:00", courts: ["A", "A", null, null] },
+    { time: "19:00-19:30", courts: [null, null, "B", "B"] },
+    { time: "19:30-20:00", courts: [null, null, "C", "C"] },
   ]);
-  assert.deepEqual(day, [
-    { from: "18:00", to: "19:00", courts: full },
-    { from: "19:00", to: "19:30", courts: changed },
-    { from: "20:00", to: "20:30", courts: changed },
+  assert.deepEqual(grid[0]!.cells.map((cell) => cell.rowSpan), [2, 1]);
+  assert.deepEqual(grid[1]!.cells, [{ first: 3, count: 2, name: "C", rowSpan: 1, end: "20:00" }]);
+});
+
+test("Weder Platzwechsel noch Zeitlücken verbinden", () => {
+  const grid = trainingGrid([
+    { time: "18:00-18:30", courts: ["A", "A", "B", "B"] },
+    { time: "18:30-19:00", courts: ["A", "A", "B", "12h"] },
+    { time: "19:30-20:00", courts: ["A", "A", "B", "12h"] },
   ]);
+  assert.deepEqual(grid.map((row) => row.cells.length), [2, 2, 3]);
+  assert.equal(grid[0]!.cells[1]!.end, "18:30");
+  assert.deepEqual(trainingGrid([]), []);
 });
 
 test("Nur benachbarte Plätze mit demselben Eintrag zusammenfassen", () => {

@@ -6,6 +6,7 @@
   .scroll-row.training-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; overflow: visible; }
   .training-days .chip { padding: 0; min-height: 44px; min-width: 0; }
   .training-mobile table {
+    --slot-height: 3rem;
     table-layout: fixed; width: 100%; border-collapse: separate; border-spacing: 0;
     background: var(--color-surface); border: 1px solid var(--color-border);
     border-radius: var(--radius); overflow: hidden; font: 600 1rem/1.2 var(--font-title);
@@ -13,15 +14,22 @@
   .training-mobile th, .training-mobile td { text-align: center; padding: 0; overflow-wrap: anywhere; }
   .training-mobile thead th { padding: 0.75rem 0; font-size: 0.9rem; background: var(--color-surface-2); }
   .training-mobile th:first-child { width: 19%; }
+  .training-mobile table:lang(en) th:first-child { width: 24%; }
   .training-mobile tbody th, .training-mobile td { border-top: 1px solid var(--color-border); }
-  .training-mobile tbody th { font-variant-numeric: tabular-nums; font-size: 0.94rem; }
-  .training-mobile tbody th span { display: block; font-size: 0.84rem; color: var(--color-text-muted); }
-  .training-mobile td { border-left: 1px solid var(--color-border); color: var(--color-text-muted); height: 3.65rem; }
+  .training-mobile .hour-start > * { border-top-color: color-mix(in srgb, var(--color-heading) 28%, var(--color-border)); }
+  .training-mobile tbody th {
+    height: var(--slot-height); font-variant-numeric: tabular-nums; font-size: 0.9rem;
+    background: var(--color-surface-2);
+  }
+  .training-mobile tbody th:lang(en) { font-size: 0.81rem; }
+  .training-mobile tbody th span { display: block; font-size: 0.9em; color: var(--color-text-muted); }
+  .training-mobile td { border-left: 1px solid var(--color-border); color: var(--color-text-muted); }
   .training-mobile button {
     border: none; background: color-mix(in srgb, var(--color-heading) 7%, var(--color-surface));
     color: var(--color-heading); font: inherit; padding: 0.35rem 0.2rem; width: 100%; height: 100%;
-    min-height: 3.65rem; text-wrap: balance; overflow-wrap: anywhere; outline-offset: -3px;
+    min-height: calc(var(--slot-height) - 1px); text-wrap: balance; overflow-wrap: anywhere; outline-offset: -3px;
   }
+  .training-mobile td[rowspan="2"] button { min-height: calc(2 * var(--slot-height) - 1px); }
   .training-mobile button.is-reservable { background: transparent; color: var(--color-text-muted); font-weight: 500; }
   .training-mobile button[aria-pressed="true"] { background: var(--color-btn-primary-bg); color: var(--color-btn-primary-text); }
   .training-mobile output { display: block; text-wrap: balance; font-size: 0.875rem; text-align: center; margin-top: 0.75rem; color: var(--color-text); }

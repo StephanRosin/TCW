@@ -1,7 +1,7 @@
 import { useState, type JSX } from "react";
 import { formatClock, formatTimeRange, PUBLIC_TRAINING_COURTS, type TrainingRow } from "@tcw/shared";
 import { useI18n } from "../../i18n/I18nProvider.js";
-import { blocks, lanes, shortName } from "./trainingModel.js";
+import { shortName, trainingGrid } from "./trainingModel.js";
 import "./training.css";
 
 export function TrainingMobile({ day, rows }: Readonly<{ day: string; rows: TrainingRow[] }>): JSX.Element {
@@ -9,7 +9,7 @@ export function TrainingMobile({ day, rows }: Readonly<{ day: string; rows: Trai
   const [selected, setSelected] = useState("");
   return (
     <div className="training-mobile">
-      <table aria-label={day}>
+      <table aria-label={day} lang={language}>
         <thead>
           <tr>
             <th scope="col">{t("training.time")}</th>
@@ -17,18 +17,18 @@ export function TrainingMobile({ day, rows }: Readonly<{ day: string; rows: Trai
           </tr>
         </thead>
         <tbody>
-          {blocks(rows).map(({ from, to, courts }) => (
-            <tr key={from}>
+          {trainingGrid(rows).map(({ from, to, cells }) => (
+            <tr key={from} className={from.endsWith(":00") ? "hour-start" : undefined}>
               <th scope="row">
                 {formatClock(from, language)}
                 {to && <span>– {formatClock(to, language)}</span>}
               </th>
-              {lanes(courts).map(({ first, count, name }) => {
+              {cells.map(({ first, count, name, rowSpan, end }) => {
                 const number = count === 1 ? String(first) : `${first}–${first + count - 1}`;
                 const label = name === "12h" ? t("training.legend.twelveHours.text") : translateKnown(name ?? "");
-                const detail = `${formatTimeRange(from, to, language)} · ${t("training.court", { number })} · ${label}`;
+                const detail = `${formatTimeRange(from, end, language)} · ${t("training.court", { number })} · ${label}`;
                 return (
-                  <td key={first} colSpan={count}>
+                  <td key={first} colSpan={count} rowSpan={rowSpan}>
                     {name ? (
                       <button type="button" aria-label={detail} aria-pressed={selected === detail}
                         className={name === "12h" ? "is-reservable" : undefined}

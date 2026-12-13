@@ -11,6 +11,7 @@ import { useI18n } from "../../i18n/I18nProvider.js";
 import { formatDateOnly } from "../../lib/formatDate.js";
 import type { RatingsSubView } from "../../app/navigation.js";
 import { COMPARE_ROWS, levelColor, primaryLevel, COMPARE_LEVELS } from "./compareData.js";
+import "./ratings.css";
 
 const TREND_ARROW: Record<"up" | "down" | "flat", string> = { up: "↑", down: "↓", flat: "•" };
 
@@ -27,7 +28,7 @@ function ChangesTable({ items }: Readonly<{ items: RankingChange[] }>): JSX.Elem
             <th>{t("ratings.player")}</th>
             <th>{t("ratings.new")}</th>
             <th>{t("ratings.old")}</th>
-            <th>{t("ratings.date")}</th>
+            <th className="ratings-date">{t("ratings.date")}</th>
           </tr>
         </thead>
         <tbody>
@@ -51,7 +52,7 @@ function ChangesTable({ items }: Readonly<{ items: RankingChange[] }>): JSX.Elem
                   {item.newKlassierung}
                 </td>
                 <td data-label={t("ratings.before")}>{item.oldKlassierung}</td>
-                <td data-label={t("ratings.date")}>{formatDateOnly(item.changedAt)}</td>
+                <td className="ratings-date">{formatDateOnly(item.changedAt)}</td>
               </tr>
             );
           })}
