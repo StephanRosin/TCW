@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { addRosterPlayer, openTestDb } from "../db/test-db.js";
 import { upsertPlayer } from "./player-registry.js";
 import { getPublicTeams } from "./teams-service.js";
+import { listTeams } from "./admin/teams-admin.js";
+import { getTrainingPlan } from "./training-service.js";
 
 test("getPublicTeams liest Klassierung + mytennis-URL aus dem Register, nicht aus den players-Spalten", async () => {
   const { db, close } = await openTestDb();
@@ -80,6 +82,46 @@ test("getPublicTeams zeigt nur die aktuelle Saison, markiert Zweitteams und verw
 
     await db.updateTable("season").set({ is_current: false }).execute();
     await assert.rejects(getPublicTeams(db), /Keine aktuelle Saison/);
+  } finally {
+    await close();
+  }
+});
+
+test("Gleichnamige Teams tragen in Teamliste und Trainingsplan die Initialen des aktuellen Captains", async () => {
+  const { db, close } = await openTestDb();
+  try {
+    const team = { gender: "Herren", category: "Aktiv" };
+    const create = async (liga: string) =>
+      (await db.insertInto("team").values({ ...team, liga }).returning("id").executeTakeFirstOrThrow()).id;
+    const first = await create("1. Liga");
+    const second = await create("1. Liga");
+    const unique = await create("2. Liga");
+    await db.insertInto("season").values({ year: 2028 }).execute();
+    await addRosterPlayer(db, { name: "Nina Neu", team_id: first, captain_status: 1, season: 2028 });
+    await addRosterPlayer(db, { name: "Vera Vice", team_id: second, captain_status: 2 });
+    await addRosterPlayer(db, { name: "Simon Felix", team_id: first, captain_status: 1 });
+    await addRosterPlayer(db, { name: "Alex Max Roth", team_id: second, captain_status: 1 });
+    await addRosterPlayer(db, { name: "Only One", team_id: unique, captain_status: 1 });
+    const slot = { time_from: "19:00", time_to: "19:30", court_number: 1, label_override: "" };
+    await db.insertInto("training_slots").values([
+      { ...slot, day: "Mittwoch", team_id: first },
+      { ...slot, day: "Dienstag", team_id: second },
+      { ...slot, day: "Dienstag", team_id: unique, court_number: 2 },
+      { ...slot, day: "Dienstag", team_id: null, court_number: 3, label_override: "12h" },
+    ]).execute();
+
+    const titles = ["Herren Aktiv 1. Liga (SF)", "Herren Aktiv 1. Liga (AR)", "Herren Aktiv 2. Liga"];
+    assert.deepEqual((await getPublicTeams(db)).herren.map((t) => t.title), titles);
+    assert.deepEqual((await listTeams(db)).map((t) => t.displayName), titles);
+    const { days } = await getTrainingPlan(db);
+    assert.equal(days.Mittwoch![0]!.courts[0], titles[0]);
+    assert.deepEqual(days.Dienstag![0]!.courts, [titles[1], titles[2], "12h", null]);
+
+    await db.updateTable("season").set({ is_current: false }).execute();
+    await db.updateTable("season").set({ is_current: true }).where("year", "=", 2028).execute();
+    const next = await getTrainingPlan(db);
+    assert.equal(next.days.Mittwoch![0]!.courts[0], "Herren Aktiv 1. Liga (NN)");
+    assert.equal(next.days.Dienstag![0]!.courts[0], "Herren Aktiv 1. Liga");
   } finally {
     await close();
   }

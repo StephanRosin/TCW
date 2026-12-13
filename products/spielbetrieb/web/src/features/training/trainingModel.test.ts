@@ -46,6 +46,7 @@ test("Kurznamen lassen Altersklasse, Liga und freie Texte erkennbar", () => {
   const terms: Record<string, string> = { "gender.women": "Damen", "gender.men": "Herren", "leagues.nlc": "NLC" };
   const compact = (name: string) => shortName(name, "de", (key) => terms[key] ?? key);
   assert.equal(compact("Damen Aktiv 1. Liga"), "D Akt 1L");
+  assert.equal(compact("Herren Aktiv 1. Liga (SF)"), "H Akt 1L (SF)");
   assert.equal(compact("Herren 55+ 2. Liga"), "H 55+ 2L");
   assert.equal(compact("Herren Aktiv NLC"), "H Akt NLC");
   assert.equal(compact("Freitagsdoppel"), "Freitagsdoppel");

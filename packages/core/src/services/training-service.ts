@@ -14,23 +14,16 @@ import {
   type TrainingRow,
 } from "@tcw/shared";
 import type { TcwDb } from "../db/kysely.js";
+import { currentSeason } from "./roster.js";
+import { seasonTeams } from "./teams-service.js";
 
 interface SlotRow {
   day: string;
   time_from: string;
   time_to: string;
   court_number: number;
-  team_gender: string | null;
-  team_category: string | null;
-  team_liga: string | null;
+  team_id: number | null;
   label_override: string;
-}
-
-function slotLabel(row: SlotRow): string | null {
-  if (row.team_gender !== null) {
-    return `${row.team_gender} ${row.team_category} ${row.team_liga}`.replace(/\s+/g, " ").trim();
-  }
-  return row.label_override.trim() === "" ? null : row.label_override.trim();
 }
 
 function isWithinPublicWindow(row: SlotRow): boolean {
@@ -42,13 +35,11 @@ function isPublicCourt(courtNumber: number): boolean {
 }
 
 export async function getTrainingPlan(database: TcwDb): Promise<TrainingPlanResponse> {
+  const teams = await seasonTeams(database, await currentSeason(database));
+  const titles = new Map(teams.map((team) => [team.id, team.title]));
   const rows: SlotRow[] = await database
     .selectFrom("training_slots as s")
-    .leftJoin("team as t", "t.id", "s.team_id")
-    .select([
-      "s.day", "s.time_from", "s.time_to", "s.court_number", "s.label_override",
-      "t.gender as team_gender", "t.category as team_category", "t.liga as team_liga",
-    ])
+    .select(["s.day", "s.time_from", "s.time_to", "s.court_number", "s.label_override", "s.team_id"])
     .orderBy("s.time_from")
     .orderBy("s.time_to")
     .orderBy("s.court_number")
@@ -76,7 +67,7 @@ export async function getTrainingPlan(database: TcwDb): Promise<TrainingPlanResp
       days[row.day]?.push(trainingRow);
     }
     const courtIndex = row.court_number - 1;
-    trainingRow.courts[courtIndex] = slotLabel(row);
+    trainingRow.courts[courtIndex] = row.team_id === null ? row.label_override.trim() || null : titles.get(row.team_id) ?? null;
   }
 
   return { days };

@@ -1,9 +1,10 @@
 /**
  * Admin-CRUD für Teams. Der Anzeigename ergibt sich aus Geschlecht, Kategorie
- * und Liga und ist nicht editierbar.
+ * und Liga, bei Namensgleichheit ergänzt um die Initialen des Captains.
  */
-import { CAPTAIN_STATUS, compareTeamsWithinGender, genderRank, type AdminTeam, type Gender } from "@tcw/shared";
+import { compareTeamsWithinGender, genderRank, type AdminTeam } from "@tcw/shared";
 import type { TcwDb } from "../../db/kysely.js";
+import { seasonTeams } from "../teams-service.js";
 import { currentSeason, repairPrimaries } from "../roster.js";
 import { runDatabaseWrite, ValidationError } from "./errors.js";
 
@@ -41,49 +42,10 @@ function validateTeam(input: Partial<TeamInput>): TeamInput {
   };
 }
 
-interface TeamRow {
-  id: number;
-  gender: string;
-  category: string;
-  liga: string;
-  teamziel: string;
-  trainingstag: string;
-  captain: string | null;
-}
-
-function toAdminTeam(row: TeamRow): AdminTeam {
-  return {
-    id: row.id,
-    displayName: `${row.gender} ${row.category} ${row.liga}`.replace(/\s+/g, " ").trim(),
-    captain: row.captain,
-    gender: row.gender as Gender,
-    category: row.category,
-    liga: row.liga,
-    teamziel: row.teamziel,
-    trainingstag: row.trainingstag,
-  };
-}
-
 export async function listTeams(database: TcwDb): Promise<AdminTeam[]> {
-  const season = await currentSeason(database);
-  const rows: TeamRow[] = await database
-    .selectFrom("team as t")
-    .select((eb) => [
-      "t.id", "t.gender", "t.category", "t.liga", "t.teamziel", "t.trainingstag",
-      eb.selectFrom("team_assignment as a")
-        .innerJoin("person as p", "p.id", "a.person_id")
-        .select("p.name")
-        .whereRef("a.team_id", "=", "t.id")
-        .where("a.season", "=", season)
-        .where("a.captain_status", "=", CAPTAIN_STATUS.captain)
-        .orderBy("a.id")
-        .limit(1)
-        .as("captain"),
-    ])
-    .orderBy("t.id")
-    .execute();
-  return rows
-    .map(toAdminTeam)
+  const teams = await seasonTeams(database, await currentSeason(database));
+  return teams
+    .map(({ title, ...team }) => ({ ...team, displayName: title }))
     .sort((a, b) => genderRank(a.gender) - genderRank(b.gender) || compareTeamsWithinGender(a, b));
 }
 
