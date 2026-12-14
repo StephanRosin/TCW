@@ -54,7 +54,8 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
     case "start":
       return <StartView settings={state.settings} matchesState={state.matchesState} onOpenEncount={state.openEncounter} />;
     case "teams":
-      return <TeamsView />;
+      return <TeamsView calendarYear={state.settings.showMatches && state.matchesState.status === "ready"
+        ? state.matchesState.data.calendar?.year : undefined} />;
     case "ticker":
       return <TickerView />;
     case "training":
@@ -128,7 +129,10 @@ function Layout(): JSX.Element {
     if (matchMedia("(max-width: 74rem)").matches) window.scrollTo({ top: 0, behavior: "instant" });
     navigate(next);
   };
-  const stand = matchesState.status === "ready" ? matchesState.data.updatedAt : "";
+  // Der Importstand der Vorjahresbegegnungen datiert weder Saisonkalender noch Kader oder Agenda.
+  const matches = matchesState.status === "ready" ? matchesState.data : null;
+  const preview = matches?.calendar && matches.calendar.year > Number(matches.year);
+  const stand = preview && ["start", "matches", "teams", "agenda"].includes(view) ? "" : matches?.updatedAt ?? "";
   const [pendingEncounter, setPendingEncounter] = useState<EncountRef | null>(null);
 
   useEffect(() => {

@@ -1,6 +1,5 @@
 .training-mobile, .training-days__short { display: none; }
 @media (max-width: 48rem) {
-  .club-layout main.container:has(.training-mobile) { padding: 0.85rem 0.65rem; }
   .training-desktop, .training-days__long { display: none; }
   .training-mobile, .training-days__short { display: block; }
   .scroll-row.training-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; overflow: visible; }

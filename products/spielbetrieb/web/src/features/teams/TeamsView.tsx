@@ -45,8 +45,10 @@ function PlayerName({ player }: Readonly<{ player: PublicPlayer }>): JSX.Element
 function TeamCard({
   team,
   onOpenPhoto,
+  showCalendar,
 }: Readonly<{
   team: PublicTeam;
+  showCalendar: boolean;
   onOpenPhoto: (photo: ActivePhoto) => void;
 }>): JSX.Element {
   const { t, translateKnown } = useI18n();
@@ -88,6 +90,11 @@ function TeamCard({
             </span>
           )}
         </div>
+        {showCalendar && (
+          <a className="link-btn" href={`#matches/team-${team.id}`} aria-label={`${t("nav.matches")} · ${displayTitle}`}>
+            {t("nav.matches")} →
+          </a>
+        )}
         <table className="team-board">
           <tbody>
             {team.players.map((player) => (
@@ -107,7 +114,7 @@ function TeamCard({
   );
 }
 
-export function TeamsView(): JSX.Element {
+export function TeamsView({ calendarYear }: Readonly<{ calendarYear?: number }>): JSX.Element {
   const { t } = useI18n();
   const state = useResource(() => publicApi.teams(), []);
   const [section, setSection] = useState<GenderSection>("damen");
@@ -117,7 +124,7 @@ export function TeamsView(): JSX.Element {
     <section>
       <div className="season">
         <div>
-          <div className="season__year">{t("app.season", { year: 2026 })}</div>
+          {state.status === "ready" && <div className="season__year">{t("app.season", { year: state.data.season })}</div>}
           <h1>{t("app.heading")}</h1>
         </div>
         <div className="season__tabs" role="tablist">
@@ -149,7 +156,7 @@ export function TeamsView(): JSX.Element {
           return (
             <div className="team-grid">
               {teams.map((team) => (
-                <TeamCard key={team.id} team={team} onOpenPhoto={setPhoto} />
+                <TeamCard key={team.id} team={team} showCalendar={calendarYear === data.season} onOpenPhoto={setPhoto} />
               ))}
             </div>
           );

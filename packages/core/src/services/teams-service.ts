@@ -115,5 +115,5 @@ export async function getPublicTeams(database: TcwDb): Promise<PublicTeamsRespon
 
   const damen = teams.filter((team) => team.gender === "Damen").sort(compareTeamsWithinGender);
   const herren = teams.filter((team) => team.gender === "Herren").sort(compareTeamsWithinGender);
-  return { damen, herren };
+  return { season, damen, herren };
 }

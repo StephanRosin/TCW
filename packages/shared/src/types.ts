@@ -49,6 +49,7 @@ export interface PublicTeam {
 }
 
 export interface PublicTeamsResponse {
+  season: number;
   damen: PublicTeam[];
   herren: PublicTeam[];
 }
@@ -105,7 +106,28 @@ export interface ScheduledMatch {
   playoffLigueId: number;
 }
 
+export interface InterclubDate {
+  number: number;
+  date: string;
+  end?: string;
+  note?: string;
+}
+
+export interface InterclubPhase {
+  name: string;
+  dates: InterclubDate[];
+  deadline?: boolean;
+  note?: string;
+}
+
+export interface InterclubCalendar {
+  year: number;
+  leagues: { league: string; phases: InterclubPhase[] }[];
+}
+
 export interface MatchesResponse {
+  /** Rahmentermine der Kadersaison, unabhängig vom letzten ClubResult-Import. */
+  calendar?: InterclubCalendar;
   source: string;
   updatedAt: string;
   year: string;
@@ -326,6 +348,8 @@ export interface TournamentsResponse {
 // ---------------------------------------------------------------------------
 
 export interface AgendaEvent {
+  provisional?: boolean;
+  supplement?: string;
   /** Exakt formatierte Datums-/Zeitangabe wie auf der Vereinsseite. */
   dateLabel: string;
   title: string;

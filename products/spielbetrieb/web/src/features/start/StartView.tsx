@@ -27,6 +27,7 @@ import { GOTCOURTS_URL } from "../../components/SiteHeader.js";
 import { webcamSrc } from "../plaetze/PlaetzeView.js";
 import { clockTime, useCourts } from "../plaetze/useCourts.js";
 import { TeamPhotoModal } from "../teams/TeamPhotoModal.js";
+import { formatRoundDate, showCalendarFirst, upcomingRounds } from "../matches/calendar.js";
 import "./start.css";
 
 const ZONE = "Europe/Zurich";
@@ -357,10 +358,12 @@ function Interclub({ data, failed, showMatches, onOpenEncount }: Readonly<{
   showMatches: boolean;
   onOpenEncount: (encountId: number, year: string, type: ResultType) => void;
 }>): JSX.Element {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [tab, setTab] = useState<"upcoming" | "results">("upcoming");
   const done = !showMatches || tab === "results";
   const today = zurichNow().day;
+  const calendar = !done && data && showCalendarFirst(data) ? data.calendar : undefined;
+  const rounds = calendar ? upcomingRounds(calendar, today).slice(0, ROWS) : [];
   const dated: DatedMatch[] = (data?.matches ?? []).map((match) => ({
     match,
     date: parseGermanDayMonth(match.date, Number(match.year || data?.year)),
@@ -372,7 +375,7 @@ function Interclub({ data, failed, showMatches, onOpenEncount }: Readonly<{
   return (
     <section className="start-block" aria-labelledby="start-ic-title">
       <div className="start-block__head">
-        <h2 id="start-ic-title">{t("start.interclub")}</h2>
+        <h2 id="start-ic-title">{t("start.interclub")} {done ? data?.year : calendar?.year}</h2>
         {showMatches && (
           <div className="start-tabs">
             <button type="button" aria-pressed={!done} onClick={() => setTab("upcoming")}>{t("start.upcoming")}</button>
@@ -381,8 +384,17 @@ function Interclub({ data, failed, showMatches, onOpenEncount }: Readonly<{
         )}
       </div>
       {failed && <p className="start-empty">{t("matches.loadError")}</p>}
-      {data && rows.length === 0 && <p className="start-empty">{t(done ? "start.noResults" : "start.noUpcoming")}</p>}
+      {data && rows.length === 0 && rounds.length === 0 && <p className="start-empty">{t(done ? "start.noResults" : "start.noUpcoming")}</p>}
       <ul className="start-list">
+        {rows.length === 0 && rounds.map((entry) => (
+          <li className="start-row" key={entry.number}>
+            <CalendarDay date={parseDay(entry.date)} />
+            <span className="start-row__info">
+              <strong>{t("ic.groups")} · {t("matches.round", { round: entry.number })}</strong>
+              <span>{formatRoundDate(entry, locale)}</span>
+            </span>
+          </li>
+        ))}
         {rows.slice(0, ROWS).map((item) => (
           <MatchRow key={`${item.match.encountId}-${item.match.date}-${item.match.liga}`} item={item} done={done} onOpen={open} />
         ))}
@@ -412,7 +424,7 @@ function AgendaRow({ event }: Readonly<{ event: AgendaEvent }>): JSX.Element {
       <CalendarDay date={parseDay(dayPart)} />
       <span className="start-row__info">
         <strong>{event.title}</strong>
-        <span>{[when, translateKnown(event.category)].filter(Boolean).join(" · ")}</span>
+        <span>{[when, event.provisional ? t("agenda.provisional") : translateKnown(event.category)].filter(Boolean).join(" · ")}</span>
       </span>
     </>
   );

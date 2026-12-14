@@ -819,11 +819,17 @@ table.board thead th.numeric {
 }
 @media (max-width: 860px) {
   .results-columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .team-picker__group {
     grid-template-columns: 1fr;
     gap: 0.3rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  .results-columns table.board :is(th, td) {
+    padding-inline: 0.35rem;
   }
 }
 

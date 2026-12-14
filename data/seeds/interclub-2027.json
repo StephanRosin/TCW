@@ -1,0 +1,223 @@
+{
+  "year": 2027,
+  "leagues": [
+    {
+      "league": "standard",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-05-01", "end": "2027-05-02"},
+            {"number": 2, "date": "2027-05-08", "end": "2027-05-09"},
+            {"number": 3, "date": "2027-05-22", "end": "2027-05-23"}
+          ]
+        },
+        {
+          "name": "groupReserves",
+          "dates": [
+            {"number": 1, "date": "2027-05-06", "note": "ascension"},
+            {"number": 2, "date": "2027-05-15", "note": "whitSat"},
+            {"number": 3, "date": "2027-05-17", "note": "whitMon"},
+            {"number": 4, "date": "2027-05-29", "end": "2027-05-30"}
+          ]
+        },
+        {
+          "name": "playoffs",
+          "dates": [
+            {"number": 4, "date": "2027-06-05", "end": "2027-06-06"},
+            {"number": 5, "date": "2027-06-12", "end": "2027-06-13", "note": "second"},
+            {"number": 6, "date": "2027-06-19", "end": "2027-06-20", "note": "third"},
+            {"number": 7, "date": "2027-06-26", "end": "2027-06-27", "note": "nlc"}
+          ]
+        },
+        {
+          "name": "playoffReserves",
+          "dates": [
+            {"number": 5, "date": "2027-06-12", "end": "2027-06-13"},
+            {"number": 6, "date": "2027-06-19", "end": "2027-06-20"},
+            {"number": 7, "date": "2027-06-26", "end": "2027-06-27"},
+            {"number": 8, "date": "2027-07-03", "end": "2027-07-04"}
+          ]
+        }
+      ]
+    },
+    {
+      "league": "lower",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-05-01", "end": "2027-05-02"},
+            {"number": 2, "date": "2027-05-08", "end": "2027-05-09"},
+            {"number": 3, "date": "2027-05-22", "end": "2027-05-23"},
+            {"number": 4, "date": "2027-06-05", "end": "2027-06-06"},
+            {"number": 5, "date": "2027-06-12", "end": "2027-06-13"}
+          ]
+        },
+        {
+          "name": "groupReserves",
+          "dates": [
+            {"number": 1, "date": "2027-05-06", "note": "ascension"},
+            {"number": 2, "date": "2027-05-15", "note": "whitSat"},
+            {"number": 3, "date": "2027-05-17", "note": "whitMon"},
+            {"number": 4, "date": "2027-05-29", "end": "2027-05-30"},
+            {"number": 5, "date": "2027-06-19", "end": "2027-06-20"},
+            {"number": 6, "date": "2027-06-26", "end": "2027-06-27"}
+          ]
+        },
+        {
+          "name": "promotion",
+          "dates": [
+            {"number": 6, "date": "2027-06-26", "end": "2027-06-27"},
+            {"number": 7, "date": "2027-07-03", "end": "2027-07-04"}
+          ],
+          "note": "winners"
+        },
+        {
+          "name": "playoffReserves",
+          "dates": [
+            {"number": 7, "date": "2027-07-03", "end": "2027-07-04"}
+          ]
+        }
+      ]
+    },
+    {
+      "league": "nla",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-05-01", "end": "2027-05-02"},
+            {"number": 2, "date": "2027-05-08", "end": "2027-05-09"},
+            {"number": 3, "date": "2027-05-22", "end": "2027-05-23"}
+          ]
+        },
+        {
+          "name": "groupReserves",
+          "dates": [
+            {"number": 1, "date": "2027-05-06", "note": "ascension"},
+            {"number": 2, "date": "2027-05-15", "note": "whitSat"},
+            {"number": 3, "date": "2027-05-17", "note": "whitMon"},
+            {"number": 4, "date": "2027-05-29", "end": "2027-05-30"}
+          ]
+        },
+        {
+          "name": "semis",
+          "dates": [
+            {"number": 4, "date": "2027-06-05", "end": "2027-06-06"}
+          ]
+        },
+        {
+          "name": "playoffReserves",
+          "dates": [
+            {"number": 5, "date": "2027-06-12", "end": "2027-06-13"}
+          ]
+        },
+        {
+          "name": "burgdorf",
+          "dates": [
+            {"number": 5, "date": "2027-06-18", "end": "2027-06-19"}
+          ]
+        }
+      ]
+    },
+    {
+      "league": "nlb",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-05-01"},
+            {"number": 2, "date": "2027-05-08"},
+            {"number": 3, "date": "2027-05-22"},
+            {"number": 4, "date": "2027-05-29"},
+            {"number": 5, "date": "2027-06-05"}
+          ]
+        },
+        {
+          "name": "promotion",
+          "dates": [
+            {"number": 6, "date": "2027-06-12", "note": "men"}
+          ]
+        }
+      ]
+    },
+    {
+      "league": "senior",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-04-30"},
+            {"number": 2, "date": "2027-05-07"},
+            {"number": 3, "date": "2027-05-14"}
+          ],
+          "deadline": true,
+          "note": "weekdays"
+        },
+        {
+          "name": "groupReserves",
+          "dates": [
+            {"number": 1, "date": "2027-05-28", "note": "all"}
+          ],
+          "deadline": true
+        },
+        {
+          "name": "seniorPlayoffs",
+          "dates": [
+            {"number": 4, "date": "2027-06-04"},
+            {"number": 5, "date": "2027-06-11", "note": "only65"}
+          ],
+          "deadline": true
+        },
+        {
+          "name": "roundReserves",
+          "dates": [
+            {"number": 4, "date": "2027-06-11"},
+            {"number": 5, "date": "2027-06-18", "note": "only65"}
+          ],
+          "deadline": true
+        },
+        {
+          "name": "burgdorf",
+          "dates": [
+            {"number": 5, "date": "2027-06-18", "end": "2027-06-19", "note": "onlyNla"}
+          ]
+        }
+      ]
+    },
+    {
+      "league": "seniorLower",
+      "phases": [
+        {
+          "name": "groups",
+          "dates": [
+            {"number": 1, "date": "2027-04-30"},
+            {"number": 2, "date": "2027-05-07"},
+            {"number": 3, "date": "2027-05-14"},
+            {"number": 4, "date": "2027-05-21"},
+            {"number": 5, "date": "2027-05-28"}
+          ],
+          "deadline": true,
+          "note": "weekdays"
+        },
+        {
+          "name": "groupReserves",
+          "dates": [
+            {"number": 1, "date": "2027-06-18", "note": "all"},
+            {"number": 2, "date": "2027-05-28", "note": "extra"}
+          ],
+          "deadline": true
+        },
+        {
+          "name": "promotion",
+          "dates": [
+            {"number": 6, "date": "2027-06-04"}
+          ],
+          "deadline": true,
+          "note": "extraWinners"
+        }
+      ]
+    }
+  ]
+}

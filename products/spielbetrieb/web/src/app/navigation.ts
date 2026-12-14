@@ -77,6 +77,7 @@ const RATINGS_ALIASES: Record<string, MainView> = {
 
 export function viewFromHash(hash: string): MainView {
   const key = hash.replace(/^#/, "").trim();
+  if (/^matches\/(teams|leagues|fixtures|team-\d+)$/.test(key)) return "matches";
   if (/^helferpunkte\/team-\d+$/.test(key)) return "helferpunkte";
   if ((MAIN_VIEWS as readonly string[]).includes(key)) {
     return key as MainView;

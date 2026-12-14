@@ -92,7 +92,7 @@ function splitDateTime(raw: string): DateParts {
 }
 
 /** Erzeugt das Datumslabel exakt wie auf der Vereinsseite. */
-function buildDateLabel(start: string, end: string, isFullDay: boolean): string {
+export function buildDateLabel(start: string, end: string, isFullDay: boolean): string {
   const from = splitDateTime(start);
   const to = splitDateTime(end);
   const sameDay = from.date === to.date;

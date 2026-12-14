@@ -8,6 +8,7 @@ import "@tcw/shared/styles/app.css";
 
 import "@tcw/shared/styles/compact.css";
 import "./features/teams/teams.css";
+import "./scene.css";
 
 const container = document.getElementById("root");
 if (!container) {

@@ -8,6 +8,7 @@ import { publicApi } from "../../api/client.js";
 import { useResource } from "../../api/useResource.js";
 import { ResourceView } from "../../components/ResourceView.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
+import "./agenda.css";
 
 export function AgendaView(): JSX.Element {
   const { t } = useI18n();
@@ -26,7 +27,7 @@ export function AgendaView(): JSX.Element {
                   <tr>
                     <th className="agenda-col-date">{t("agenda.date")}</th>
                     <th>{t("agenda.event")}</th>
-                    <th>{t("agenda.registration")}</th>
+                    <th>{t(data.events.some((event) => event.provisional) ? "agenda.info" : "agenda.registration")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -41,9 +42,11 @@ export function AgendaView(): JSX.Element {
                         ) : (
                           event.title
                         )}
+                        {event.provisional && <span className="agenda-category">{t("agenda.provisional")}</span>}
                         {event.category ? <span className="agenda-category">{event.category}</span> : null}
+                        {event.supplement && <div className="agenda-info">{event.supplement}</div>}
                       </td>
-                      <td className="agenda-registration">{event.registrationLabel}</td>
+                      <td className={event.provisional ? "agenda-info" : "agenda-registration"}>{event.registrationLabel}</td>
                     </tr>
                   ))}
                 </tbody>

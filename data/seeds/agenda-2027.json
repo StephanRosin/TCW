@@ -1,0 +1,167 @@
+[
+  {
+    "start": "2027-01-28 18:30:00",
+    "end": "2027-01-28 23:59:00",
+    "title": "Generalversammlung mit anschliessendem Abendessen",
+    "info": "Versammlung 18:30–20:00 Uhr · separate Einladung",
+    "aliases": [
+      "Generalversammlung"
+    ],
+    "supplement": "Versammlung bis 20:00 Uhr, anschliessend gemeinsames Abendessen · separate Einladung"
+  },
+  {
+    "start": "2027-03-15 00:00:00",
+    "end": "2027-03-15 23:59:00",
+    "title": "Beginn der Frühjahresinstandsetzung der Plätze durch Elster Bau",
+    "info": "Witterungsabhängig",
+    "aliases": [
+      "Instandsetzung",
+      "Elster Bau",
+      "Platzinstandstellung"
+    ]
+  },
+  {
+    "start": "2027-04-03 09:00:00",
+    "end": "2027-04-03 13:00:00",
+    "title": "Saisoneröffnung / Opening · Bereitstellung der Anlage",
+    "info": "",
+    "aliases": [
+      "Opening",
+      "Saisoneröffnung",
+      "Bereitstellung"
+    ]
+  },
+  {
+    "start": "2027-04-12 00:00:00",
+    "end": "2027-04-12 23:59:00",
+    "title": "Start Interclubtraining · Montag bis Freitag, 14 Teams",
+    "info": "Gemäss Trainingsplan, voraussichtlich bis Ende Runde 4 am 6. Juni",
+    "aliases": [
+      "Interclubtraining",
+      "IC Training"
+    ]
+  },
+  {
+    "start": "2027-04-26 00:00:00",
+    "end": "2027-04-30 23:59:00",
+    "title": "Junioren-Feriencamp 1",
+    "info": "10:00–16:00 Uhr · Plätze 1–3",
+    "aliases": [
+      "Camp",
+      "Juniorenlager"
+    ]
+  },
+  {
+    "start": "2027-05-01 00:00:00",
+    "end": "2027-05-02 23:59:00",
+    "title": "Interclub · 1. Runde der Gruppenspiele",
+    "info": "Separater Spielplan · bis Runde 7 am 3./4. Juli",
+    "aliases": [
+      "Interclub",
+      "IC Start"
+    ]
+  },
+  {
+    "start": "2027-05-07 18:00:00",
+    "end": "2027-05-07 20:00:00",
+    "title": "Start Doppelplausch am Freitagabend",
+    "info": "Wöchentlich bis 2. Juli · Plätze 1–3",
+    "aliases": [
+      "Doppelplausch",
+      "Freitagsdoppel"
+    ]
+  },
+  {
+    "start": "2027-06-07 00:00:00",
+    "end": "2027-06-07 23:59:00",
+    "title": "Start der Gruppenspiele der Clubmeisterschaften",
+    "info": "Individuelle Termine · Finaltag am 4. September",
+    "aliases": [
+      "Clubmeisterschaft",
+      "CM Gruppen"
+    ]
+  },
+  {
+    "start": "2027-07-01 00:00:00",
+    "end": "2027-07-01 23:59:00",
+    "title": "Start Team Challenge · Runden 1–3",
+    "info": "Separater Spielplan · bis 30. September, max. 5 Teams",
+    "aliases": [
+      "Team Challenge"
+    ]
+  },
+  {
+    "start": "2027-07-08 00:00:00",
+    "end": "2027-07-09 23:59:00",
+    "title": "Junioren-Clubmeisterschaften 2027",
+    "info": "Separater Spielplan",
+    "aliases": [
+      "Junioren Clubmeisterschaft",
+      "Clubmeisterschaften Junioren",
+      "Junioren CM"
+    ]
+  },
+  {
+    "start": "2027-07-19 00:00:00",
+    "end": "2027-07-23 23:59:00",
+    "title": "Junioren-Feriencamp 2",
+    "info": "10:00–16:00 Uhr · Plätze 1–3",
+    "aliases": [
+      "Camp",
+      "Juniorenlager"
+    ]
+  },
+  {
+    "start": "2027-07-21 00:00:00",
+    "end": "2027-07-25 23:59:00",
+    "title": "Waidcup 2027 · öffentliches Turnier",
+    "info": "Separater Spielplan",
+    "aliases": [
+      "Waidcup"
+    ]
+  },
+  {
+    "start": "2027-08-16 00:00:00",
+    "end": "2027-08-20 23:59:00",
+    "title": "Junioren-Feriencamp 3",
+    "info": "10:00–16:00 Uhr · Plätze 1–3",
+    "aliases": [
+      "Camp",
+      "Juniorenlager"
+    ]
+  },
+  {
+    "start": "2027-09-04 00:00:00",
+    "end": "2027-09-04 23:59:00",
+    "title": "Finalspiele der Clubmeisterschaften und Clubfest 2027",
+    "info": "Separater Spielplan · Clubfest ab 18:00 Uhr",
+    "aliases": [
+      "Clubfest",
+      "Clubmeisterschaften Final",
+      "Finaltag",
+      "CM Final"
+    ]
+  },
+  {
+    "start": "2027-09-18 00:00:00",
+    "end": "2027-09-19 23:59:00",
+    "title": "Waidcup Next Gen 2027 · öffentliches Juniorenturnier",
+    "info": "Separater Spielplan",
+    "aliases": [
+      "Next Gen",
+      "Waidcup",
+      "Junioren Clubmeisterschaft"
+    ]
+  },
+  {
+    "start": "2027-10-30 09:00:00",
+    "end": "2027-10-30 13:00:00",
+    "title": "Saisonende / Closing · Einwinterung der Anlage",
+    "info": "",
+    "aliases": [
+      "Closing",
+      "Einwinterung",
+      "Saisonende"
+    ]
+  }
+]

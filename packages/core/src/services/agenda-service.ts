@@ -7,6 +7,7 @@
 import { toErrorMessage, type AgendaEvent, type AgendaResponse } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
 import type { TcwDb } from "../db/kysely.js";
+import { includePreview } from "./agenda-preview.js";
 import { fetchAgendaEvents, type AgendaEventRecord } from "../integrations/tcw-agenda/agenda-source.js";
 
 function pad2(value: number): string {
@@ -92,6 +93,7 @@ export function createAgendaImporter(config: AppConfig, database: TcwDb): Agenda
 }
 
 interface AgendaRow {
+  start_date: string;
   title: string;
   date_label: string;
   registration_label: string;
@@ -112,10 +114,11 @@ function toAgendaEvent(row: AgendaRow): AgendaEvent {
 /** Laufende und bevorstehende Events (Enddatum ≥ jetzt), nach Startdatum sortiert. */
 export async function getPublicAgenda(database: TcwDb): Promise<AgendaResponse> {
   // sort_order is unique per import, so it is the full tiebreaker.
+  const now = localDateTime(new Date());
   const rows: AgendaRow[] = await database
     .selectFrom("agenda_events")
-    .select(["title", "date_label", "registration_label", "category", "detail_url"])
-    .where("end_date", ">=", localDateTime(new Date()))
+    .select(["start_date", "title", "date_label", "registration_label", "category", "detail_url"])
+    .where("end_date", ">=", now)
     .orderBy("start_date", "asc")
     .orderBy("sort_order", "asc")
     .execute();
@@ -124,5 +127,6 @@ export async function getPublicAgenda(database: TcwDb): Promise<AgendaResponse> 
     .select("updated_at")
     .where("key", "=", "agenda")
     .executeTakeFirst();
-  return { events: rows.map(toAgendaEvent), updatedAt: importState?.updated_at ?? "" };
+  const live = rows.map((row) => ({ start: row.start_date, event: toAgendaEvent(row) }));
+  return { events: await includePreview(database, live, now), updatedAt: importState?.updated_at ?? "" };
 }

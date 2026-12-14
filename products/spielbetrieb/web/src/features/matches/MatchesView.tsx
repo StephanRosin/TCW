@@ -8,6 +8,9 @@ import type { ResourceState } from "../../api/useResource.js";
 import { ClubName } from "../../components/ClubName.js";
 import { ResourceView } from "../../components/ResourceView.js";
 import { useI18n } from "../../i18n/I18nProvider.js";
+import { useHashRoute } from "../../app/useHashRoute.js";
+import { SeasonCalendar } from "./SeasonCalendar.js";
+import { showCalendarFirst } from "./calendar.js";
 
 type OpenEncount = (encountId: number, year: string, type: ResultType) => void;
 
@@ -55,17 +58,34 @@ export function MatchesView({
   onOpenEncount: OpenEncount;
 }>): JSX.Element {
   const { t, translateKnown } = useI18n();
+  const { hash, navigate } = useHashRoute();
+  const section = hash.split("/")[1];
   return (
     <section>
       <ResourceView state={state} errorKey="matches.loadError">
-        {(data) => (
-          <MatchesTable
-            data={data}
-            translate={t}
-            translateKnown={translateKnown}
-            onOpenEncount={onOpenEncount}
-          />
-        )}
+        {(data) => {
+          const showCalendar = !!data.calendar && (!data.matches.length ||
+            (section ? section !== "fixtures" : showCalendarFirst(data)));
+          return (
+            <>
+              {data.calendar && data.matches.length > 0 && (
+                <div className="ic-switch">
+                  <button type="button" className="chip" aria-pressed={showCalendar} onClick={() => navigate("matches/teams")}>
+                    {t("ic.calendar", { year: data.calendar.year })}
+                  </button>
+                  <button type="button" className="chip" aria-pressed={!showCalendar} onClick={() => navigate("matches/fixtures")}>
+                    {t("ic.fixtures", { year: data.year })}
+                  </button>
+                </div>
+              )}
+              {showCalendar && data.calendar ? (
+                <SeasonCalendar calendar={data.calendar} section={section} />
+              ) : (
+                <MatchesTable data={data} translate={t} translateKnown={translateKnown} onOpenEncount={onOpenEncount} />
+              )}
+            </>
+          );
+        }}
       </ResourceView>
     </section>
   );

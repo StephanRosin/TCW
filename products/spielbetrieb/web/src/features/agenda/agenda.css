@@ -1,0 +1,4 @@
+.agenda-info { font-size: .94rem; white-space: normal; }
+@media (min-width: 641px) {
+  td.agenda-info { width: 32%; }
+}

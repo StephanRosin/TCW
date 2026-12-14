@@ -28,6 +28,7 @@ test("getPublicTeams liest Klassierung + mytennis-URL aus dem Register, nicht au
     await addRosterPlayer(db, { name: "Markus Rauch", team_id: teamId, registry_id: registryId });
 
     const result = await getPublicTeams(db);
+    assert.equal(result.season, 2027);
     const team = [...result.damen, ...result.herren].find((t) => t.id === teamId);
     assert.ok(team, "Team muss in der öffentlichen Antwort enthalten sein");
     const player = team!.players.find((p) => p.name === "Markus Rauch");

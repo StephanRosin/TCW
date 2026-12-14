@@ -11,9 +11,11 @@
 .start p { margin: 0; }
 
 /* Foto mit Datum, Wetter und den Links zu den anderen Apps */
+/* 220px bei 1440px, 240px bei 1920px. Bei Umbrüchen darf der Inhalt höher werden. */
+:root { --start-banner-height: clamp(13.75rem, 10rem + 4.1667vw, 15rem); }
 .start-hero { position: relative; color: var(--color-on-photo); text-shadow: var(--photo-text-shadow); }
 .start-hero__inner {
-  position: relative; min-height: 16rem; padding: 1.75rem 0.5rem;
+  position: relative; min-height: var(--start-banner-height); padding: 1rem 0.5rem;
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
 }
 .start-kicker {
@@ -175,14 +177,20 @@
   .start-courts__links { justify-self: start; align-self: center; margin-top: 0; }
   .start-details { grid-template-columns: 1fr; gap: 1rem; }
 }
+@media (40rem < width <= 44rem) {
+  .start-apps__link, .start-cam { padding-inline: 0.75rem; }
+}
+@media (max-width: 680px) {
+  .start-hero h1 { font-size: clamp(2.25rem, 11.2vw, 3.6rem); }
+}
 @media (max-width: 40rem) {
-  .start-hero h1 { font-size: clamp(2.75rem, 15vw, 3.75rem); }
-  .start-hero__inner { min-height: 0; padding: 1.25rem 0.4rem; justify-content: flex-end; }
+  .start-hero h1 { margin: 0.25rem 0 0; }
+  .start-hero__inner { min-height: 0; padding: 0.875rem 0.4rem; }
   .start-kicker__long { display: none; }
   .start-kicker__short { display: inline; }
   .start-weather { font-size: 0.9375rem; padding-left: 0.8rem; }
   .start-meta { column-gap: 0.8rem; }
-  .start-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .start-actions { margin-top: 0.875rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
   .start-apps { display: contents; }
   .start-apps__link, .start-actions .start-cam {
     justify-content: center; padding: 0.25rem; gap: 0.35rem; margin: 0; overflow-wrap: anywhere; text-align: center;

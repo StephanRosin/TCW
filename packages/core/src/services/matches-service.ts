@@ -5,6 +5,7 @@
  */
 import type { MatchesResponse, PlayoffType, ScheduledMatch } from "@tcw/shared";
 import type { TcwDb } from "../db/kysely.js";
+import { getInterclubCalendar } from "./interclub-calendar.js";
 
 interface MatchRow {
   year: string;
@@ -46,6 +47,7 @@ function toScheduledMatch(row: MatchRow): ScheduledMatch {
 
 /** Ohne `swisstennisUrl`: die Saison-Adresse kennt nur SwissTennis, die Route ergänzt sie. */
 export async function getMatches(database: TcwDb): Promise<Omit<MatchesResponse, "swisstennisUrl">> {
+  const calendar = await getInterclubCalendar(database);
   const latestYearRow = await database
     .selectFrom("matches")
     .select("year")
@@ -58,8 +60,13 @@ export async function getMatches(database: TcwDb): Promise<Omit<MatchesResponse,
     .where("key", "=", "matches")
     .executeTakeFirst();
 
+  const metadata = {
+    source: importState?.source ?? "",
+    updatedAt: importState?.updated_at ?? "",
+    ...(calendar && { calendar }),
+  };
   if (!latestYearRow) {
-    return { source: importState?.source ?? "", updatedAt: importState?.updated_at ?? "", year: "", matches: [] };
+    return { ...metadata, year: "", matches: [] };
   }
 
   const rows: MatchRow[] = await database
@@ -71,8 +78,7 @@ export async function getMatches(database: TcwDb): Promise<Omit<MatchesResponse,
     .execute();
 
   return {
-    source: importState?.source ?? "",
-    updatedAt: importState?.updated_at ?? "",
+    ...metadata,
     year: latestYearRow.year,
     matches: rows.map(toScheduledMatch),
   };

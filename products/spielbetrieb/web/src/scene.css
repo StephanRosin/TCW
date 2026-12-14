@@ -1,0 +1,15 @@
+/* Keep the gradient anchored to the viewport across tabs of different lengths. */
+html body.tcw-scene::after {
+  position: fixed;
+  inset: clamp(12rem, 25svh, 17rem) 0 auto;
+  width: 100vw; height: 100vh;
+  height: 100lvh;
+  background-image: linear-gradient(125deg, rgb(255 213 179 / .63), transparent 50%, rgb(124 198 234 / .44));
+  --gradient-fade: linear-gradient(transparent 12rem, #0002 15rem, #000d 24rem, #000 27rem);
+  -webkit-mask-image: var(--gradient-fade);
+  mask-image: var(--gradient-fade);
+}
+
+.club-layout main.container.glass-pane {
+  padding-inline: clamp(0.75rem, 2vw, 1.8rem);
+}
