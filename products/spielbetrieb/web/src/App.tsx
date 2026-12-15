@@ -2,7 +2,7 @@
  * Wurzelkomponente der öffentlichen Seite: Mehrsprachigkeit, Hash-Routing,
  * Layout (Header, Navigation, Inhalt, Footer) und Auswahl der aktiven Ansicht.
  */
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type JSX } from "react";
 import type { MatchesResponse, ResultType, SiteSettings } from "@tcw/shared";
 import { publicApi } from "./api/client.js";
 import { useResource, type ResourceState } from "./api/useResource.js";
@@ -36,7 +36,10 @@ import { PlaetzeView } from "./features/plaetze/PlaetzeView.js";
 import { StartView } from "./features/start/StartView.js";
 import type { EncountRef } from "./features/results/EncountDetail.js";
 
+const Guide = lazy(() => import("./features/guide/Guide.js"));
+
 interface ViewState {
+  hash: string;
   view: MainView;
   settings: SiteSettings;
   ratingsSubView: RatingsSubView;
@@ -56,6 +59,8 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
     case "teams":
       return <TeamsView calendarYear={state.settings.showMatches && state.matchesState.status === "ready"
         ? state.matchesState.data.calendar?.year : undefined} />;
+    case "guide":
+      return <Suspense fallback={<progress />}><Guide hash={state.hash} /></Suspense>;
     case "ticker":
       return <TickerView />;
     case "training":
@@ -108,7 +113,7 @@ function ActiveView(state: Readonly<ViewState>): JSX.Element {
 function mainClass(view: MainView): string {
   if (view === "start") return "start-main";
   if (view === "helferpunkte") return "points-main";
-  if (view === "teams") return "container";
+  if (view === "teams" || view === "guide") return "container";
   return "container glass-pane";
 }
 
@@ -136,8 +141,8 @@ function Layout(): JSX.Element {
   const [pendingEncounter, setPendingEncounter] = useState<EncountRef | null>(null);
 
   useEffect(() => {
-    document.title = t("app.documentTitle");
-  }, [t]);
+    document.title = view === "guide" ? t("nav.guide") + " | TCW" : t("app.documentTitle");
+  }, [t, view]);
 
   const openEncounter = useCallback(
     (encountId: number, year: string, type: ResultType) => {
@@ -157,8 +162,9 @@ function Layout(): JSX.Element {
       } />
       <main id={MAIN_ID} tabIndex={-1} className={mainClass(view)}>
         {/* Teams and the start page bring their own visible h1. */}
-        {view !== "teams" && view !== "start" && view !== "helferpunkte" && <h1 className="screen-heading">{t("app.title")}</h1>}
+        {view !== "guide" && view !== "teams" && view !== "start" && view !== "helferpunkte" && <h1 className="screen-heading">{t("app.title")}</h1>}
         <ActiveView
+          hash={hash}
           view={view}
           settings={settings}
           ratingsSubView={ratingsSubView}

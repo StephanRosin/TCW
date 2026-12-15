@@ -18,6 +18,7 @@ export const MAIN_VIEWS = [
   "agenda",
   "plaetze",
   "ticker",
+  "guide",
 ] as const;
 
 export type MainView = (typeof MAIN_VIEWS)[number];
@@ -47,6 +48,7 @@ export const NAV_ITEMS: ReadonlyArray<NavEntry> = [
       { view: "player-matches", labelKey: "nav.playerMatches" },
       { view: "ratings", labelKey: "nav.ratings" },
       { view: "ticker", labelKey: "nav.ticker" },
+      { view: "guide", labelKey: "nav.guide" },
     ],
   },
   { view: "tournaments", labelKey: "nav.tournaments" },
@@ -77,6 +79,7 @@ const RATINGS_ALIASES: Record<string, MainView> = {
 
 export function viewFromHash(hash: string): MainView {
   const key = hash.replace(/^#/, "").trim();
+  if (/^guide\/(rackets|strings|pros|physics)$/.test(key)) return "guide";
   if (/^matches\/(teams|leagues|fixtures|team-\d+)$/.test(key)) return "matches";
   if (/^helferpunkte\/team-\d+$/.test(key)) return "helferpunkte";
   if ((MAIN_VIEWS as readonly string[]).includes(key)) {

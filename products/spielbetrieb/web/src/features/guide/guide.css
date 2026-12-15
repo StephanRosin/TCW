@@ -1,0 +1,444 @@
+.rg {
+  --gap: clamp(1rem, 3vw, 2.5rem);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-radius: 1.1rem;
+  overflow: clip;
+  line-height: 1.52;
+  font: normal 1.05rem/1.55 var(--font-body);
+  margin-block: 1rem 3rem;
+  overflow-wrap: anywhere;
+}
+.rg * {
+  box-sizing: border-box;
+}
+.rg a {
+  color: var(--color-link);
+  text-underline-offset: 0.22em;
+}
+.rg a:hover,
+.rg summary:hover {
+  color: var(--color-accent-text);
+}
+.rg :focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.rg nav,
+.rg-tools,
+.rg-camera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+.rg nav {
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 calc(var(--gap) - 0.6rem);
+}
+.rg nav a {
+  padding: 0.9rem 0.7rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+}
+.rg nav a[aria-current] {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+.rg h1,
+.rg h2,
+.rg h3,
+.rg p {
+  margin: 0;
+}
+.rg h1,
+.rg h2,
+.rg h3,
+.rg-links a {
+  font-family: var(--font-title);
+  font-weight: 600;
+  line-height: 1.08;
+  color: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.rg h1 {
+  font-size: clamp(2.25rem, 4vw, 3.3rem);
+  padding: var(--gap) var(--gap) 0;
+}
+.rg h2 {
+  font-size: 2.1rem;
+  margin-bottom: 1rem;
+}
+.rg h3 {
+  font-size: 1.6rem;
+}
+.rg p {
+  margin-block: 0.7rem;
+  max-width: 78ch;
+}
+.rg small {
+  font-size: 0.88rem;
+}
+.rg-hero {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  align-items: center;
+  background: var(--color-media-bg);
+  color: var(--color-on-photo);
+}
+.rg-hero > div {
+  padding: clamp(1.5rem, 4vw, 4rem) var(--gap);
+}
+.rg-hero h1 {
+  font-size: clamp(3rem, 5.7vw, 5.7rem);
+  line-height: 0.98;
+  padding: 0;
+  text-wrap: balance;
+}
+.rg-hero p {
+  font-size: clamp(1.05rem, 1.45vw, 1.35rem);
+  margin: 1.5rem 0;
+}
+.rg-hero a {
+  display: inline-flex;
+  gap: 1rem;
+  padding: 0.68rem 1rem;
+  border-radius: 0.45rem;
+  background: var(--color-accent);
+  color: var(--color-brand);
+  font-weight: 700;
+  text-decoration: none;
+}
+.rg-hero a:hover {
+  background: var(--color-on-photo);
+  color: var(--color-brand);
+}
+.rg-drawing {
+  width: 100%;
+  max-height: 31rem;
+  display: block;
+}
+.rg-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.rg-links a {
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  padding: var(--gap);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-decoration: none;
+  border: 1px solid var(--color-border);
+  transition: background 0.2s;
+}
+.rg-links small {
+  color: var(--color-accent-text);
+  font: 600 0.95rem var(--font-body);
+}
+.rg-links span {
+  margin-left: auto;
+}
+.rg-links a:hover {
+  background: var(--color-surface-2);
+}
+.rg-principle,
+.rg-block,
+.rg .rg-refs {
+  padding: var(--gap);
+  border-bottom: 1px solid var(--color-border);
+}
+.rg-principle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+.rg-principle p {
+  font: 500 clamp(1.4rem, 2vw, 2rem)/1.27 var(--font-title);
+  max-width: 53ch;
+}
+.rg-principle a {
+  white-space: nowrap;
+}
+.rg-copy,
+.rg-split,
+.rg-form,
+.rg-lab {
+  display: grid;
+  gap: 1.3rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rg-copy {
+  gap: var(--gap);
+}
+.rg-copy article:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.rg-copy article p {
+  max-width: 65ch;
+}
+.rg-lab {
+  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
+  align-items: center;
+}
+.rg-stage,
+.rg-static,
+.rg > section > .rg-drawing {
+  background-color: var(--color-media-bg);
+  color: var(--color-on-photo);
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+.rg-static span {
+  display: block;
+  padding: 1rem;
+}
+.rg-canvas {
+  height: clamp(17rem, 29vw, 25rem);
+  background-image:
+    linear-gradient(var(--color-own-row) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-own-row) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.rg-stage small {
+  display: block;
+  padding: 0 1rem 1rem;
+}
+.rg button,
+.rg input,
+.rg select {
+  font: inherit;
+  color: var(--color-text);
+  accent-color: var(--color-accent-text);
+}
+.rg button,
+.rg input[type="search"],
+.rg select {
+  border-radius: 0.45rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-input-border);
+  max-width: 100%;
+  min-height: 2.65rem;
+  padding: 0.4rem 0.65rem;
+}
+.rg button {
+  font-weight: 600;
+  cursor: pointer;
+}
+.rg button:hover,
+.rg button[aria-pressed="true"] {
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+.rg-tools,
+.rg-form {
+  margin-bottom: 1rem;
+}
+.rg-camera {
+  padding: 0.7rem;
+}
+.rg-camera button {
+  font-size: 0.93rem;
+  min-width: 2.45rem;
+  background: var(--color-media-bg);
+  color: var(--color-on-photo);
+}
+.rg-camera button:hover {
+  background: var(--color-on-photo);
+  color: var(--color-brand);
+}
+.rg label {
+  display: block;
+  font-weight: 600;
+  min-width: 0;
+}
+.rg-panel {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rg select,
+.rg input:is([type="search"], [type="range"]) {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0 0;
+  font-weight: 400;
+}
+.rg input[type="range"] {
+  cursor: pointer;
+  min-height: 1.6rem;
+}
+.rg input[type="checkbox"] {
+  height: 1.15rem;
+  width: 1.15rem;
+  vertical-align: middle;
+}
+.rg-slider b {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent-text);
+}
+.rg-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.rg-values b {
+  display: block;
+  font: 600 1.65rem var(--font-title);
+  color: var(--color-accent-text);
+}
+.rg-radar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.93rem;
+}
+.rg-radar svg {
+  width: 38%;
+}
+.rg-envelope {
+  background: var(--color-surface-2);
+  padding: 1.35rem;
+  border-left: 0.28rem solid var(--color-accent);
+}
+.rg-envelope strong {
+  font: 600 2rem var(--font-title);
+  color: var(--color-accent-text);
+}
+.rg details {
+  border-top: 1px solid var(--color-border);
+  padding: 0.85rem 0;
+}
+.rg summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  justify-content: space-between;
+  font-weight: 600;
+  list-style: none;
+}
+.rg summary::-webkit-details-marker {
+  display: none;
+}
+.rg summary:before {
+  content: "+";
+  font-weight: 700;
+  color: var(--color-accent-text);
+}
+.rg details[open] > summary:before {
+  content: "−";
+}
+.rg details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+.rg summary b {
+  flex: 1;
+}
+.rg summary span {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  min-width: 27%;
+}
+.rg dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+.rg dt {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+.rg dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rg-comparison {
+  display: flex;
+  overflow-x: auto;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.rg-comparison section {
+  background: var(--color-surface-2);
+  padding: 0.8rem;
+  min-width: 12rem;
+  flex: 1;
+}
+.rg-comparison dl {
+  grid-template-columns: 1fr;
+}
+.rg .rg-refs summary {
+  justify-content: flex-start;
+}
+@media (max-width: 58rem) {
+  .rg-lab,
+  .rg-split,
+  .rg-links,
+  .rg-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rg-hero {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .rg-hero svg {
+    height: clamp(10rem, 48vw, 17rem);
+  }
+  .rg-hero > div {
+    padding-top: 0.5rem;
+  }
+  .rg-hero h1 {
+    font-size: clamp(2.25rem, 7vw, 3rem);
+  }
+  .rg-hero p {
+    margin-block: 0.9rem;
+  }
+  .rg-principle {
+    display: block;
+  }
+  .rg nav a {
+    padding: 0.65rem 0.5rem;
+  }
+  .rg summary {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    gap: 0.15rem 0.45rem;
+  }
+  .rg summary span {
+    grid-column: 2;
+  }
+  .rg-stage small {
+    line-height: 1.3;
+  }
+  .rg-tools button {
+    flex: auto;
+  }
+}
+@media (max-width: 35rem) {
+  .rg-form {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .rg {
+    font-size: 1rem;
+  }
+  .rg-camera button {
+    padding: 0.25rem 0.42rem;
+    min-height: 2.4rem;
+  }
+}
+.rg-drop:hover {
+  background: var(--color-surface-2);
+}
+.rg-panel button[draggable] {
+  cursor: grab;
+}

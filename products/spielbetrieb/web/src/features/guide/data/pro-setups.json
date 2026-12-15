@@ -1,0 +1,316 @@
+[
+  {
+    "name": "Adrian Mannarino",
+    "retail": "Babolat Pure Aero",
+    "frame": "Aero Pro Drive",
+    "mains": "Luxilon ALU Power",
+    "crosses": "Luxilon ALU Power",
+    "kg": [
+      11.5,
+      11.5
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [
+        9.5
+      ],
+      "strings": null,
+      "source": "https://www.tennismajors.com/others-news/mannarino-my-lowest-string-tension-has-been-8-kilos-827895.html",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Carlos Alcaraz",
+    "retail": "Babolat Pure Aero VS",
+    "frame": "Pure Aero VS",
+    "mains": "Babolat RPM Blast",
+    "crosses": "Babolat RPM Blast",
+    "kg": [
+      25,
+      24
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [
+        25,
+        24
+      ],
+      "strings": "Babolat RPM Team 1.30",
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Jannik Sinner",
+    "retail": "HEAD Speed MP",
+    "frame": "HEAD TFT 01.4",
+    "mains": "HEAD Hawk Touch",
+    "crosses": "HEAD Hawk Touch",
+    "kg": [
+      27.7,
+      27.7
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [
+        28
+      ],
+      "strings": "TGT 301.4 · Hawk Touch 1.30",
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Novak Djokovic",
+    "retail": "HEAD Speed Pro",
+    "frame": "HEAD PT113B",
+    "mains": "Natural Gut 1.30",
+    "crosses": "Luxilon ALU Power Rough 16L",
+    "kg": [
+      27.2,
+      25.9
+    ],
+    "weight": 353,
+    "balance": 324,
+    "sw": 360,
+    "alternate": {
+      "kg": [],
+      "strings": "VS Touch / ALU Power Soft",
+      "source": "https://tennisyard.com/setups/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Iga Świątek",
+    "retail": "Tecnifibre TFight 300",
+    "frame": null,
+    "mains": "Luxilon ALU Power Soft 1.25",
+    "crosses": "Luxilon ALU Power Soft 1.25",
+    "kg": [
+      24,
+      null
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Aryna Sabalenka",
+    "retail": "Wilson Blade V10",
+    "frame": null,
+    "mains": "Luxilon ALU Power 1.25",
+    "crosses": "Luxilon Ace",
+    "kg": [
+      null,
+      null
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Casper Ruud",
+    "retail": "Yonex EZONE 100",
+    "frame": "Yonex DR 100 Plus",
+    "mains": "Yonex PolyTour Spin",
+    "crosses": "Yonex PolyTour Pro",
+    "kg": [
+      24.5,
+      24.5
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Daniil Medvedev",
+    "retail": "Tecnifibre TFight 305 RS",
+    "frame": "Tecnifibre Dynacore 305",
+    "mains": "Tecnifibre Razor Code Soft",
+    "crosses": "Tecnifibre Razor Code Soft",
+    "kg": [
+      21.8,
+      21.8
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [
+        22
+      ],
+      "strings": "Natural Gut 1.30 / Razor Soft",
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Ben Shelton",
+    "retail": "Yonex EZONE 98",
+    "frame": "Yonex EZONE 98",
+    "mains": "Yonex PolyTour Strike",
+    "crosses": "Yonex PolyTour Pro",
+    "kg": [
+      27.2,
+      25.9
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Roger Federer",
+    "retail": "Wilson Pro Staff RF97",
+    "frame": "Wilson Pro Staff RF97",
+    "mains": "Wilson Natural Gut",
+    "crosses": "Luxilon ALU Power Rough",
+    "kg": [
+      27,
+      25.5
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Rafael Nadal",
+    "retail": "Babolat Pure Aero",
+    "frame": "Babolat Aero Pro Drive",
+    "mains": "Babolat RPM Blast",
+    "crosses": "Babolat RPM Blast",
+    "kg": [
+      25,
+      25
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [
+        25
+      ],
+      "strings": "RPM Blast 1.35",
+      "source": "https://tennisyard.com/setups/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://tenniscompanion.org/players/gear/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Alexander Zverev",
+    "retail": "HEAD Gravity Pro",
+    "frame": "Gravity Pro • Pro stock",
+    "mains": "HEAD Hawk Touch 1.25",
+    "crosses": "Babolat VS Touch 1.30",
+    "kg": [
+      24,
+      25
+    ],
+    "weight": 343,
+    "balance": 330,
+    "sw": 360,
+    "alternate": {
+      "kg": [
+        20.5,
+        21.5
+      ],
+      "strings": null,
+      "source": "https://tennisyard.com/setups/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Coco Gauff",
+    "retail": "HEAD Boom MP",
+    "frame": "HEAD PT 339.2",
+    "mains": "Luxilon ALU Power 1.25",
+    "crosses": "Luxilon ALU Power 1.25",
+    "kg": [
+      24,
+      null
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": {
+      "kg": [],
+      "strings": "HEAD Lynx Touch",
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "Elena Rybakina",
+    "retail": "Yonex VCORE 2023",
+    "frame": "Yonex VCORE SV 100",
+    "mains": "Yonex PolyTour Fire 1.25",
+    "crosses": "Yonex PolyTour Fire 1.25",
+    "kg": [
+      25,
+      null
+    ],
+    "weight": null,
+    "balance": null,
+    "sw": null,
+    "alternate": null,
+    "source": "https://www.racketfit.app/pros",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  }
+]

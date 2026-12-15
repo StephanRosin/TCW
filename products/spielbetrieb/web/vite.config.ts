@@ -1,3 +1,5 @@
+import {validate} from "./src/features/guide/validate.js";
+validate();
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { tcwThemeInit } from "@tcw/ui-tokens/vite-plugin";
