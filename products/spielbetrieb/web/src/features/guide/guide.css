@@ -613,6 +613,13 @@
 .rg-pro-line > div:first-child a {
   margin-inline-start: 4.35rem;
 }
+.rg-pro-report {
+  grid-column: 3;
+}
+.rg-pro-report small {
+  display: block;
+  color: var(--color-text-muted);
+}
 .rg-pro-tension {
   grid-column: 4;
 }
@@ -656,6 +663,11 @@
   .rg-pro-line br,
   .rg-pro-header {
     display: none;
+  }
+  .rg-pro-report {
+    border-top: 1px dashed var(--color-border);
+    margin-top: 0.25rem;
+    padding-top: 0.6rem;
   }
   .rg-pro-tension span {
     grid-column: 2;

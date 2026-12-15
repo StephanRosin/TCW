@@ -137,6 +137,8 @@
   "qArm": "Is your arm sensitive to firm impacts?",
   "aArm": "No;Yes, favour comfort;Not sure",
   "hString": "I want to keep direction at speed.;I need depth without forcing it.;I want more forward rotation on the ball.;Impact feels too harsh.;My strings break too often.",
+  "otherSetup": "Other setup",
+  "mainOnly": "mains",
   "proTension": "Tension",
   "extreme": "For steep swings and dipping angles. Watch the launch on blocked returns.",
   "alreadyPlaying": "Already using this string?",

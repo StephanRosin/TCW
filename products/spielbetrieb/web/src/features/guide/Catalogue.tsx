@@ -164,13 +164,18 @@ type ProSetup = (typeof players)[number];
 
 function ProCard({ player: p }: { player: ProSetup }) {
   const { t, num, lang } = useCopy();
-  const [m, c] = p.kg;
+  const report = p.tensionReport;
+  const reference = report ?? p;
+  const [m, c] = reference.kg;
   const frame = p.frame ?? p.retail;
   const brand = p.retail.split(" ")[0]!;
   const fullName = frame.toLowerCase().startsWith(brand.toLowerCase()) ? frame : brand + " " + frame;
-  const pair =
-    p.combination?.join(" + ") ??
-    (p.crosses && p.crosses !== p.mains ? p.mains + " / " + p.crosses : p.mains);
+  const stringsFor = ({ mains, crosses }: Pick<ProSetup, "mains" | "crosses">) => {
+    if (!mains) return null;
+    const pair = crosses && crosses !== mains ? mains + " / " + crosses : mains;
+    return pair.replace("Natural Gut", t.naturalGut) + (crosses ? "" : " (" + t.mainOnly + ")");
+  };
+  const pair = p.combination?.join(" + ") ?? stringsFor(p);
   const tension = (factor: number) =>
     (m == null ? "" : num(m * factor)) + (c != null && c !== m ? " / " + num(c * factor) : "");
   return (
@@ -184,10 +189,10 @@ function ProCard({ player: p }: { player: ProSetup }) {
           {p.name}
         </h3>
         <a
-          href={p.source}
+          href={reference.source}
           target="_blank"
           rel="noreferrer"
-          title={t.verified + " " + new Date(p.verifiedAt + "T12:00Z").toLocaleDateString(lang)}
+          title={t.verified + " " + new Date(reference.verifiedAt + "T12:00Z").toLocaleDateString(lang)}
           aria-label={t.source + " · " + p.name}
         >
           {t.source} ↗
@@ -200,7 +205,13 @@ function ProCard({ player: p }: { player: ProSetup }) {
       {pair && (
         <div>
           <small>{t.strings}</small>
-          <div>{pair.replace("Natural Gut", t.naturalGut)}</div>
+          <div>{pair}</div>
+        </div>
+      )}
+      {report && (
+        <div className="rg-pro-report">
+          <small>{t.otherSetup}</small>
+          <div>{stringsFor(report)}</div>
         </div>
       )}
       {m != null && (

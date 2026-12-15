@@ -137,6 +137,8 @@
   "qArm": "Reagiert dein Arm empfindlich auf harte Schläge?",
   "aArm": "Nein;Ja, bitte Komfort berücksichtigen;Weiss ich nicht",
   "hString": "Ich will auch bei hohem Tempo die Richtung halten.;Meine Bälle sollen mit weniger Kraft weiter fliegen.;Ich will den Ball stärker nach vorne rotieren lassen.;Der Ballkontakt fühlt sich zu hart an.;Meine Saiten reissen mir zu oft.",
+  "otherSetup": "Andere Bespannung",
+  "mainOnly": "längs",
   "proTension": "Spannung",
   "extreme": "Für steile Schwungbahnen und Winkel mit Topspin. Bei geblockten Returns auf die Abflughöhe achten.",
   "alreadyPlaying": "Du spielst diese Saite bereits?",

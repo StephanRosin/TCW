@@ -137,6 +137,8 @@
   "qArm": "Ton bras est-il sensible aux impacts secs ?",
   "aArm": "Non;Oui, privilégier le confort;Je ne sais pas",
   "hString": "Je veux garder la direction à pleine vitesse.;Je veux jouer long sans forcer.;Je veux donner plus de rotation avant à la balle.;Le contact est trop sec.;Je casse trop souvent.",
+  "otherSetup": "Autre montage",
+  "mainOnly": "montants",
   "proTension": "Tension",
   "extreme": "Pour accélérer vers le haut et trouver des angles liftés. Surveille la sortie en retour bloqué.",
   "alreadyPlaying": "Tu joues déjà avec ce cordage ?",

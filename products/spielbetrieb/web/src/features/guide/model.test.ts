@@ -113,9 +113,16 @@ test("pro cards show one reference and omit missing tensions", () => {
   players.forEach((player, index) => {
     const card = cards[index]!;
     assert.equal(card.split("<a ").length, 2);
-    assert.equal(card.includes(" kg"), player.kg[0] != null);
+    const reference = player.tensionReport ?? player;
+    assert.equal(card.includes(" kg"), reference.kg[0] != null);
     assert.ok(card.includes('data-tour="' + player.tour + '"'));
-    assert.ok(card.includes(player.source));
+    assert.ok(card.includes(reference.source));
+    if (player.tensionReport) {
+      const report = card.split("rg-pro-report")[1]!;
+      assert.ok(report.includes(player.tensionReport.mains));
+      assert.ok(report.includes(player.tensionReport.crosses ?? "(längs)"));
+      assert.ok(report.includes(player.tensionReport.kg.filter((v) => v != null).join(" / ") + " kg"));
+    }
     const string = (name: string) => name.replace("Natural Gut", "Naturdarm");
     if (player.mains) assert.equal(card.split(string(player.mains)).length, 2);
     if (player.crosses) assert.ok(card.includes(string(player.crosses)));

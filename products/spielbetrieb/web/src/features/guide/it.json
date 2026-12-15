@@ -137,6 +137,8 @@
   "qArm": "Il tuo braccio è sensibile agli impatti secchi?",
   "aArm": "No;Sì, considera il comfort;Non saprei",
   "hString": "Voglio tenere la direzione anche ad alta velocità.;Cerco profondità senza forzare.;Voglio imprimere più rotazione in avanti.;L’impatto è troppo secco.;Rompo troppo spesso.",
+  "otherSetup": "Altro assetto",
+  "mainOnly": "verticali",
   "proTension": "Tensione",
   "extreme": "Per swing verticali e angoli in topspin. Verifica l’uscita sulle risposte bloccate.",
   "alreadyPlaying": "Usi già questa corda?",

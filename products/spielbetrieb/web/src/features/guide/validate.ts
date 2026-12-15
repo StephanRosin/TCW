@@ -78,6 +78,14 @@ export function validate() {
         balance: optional,
         sw: optional,
         kg: z.tuple([optional, optional]),
+        tensionReport: record
+          .extend({
+            mains: text,
+            crosses: text.nullable(),
+            kg: z.tuple([n, optional]),
+          })
+          .strict()
+          .optional(),
         alternate: record.extend({ kg: z.array(n).max(2), strings: text.nullable() }).nullable(),
       })
       .strict(),
@@ -92,6 +100,9 @@ export function validate() {
   for (const player of players) {
     if ((player.crosses && !player.mains) || (player.combination && (player.mains || player.crosses)))
       throw Error("Unklare Saitenangabe bei " + player.name);
+    const report = player.tensionReport;
+    if (report && (player.kg[0] != null || (report.kg[1] != null && !report.crosses)))
+      throw Error("Unklare Zuordnung der zweiten Bespannung bei " + player.name);
     if (player.kg[0] == null && player.kg[1] != null)
       throw Error("Fehlende Längsspannung bei " + player.name);
   }

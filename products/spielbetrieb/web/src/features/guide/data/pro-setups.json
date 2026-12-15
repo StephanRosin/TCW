@@ -38,19 +38,27 @@
       "tour": "WTA",
       "rank": 1,
       "name": "Elena Rybakina",
-      "retail": "Yonex VCORE 2023",
+      "retail": "Yonex VCORE 100",
       "frame": "Yonex VCORE SV 100",
       "mains": "Yonex PolyTour Fire 1.25",
-      "crosses": "Yonex PolyTour Fire 1.25",
+      "crosses": null,
       "kg": [
-        25,
+        25.4,
         null
       ],
       "weight": null,
       "balance": null,
       "sw": null,
-      "alternate": null,
-      "source": "https://www.racketfit.app/pros",
+      "alternate": {
+        "kg": [
+          25
+        ],
+        "strings": "Yonex PolyTour Fire 1.25",
+        "source": "https://www.racketfit.app/pros",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/elena-rybakinas-racquet/38099",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
@@ -100,7 +108,18 @@
       "alternate": null,
       "source": "https://www.tennisnerd.net/gear/racquets/mirra-andreevas-racquet/31703",
       "verifiedAt": "2026-12-15",
-      "confidence": "review"
+      "confidence": "review",
+      "tensionReport": {
+        "mains": "Luxilon 4G 1.25",
+        "crosses": null,
+        "kg": [
+          24,
+          null
+        ],
+        "source": "https://stringtensionai.com/pro-string-setups/#player-mirra-andreeva",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      }
     },
     {
       "tour": "ATP",
@@ -252,7 +271,18 @@
       "alternate": null,
       "source": "https://iq.tennis/players/jessica-pegula",
       "verifiedAt": "2026-12-15",
-      "confidence": "review"
+      "confidence": "review",
+      "tensionReport": {
+        "mains": "Yonex PolyTour Rev 1.25",
+        "crosses": null,
+        "kg": [
+          25,
+          null
+        ],
+        "source": "https://stringtensionai.com/pro-string-setups/#player-jessica-pegula",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      }
     },
     {
       "tour": "ATP",
@@ -398,19 +428,27 @@
       "tour": "WTA",
       "rank": 9,
       "name": "Iga Świątek",
-      "retail": "Tecnifibre TFight 300",
+      "retail": "Tecnifibre T-Fight 300S",
       "frame": null,
-      "mains": "Luxilon ALU Power Soft 1.25",
-      "crosses": "Luxilon ALU Power Soft 1.25",
+      "mains": "Tecnifibre Razor Code 1.25",
+      "crosses": "Tecnifibre Razor Code 1.25",
       "kg": [
         24,
-        null
+        24
       ],
       "weight": null,
       "balance": null,
       "sw": null,
-      "alternate": null,
-      "source": "https://www.racketfit.app/pros",
+      "alternate": {
+        "kg": [
+          24
+        ],
+        "strings": "Luxilon ALU Power Soft 1.25",
+        "source": "https://www.racketfit.app/pros",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://stringtensionai.com/pro-string-setups/iga-swiatek/",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
@@ -440,17 +478,23 @@
       "name": "Marta Kostyuk",
       "retail": "Wilson Ultra 99 Pro v5",
       "frame": "Wilson Steam 100 BLX",
-      "mains": "Luxilon 4G",
-      "crosses": "Luxilon 4G",
+      "mains": "Luxilon 4G 1.25",
+      "crosses": null,
       "kg": [
-        null,
+        25,
         null
       ],
       "weight": null,
       "balance": null,
       "sw": null,
-      "alternate": null,
-      "source": "https://tweenersclub.com/guides/pro-tennis-player-rackets-strings/",
+      "alternate": {
+        "kg": [],
+        "strings": "Luxilon 4G",
+        "source": "https://tweenersclub.com/guides/pro-tennis-player-rackets-strings/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://stringtensionai.com/pro-string-setups/#player-marta-kostyuk",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
@@ -742,7 +786,18 @@
       "combination": [
         "Yonex PolyTour Force 1.25",
         "Yonex PolyTour Pro 1.25"
-      ]
+      ],
+      "tensionReport": {
+        "mains": "Yonex PolyTour Strike 1.25",
+        "crosses": "Babolat VS Touch 1.25",
+        "kg": [
+          26.8,
+          25.4
+        ],
+        "source": "https://stringtensionai.com/pro-string-setups/#player-naomi-osaka",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      }
     },
     {
       "tour": "ATP",
