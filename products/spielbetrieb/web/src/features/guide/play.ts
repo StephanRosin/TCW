@@ -16,7 +16,9 @@ const families = {
   Clash: ["clash", 3],
 } as const;
 export function traits(r: Racket) {
-  const family = (Object.keys(families) as (keyof typeof families)[]).find((name) => r.model.startsWith(name));
+  const family = (Object.keys(families) as (keyof typeof families)[]).find((name) =>
+    r.model.startsWith(name),
+  );
   if (!family) throw Error("Unbekannte Serie: " + r.model);
   const [copyKey, base] = families[family];
   const extra = r.length > 690;
@@ -43,12 +45,15 @@ export function traits(r: Racket) {
   };
 }
 
+export const forehands = ["flat", "moderate", "heavy", "varied", "unsure"] as const;
+type Forehand = (typeof forehands)[number];
+
 export type Player = {
   mass: number;
   arm: number;
   level: number;
   style: number;
-  swing: number;
+  forehand: Forehand;
   strength: number;
   goal: number;
   load: number;
@@ -57,29 +62,39 @@ export type Player = {
 export function recommend(p: Player) {
   const soft = p.arm === 1 || p.goal === 3;
   const current = [270, 285, 295, 305, 315][p.mass];
-  const swing = p.swing === 3 ? 1 : p.swing;
   const goalMass =
     current === undefined
-      ? [275, 285, 300, 310, 290][p.strength]! +
-        (p.strength < 2 ? Math.min(0,swing-1) : swing-1) * 5 -
+      ? [275, 285, 300, 310, 290][p.strength]! -
         (p.level === 0 ? 5 : 0) -
         (p.load === 1 || p.style === 3 ? 5 : 0)
       : current + [-20, -10, 0, 10, 0][p.strength]!;
   const target = Math.min(315, Math.max(270, goalMass));
   const min = target - 10;
   const max =
-    current !== undefined && p.strength <= 1 ? Math.max(270, Math.min(target + 10, current - 5)) : target + 10;
+    current !== undefined && p.strength <= 1
+      ? Math.max(270, Math.min(target + 10, current - 5))
+      : target + 10;
   const maxSw = Math.min(340, target + 36) - (p.load === 1 ? 3 : 0);
-  const styleAxis = [2, 0, 4, 4, 4][p.style]!;
+  // Flat drives favour control, heavy topspin favours spin. Other answers leave the ranking open.
+  const preferred = p.forehand === "flat" ? 0 : p.forehand === "heavy" ? 2 : undefined;
   const score = (r: Racket) => {
     const tr = traits(r);
     const goalScore = tr.primary === p.goal ? 10 : tr.categories.includes(p.goal) ? 6 : 0;
-    const styleScore = tr.primary === styleAxis ? 6 : tr.categories.includes(styleAxis) ? 3 : 0;
-    const headScore =
-      p.level === 0 || swing === 0 ? (r.head >= 100 ? 4 : -5) : p.level >= 2 && r.head <= 100 ? 2 : 0;
+    const spinScore =
+      preferred === undefined ? 0 : tr.primary === preferred ? 6 : tr.categories.includes(preferred) ? 3 : 0;
+    const styleScore = tr.categories.includes([4, 1, 0, 4, 4][p.style]!) ? 2 : 0;
+    const headScore = p.level === 0 ? (r.head >= 100 ? 4 : -5) : p.level >= 2 && r.head <= 100 ? 2 : 0;
     const fastNet = p.style === 3 && r.sw !== null && r.sw <= 318 ? 4 : 0;
     const comfort = soft && r.ra !== null && r.ra <= 62 ? 6 : 0;
-    return goalScore + styleScore + headScore + fastNet + comfort - Math.abs(r.unstrung - target) * 0.65;
+    return (
+      goalScore +
+      spinScore +
+      styleScore +
+      headScore +
+      fastNet +
+      comfort -
+      Math.abs(r.unstrung - target) * 0.65
+    );
   };
   const inRange = rackets.filter(
     (r) =>
@@ -116,15 +131,66 @@ export function stringGroup(c: Cord) {
   return 6;
 }
 
-export type StringProfile = { arm: number; goal: number; stroke: number; wear: number; feel: number };
-export function stringPlan({ goal, stroke, wear, feel, arm }: StringProfile) {
+export type StringProfile = {
+  arm: number;
+  goal: number;
+  forehand: Forehand;
+  wear: number;
+  feel: number;
+};
+export function stringPlan({ goal, forehand, wear, feel, arm }: StringProfile) {
   const gentle = arm === 1 || goal === 3;
-  // 0 multi, 1 control, 2 spin, 3 balanced, 4 durable, 5 gut.
+  // 0 multi, 1 control, 2 spin, 3 balanced, 4 durable, 5 gut, 6 topspin control.
   let plan = [1, 5, 2, 0, 4][goal] ?? 3;
-  if (stroke === 0 || wear === 0 || wear === 3) plan = goal === 1 ? 5 : 3;
-  if (stroke === 1 && wear !== 2 && goal === 4) plan = 3;
+  if (forehand === "heavy" && goal === 0) plan = 6;
+  if (wear === 0 || wear === 3) plan = goal === 1 ? 5 : 3;
   if (gentle) plan = 0;
-  return { plan, adjustment: feel === 1 ? -1 : gentle ? 0 : feel === 0 ? 1 : 0 };
+  return {
+    plan,
+    adjustment: feel === 1 ? -1 : gentle ? 0 : feel === 0 ? 1 : 0,
+  };
+}
+
+// Editorial test values in kg, independent of the tension previously used on a different string.
+// Both tuples list the full bed, hybrid mains and hybrid crosses, in that order.
+export const plans = [
+  {
+    strings: ["HEAD Velocity MLT", "Babolat Touch VS", "HEAD Velocity MLT"],
+    kg: [23, 23, 23],
+  },
+  {
+    strings: ["HEAD Hawk Touch", "HEAD Hawk Touch", "Babolat Touch VS"],
+    kg: [22, 22, 23],
+  },
+  {
+    strings: ["Solinco Hyper-G", "Solinco Hyper-G", "ReString Sync"],
+    kg: [22, 22, 22],
+  },
+  {
+    strings: ["Prince SYNTHETIC GUT DF", "Wilson NXT", "Prince SYNTHETIC GUT DF"],
+    kg: [23, 23, 23],
+  },
+  {
+    strings: ["Babolat RPM Blast", "Babolat RPM Blast", "Solinco Hyper-G Round"],
+    kg: [22, 22, 22],
+  },
+  {
+    strings: ["Babolat Touch VS", "Babolat Touch VS", "Yonex POLYTOUR PRO"],
+    kg: [24, 24, 22],
+  },
+  {
+    strings: ["HEAD Lynx Tour", "HEAD Lynx Tour", "ReString Sync"],
+    kg: [22, 22, 22],
+  },
+] as const;
+
+export function tensionFor({ plan, adjustment }: ReturnType<typeof stringPlan>, previous?: number) {
+  const [full, mains, crosses] = plans[plan]!.kg;
+  return {
+    full: (previous ?? full) + adjustment,
+    mains: mains + adjustment,
+    crosses: crosses + adjustment,
+  };
 }
 
 export function variant(r: Racket) {

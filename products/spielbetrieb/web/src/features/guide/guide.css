@@ -464,7 +464,7 @@
   left: 4%;
   top: 37%;
 }
-.rg-finder,
+.rg-question,
 .rg-library {
   scroll-margin-top: 7rem;
 }
@@ -740,4 +740,24 @@
 }
 .rg-result details dl {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.rg-tension strong,
+.rg-tension > b {
+  display: block;
+  margin-top: 0.4rem;
+}
+.rg-tension > b {
+  font-size: 1.2rem;
+}
+.rg-tension details,
+.rg-result article small {
+  margin-top: 0.8rem;
+}
+.rg-tension details {
+  padding-bottom: 0;
+}
+.rg-tension select {
+  display: block;
+  margin-top: 0.5rem;
+  max-width: 100%;
 }

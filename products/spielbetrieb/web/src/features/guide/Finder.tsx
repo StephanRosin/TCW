@@ -1,6 +1,15 @@
 import { useRef, useState } from "react";
 import { useCopy } from "./copy.js";
-import { recommend, stringPlan, traits, type Player, type StringProfile } from "./play.js";
+import {
+  forehands,
+  plans,
+  recommend,
+  stringPlan,
+  tensionFor,
+  traits,
+  type Player,
+  type StringProfile,
+} from "./play.js";
 import { label } from "./model.js";
 import { Specs, Stock } from "./Stock.js";
 import strings from "./data/strings.json";
@@ -43,19 +52,14 @@ function FrameResult({ profile }: { profile: Player }) {
   );
 }
 
-export const plans = [
-  ["HEAD Velocity MLT", "Babolat Touch VS", "HEAD Velocity MLT"],
-  ["HEAD Hawk Touch", "HEAD Hawk Touch", "Babolat Touch VS"],
-  ["Solinco Hyper-G", "Solinco Hyper-G", "ReString Sync"],
-  ["Prince SYNTHETIC GUT DF", "Wilson NXT", "Prince SYNTHETIC GUT DF"],
-  ["Babolat RPM Blast", "Babolat RPM Blast", "Solinco Hyper-G Round"],
-  ["Babolat Touch VS", "Babolat Touch VS", "Yonex POLYTOUR PRO"],
-] as const;
-
 function StringResult({ profile }: { profile: StringProfile }) {
-  const { t, num } = useCopy();
-  const { plan, adjustment } = stringPlan(profile);
-  const [one, main, cross] = plans[plan]!;
+  const { t, num, kg } = useCopy();
+  const [previous, setPrevious] = useState<number>();
+  const result = stringPlan(profile);
+  const { plan, adjustment } = result;
+  const tension = tensionFor(result, previous);
+  const [one, main, cross] = plans[plan]!.strings;
+  const advice = t.tensionAdvice.split(";")[adjustment + 1]!;
   const describe = (name: string) => {
     const c = strings.find((cord) => cord.name === name)!;
     const target = plan === 4 || c.kind !== "poly" ? 1.3 : 1.25;
@@ -64,30 +68,45 @@ function StringResult({ profile }: { profile: StringProfile }) {
   };
   return (
     <>
-      <h3>{t.planTitles.split(";")[plan]}</h3>
+      <div className="rg-envelope rg-tension">
+        <h3>{t.tensionLabel}</h3>
+        <strong aria-live="polite">{kg(tension.full)}</strong>
+        <b>{describe(one)}</b>
+        <small>{t.single}</small>
+        <p>{advice.replace("{base}", kg(tension.full - adjustment))}</p>
+        <small>{t.newString}</small>
+        <details>
+          <summary>{t.alreadyPlaying}</summary>
+          <label>
+            {t.previousTension}
+            <select
+              value={previous ?? ""}
+              onChange={(e) => setPrevious(e.target.value ? Number(e.target.value) : undefined)}
+            >
+              <option value="">{t.newSetup}</option>
+              {Array.from({ length: 25 }, (_, i) => 18 + i / 2).map((value) => (
+                <option key={value} value={value}>
+                  {kg(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </details>
+      </div>
       <div className="rg-split">
         <article>
-          <small>{t.single}</small>
-          <h3>{describe(one)}</h3>
+          <h3>{t.planTitles.split(";")[plan]}</h3>
           <p>{t.planText.split(";")[plan]}</p>
+          <p>{t.forehandTest.split(";")[forehands.indexOf(profile.forehand)]}</p>
         </article>
         <article>
-          <small>{t.hybridName}</small>
-          <h3>
-            {t.mains} · {describe(main)}
-          </h3>
-          <h3>
-            {t.crosses} · {describe(cross)}
-          </h3>
+          <h3>{t.hybridName}</h3>
+          <small>{t.mains}</small>
+          <b>{kg(tension.mains)}</b> · {describe(main)}
+          <small>{t.crosses}</small>
+          <b>{kg(tension.crosses)}</b> · {describe(cross)}
           <p>{t.hybridText.split(";")[plan]}</p>
         </article>
-      </div>
-      <div className="rg-envelope">
-        <h3>{t.tensionLabel}</h3>
-        <p>
-          <b>{t.tensionAdvice.split(";")[adjustment + 1]}</b>
-        </p>
-        <p>{t.newString}</p>
       </div>
     </>
   );
@@ -95,14 +114,14 @@ function StringResult({ profile }: { profile: StringProfile }) {
 
 export function Finder({ cords = false }: { cords?: boolean }) {
   const { t } = useCopy();
-  const swing = [t.qSwing, t.aSwing, t.hSwing];
+  const forehand = [t.qForehand, t.aForehand, t.hForehand];
   const arm = [t.qArm, t.aArm];
   const questions = cords
-    ? [[t.qString, t.aString, t.hString], swing, [t.qWear, t.aWear], [t.qFeel, t.aFeel], arm]
+    ? [[t.qString, t.aString, t.hString], forehand, [t.qWear, t.aWear], [t.qFeel, t.aFeel], arm]
     : [
         [t.qLevel, t.aLevel, t.hLevel],
         [t.qStyle, t.aStyle, t.hStyle],
-        swing,
+        forehand,
         [t.qMass, [...t.massBands.split(","), t.unsure].join(";")],
         [t.qStrength, t.aStrength, t.hStrength],
         [t.qGoal, t.aGoal, t.hGoal],
@@ -110,7 +129,7 @@ export function Finder({ cords = false }: { cords?: boolean }) {
         arm,
       ];
   const [answers, setAnswers] = useState<number[]>([]);
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const step = answers.length;
   const current = questions[step];
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0] = answers;
@@ -118,7 +137,9 @@ export function Finder({ cords = false }: { cords?: boolean }) {
     setAnswers(values);
     requestAnimationFrame(() => {
       const el = root.current;
-      el?.querySelector<HTMLElement>("[data-focus]")?.focus({ preventScroll: true });
+      el?.querySelector<HTMLElement>("[data-focus]")?.focus({
+        preventScroll: true,
+      });
       if (
         el &&
         (values.length === questions.length || el.getBoundingClientRect().top < 90 || window.innerWidth < 700)
@@ -127,12 +148,12 @@ export function Finder({ cords = false }: { cords?: boolean }) {
     });
   }
   return (
-    <section className="rg-block rg-finder" ref={root}>
+    <section className="rg-block rg-finder">
       <div className="rg-heading">
         <h2>{cords ? t.stringFind : t.finder}</h2>
         <button onClick={() => document.querySelector(".rg-library")?.scrollIntoView()}>{t.more} ↓</button>
       </div>
-      <div className="rg-question">
+      <div className="rg-question" ref={root}>
         {current ? (
           <>
             <small>
@@ -156,11 +177,20 @@ export function Finder({ cords = false }: { cords?: boolean }) {
             </div>
           </>
         ) : (
-          <div className="rg-result">
+          <div className="rg-result" tabIndex={-1} data-focus="">
+            {cords && (
+              <StringResult
+                profile={{
+                  goal: a,
+                  forehand: forehands[b]!,
+                  wear: c,
+                  feel: d,
+                  arm: e,
+                }}
+              />
+            )}
             <details>
-              <summary data-focus="" tabIndex={0}>
-                {t.choice}
-              </summary>
+              <summary>{t.choice}</summary>
               <dl>
                 {answers.map((value, index) => (
                   <div key={questions[index]![0]}>
@@ -170,11 +200,18 @@ export function Finder({ cords = false }: { cords?: boolean }) {
                 ))}
               </dl>
             </details>
-            {cords ? (
-              <StringResult profile={{ goal: a, stroke: b, wear: c, feel: d, arm: e }} />
-            ) : (
+            {!cords && (
               <FrameResult
-                profile={{ level: a, style: b, swing: c, mass: d, strength: e, goal: f, load: g, arm: h }}
+                profile={{
+                  level: a,
+                  style: b,
+                  forehand: forehands[c]!,
+                  mass: d,
+                  strength: e,
+                  goal: f,
+                  load: g,
+                  arm: h,
+                }}
               />
             )}
           </div>

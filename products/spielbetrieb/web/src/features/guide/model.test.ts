@@ -3,10 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import players from "./data/pro-setups.json";
 import { Pros } from "./Catalogue.js";
 import { existsSync } from "node:fs";
-import { traits, recommend, stringPlan } from "./play.js";
+import { traits, recommend, stringPlan, plans, forehands, tensionFor } from "./play.js";
 import rackets from "./data/rackets.json";
 import strings from "./data/strings.json";
-import { plans } from "./Finder.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { customise, flight, frames, pointsHL } from "./model.js";
@@ -46,7 +45,16 @@ test("each stock frame has its illustration, category and mass band", () => {
   }
 });
 test("fast experienced players can explicitly seek light models", () => {
-  const profile = { mass: 5, arm: 0, level: 3, style: 0, swing: 2, strength: 1, goal: 2, load: 0 };
+  const profile = {
+    mass: 5,
+    arm: 0,
+    level: 3,
+    style: 0,
+    forehand: "heavy" as const,
+    strength: 1,
+    goal: 2,
+    load: 0,
+  };
   const result = recommend(profile);
   assert.ok(result.top.some((r) => r.model.startsWith("VCORE 100L")));
   assert.ok(result.top.every((r) => r.unstrung <= 300));
@@ -54,34 +62,47 @@ test("fast experienced players can explicitly seek light models", () => {
   assert.ok(recommend({ ...profile, arm: 1 }).top.every((r) => r.ra !== null && r.ra <= 65));
 });
 test("string advice accounts for wear, comfort and tension", () => {
-  for (const names of plans)
+  for (const { strings: names } of plans)
     for (const name of names)
       assert.ok(
         strings.some((c) => c.name === name),
         name,
       );
-  const p = { arm: 0, goal: 2, stroke: 2, wear: 1, feel: 3 };
+  const p = { arm: 0, goal: 2, forehand: "heavy" as const, wear: 1, feel: 3 };
   assert.equal(stringPlan(p).plan, 2);
   assert.equal(stringPlan({ ...p, wear: 0 }).plan, 3);
   assert.deepEqual(stringPlan({ ...p, arm: 1 }), { plan: 0, adjustment: 0 });
 });
 test("weight reference and arm sensitivity are independent of hours", () => {
-  const profile = { mass: 1, arm: 0, level: 3, style: 1, swing: 1, strength: 2, goal: 0, load: 1 };
+  const profile = {
+    mass: 1,
+    arm: 0,
+    level: 3,
+    style: 1,
+    forehand: "moderate" as const,
+    strength: 2,
+    goal: 0,
+    load: 1,
+  };
   const ok = recommend(profile);
   assert.ok(ok.min <= 285 && ok.max >= 285);
   assert.ok(!ok.soft);
   assert.ok(recommend({ ...profile, arm: 1 }).soft);
   assert.ok(recommend({ ...profile, mass: 4, strength: 0 }).max < 310);
-  assert.ok(recommend({ ...profile, mass: 5, strength: 4, swing: 3 }).top.length);
+  assert.ok(recommend({ ...profile, mass: 5, strength: 4, forehand: "varied" }).top.length);
 });
 test("all languages have one explanation for each choice", async () => {
   const { copy } = await import("./copy.js");
   for (const t of Object.values(copy)) {
+    assert.equal(t.aForehand.split(";").length, forehands.length);
+    assert.equal(t.forehandTest.split(";").length, forehands.length);
+    for (const content of [t.planTitles, t.planText, t.hybridText])
+      assert.equal(content.split(";").length, plans.length);
     for (const [answers, hints] of [
       [t.aString, t.hString],
       [t.aLevel, t.hLevel],
       [t.aStyle, t.hStyle],
-      [t.aSwing, t.hSwing],
+      [t.aForehand, t.hForehand],
       [t.aGoal, t.hGoal],
       [t.aStrength, t.hStrength],
     ] as const) {
@@ -101,4 +122,44 @@ test("pro cards show one reference and omit missing tensions", () => {
     assert.equal(card.split(player.mains).length, 2);
     assert.ok(card.includes(player.crosses));
   });
+});
+
+test("forehand spin changes model ranking without changing the weight envelope", () => {
+  const player = {
+    mass: 5,
+    arm: 0,
+    level: 2,
+    style: 4,
+    strength: 2,
+    goal: 4,
+    load: 0,
+  };
+  const flat = recommend({ ...player, forehand: "flat" });
+  const heavy = recommend({ ...player, forehand: "heavy" });
+  assert.deepEqual([flat.min, flat.max, flat.maxSw], [heavy.min, heavy.max, heavy.maxSw]);
+  assert.ok(traits(flat.top[0]!).categories.includes(0));
+  assert.equal(traits(heavy.top[0]!).primary, 2);
+  assert.notEqual(flat.top[0], heavy.top[0]);
+});
+
+test("tensions include the depth correction once and keep hybrid tensions independent", () => {
+  const profile = {
+    goal: 0,
+    forehand: "heavy" as const,
+    arm: 0,
+    feel: 3,
+    wear: 1,
+  };
+  assert.equal(stringPlan(profile).plan, 6);
+  assert.equal(stringPlan({ ...profile, forehand: "flat" }).plan, 1);
+  assert.equal(stringPlan({ ...profile, arm: 1 }).plan, 0);
+  assert.equal(tensionFor(stringPlan(profile)).full, 22);
+  const short = stringPlan({ ...profile, goal: 1, feel: 1 });
+  assert.deepEqual(tensionFor(short), { full: 23, mains: 23, crosses: 21 });
+  assert.deepEqual(tensionFor(short, 22.5), {
+    full: 21.5,
+    mains: 23,
+    crosses: 21,
+  });
+  assert.equal(tensionFor(stringPlan({ ...profile, feel: 0 })).full, 23);
 });
