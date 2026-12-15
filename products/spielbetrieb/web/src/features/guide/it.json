@@ -5,7 +5,7 @@
   "rackets": "Racchette",
   "strings": "Corde",
   "pros": "Setup dei pro",
-  "physics": "In campo",
+  "tips": "In campo",
   "finder": "Scegli la racchetta",
   "learn": "Conosci le corde",
   "guide": "Apri la guida",
@@ -39,26 +39,6 @@
   "noMatch": "Nessuna corrispondenza esatta. Verifica i filtri o confronta i modelli sotto.",
   "partial": "Misure incomplete",
   "tip": "Indicazioni per una prova. Ripeti servizi e risposte rapide dopo un’ora. Il limite RA non è una soglia medica.",
-  "base": "Racchetta di partenza",
-  "extra": "Massa aggiunta",
-  "positions": "Tappo,Manico a 10 cm,Totale a ore 3 e 9,Ore 12",
-  "scenes": "Anatomia,Bilanciamento,Schema,Movimento,Ibrido,Traiettoria,Profili",
-  "parts": "Testa,Cuore,Steli,Manico,Tappo,Passacorde,Piatto corde",
-  "partsInfo": "Il telaio circonda il piatto.,Il ponte sostiene le verticali centrali.,Gli steli uniscono testa e manico.,La massa qui sposta soprattutto il bilanciamento.,Il bordo trattiene la mano.,Le guaine proteggono la corda nei fori.,Le corde si deformano all’impatto.",
-  "views": "Fronte,Lato,Obliqua",
-  "courtViews": "Fondo,Lato,Alto",
-  "reset": "Ripristina vista",
-  "zoomIn": "Ingrandisci",
-  "zoomOut": "Riduci",
-  "controls": "Trascina per ruotare. Usa due dita per spostare o ingrandire. Nella vista, frecce per ruotare e Maiusc + frecce per spostare.",
-  "pause": "Pausa",
-  "play": "Riproduci",
-  "static": "Vista statica",
-  "tension": "Tensione impostata",
-  "angle": "Angolo di uscita",
-  "velocity": "Velocità della palla",
-  "height": "Altezza di impatto",
-  "distance": "Rimbalzo dalla linea di fondo",
   "mains": "Verticali",
   "crosses": "Orizzontali",
   "shape": "Profilo",
@@ -68,10 +48,6 @@
   "gauge": "Calibro",
   "loss": "Perdita di tensione",
   "stiff": "Rigidità",
-  "warn": "Il poliestere sagomato può consumare presto le orizzontali morbide.",
-  "unknownShape": "Profilo ignoto rappresentato come tondo.",
-  "radar": "Rotazioni,Controllo,Comfort,Durata,Tenuta di tensione",
-  "estimate": "Stima per materiale e profilo, senza test del prodotto.",
   "player": "Giocatore",
   "principle": "La velocità della racchetta dipende dal tuo gesto. Punto di impatto, inclinazione e corde contribuiscono all’angolo di uscita e alle rotazioni.",
   "massTitle": "Leggera e stabile insieme?",
@@ -91,12 +67,7 @@
   "types": "Monofilamento rigido per chi accelera e cambia spesso. Evita di tenerlo per mesi./Fasci di fibre confortevoli a costo medio. Durano poco per chi rompe spesso./Fibre naturali elastiche con ottima tenuta di tensione. Sensibili all’umidità e costose./Nucleo in nylon avvolto. Economico ed equilibrato, resiste poco all’abrasione./Fibre molto resistenti per chi rompe di frequente. Troppo rigide se cerchi comfort.",
   "endorsed": "modello pubblicizzato",
   "prosIntro": "Nei valori doppi le verticali vengono prima. Il setup può variare da un torneo all’altro.",
-  "flightTitle": "Dall’impatto al rimbalzo",
-  "flight": "Il coefficiente di restituzione confronta le velocità relative di separazione e avvicinamento perpendicolari al piatto. Palla e corde restituiscono parte dell’energia accumulata. La resistenza dell’aria rallenta la palla e l’effetto Magnus del topspin la spinge in basso. Varia prima il solo angolo, poi la rotazione.",
-  "sceneInfo": "Scegli una parte sul telaio o nella lista. Cambia piatto, profilo e lunghezza./Arancione per il baricentro e blu per l’asse a 10 cm dal tappo. Ogni aggiunta vale massa × distanza². Masse laterali a 17 cm dalla punta e 12 cm dal centro./Rallentatore schematico. Le verticali scorrono di lato e ritornano. Materiale e spaziatura influiscono sulla flessione. La freccia mostra una possibile uscita./Stessa coppia costante sullo stesso angolo. L’inerzia minore arriva prima. Braccio e polso sono esclusi./Verticali arancioni e orizzontali blu. Osserva dove lo scorrimento può creare un solco./Stesso gesto e due angoli a scelta. Modello semplificato con resistenza e topspin da 1 m. Tensione e schema non bastano a prevedere l’angolo. Primo rimbalzo senza collisioni con la rete./Osserva gli spigoli contro il feltro. Il movimento illustra il contatto senza misurare l’attrito.",
-  "labLink": "Quale racchetta fa per me?",
-  "drag": "Trascina il peso su una posizione o tocca il telaio. Regola con i cursori.",
-  "notch": "Mostra l’intaglio",
+  "finderLink": "Quale racchetta fa per me?",
   "test": "Prova in campo",
   "trial": "Gioca dieci diagonali, cinque risposte e cinque servizi con il tuo setup. Cambia una sola variabile e ripeti con le stesse palle. Conta separatamente gli errori corti, lunghi e laterali. Inverti l’ordine a fine allenamento per capire se il modello leggero aiuta anche quando sei stanco.",
   "categories": "Controllo,Potenza,Rotazioni,Comfort,Versatilità",
@@ -172,46 +143,45 @@
   "previousTension": "Tensione attuale con la stessa corda sulla stessa racchetta",
   "newSetup": "Corda nuova o tensione sconosciuta",
   "forehandTest": "Prova il diritto piatto lungolinea. Riesci a tenere la palla in campo quando acceleri?;Controlla la profondità del diritto con il solito margine sopra la rete.;Gioca diritti alti in diagonale. Riesci a mantenere la profondità con molto topspin?;Alterna un diritto alto incrociato e uno piatto lungolinea. Li controlli entrambi?;Gioca dieci diritti al tuo ritmo e confronta i punti di rimbalzo.",
-  "practiceIntro": "Scegli una situazione e cambia una cosa alla volta.",
-  "why": "Perché funziona",
-  "models3d": "La fisica in 3D",
-  "modelChoice": "Scegli un modello",
+  "practiceIntro": "Sei confronti in campo. Per le prove di tensione rispetta gli intervalli indicati per telaio e corda.",
   "practice": {
     "long": {
-      "problem": "Gioco spesso lungo",
-      "action": "Controlla il margine sopra la rete.",
-      "test": "Gioca dieci diritti incrociati. Anche i colpi ben centrati partono alti e finiscono lunghi? Se il comfort è buono, prova la stessa corda con 1 kg (2,2 lb) in più entro i limiti consigliati. Conta di nuovo i colpi lunghi.",
-      "reason": "A parità di velocità e rotazione, basta un angolo di uscita poco più alto per superare la linea di fondo. Se giochi già a filo rete, hai poco margine per abbassare la traiettoria."
+      "problem": "Controllo in lunghezza a pieno ritmo",
+      "action": "Quando provare 1 kg (2,2 lb) in più sul monofilamento",
+      "test": "Il diritto incrociato resta in campo, ma il lungolinea piatto esce lungo. Confronta due incordature fresche dello stesso poliestere da 1,25 mm a 22 e 23 kg (48,5 e 50,7 lb). Gioca prima in diagonale, poi cambia direzione.",
+      "reason": "A 23 kg la palla esce più bassa senza perdere profondità in diagonale? Se il problema compare dopo alcune ore di gioco, confronta prima una corda nuova e una già usata alla stessa tensione iniziale."
     },
     "short": {
-      "problem": "Gioco troppo corto",
-      "action": "Dai un po’ più di altezza alla palla.",
-      "test": "Mira mezzo metro più in alto al tuo solito ritmo. Quante palle in più superano la linea di servizio? Se ti serve questa altezza per giocare profondo, prova la stessa corda con 1 kg (2,2 lb) in meno entro i limiti consigliati.",
-      "reason": "Una palla tesa rimane poco in aria. Una parabola più alta può dare profondità. Con molto topspin, l’effetto Magnus riporta la palla verso il basso anche se parte alta."
+      "problem": "Risposta bloccata troppo corta",
+      "action": "Un chilo in meno per guadagnare profondità?",
+      "test": "Prova la stessa corda a 23 e 22 kg (50,7 e 48,5 lb). Blocca le prime cercando profondità al centro, poi attacca le seconde con uno swing completo.",
+      "reason": "La tensione più bassa conviene se la risposta bloccata diventa più profonda e puoi ancora aggredire la seconda. Se devi frenare il braccio in attacco, stai sacrificando troppo controllo."
     },
     "spin": {
-      "problem": "Ho perso rotazione",
-      "action": "Controlla se le verticali restano bloccate.",
-      "test": "Sposta delicatamente una verticale al centro e lasciala andare. Se resta in un solco, confronta il tuo diritto in topspin con la stessa incordatura nuova.",
-      "reason": "Il ritorno delle verticali durante il contatto può aumentare la rotazione. Gli intagli ostacolano il movimento. Con un dito puoi trovare un blocco, senza misurare lo spin."
+      "problem": "Il topspin cala durante la partita",
+      "action": "Poliestere nuovo a confronto con quello già usato",
+      "test": "Alterna diritti incrociati alti con due telai il più possibile simili. Usa un’incordatura nuova e una con alcune ore di gioco. Mantieni invariati corda, calibro e tensione iniziale.",
+      "reason": "A parità di margine sopra la rete, con la corda nuova la palla rientra più spesso? Gli intagli possono rallentare il ritorno delle verticali. Anche la tensione cambia. Se la differenza si ripresenta dopo un numero simile di ore, hai un riferimento per reincordare."
     },
     "breaks": {
-      "problem": "Rompo spesso le corde",
-      "action": "Guarda dove si rompe la corda.",
-      "test": "Se trovi solchi profondi al centro, prova la stessa corda in un calibro maggiore, per esempio 1,30 invece di 1,25 mm. Se si rompe sempre nello stesso foro del telaio, fai controllare il passacorde.",
-      "reason": "Al centro le corde sfregano tra loro. Sul bordo un passacorde danneggiato può tagliare la corda. Aumentare il calibro difficilmente risolve questo problema."
+      "problem": "L’ibrido cede sulle orizzontali",
+      "action": "Hyper-G o Hyper-G Round in verticale con lo stesso multi",
+      "test": "Mantieni HEAD Velocity MLT 1,30 mm in orizzontale. Sostituisci Solinco Hyper-G 1,25 mm in verticale con Hyper-G Round 1,25 mm senza cambiare le tensioni. Annota le ore prima dello sfilacciamento e della rottura.",
+      "reason": "Con la versione tonda guadagni ore di gioco senza perdere altezza sul servizio in kick? In quel caso puoi tenere il multi in orizzontale. Anche la sensibilità dei due mono è diversa, quindi il risultato vale per questa combinazione."
     },
     "late": {
-      "problem": "Sono in ritardo in risposta",
-      "action": "Confronta due racchette con inerzia diversa.",
-      "test": "Prova la versione standard e quella leggera dello stesso modello con corde simili. Gioca dieci risposte veloci con ciascuna. Con quale riesci a colpire davanti al corpo mantenendo la profondità?",
-      "reason": "Un’inerzia minore può aiutarti a preparare prima la racchetta. Il peso senza corde da solo non indica quanto sia maneggevole."
+      "problem": "In ritardo sulla prima di servizio",
+      "action": "Gravity MP e MP L in risposta",
+      "test": "A parità di incordatura alterna brevi serie di risposte ai servizi al corpo e a quelli esterni. Ripeti il confronto a fine allenamento.",
+      "reason": "La MP L ha un’inerzia in movimento (SW) inferiore ed è più facile da accelerare. L’inerzia torsionale (TW) è quasi identica. Verifica se anticipi il contatto sui servizi al corpo senza perdere profondità in allungo."
     },
     "twist": {
-      "problem": "La racchetta mi si gira in mano",
-      "action": "Controlla dove colpisci sul piatto corde.",
-      "test": "Blocca palle veloci con la tua racchetta e poi con una più stabile alla torsione di peso simile. Sui colpi decentrati lateralmente confronta di quanto cambia la direzione.",
-      "reason": "Quando colpisci di lato rispetto al centro, il telaio ruota attorno al suo asse longitudinale. Una maggiore inerzia torsionale aiuta a mantenere stabile il piatto corde."
+      "problem": "Stabilità sui colpi decentrati",
+      "action": "Due telai da 285 g con inerzia torsionale diversa",
+      "test": "Prova Speed MP L e Pure Aero Team con la stessa corda. Blocca risposte veloci e gioca volée di riflesso. Confronta gli errori di direzione sui colpi a destra e a sinistra del centro.",
+      "reason": "La Pure Aero Team offre più resistenza alla torsione (TW maggiore) ed è più facile da accelerare (SW minore). La dispersione dei colpi diminuisce davvero? Anche il bilanciamento e la rigidità cambiano tra i due telai."
     }
-  }
+  },
+  "evaluation": "Il criterio di scelta",
+  "sampleNote": "Peso senza corde. SW e TW misurati con corde in kg·cm². I valori variano tra esemplari."
 }

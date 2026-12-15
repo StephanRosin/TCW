@@ -5,7 +5,7 @@
   "rackets": "Raquettes",
   "strings": "Cordages",
   "pros": "Matériel des pros",
-  "physics": "Sur le court",
+  "tips": "Sur le court",
   "finder": "Choisir sa raquette",
   "learn": "Comprendre les cordages",
   "guide": "Ouvrir le guide",
@@ -39,26 +39,6 @@
   "noMatch": "Aucun résultat exact. Vérifie les filtres ou compare les modèles ci-dessous.",
   "partial": "Mesures incomplètes",
   "tip": "Repères pour un essai. Reteste le service et le retour rapide au bout d’une heure. La limite RA ne prédit pas les blessures.",
-  "base": "Raquette initiale",
-  "extra": "Masse ajoutée",
-  "positions": "Bouchon,Manche à 10 cm,Total à 3 et 9 h,12 h",
-  "scenes": "Anatomie,Équilibre,Plan de cordage,Geste,Hybride,Trajectoire,Profils",
-  "parts": "Tête,Cœur,Branches,Manche,Bouchon,Œillets,Tamis",
-  "partsInfo": "Le cadre entoure la zone de frappe.,Le pont ancre les montants centraux.,Les branches relient tête et manche.,Le poids ici déplace surtout le point d’équilibre.,Le rebord retient la main.,Les gaines protègent les cordes aux perçages.,Les cordes se déforment à l’impact.",
-  "views": "Face,Profil,Oblique",
-  "courtViews": "Fond,Profil,Dessus",
-  "reset": "Vue initiale",
-  "zoomIn": "Agrandir",
-  "zoomOut": "Réduire",
-  "controls": "Glisse pour tourner. Deux doigts pour déplacer ou zoomer. Dans la vue, flèches pour tourner, Maj + flèches pour déplacer.",
-  "pause": "Pause",
-  "play": "Lecture",
-  "static": "Vue statique",
-  "tension": "Tension de pose",
-  "angle": "Angle de sortie",
-  "velocity": "Vitesse de balle",
-  "height": "Hauteur de frappe",
-  "distance": "Rebond depuis la ligne de fond",
   "mains": "Montants",
   "crosses": "Travers",
   "shape": "Profil",
@@ -68,10 +48,6 @@
   "gauge": "Diamètre",
   "loss": "Perte de tension",
   "stiff": "Rigidité",
-  "warn": "Un polyester profilé peut vite scier les travers souples.",
-  "unknownShape": "Profil inconnu représenté par un cercle.",
-  "radar": "Effet,Contrôle,Confort,Durée de vie,Tenue de tension",
-  "estimate": "Estimation selon matière et profil, sans essai du produit.",
   "player": "Joueur",
   "principle": "Tu accélères la raquette. Le point de contact, l’orientation du tamis et les cordes influencent la hauteur de sortie et l’effet.",
   "massTitle": "Légère et stable à la fois ?",
@@ -91,12 +67,7 @@
   "types": "Monofilament ferme pour geste rapide et remplacement fréquent. Évite de le garder des mois./Faisceaux de fibres confortables à coût modéré. Fragiles pour qui casse souvent./Fibres naturelles élastiques à bonne tenue de tension. Toucher fin, prix élevé et sensibilité à l’humidité./Âme en nylon entourée de filaments. Économique et équilibré, sensible à l’usure./Fibres très résistantes pour casse fréquente. Trop rigides pour privilégier le confort.",
   "endorsed": "modèle promu",
   "prosIntro": "Les montants sont indiqués en premier. Le matériel peut varier selon le tournoi.",
-  "flightTitle": "De la frappe au rebond",
-  "flight": "Le coefficient de restitution compare les vitesses relatives de séparation et d’approche perpendiculaires au tamis. Balle et cordes restituent une partie de l’énergie emmagasinée. La traînée freine la balle, le lift la rabat par effet Magnus. Varie d’abord l’angle seul, puis la rotation.",
-  "sceneInfo": "Sélectionne une partie sur le cadre ou dans la liste. Modifie taille, profil et longueur./Orange pour le centre de masse et bleu pour l’axe de mesure à 10 cm du bouchon. Chaque ajout compte pour sa masse × distance². Masses latérales à 17 cm du sommet et 12 cm de l’axe./Ralenti schématique. Les montants glissent et reviennent. Matière et espacement influencent la déformation. La flèche suggère une direction de sortie./Même couple constant sur un même angle. La plus faible inertie arrive plus tôt. Bras et poignet sont exclus./Montants orange et travers bleus. Observe où le glissement répété peut creuser une entaille./Même geste, deux angles au choix. Traînée et lift simplifiés depuis 1 m. Tension et plan ne suffisent pas à prédire l’angle. Premier rebond sans collision avec le filet./Observe les arêtes au contact du feutre. Le mouvement illustre le contact sans mesurer le frottement.",
-  "labLink": "Quelle raquette me convient ?",
-  "drag": "Dépose le poids sur une position ou touche le cadre. Ajuste avec les curseurs.",
-  "notch": "Montrer l’entaille",
+  "finderLink": "Quelle raquette me convient ?",
   "test": "Test sur le court",
   "trial": "Joue dix diagonales, cinq retours et cinq services avec ta raquette habituelle. Change un seul paramètre et répète avec les mêmes balles. Compte séparément les fautes courtes, longues et latérales. Inverse l’ordre en fin de séance pour voir si le modèle léger te laisse plus de temps avec la fatigue.",
   "categories": "Contrôle,Puissance,Effet,Confort,Polyvalence",
@@ -172,46 +143,45 @@
   "previousTension": "Tension actuelle avec ce cordage sur la même raquette",
   "newSetup": "Nouveau cordage ou tension inconnue",
   "forehandTest": "Accélère à plat le long de la ligne. Gardes-tu la bonne longueur ?;Vérifie ta longueur avec ta marge habituelle au-dessus du filet.;Joue haut et croisé. Peux-tu jouer long même avec beaucoup de lift ?;Alterne un coup droit croisé haut et une frappe à plat le long de la ligne. Maîtrises-tu les deux ?;Joue dix coups droits à ton rythme et compare les points de chute.",
-  "practiceIntro": "Choisis une situation et ne change qu’une chose à la fois.",
-  "why": "Pourquoi ça aide",
-  "models3d": "La physique en 3D",
-  "modelChoice": "Choisis un modèle",
+  "practiceIntro": "Six comparaisons sur le court. Pour les essais de tension, respecte les plages du cadre et du cordage.",
   "practice": {
     "long": {
-      "problem": "Je joue trop long",
-      "action": "Observe la marge au-dessus du filet.",
-      "test": "Joue dix coups droits croisés. Les balles bien centrées partent trop haut et sortent en longueur ? Si le confort est bon, essaie le même cordage avec 1 kg (2,2 lb) de plus dans la plage conseillée. Compte à nouveau les balles trop longues.",
-      "reason": "À vitesse et rotation égales, une légère hausse de l’angle de sortie peut suffire pour dépasser la ligne de fond. Si tu joues déjà à ras du filet, tu as peu de marge pour viser plus bas."
+      "problem": "Contrôle en longueur à pleine vitesse",
+      "action": "Quand tendre un polyester de 1 kg (2,2 lb) de plus",
+      "test": "Ton coup droit croisé tient dans le court, mais l’accélération à plat le long de la ligne sort. Compare deux poses fraîches du même polyester de 1,25 mm à 22 et 23 kg (48,5 et 50,7 lb). Joue croisé, puis change de direction.",
+      "reason": "À 23 kg, la balle part-elle plus bas sans perdre de longueur en diagonale ? Si le problème apparaît après plusieurs heures, compare d’abord un cordage neuf et un cordage déjà joué à tension de pose identique."
     },
     "short": {
-      "problem": "Je joue trop court",
-      "action": "Donne un peu plus de hauteur à la balle.",
-      "test": "Vise un demi-mètre plus haut au même rythme. Plus de balles dépassent la ligne de service ? Si tu as besoin de cette hauteur pour jouer long, essaie le même cordage avec 1 kg (2,2 lb) de moins dans la plage conseillée.",
-      "reason": "Une balle tendue reste peu de temps en vol. Une trajectoire plus haute peut allonger la frappe. Avec beaucoup de lift, l’effet Magnus fait replonger la balle même si elle part haut."
+      "problem": "Retour bloqué trop court",
+      "action": "Un kilo de moins pour gagner en profondeur ?",
+      "test": "Essaie le même cordage à 23 et 22 kg (50,7 et 48,5 lb). Bloque les premières au centre en cherchant de la longueur, puis attaque les secondes à pleine vitesse.",
+      "reason": "La baisse de tension est intéressante si tu gagnes en profondeur sur le retour bloqué tout en gardant la liberté d’attaquer. Si tu dois retenir ton geste sur la seconde, le gain en défense coûte cher en contrôle."
     },
     "spin": {
-      "problem": "Je mets moins de lift",
-      "action": "Vérifie si les montants restent coincés.",
-      "test": "Décale doucement un montant au centre et relâche-le. S’il reste dans une encoche, compare ton coup droit lifté habituel avec le même cordage neuf.",
-      "reason": "Le retour des montants pendant le contact peut accentuer la rotation. Les entailles gênent ce mouvement. Ce test permet de repérer un blocage, sans mesurer la rotation."
+      "problem": "Le lift diminue en cours de match",
+      "action": "Polyester neuf ou déjà joué plusieurs heures",
+      "test": "Alterne les coups droits croisés hauts avec deux cadres aussi proches que possible. Utilise une pose fraîche et une autre déjà jouée plusieurs heures. Garde la même corde, la même jauge et la même tension de pose.",
+      "reason": "À hauteur égale au-dessus du filet, la balle retombe-t-elle plus régulièrement avec la pose fraîche ? Les entailles peuvent freiner le retour des montants. La tension évolue aussi. Si l’écart revient après un nombre d’heures similaire, tu as un repère pour recorder."
     },
     "breaks": {
-      "problem": "Je casse souvent",
-      "action": "Repère l’endroit de la casse.",
-      "test": "Si le centre est très entaillé, essaie le même cordage en 1,30 au lieu de 1,25 mm. Si la corde casse toujours au même trou du cadre, fais contrôler l’œillet à la prochaine pose.",
-      "reason": "Au centre, les cordes frottent entre elles. Près du cadre, un œillet abîmé peut couper la corde. Une jauge plus épaisse ne résout guère ce problème."
+      "problem": "Les travers de l’hybride cassent vite",
+      "action": "Hyper-G ou Hyper-G Round en montants avec le même multi",
+      "test": "Garde le HEAD Velocity MLT 1,30 mm en travers. Remplace le Solinco Hyper-G 1,25 mm en montants par le Hyper-G Round 1,25 mm sans changer les tensions. Note les heures de jeu avant effilochage puis avant rupture.",
+      "reason": "Le profil rond prolonge-t-il la durée de jeu sans réduire le rebond au service kické ? Si oui, tu peux garder le travers souple. Les sensations diffèrent aussi entre ces deux polyesters. Le résultat vaut pour cette association."
     },
     "late": {
-      "problem": "Je suis en retard en retour",
-      "action": "Compare deux raquettes d’inertie différente.",
-      "test": "Essaie les versions standard et légère du même modèle avec des cordages similaires. Joue dix retours rapides avec chacune. Laquelle te permet de frapper devant toi tout en gardant de la longueur ?",
-      "reason": "Une inertie plus faible facilite la mise en place de la raquette. Le poids non cordé ne suffit pas pour juger de sa maniabilité."
+      "problem": "En retard sur la première balle",
+      "action": "Gravity MP et MP L en retour de service",
+      "test": "Avec la même pose sur les deux cadres, alterne de courtes séries de retours sur les services au corps et sur les services très croisés. Recommence en fin de séance.",
+      "reason": "L’inertie en mouvement (SW) plus basse de la MP L facilite l’accélération. L’inertie en torsion (TW) est presque identique. Vérifie si tu frappes plus tôt sur les services au corps tout en gardant de la longueur en bout de course."
     },
     "twist": {
-      "problem": "Ma raquette tourne à l’impact",
-      "action": "Repère le point de contact sur le tamis.",
-      "test": "Bloque des balles rapides avec ta raquette, puis avec un modèle de poids proche plus stable en torsion. Compare les écarts de direction sur les frappes décentrées à gauche ou à droite.",
-      "reason": "Une frappe décalée sur le côté fait pivoter le cadre autour de son axe longitudinal. Une inertie en torsion plus élevée aide à maintenir l’orientation du tamis."
+      "problem": "Stabilité sur les frappes décentrées",
+      "action": "Deux cadres de 285 g avec des inerties en torsion différentes",
+      "test": "Monte le même cordage sur la Speed MP L et la Pure Aero Team. Bloque des retours puissants et joue des volées réflexes. Observe les écarts de direction sur les frappes à gauche et à droite du centre.",
+      "reason": "La Pure Aero Team résiste davantage à la torsion (TW plus élevé) tout en étant plus facile à accélérer (SW plus faible). Tes balles sont-elles plus groupées ? L’équilibre et la rigidité des cadres diffèrent aussi."
     }
-  }
+  },
+  "evaluation": "Le critère de choix",
+  "sampleNote": "Poids non cordé. SW et TW mesurés avec cordage en kg·cm². Les valeurs varient selon l’exemplaire."
 }

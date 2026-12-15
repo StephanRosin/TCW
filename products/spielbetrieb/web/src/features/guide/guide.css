@@ -25,8 +25,7 @@
   outline-offset: -3px;
 }
 .rg nav,
-.rg-tools,
-.rg-camera {
+.rg-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -116,11 +115,6 @@
   background: var(--color-on-photo);
   color: var(--color-brand);
 }
-.rg-drawing {
-  width: 100%;
-  max-height: 31rem;
-  display: block;
-}
 .rg-links {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -166,8 +160,7 @@
 }
 .rg-copy,
 .rg-split,
-.rg-form,
-.rg-lab {
+.rg-form {
   display: grid;
   gap: 1.3rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -180,33 +173,6 @@
 }
 .rg-copy article p {
   max-width: 65ch;
-}
-.rg-lab {
-  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr);
-  align-items: center;
-}
-.rg-stage,
-.rg-static,
-.rg > section > .rg-drawing {
-  background-color: var(--color-media-bg);
-  color: var(--color-on-photo);
-  border-radius: 0.9rem;
-  overflow: hidden;
-}
-.rg-static span {
-  display: block;
-  padding: 1rem;
-}
-.rg-canvas {
-  height: clamp(17rem, 29vw, 25rem);
-  background-image:
-    linear-gradient(var(--color-own-row) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-own-row) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-.rg-stage small {
-  display: block;
-  padding: 0 1rem 1rem;
 }
 .rg button,
 .rg input,
@@ -238,71 +204,22 @@
 .rg-form {
   margin-bottom: 1rem;
 }
-.rg-camera {
-  padding: 0.7rem;
-}
-.rg-camera button {
-  font-size: 0.93rem;
-  min-width: 2.45rem;
-  background: var(--color-media-bg);
-  color: var(--color-on-photo);
-}
-.rg-camera button:hover {
-  background: var(--color-on-photo);
-  color: var(--color-brand);
-}
 .rg label {
   display: block;
   font-weight: 600;
   min-width: 0;
 }
-.rg-panel {
-  display: grid;
-  gap: 0.65rem;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
 .rg select,
-.rg input:is([type="search"], [type="range"]) {
+.rg input[type="search"] {
   display: block;
   width: 100%;
   margin: 0.25rem 0 0;
   font-weight: 400;
 }
-.rg input[type="range"] {
-  cursor: pointer;
-  min-height: 1.6rem;
-}
 .rg input[type="checkbox"] {
   height: 1.15rem;
   width: 1.15rem;
   vertical-align: middle;
-}
-.rg-slider b {
-  float: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-accent-text);
-}
-.rg-values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-}
-.rg-values b {
-  display: block;
-  font: 600 1.65rem var(--font-title);
-  color: var(--color-accent-text);
-}
-.rg-radar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  font-size: 0.93rem;
-}
-.rg-radar svg {
-  width: 38%;
 }
 .rg-envelope {
   background: var(--color-surface-2);
@@ -380,7 +297,6 @@
   justify-content: flex-start;
 }
 @media (max-width: 58rem) {
-  .rg-lab,
   .rg-split,
   .rg-links,
   .rg-copy {
@@ -416,9 +332,6 @@
   .rg summary span {
     grid-column: 2;
   }
-  .rg-stage small {
-    line-height: 1.3;
-  }
   .rg-tools button {
     flex: auto;
   }
@@ -431,18 +344,7 @@
   .rg {
     font-size: 1rem;
   }
-  .rg-camera button {
-    padding: 0.25rem 0.42rem;
-    min-height: 2.4rem;
-  }
 }
-.rg-drop:hover {
-  background: var(--color-surface-2);
-}
-.rg-panel button[draggable] {
-  cursor: grab;
-}
-
 .rg .rg-hero .rg-showcase {
   padding: 0;
   position: relative;
@@ -824,22 +726,6 @@
 .rg-check a {
   font-weight: 600;
 }
-.rg .rg-models {
-  padding-block: 1.2rem;
-}
-.rg-models > summary {
-  justify-content: start;
-}
-.rg-models .rg-drawing {
-  background-color: var(--color-media-bg);
-}
-.rg-models .rg-lab,
-.rg-models h3 {
-  margin-top: 1.25rem;
-}
-.rg-models > section > label {
-  max-width: 23rem;
-}
 @media (max-width: 48rem) {
   .rg-case > summary {
     grid-template-columns: 2.25rem minmax(0, 1fr) 1.25rem;
@@ -858,5 +744,38 @@
   }
   .rg-check {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rg-frame-pair {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.rg-frame-pair table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.55rem;
+}
+.rg-frame-pair :is(th, td) {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  white-space: nowrap;
+}
+.rg-frame-pair th:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+  width: 55%;
+}
+.rg-frame-pair small {
+  color: var(--color-text-muted);
+}
+@media (max-width: 35rem) {
+  .rg-frame-pair table {
+    font-size: 0.94rem;
+  }
+  .rg-frame-pair :is(th, td) {
+    padding-inline: 0.22rem;
   }
 }

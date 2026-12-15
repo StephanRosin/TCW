@@ -6,7 +6,7 @@ import "./guide.css";
 
 export default function Guide({ hash }: { hash: string }) {
   const { language } = useI18n();
-  const page = pages.find((id) => hash.endsWith("/" + id)) ?? "home";
+  const page = hash.endsWith("/physics") ? "tips" : (pages.find((id) => hash.endsWith("/" + id)) ?? "home");
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [page]);

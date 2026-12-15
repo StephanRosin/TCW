@@ -5,7 +5,7 @@
   "rackets": "Rackets",
   "strings": "Strings",
   "pros": "Pro setups",
-  "physics": "Court tips",
+  "tips": "Court tips",
   "finder": "Find a racket",
   "learn": "Understand strings",
   "guide": "Open guide",
@@ -39,26 +39,6 @@
   "noMatch": "No complete match. Check your filters or compare models below.",
   "partial": "Partial measurements",
   "tip": "Starting points for a demo. Try serves and quick returns again after an hour. The RA limit is a preference, not a medical threshold.",
-  "base": "Base racket",
-  "extra": "Added mass",
-  "positions": "Butt cap,Grip at 10 cm,3 and 9 combined,12 o’clock",
-  "scenes": "Anatomy,Balance,String pattern,Swing,Hybrid,Trajectory,Profiles",
-  "parts": "Head,Throat,Shaft,Grip,Butt cap,Grommets,Stringbed",
-  "partsInfo": "The hoop surrounds the hitting area.,The bridge anchors the central mains.,Two arms connect hoop and handle.,Mass here mainly shifts the balance.,The flare keeps the hand from slipping.,Sleeves protect the strings at the holes.,Mains and crosses flex on impact.",
-  "views": "Front,Side,Angle",
-  "courtViews": "Baseline,Side,Above",
-  "reset": "Reset view",
-  "zoomIn": "Zoom in",
-  "zoomOut": "Zoom out",
-  "controls": "Drag to rotate. Use two fingers to pan or zoom. Focus the view and use arrows to orbit, Shift + arrows to pan.",
-  "pause": "Pause",
-  "play": "Play",
-  "static": "Static view",
-  "tension": "Reference tension",
-  "angle": "Launch angle",
-  "velocity": "Ball speed",
-  "height": "Contact height",
-  "distance": "Landing from baseline",
   "mains": "Mains",
   "crosses": "Crosses",
   "shape": "Shape",
@@ -68,10 +48,6 @@
   "gauge": "Gauge",
   "loss": "Tension loss",
   "stiff": "Stiffness",
-  "warn": "Shaped poly can cut through soft crosses quickly.",
-  "unknownShape": "Unknown profile shown as round for illustration.",
-  "radar": "Spin,Control,Comfort,Durability,Tension retention",
-  "estimate": "Illustrative rating by material and shape. No product test.",
   "player": "Player",
   "principle": "You supply the racket speed. Where the ball meets the strings and how the face is angled help shape its launch and spin.",
   "massTitle": "Can a light frame be stable?",
@@ -91,12 +67,7 @@
   "types": "Firm monofilament for fast swings and frequent restringing. Avoid leaving it in for months./Bundles of fibres give comfort at moderate cost. Heavy string breakers may fray it quickly./Elastic natural fibres hold tension well. Excellent feel at a high price. Protect from moisture./Wrapped nylon core. Affordable and balanced, with limited resistance to abrasion./High tensile fibres for chronic breakage. Very stiff and a poor fit for comfort.",
   "endorsed": "endorsed model",
   "prosIntro": "Mains come first in pairs. Setups can vary by tournament.",
-  "flightTitle": "From contact to landing",
-  "flight": "The coefficient of restitution compares relative separation and approach speeds normal to the face. Ball and strings store energy during contact and return part of it. Drag slows the ball in flight. With topspin the Magnus force bends the path down. Vary just the launch angle first, then try changing spin alone.",
-  "sceneInfo": "Choose a part on the frame or in the list. Change head size, beam and length to reshape it./Orange marks balance and blue the test axis 10 cm from the butt. Point masses add mass × distance² to inertia. Side weights sit 17 cm below the tip and 12 cm off centre./Illustrative slow motion. Mains slide sideways and spring back. Material and spacing also affect deflection. The arrow shows one possible launch direction./Equal constant torque through the same angle. Lower inertia reaches the finish sooner. The model excludes arm and wrist./Orange mains meet blue crosses. Zoom in to see where repeated sliding may wear a groove./Same stroke, two chosen launch angles. Simplified drag and topspin model from 1 m. Tension and pattern alone cannot predict launch. Paths end at first bounce and ignore net collisions./Inspect the edges against the felt. Motion illustrates contact without measuring friction.",
-  "labLink": "Which racket suits me?",
-  "drag": "Drag the weight to a position or tap the frame. Fine-tune with the sliders.",
-  "notch": "Show notch",
+  "finderLink": "Which racket suits me?",
   "test": "Court test",
   "trial": "Start with ten crosscourt balls, five returns and five serves on your usual setup. Change one variable and repeat with the same balls. Count short, long and wide misses separately. Reverse the order at the end of practice to see if the lighter option still buys you time when tired.",
   "categories": "Control,Power,Spin,Comfort,All court",
@@ -172,46 +143,45 @@
   "previousTension": "Current tension with this string in the same racket",
   "newSetup": "New string or unknown",
   "forehandTest": "Drive a few forehands down the line. Can you keep them in as you add pace?;Check how deep you can hit with your usual net clearance.;Hit high crosscourt forehands. Can you keep the ball deep with heavy spin?;Alternate a high crosscourt ball with a flat drive down the line. Can you place both?;Hit ten forehands at your usual pace and compare where they land.",
-  "practiceIntro": "Pick a situation and change one thing at a time.",
-  "why": "Why it helps",
-  "models3d": "Explore the physics in 3D",
-  "modelChoice": "Choose a model",
+  "practiceIntro": "Six on-court comparisons. Keep tension trials within the ranges specified for your frame and string.",
   "practice": {
     "long": {
-      "problem": "I keep hitting long",
-      "action": "Check your clearance over the net.",
-      "test": "Hit ten crosscourt forehands. Do clean shots launch too high and land long? If the string bed feels comfortable, try the same string 1 kg (2.2 lb) tighter within the recommended range. Count how many still go long.",
-      "reason": "At the same pace and spin, a small increase in launch angle can carry the ball past the baseline. If you already drive low, aiming lower leaves very little margin over the net."
+      "problem": "Depth control at full pace",
+      "action": "When an extra 1 kg (2.2 lb) on poly is worth trying",
+      "test": "The crosscourt forehand holds up, but your flatter drive down the line sails long. Try two fresh sets of the same 1.25 mm poly at 22 and 23 kg (48.5 and 50.7 lb). Hit crosscourt first, then change direction.",
+      "reason": "Does the tighter set bring the launch down without costing depth crosscourt? If the problem only shows up several hours into a set of strings, first compare fresh and used strings at the same reference tension."
     },
     "short": {
-      "problem": "My shots land short",
-      "action": "Give the ball a little more room over the net.",
-      "test": "Aim half a metre higher at your usual pace. Do more balls land beyond the service line? If you need that extra height for depth, try the same string 1 kg (2.2 lb) looser next time, within the recommended range.",
-      "reason": "A low drive has little time in the air. A higher arc can buy depth. With heavy topspin, the Magnus effect pulls the ball down even when it starts high."
+      "problem": "Short returns under pressure",
+      "action": "Can a looser bed add depth to a blocked return?",
+      "test": "Try the same string at 23 and 22 kg (50.7 and 48.5 lb). Block first serves deep through the middle, then take a full cut at second serves.",
+      "reason": "Keep the lower tension if the block lands deeper and you can still attack a second serve freely. If you have to decelerate on the attacking return, the extra reach comes at the expense of control."
     },
     "spin": {
-      "problem": "I’ve lost spin",
-      "action": "Look for mains caught in notches.",
-      "test": "Gently slide a middle main sideways and release it. If it catches in a groove, try your usual topspin forehand with a fresh set of the same strings.",
-      "reason": "The mains can slide back during contact and add spin. Notches can restrict that snapback. A finger check can reveal a snag, but it cannot tell you the spin rate of your shot."
+      "problem": "Topspin fades during play",
+      "action": "Fresh poly against a set with match hours on it",
+      "test": "Alternate high crosscourt forehands with two closely matched frames. Use a fresh set in one and a set with several hours of play in the other. Keep the string, gauge and original tension identical.",
+      "reason": "Does the fresh bed bring the ball down more consistently at similar net clearance? Notches can slow the snapback of the mains. Tension changes too. If the difference keeps appearing after a similar number of hours, use that as a guide for restringing."
     },
     "breaks": {
-      "problem": "My strings keep breaking",
-      "action": "Find the spot where the string broke.",
-      "test": "If you see deep notches in the middle, try the same string one gauge thicker, such as 1.30 instead of 1.25 mm. If it keeps breaking at the same frame hole, ask your stringer to check the grommet.",
-      "reason": "The strings rub against each other in the centre. At the edge, a split grommet can wear through the string. Going thicker is unlikely to fix a damaged grommet."
+      "problem": "Hybrid crosses break first",
+      "action": "Hyper-G or Hyper-G Round mains with the same multi",
+      "test": "Keep HEAD Velocity MLT 1.30 mm in the crosses. Change the mains from Solinco Hyper-G 1.25 mm to Hyper-G Round 1.25 mm at the same reference tensions. Track hours to first fraying and to breakage.",
+      "reason": "Does the round version buy you more hours while preserving the bounce on your kick serve? If it does, you can keep the soft cross. The two polys also differ in feel, so the result applies to this pairing."
     },
     "late": {
-      "problem": "I’m late on returns",
-      "action": "Compare rackets with different swingweights.",
-      "test": "Try the standard and light versions of one frame with similar strings. Hit ten fast returns with each. Which lets you meet the ball out in front and still get depth?",
-      "reason": "Swingweight measures resistance to rotation. Lower swingweight can help you get the racket into position sooner. Unstrung mass alone won’t tell you how quickly it handles."
+      "problem": "Late against first serves",
+      "action": "Gravity MP and MP L on return",
+      "test": "Use the same strings in both frames. Alternate short runs of returns against body serves and serves out wide. Repeat the comparison late in the session.",
+      "reason": "The MP L has lower swingweight (SW), making it easier to accelerate. The two frames have almost identical twistweight (TW), their resistance to twisting. Look for earlier contact on body serves without losing depth at full stretch."
     },
     "twist": {
-      "problem": "My racket twists",
-      "action": "Check where you make contact.",
-      "test": "Block fast shots with your racket, then try a more stable frame of similar weight. Compare how far the ball veers off target on contacts to either side of centre.",
-      "reason": "An off-centre impact can rotate the frame around its long axis. Higher twistweight means more resistance to this rotation and can help keep the face steady."
+      "problem": "Stability on off-centre hits",
+      "action": "Two 285 g frames with different twistweights",
+      "test": "String the Speed MP L and Pure Aero Team alike. Block hard serves and play reaction volleys. Compare directional misses on contacts either side of centre.",
+      "reason": "The Pure Aero Team has higher twistweight (TW), giving it more resistance to twisting, yet lower swingweight (SW), so it takes less effort to accelerate. Check whether your shots actually group more tightly. Balance and stiffness also differ."
     }
-  }
+  },
+  "evaluation": "What to look for",
+  "sampleNote": "Unstrung mass. SW and TW measured strung in kg·cm². Individual frames vary."
 }

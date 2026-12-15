@@ -8,34 +8,29 @@ import rackets from "./data/rackets.json";
 import strings from "./data/strings.json";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customise, flight, frames, pointsHL } from "./model.js";
+import { pointsHL } from "./model.js";
 import { validate } from "./validate.js";
 import { viewFromHash } from "../../app/navigation.js";
 test("guide data and routes", () => {
   validate();
   assert.equal(viewFromHash("#guide/strings"), "guide");
+  assert.equal(viewFromHash("#guide/tips"), "guide");
+  assert.equal(viewFromHash("#guide/physics"), "guide");
   assert.equal(viewFromHash("#guide/no"), "start");
 });
-test("point masses use the 10 cm reference and split side mass", () => {
-  const f = frames[0]!;
-  assert.equal(customise(f, [0, 10, 0, 0]).sw, f.sw);
-  assert.equal(customise(f, [5, 0, 0, 0]).sw, f.sw + 0.5);
-  const side = customise(f, [0, 0, 10, 0]);
-  assert.ok(Math.abs(side.tw! - f.tw! - 1.44) < 1e-8);
-  assert.ok(side.sw < customise(f, [0, 0, 0, 10]).sw);
+test("balance points use half the racket length and the sign distinguishes head light", () => {
+  assert.ok(Math.abs(pointsHL(686, 343 - 3.175) - 1) < 1e-10);
+  assert.ok(pointsHL(686, 350) < 0);
   assert.equal(pointsHL(686, 343), 0);
 });
-test("topspin brings the model ball down sooner", () => {
-  assert.ok(flight(10, 100, 0).distance > flight(10, 100, 2500).distance);
-  assert.ok(Math.abs(flight(7, 95, 1800).path.at(-1)!.y) < 1e-8);
-});
 test("all variants are distinct and lab metrics are internally consistent", () => {
-  for (const frame of frames) {
+  for (const frame of rackets) {
+    if (frame.weight == null || frame.balance == null || frame.sw == null) continue;
     assert.ok(frame.weight > frame.unstrung);
     assert.ok(frame.balance < frame.length);
     assert.ok(frame.sw > (frame.weight / 1000) * ((frame.balance - 100) / 10) ** 2);
   }
-  assert.equal(new Set(frames.map((r) => r.brand + " " + r.model)).size, frames.length);
+  assert.equal(new Set(rackets.map((r) => r.brand + " " + r.model)).size, rackets.length);
 });
 test("each stock frame has its illustration, category and mass band", () => {
   for (const r of rackets) {
@@ -164,18 +159,48 @@ test("tensions include the depth correction once and keep hybrid tensions indepe
   assert.equal(tensionFor(stringPlan({ ...profile, feel: 0 })).full, 23);
 });
 
-test("court tips offer six tests, local links and optional models without scripts", async () => {
+test("court tips include six comparisons and no simulations in every language", async () => {
   const { Pages } = await import("./Pages.js");
   const { LanguageContext, copy } = await import("./copy.js");
   for (const lang of Object.keys(copy) as (keyof typeof copy)[]) {
     const html = renderToStaticMarkup(
-      createElement(LanguageContext.Provider, { value: lang }, createElement(Pages, { page: "physics", print: true })),
+      createElement(
+        LanguageContext.Provider,
+        { value: lang },
+        createElement(Pages, { page: "tips", print: true }),
+      ),
     );
     assert.equal(html.split('class="rg-case"').length, 7);
-    assert.equal(html.split('class="rg-drawing"').length, 8);
-    assert.ok(html.includes('<details class="rg-models">'));
+    assert.doesNotMatch(html, /rg-models|rg-drawing|rg-lab|3D/);
+    assert.equal(html.split('class="rg-frame-pair"').length, 3);
+    for (const model of ["Gravity MP 2025", "Gravity MP L 2025", "Pure Aero Team 2026", "Speed MP L 2026"]) {
+      const frame = rackets.find((r) => r.model === model)!;
+      assert.ok(frame.sw && frame.tw && frame.lab);
+      assert.ok(html.includes(model));
+      assert.ok(html.includes(frame.sw.toString()));
+    }
     assert.ok(html.includes('href="/' + lang + '/guide/strings.html"'));
     assert.ok(html.includes('href="/' + lang + '/guide/rackets.html"'));
     assert.doesNotMatch(html, /<canvas|<input|<script/);
   }
+});
+
+test("court examples preserve the measured trade-offs and listed hybrid gauges", () => {
+  const sample = (name: string) => rackets.find((r) => r.model === name)!;
+  const mp = sample("Gravity MP 2025");
+  const light = sample("Gravity MP L 2025");
+  assert.ok(light.sw! < mp.sw! && Math.abs(light.tw! - mp.tw!) < 0.2);
+  assert.equal(light.lab, mp.lab);
+  const speed = sample("Speed MP L 2026");
+  const aero = sample("Pure Aero Team 2026");
+  assert.equal(speed.unstrung, 285);
+  assert.equal(aero.unstrung, speed.unstrung);
+  assert.ok(aero.tw! > speed.tw! && aero.sw! < speed.sw!);
+  assert.equal(aero.lab, speed.lab);
+  for (const [name, gauge] of [
+    ["Solinco Hyper-G", 1.25],
+    ["Solinco Hyper-G Round", 1.25],
+    ["HEAD Velocity MLT", 1.3],
+  ] as const)
+    assert.ok(strings.find((s) => s.name === name)?.gauges.includes(gauge));
 });

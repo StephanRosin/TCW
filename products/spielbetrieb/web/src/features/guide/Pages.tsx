@@ -5,7 +5,7 @@ import { Citation } from "./Stock.js";
 import { Library, Pros } from "./Catalogue.js";
 import { Practice } from "./Practice.js";
 import sources from "./data/sources.json";
-export const pages = ["home", "rackets", "strings", "pros", "physics"] as const;
+export const pages = ["home", "rackets", "strings", "pros", "tips"] as const;
 export type Page = (typeof pages)[number];
 function Article({ title, text }: { title: string; text: string }) {
   return (
@@ -35,7 +35,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
               <h1>{t.title}</h1>
               <p>{t.lead}</p>
               <a href={href("rackets")}>
-                {t.labLink} <span>↗</span>
+                {t.finderLink} <span>↗</span>
               </a>
             </div>
             <div className="rg-showcase" aria-hidden="true">
@@ -54,7 +54,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
           </div>
           <div className="rg-principle">
             <p>{t.principle}</p>
-            <a href={href("physics")}>{t.physics} →</a>
+            <a href={href("tips")}>{t.tips} →</a>
           </div>
         </>
       ) : (
@@ -94,7 +94,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
         </>
       )}
       {page === "pros" && <Pros />}
-      {page === "physics" && <Practice print={print} rackets={href("rackets")} strings={href("strings")} />}
+      {page === "tips" && <Practice rackets={href("rackets")} strings={href("strings")} />}
       {page !== "pros" && (
         <details className="rg-refs">
           <summary>{t.refs}</summary>

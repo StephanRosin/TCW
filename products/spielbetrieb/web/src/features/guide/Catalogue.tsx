@@ -7,7 +7,7 @@ import { Stock, FrameDetails, Citation } from "./Stock.js";
 import { stringExample, stringGroup, traits } from "./play.js";
 import { kinds, label, shapes, type Racket } from "./model.js";
 
-export function Select({
+function Select({
   title,
   options,
   value,
@@ -28,42 +28,6 @@ export function Select({
           </option>
         ))}
       </select>
-    </label>
-  );
-}
-export function Slider({
-  title,
-  value,
-  set,
-  min,
-  max,
-  suffix = "",
-  step = 1,
-}: {
-  title: string;
-  value: number;
-  min: number;
-  max: number;
-  set: (n: number) => void;
-  suffix?: string;
-  step?: number;
-}) {
-  const { num } = useCopy();
-  return (
-    <label className="rg-slider">
-      {title}{" "}
-      <b>
-        {num(value)}
-        {suffix}
-      </b>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        step={step}
-        onChange={(e) => set(Number(e.target.value))}
-      />
     </label>
   );
 }

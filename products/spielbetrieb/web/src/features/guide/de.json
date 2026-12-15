@@ -5,7 +5,7 @@
   "rackets": "Schläger",
   "strings": "Saiten",
   "pros": "Profi-Setups",
-  "physics": "Praxistipps",
+  "tips": "Praxistipps",
   "finder": "Schläger finden",
   "learn": "Saiten verstehen",
   "guide": "Zum Guide",
@@ -39,26 +39,6 @@
   "noMatch": "Kein vollständiger Treffer. Prüfe die Filter oder vergleiche die Modelle unten.",
   "partial": "Unvollständige Messwerte",
   "tip": "Richtwerte für einen Platztest. Spiele auch nach einer Stunde noch Aufschläge und schnelle Returns. Das RA-Limit ist eine Auswahlhilfe ohne medizinische Aussage.",
-  "base": "Ausgangsmodell",
-  "extra": "Zusatzgewicht",
-  "positions": "Griffkappe,Griff bei 10 cm,3 und 9 Uhr zusammen,12 Uhr",
-  "scenes": "Anatomie,Balance,Saitenbild,Schwung,Hybrid,Flugbahn,Profile",
-  "parts": "Kopf,Herz,Schaft,Griff,Griffkappe,Ösen,Saitenbett",
-  "partsInfo": "Der Rahmen umschliesst die Schlagfläche.,Die Brücke trägt die mittleren Längssaiten.,Die Streben verbinden Kopf und Griff.,Hier beeinflusst Zusatzmasse vor allem die Balance.,Das verbreiterte Ende gibt der Hand Halt.,Kunststoff schützt die Saite an den Bohrungen.,Längs- und Quersaiten verformen sich beim Treffer.",
-  "views": "Vorne,Seite,Schräg",
-  "courtViews": "Grundlinie,Seite,Oben",
-  "reset": "Ansicht zurücksetzen",
-  "zoomIn": "Vergrössern",
-  "zoomOut": "Verkleinern",
-  "controls": "Ziehen dreht, zwei Finger verschieben oder zoomen. Tastatur im Bild: Pfeile drehen, Umschalt + Pfeile verschieben.",
-  "pause": "Pause",
-  "play": "Abspielen",
-  "static": "Statische Ansicht",
-  "tension": "Zuggewicht",
-  "angle": "Abflugwinkel",
-  "velocity": "Balltempo",
-  "height": "Treffhöhe",
-  "distance": "Landung ab Grundlinie",
   "mains": "Längssaiten",
   "crosses": "Quersaiten",
   "shape": "Profil",
@@ -68,10 +48,6 @@
   "gauge": "Durchmesser",
   "loss": "Spannungsverlust",
   "stiff": "Steifigkeit",
-  "warn": "Profilierte Poly kann weiche Quersaiten rasch durchscheuern.",
-  "unknownShape": "Profil unbekannt. Im Modell als rund dargestellt.",
-  "radar": "Spin,Kontrolle,Komfort,Haltbarkeit,Spannungsstabilität",
-  "estimate": "Grobe Einschätzung nach Material und Profil. Keine Messung des Produkts.",
   "player": "Spieler",
   "principle": "Dein Schwung liefert das Tempo. Treffpunkt, Schlägerstellung und Saitenbett bestimmen mit, wie hoch der Ball startet und wie viel Spin er mitnimmt.",
   "massTitle": "Leicht, stabil oder beides?",
@@ -91,12 +67,7 @@
   "types": "Monofil, oft steif und kerbfest. Für schnelle Schwünge und häufigen Wechsel. Weniger passend, wenn du selten neu bespannst./Viele feine Fasern, weiches Gefühl, mittlerer Preis. Für Komfort, weniger für häufige Saitenreisser./Elastische Naturfasern halten die Spannung gut. Für Gefühl und Komfort, teuer und feuchtigkeitsempfindlich./Nylonkern mit Wicklung. Preiswerter Einstieg mit ausgewogenem Gefühl, begrenzte Abriebfestigkeit./Extrem zugfeste Fasern für hohen Verschleiss. Sehr steif, für Komfort ungeeignet.",
   "endorsed": "beworbenes Modell",
   "prosIntro": "Bei zwei Werten stehen die Längssaiten zuerst. Die Angaben können je nach Turnier abweichen.",
-  "flightTitle": "Vom Treffpunkt zur Grundlinie",
-  "flight": "Der Rückprallkoeffizient beschreibt das Verhältnis der relativen Geschwindigkeiten senkrecht zur Kontaktfläche nach und vor dem Stoss. Während der Kontaktzeit speichern Ball und Saiten Energie und geben einen Teil zurück. Im Flug bremst der Luftwiderstand. Topspin erzeugt über den Magnus-Effekt zusätzlich eine Kraft nach unten. Vergleiche zuerst nur den Abflugwinkel, dann nur die Rotation.",
-  "sceneInfo": "Wähle einen Bauteil am Rahmen oder in der Liste. Kopf, Profil und Länge verändern die Geometrie./Orange markiert den Schwerpunkt, Blau die Messachse 10 cm ab Griffende. Punktmassen erhöhen das Trägheitsmoment um Masse × Abstand². Für 3 und 9 Uhr rechnen wir mit 17 cm ab Spitze und je 12 cm seitlich./Zeitlupe, schematisch. Die Längssaiten weichen seitlich aus und schnellen zurück. Die Durchbiegung hängt auch von Material und Abstand ab. Der Pfeil zeigt eine mögliche Abflugrichtung./Zwei Rahmen erhalten dasselbe konstante Drehmoment über denselben Winkel. Der leichtere Schwung erreicht früher die Ziellinie. Das Modell lässt den Arm und das Handgelenk weg./Orange verläuft längs und Blau quer. Die vergrösserte Kreuzung zeigt, wo bei wiederholtem Gleiten Kerben entstehen können./Gleicher Schlag mit zwei frei gewählten Abflugwinkeln. Vereinfachtes Flugmodell mit Luftwiderstand und Topspin ab 1 m Höhe. Spannung und Saitenbild allein liefern keinen verlässlichen Winkel. Flug bis zum ersten Bodenkontakt ohne Netzkollision./Am Querschnitt siehst du, wie die Kanten am Filz anliegen. Die Bewegung illustriert den Kontakt ohne Reibungsmessung.",
-  "labLink": "Welcher Schläger passt zu mir?",
-  "drag": "Ziehe das Gewicht auf eine Position oder tippe auf den Schläger. Die Regler erlauben Feinkorrekturen.",
-  "notch": "Kerbe zeigen",
+  "finderLink": "Welcher Schläger passt zu mir?",
   "test": "Platztest",
   "trial": "Spiele mit deinem gewohnten Schläger zehn Crossbälle, fünf Returns und fünf Aufschläge. Wechsle nur eine Eigenschaft und wiederhole die Serie mit denselben Bällen. Zähle kurze, lange und seitliche Fehler getrennt. Wiederhole den Vergleich am Ende der Einheit in umgekehrter Reihenfolge. So merkst du, ob dir eine leichte Variante auch bei Müdigkeit mehr Zeit lässt.",
   "categories": "Kontrolle,Tempo,Spin,Komfort,Allround",
@@ -172,46 +143,45 @@
   "previousTension": "Bisherige Spannung bei derselben Saite im selben Schläger",
   "newSetup": "Neue Saite oder unbekannt",
   "forehandTest": "Spiele ein paar flache Vorhände die Linie entlang. Kannst du die Länge halten, wenn du schneller spielst?;Prüfe bei deiner normalen Vorhand, ob du mit etwas Abstand zum Netz noch tief ins Feld triffst.;Teste hohe Vorhände diagonal. Kommt der Ball mit viel Drall noch tief ins Feld?;Wechsle zwischen einer hohen Vorhand diagonal und einem flachen Ball der Linie entlang. Kontrollierst du beide?;Spiele zehn Vorhände in deinem gewohnten Tempo und vergleiche, wo sie landen.",
-  "practiceIntro": "Wähle eine Situation. Ändere beim Test nur eine Sache.",
-  "why": "Warum das hilft",
-  "models3d": "Die Physik dahinter in 3D",
-  "modelChoice": "Was möchtest du dir ansehen?",
+  "practiceIntro": "Vergleiche beide Varianten mit denselben Bällen. Bleib bei der Spannung im empfohlenen Bereich für Rahmen und Saite.",
   "practice": {
     "long": {
-      "problem": "Meine Bälle sind zu lang",
-      "action": "Prüfe zuerst, wie hoch der Ball übers Netz fliegt.",
-      "test": "Spiele zehn Vorhände diagonal. Starten gut getroffene Bälle zu hoch und landen im Aus? Wenn sich deine Bespannung angenehm anfühlt, teste dieselbe Saite im empfohlenen Bereich 1 kg (2.2 lb) härter. Zähle erneut, wie viele Bälle zu lang sind.",
-      "reason": "Bei gleichem Tempo und Drall kann ein etwas höherer Abflugwinkel den Ball bis hinter die Grundlinie tragen. Ist die Flugbahn schon flach, lässt dir ein tieferes Ziel kaum noch Platz über dem Netz."
+      "problem": "Cross sitzt, longline zu lang",
+      "action": "Wann sich 1 kg (2.2 lb) mehr bei Poly lohnt",
+      "test": "Vergleiche zwei frisch bespannte Rahmen mit derselben Poly in 1.25 mm, einmal mit 22 kg (48.5 lb), einmal mit 23 kg (50.7 lb). Baue den Punkt mit der Vorhand cross auf und wechsle beim ersten kürzeren Ball die Richtung.",
+      "reason": "Mit 23 kg sollte der flache Angriff häufiger im Feld landen, ohne dass die Vorhand cross an Länge verliert. Geht die Kontrolle erst nach einigen Spielstunden verloren, vergleiche zuerst eine frische und eine eingespielte Saite bei gleicher Ausgangsspannung."
     },
     "short": {
-      "problem": "Meine Bälle sind zu kurz",
-      "action": "Teste zuerst etwas mehr Höhe über dem Netz.",
-      "test": "Ziele bei gleichem Tempo einen halben Meter höher. Landen jetzt mehr Bälle hinter der Aufschlaglinie? Wenn dir die Länge nur mit dieser zusätzlichen Höhe gelingt, teste beim nächsten Bespannen dieselbe Saite im empfohlenen Bereich 1 kg (2.2 lb) weicher.",
-      "reason": "Ein flacher Ball hat wenig Flugzeit. Etwas mehr Höhe kann dir Länge geben. Viel Topspin zieht den Ball durch den Magnus-Effekt wieder nach unten, auch wenn er hoch startet."
+      "problem": "Aus der Defensive fehlt Länge",
+      "action": "Weniger Spannung für den geblockten Return?",
+      "test": "Vergleiche dieselbe Saite bei 23 und 22 kg (50.7 und 48.5 lb). Blocke erste Aufschläge tief durch die Mitte und greife danach zweite Aufschläge mit vollem Schwung an.",
+      "reason": "Die weichere Bespannung lohnt sich, wenn der Block länger wird und du den zweiten Aufschlag noch frei attackieren kannst. Musst du beim Angriff abbremsen, kostet dich die zusätzliche Länge zu viel Kontrolle."
     },
     "spin": {
-      "problem": "Mir fehlt plötzlich Spin",
-      "action": "Schau nach, ob die Längssaiten in Kerben hängen.",
-      "test": "Schiebe eine mittlere Längssaite vorsichtig zur Seite und lass los. Bleibt sie in einer Kerbe stecken, vergleiche deine übliche Topspin-Vorhand mit einer frischen Bespannung desselben Typs.",
-      "reason": "Bewegliche Längssaiten können beim Kontakt zurückschnellen und dem Ball Drall mitgeben. Dieses Zurückschnellen heisst Snapback. Der Test mit dem Finger zeigt mögliche Blockaden. Wie viel Spin du spielst, lässt sich damit nicht messen."
+      "problem": "Der Topspin lässt im Match nach",
+      "action": "Frische und eingespielte Poly im direkten Vergleich",
+      "test": "Spiele hohe Vorhände cross und wechsle zwischen zwei möglichst identischen Rahmen. Einer ist frisch bespannt, der andere hat mehrere Spielstunden hinter sich. Saite, Durchmesser und Ausgangsspannung sind gleich.",
+      "reason": "Taucht der Ball mit der frischen Poly bei gleicher Höhe über dem Netz früher ab? Kerben können den Snapback bremsen, also das Zurückschnellen der Längssaiten. Auch die Spannung verändert sich. Kehrt der Unterschied nach ähnlich vielen Spielstunden wieder, kannst du den Saitenwechsel danach planen."
     },
     "breaks": {
-      "problem": "Meine Saiten reissen oft",
-      "action": "Sieh nach, wo die Saite reisst.",
-      "test": "Bei deutlichen Kerben in der Mitte teste dieselbe Saite eine Stärke dicker, etwa 1.30 statt 1.25 mm. Reisst sie wiederholt am gleichen Loch am Rahmen, lass die Öse beim Bespannen prüfen.",
-      "reason": "In der Mitte reiben die Saiten bei jedem Schlag aneinander. Am Rand kann auch eine beschädigte Öse die Saite aufscheuern. Eine dickere Saite löst dieses Problem kaum."
+      "problem": "Die Quersaite im Hybrid reisst früh",
+      "action": "Hyper-G gegen Hyper-G Round mit derselben Quersaite",
+      "test": "Bespanne beide Rahmen quer mit HEAD Velocity MLT 1.30 mm. Spiele längs einmal Solinco Hyper-G, einmal Hyper-G Round, beide in 1.25 mm. Halte die Zuggewichte konstant und notiere die Spielstunden bis zum ersten Ausfransen und bis zum Riss.",
+      "reason": "Wie viele zusätzliche Stunden bringt die runde Variante? Vergleiche dabei die Absprunghöhe deines Kickaufschlags und den Winkel der kurzen Vorhand cross. So siehst du, was du für die längere Haltbarkeit allenfalls aufgibst."
     },
     "late": {
-      "problem": "Beim Return bin ich zu spät",
-      "action": "Teste einen Schläger, der sich leichter schwingen lässt.",
-      "test": "Teste die Standard- und die Light-Version einer Serie mit möglichst gleicher Bespannung. Spiele je zehn schnelle Returns. Mit welchem Schläger triffst du den Ball vor dem Körper und bringst ihn noch tief zurück?",
-      "reason": "Das Swingweight ist der Widerstand beim Schwingen. Ein niedrigerer Wert kann dir die Vorbereitung erleichtern. Das unbespannte Gewicht allein sagt wenig darüber aus, wie schnell du den Schläger ausrichten kannst."
+      "problem": "Beim Return einen Tick zu spät",
+      "action": "Gravity MP und MP L gegen schnelle erste Aufschläge",
+      "test": "Lass abwechselnd auf den Körper und weit nach aussen servieren. Spiele mit dem MP und dem MP L je eine Serie mit gleicher Bespannung. Wiederhole den Vergleich am Ende der Einheit in umgekehrter Reihenfolge.",
+      "reason": "Der MP L hat das niedrigere Swingweight (SW) und lässt sich leichter beschleunigen. Beim Twistweight (TW), dem Widerstand gegen Verdrehen, liegen beide fast gleichauf. Triffst du mit dem MP L am Körper früher und bekommst du in der Streckung noch genug Länge?"
     },
     "twist": {
-      "problem": "Mein Schläger verdreht sich",
-      "action": "Prüfe, wo du den Ball auf der Fläche triffst.",
-      "test": "Blocke schnelle Bälle zunächst mit deinem Schläger, dann mit einem ähnlich schweren, seitlich stabileren Modell. Vergleiche bei Treffern neben der Mitte, wie stark die Richtung abweicht.",
-      "reason": "Seitliche Treffer drehen den Rahmen um seine Längsachse. Ein höheres Twistweight, also mehr Widerstand gegen diese Drehung, kann die Schlagfläche stabilisieren."
+      "problem": "Stabilität bei seitlichen Treffern",
+      "action": "Zweimal 285 g, deutlicher Unterschied im Twistweight",
+      "test": "Vergleiche Speed MP L und Pure Aero Team mit derselben Bespannung. Blocke schnelle Aufschläge und spiele Reaktionsvolleys auf ein festes Ziel. Vergleiche die seitliche Streuung bei Treffern ausserhalb der Mitte.",
+      "reason": "Der Pure Aero Team hat das höhere Twistweight (TW), widersteht also seitlichem Verdrehen stärker. Gleichzeitig lässt er sich dank niedrigerem Swingweight (SW) leichter beschleunigen. Ob du damit präziser spielst, hängt auch von der Balance und der Rahmensteifigkeit ab."
     }
-  }
+  },
+  "evaluation": "Was entscheidet?",
+  "sampleNote": "Gewicht unbespannt. SW und TW bespannt in kg·cm². Die Messwerte können je nach Exemplar abweichen."
 }

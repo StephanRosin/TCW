@@ -88,9 +88,7 @@ export function validate() {
     for (const key of Object.keys(de.practice) as (keyof typeof de.practice)[]) {
       situation.parse(lang.practice[key]);
     }
-    if (lang.scenes.split(",").length !== 7 || lang.sceneInfo.split("/").length !== 7) throw Error("3D");
-    for (const key of ["sceneInfo", "types"] as const)
-      if (lang[key].split("/").length !== de[key].split("/").length) throw Error(key);
+    if (lang.types.split("/").length !== de.types.split("/").length) throw Error("types");
   }
   if (JSON.stringify(de).includes("ß")) throw Error("Schweizer Schreibweise");
 }
