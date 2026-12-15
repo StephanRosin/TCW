@@ -1065,7 +1065,7 @@
   {
     "name": "Yonex Poly Tour Rev",
     "kind": "poly",
-    "shape": null,
+    "shape": 8,
     "gauges": [
       1.2,
       1.25,
@@ -1076,7 +1076,8 @@
     "priceReel": null,
     "source": "https://racquetpilot.com/en/strings/",
     "verifiedAt": "2026-12-15",
-    "confidence": "review"
+    "confidence": "review",
+    "shapeSource": "https://tennisrank.io/en/strings"
   },
   {
     "name": "Yonex Poly Tour Spin",

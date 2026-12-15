@@ -3,19 +3,10 @@ import rackets from "./data/rackets.json";
 import strings from "./data/strings.json";
 import players from "./data/pro-setups.json";
 import { useCopy } from "./copy.js";
-import { defaultProfile, envelope, kinds, label, pointsHL, shapes, type Racket } from "./model.js";
+import { Stock, FrameDetails, Citation } from "./Stock.js";
+import { stringExample, stringGroup, traits } from "./play.js";
+import { kinds, label, shapes, type Racket } from "./model.js";
 
-export function Citation({ source, verifiedAt }: { source: string; verifiedAt: string }) {
-  const { t, lang } = useCopy();
-  return (
-    <small>
-      <a href={source} target="_blank" rel="noreferrer">
-        {new URL(source).hostname.replace(/^www\./, "")}
-      </a>{" "}
-      · {t.verified} {new Date(verifiedAt + "T12:00Z").toLocaleDateString(lang)}
-    </small>
-  );
-}
 export function Select({
   title,
   options,
@@ -76,128 +67,43 @@ export function Slider({
     </label>
   );
 }
-export function Finder() {
-  const { t } = useCopy();
-  const [p, set] = useState(defaultProfile);
-  const result = envelope(p);
-  return (
-    <section className="rg-block">
-      <h2>{t.finder}</h2>
-      <div className="rg-split">
-        <div className="rg-form">
-          <Select
-            title={t.level}
-            options={t.levels.split(",")}
-            value={p.level}
-            set={(level) => set({ ...p, level })}
-          />
-          <Select
-            title={t.swing}
-            options={t.swings.split(",")}
-            value={p.swing}
-            set={(swing) => set({ ...p, swing })}
-          />
-          <Select
-            title={t.priority}
-            options={t.priorities.split(",")}
-            value={p.priority}
-            set={(priority) => set({ ...p, priority })}
-          />
-          <Slider title={t.volume} min={1} max={15} value={p.volume} set={(volume) => set({ ...p, volume })} />
-          {(["arm", "limit"] as const).map((key) => (
-            <label key={key}>
-              <input type="checkbox" checked={p[key]} onChange={(e) => set({ ...p, [key]: e.target.checked })} />{" "}
-              {t[key]}
-            </label>
-          ))}
-        </div>
-        <div className="rg-envelope" aria-live="polite">
-          <h3>{t.range}</h3>
-          <strong>
-            {result.min}–{result.cap} g · SW {result.swMin}–{result.swMax}
-          </strong>
-          <p>
-            {t.bare} (g) · {t.balance} ({t.weight}) 310–{result.maxBalance} mm · RA ≤ {result.ra} · ≥{" "}
-            {result.minHead} in²
-          </p>
-          <b>{result.allowed.join(" / ")}</b>
-          <p>{t.tip}</p>
-        </div>
-      </div>
-      <details open>
-        <summary>
-          {t.matches} ({result.matches.length})
-        </summary>
-        {result.matches.length ? result.matches.map(label).join(" · ") : t.noMatch}
-      </details>
-      {result.partial.length > 0 && (
-        <details>
-          <summary>
-            {t.partial} ({result.partial.length})
-          </summary>
-          {result.partial.map(label).join(" · ")}
-        </details>
-      )}
-    </section>
-  );
-}
-function Specs({ r }: { r: Racket }) {
-  const { t, num } = useCopy();
-  const pt = r.balance === null ? null : pointsHL(r.length, r.balance);
-  const pairs = [
-    [t.bare, (r.altWeight ? r.altWeight + "–" : "") + r.unstrung + " g"],
-    [t.weight, r.weight && r.weight + " g"],
-    [t.balance + " · " + t.bare, r.bareBalance && r.bareBalance + " mm"],
-    [
-      t.balance + " · " + t.weight,
-      pt !== null ? r.balance + " mm · " + num(Math.abs(pt)) + (pt >= 0 ? " HL" : " HH") : null,
-    ],
-    ["SW / TW (kg·cm²)", r.sw && r.sw + " / " + (r.tw === null ? t.none : num(r.tw))],
-    ["RA", r.ra],
-    [t.head, num(r.head * 6.4516, 0) + " cm² (" + r.head + " in²)"],
-    [t.pattern, r.pattern],
-    [t.length, num(r.length) + " mm (" + num(r.length / 25.4) + " in)"],
-    [t.beam, r.beam && r.beam + " mm"],
-    [t.price, r.price],
-  ];
-  return (
-    <div>
-      <dl>
-        {pairs.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v ?? t.none}</dd>
-          </div>
-        ))}
-      </dl>
-      <Citation {...r} />
-      {r.lab && (
-        <div>
-          {t.measure} · <Citation source={r.lab} verifiedAt={r.verifiedAt} />
-        </div>
-      )}
-      {r.altSource && <Citation source={r.altSource} verifiedAt={r.verifiedAt} />}
-    </div>
-  );
-}
-
 export function Library({ cords = false, print = false }: { cords?: boolean; print?: boolean }) {
   const { t, num } = useCopy();
   const [query, setQuery] = useState("");
+  const [group, setGroup] = useState(0);
+  const [band, setBand] = useState(0);
   const [filter, setFilter] = useState(0);
   const [chosen, setChosen] = useState<Racket[]>([]);
   const brands = [...new Set(rackets.map((r) => r.brand))].sort();
   const contains = (value: string) => value.toLowerCase().includes(query.trim().toLowerCase());
-  const frames = rackets.filter((r) => contains(label(r)) && (!filter || r.brand === brands[filter - 1]));
-  const list = strings.filter((c) => contains(c.name) && (!filter || c.kind === kinds[filter - 1]));
+  const frames = rackets.filter(
+    (r) =>
+      contains(label(r)) &&
+      (!group || traits(r).categories.includes(group - 1)) &&
+      (!band || traits(r).band === band - 1) &&
+      (!filter || r.brand === brands[filter - 1]),
+  );
+  const list = strings.filter(
+    (c) =>
+      contains(c.name) && (!group || stringGroup(c) === group - 1) && (!filter || c.kind === kinds[filter - 1]),
+  );
   const types = t.kinds.split(",");
   return (
-    <section className="rg-block">
+    <section className="rg-block rg-library">
       <h2>
         {t.library} · {cords ? list.length : frames.length}
       </h2>
       {!print && (
         <div className="rg-form">
+          <Select
+            title={t.class}
+            options={[t.all, ...(cords ? t.cordGoals.split(";") : t.categories.split(","))]}
+            value={group}
+            set={setGroup}
+          />
+          {!cords && (
+            <Select title={t.bare} options={[t.all, ...t.massBands.split(",")]} value={band} set={setBand} />
+          )}
           <label>
             {t.search}
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -215,30 +121,31 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
           {chosen.map((r) => (
             <section key={label(r)}>
               <button onClick={() => setChosen(chosen.filter((item) => item !== r))}>{label(r)} ×</button>
-              <Specs r={r} />
+              <FrameDetails r={r} />
             </section>
           ))}
         </div>
       )}
-      {!cords && (
-        <p>
-          {t.bare} (g) · {t.weight} (SW, RA) · {t.pattern}
-        </p>
-      )}
+      {!cords && <p>{t.illustration}</p>}
       {(cords ? list : frames).length === 0 && <p>{t.none}</p>}
       {cords
         ? list.map((c) => {
             const test = c.test;
+            const example = stringExample(c);
             return (
               <details key={c.name}>
                 <summary>
                   <b>{c.name}</b>
                   <span>
-                    {types[kinds.indexOf(c.kind)]} · {c.gauges.map((v) => num(v, 2)).join(" / ")} mm
+                    {t.cordGoals.split(";")[stringGroup(c)]} · {types[kinds.indexOf(c.kind)]}
                   </span>
                 </summary>
                 <p>
-                  {t.shape} · {c.shape === null ? t.none : t.shapes.split(",")[shapes.indexOf(c.shape)]}
+                  {example >= 0 ? t.stringExamples.split(";")[example] : t.cordTraits.split(";")[stringGroup(c)]}
+                </p>
+                <p>
+                  {c.gauges.map((v) => num(v, 2)).join(" / ")} mm · {t.shape} ·{" "}
+                  {c.shape === null ? t.none : t.shapes.split(",")[shapes.indexOf(c.shape)]}
                 </p>
                 <p>{t.types.split("/")[kinds.indexOf(c.kind)]}</p>
                 {test ? (
@@ -262,13 +169,9 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
             );
           })
         : frames.map((r) => (
-            <details key={label(r)}>
+            <details className="rg-row" key={label(r)}>
               <summary>
-                <b>{label(r)}</b>
-                <span>
-                  {r.altWeight ? r.altWeight + "–" : ""}
-                  {r.unstrung} g · SW {r.sw ?? "–"} · RA {r.ra ?? "–"} · {r.pattern}
-                </span>
+                <Stock r={r} />
               </summary>
               {!print && (
                 <label>
@@ -283,56 +186,63 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
                   {t.select} ({chosen.length}/4)
                 </label>
               )}
-              <Specs r={r} />
+              <FrameDetails r={r} />
             </details>
           ))}
     </section>
   );
 }
 export function Pros() {
-  const { t, kg } = useCopy();
-  const tension = (values: (number | null)[]) =>
-    values.flatMap((v) => (v === null ? [] : [kg(v)])).join(" / ") || t.none;
+  const { t, num, lang } = useCopy();
   return (
-    <section className="rg-block">
-      <p>{t.prosIntro}</p>
-      <aside className="rg-envelope">
-        <h2>{t.extreme}</h2>
-        <p>{t.story}</p>
-        <Citation {...players[0]!.alternate!} />
-      </aside>
-      <p>
-        {t.player} · {t.endorsed} · {t.mains} / {t.crosses}
-      </p>
-      {players.map((p) => (
-        <details key={p.name}>
-          <summary>
-            <b>{p.name}</b>
-            <span>{p.retail}</span>
-            <span>{tension(p.kg)}</span>
-          </summary>
-          <h3>{p.name}</h3>
-          <p>
-            {t.actual} · {p.frame ?? t.none}
-          </p>
-          <p>
-            {t.weight} · {p.weight ? p.weight + " g · " + p.balance + " mm · SW " + p.sw : t.none}
-          </p>
-          <p>
-            {t.mains} · {p.mains}
-            <br />
-            {t.crosses} · {p.crosses}
-          </p>
-          <Citation {...p} />
-          {p.alternate && (
-            <p>
-              {t.other} · {p.alternate.strings} {p.alternate.kg.length > 0 && tension(p.alternate.kg)}
-              <br />
-              <Citation {...p.alternate} />
-            </p>
-          )}
-        </details>
-      ))}
+    <section className="rg-block rg-pros">
+      <small>{t.prosIntro}</small>
+      <div className="rg-pro-line rg-pro-header" aria-hidden="true">
+        <span>{t.player}</span>
+        <span>{t.rackets}</span>
+        <span>{t.strings}</span>
+        <span>{t.proTension}</span>
+      </div>
+      {players.map((p) => {
+        const [m, c] = p.kg;
+        const frame = p.frame ?? p.retail;
+        const brand = p.retail.split(" ")[0]!;
+        const fullName = frame.toLowerCase().startsWith(brand.toLowerCase()) ? frame : brand + " " + frame;
+        const tension = (factor: number) =>
+          (m == null ? "" : num(m * factor)) + (c != null && c !== m ? " / " + num(c * factor) : "");
+        return (
+          <article className="rg-pro-line" key={p.name}>
+            <div>
+              <h3>{p.name}</h3>
+              <a
+                href={p.source}
+                target="_blank"
+                rel="noreferrer"
+                title={t.verified + " " + new Date(p.verifiedAt + "T12:00Z").toLocaleDateString(lang)}
+                aria-label={t.source + " · " + p.name}
+              >
+                {t.source} ↗
+              </a>
+            </div>
+            <div>
+              <small>{t.rackets}</small>
+              {p.frame ? fullName : fullName + " (" + t.endorsed + ")"}
+            </div>
+            <div>
+              <small>{t.strings}</small>
+              <div>{p.crosses === p.mains ? p.mains : p.mains + " / " + p.crosses}</div>
+            </div>
+            {m != null && (
+              <div>
+                <small>{t.proTension}</small>
+                <b>{tension(1)} kg</b>
+                <br />
+                <span>{tension(2.20462)} lb</span>
+              </div>
+            )}
+          </article>
+        );
+      })}
     </section>
   );
 }

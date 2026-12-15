@@ -40,5 +40,41 @@
     "source": "https://www.tennismajors.com/others-news/mannarino-my-lowest-string-tension-has-been-8-kilos-827895.html",
     "verifiedAt": "2026-12-15",
     "confidence": "review"
+  },
+  {
+    "name": "Yonex · 2025",
+    "source": "https://www.yonex.com/media/wysiwyg/Tennis_Catalog_2025_1.pdf#page=4",
+    "verifiedAt": "2026-12-15",
+    "confidence": "manufacturer"
+  },
+  {
+    "name": "HEAD · Racquet Compass",
+    "source": "https://cdn02.plentyone.com/5i8a1zhd8df2/frontend/2026/Teamsport/HEADClubKatalog2026.pdf#page=47",
+    "verifiedAt": "2026-12-15",
+    "confidence": "manufacturer"
+  },
+  {
+    "name": "Babolat · Pure",
+    "source": "https://www.babolat.com/us/news-articles-blog-pure-aero-2022/pure-aero-2022.html",
+    "verifiedAt": "2026-12-15",
+    "confidence": "manufacturer"
+  },
+  {
+    "name": "Wilson · Blade / Clash",
+    "source": "https://sg.wilson.com/pages/tennis-rackets",
+    "verifiedAt": "2026-12-15",
+    "confidence": "manufacturer"
+  },
+  {
+    "name": "TennisCompanion · Tension",
+    "source": "https://tenniscompanion.org/tennis-string-tension/",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
+  },
+  {
+    "name": "TennisRank · Strings",
+    "source": "https://tennisrank.io/en/strings",
+    "verifiedAt": "2026-12-15",
+    "confidence": "review"
   }
 ]

@@ -14,13 +14,23 @@ npm -w @tcw/web-public run preview
 
 Für die Vereinsdaten nutzt der Vite-Proxy `IC_PUBLIC_API_URL` (Voreinstellung localhost, Port 8090). Die Materialdaten brauchen keine API. Bei der Entwicklung mit `npm run dev:public-web` gibt es nur die interaktive Ansicht. Der Produktionsbuild erzeugt zusätzlich 20 HTML-Lesefassungen ohne Skripte, etwa `/de/guide/rackets.html`. Diese enthalten Texte, Grafiken und aufklappbare Datenblätter. Die Links ohne JavaScript stehen im noscript-Element der Startseite. Der Spielbetrieb liefert alles über seinen eigenen Webserver aus.
 
+## Auswahl und Modellbilder
+
+Der Schlägerfinder fragt in acht Schritten nach Spielstärke, Spielweise, Ausholbewegung, bisherigem unbespanntem Gewicht, Kraftreserven nach einer Stunde, Ziel, Häufigkeit und Armempfindlichkeit. Der Saitenfinder nutzt fünf Fragen und schlägt eine durchgehende Bespannung, eine Hybridvariante und einen ersten Test der Spannung vor. Die Zuordnung zu Serienmodellen, Spielprofilen und Gewichtsbereichen steht in `play.ts`, die Schritte und Saitenkombinationen in `Finder.tsx`. Die sieben 3D-Ansichten mit Reglern stehen unter Physik.
+
+Die 41 Illustrationen in `public/guide/frames` zeigen angenäherte Geometrien und Farben. Varianten derselben Reihe mit gleicher Kopfgrösse, Längenklasse und gleichem Saitenbild teilen sich ein Bild. Zum Nachzeichnen im Verzeichnis dieser README Blender 5.3 und `cwebp` verwenden. Das folgende Beispiel erneuert eine Datei. Ohne Modellnamen werden alle Bilder erzeugt. Der Web-Build verwendet die eingecheckten WebP-Dateien.
+
+```sh
+blender -b --python-exit-code 1 -P frame-art.py -- ezone-100-16x19
+```
+
 ## Daten pflegen
 
 - Pro Modellgeneration und Variante einen Eintrag in `data/rackets.json` anlegen. Kopf in in², Länge und Balance in mm ab Griffende, Masse in g. `unstrung` und `bareBalance` gelten ohne Saiten. `weight`, `balance`, `sw` und `tw` stammen aus dem bespannten Vergleichsdatensatz unter `lab`. SW und TW in kg·cm². `altWeight` nur mit `altSource`. Preise sind einzelne Katalogangaben mit Währung.
 - In `data/strings.json` stehen Nenndurchmesser in mm. Profil 0 ist rund, positive Werte zählen Kanten. Für ein separat belegtes Profil `shapeSource` angeben. `test` beschreibt die konkrete Probe mit gemessenem Durchmesser, Steifigkeit in lb/in und Spannungsverlust in lb nach USRSA. Der Messdurchmesser kann vom Nenndurchmesser abweichen.
-- `data/pro-setups.json` trennt beworbenen und berichteten Rahmen. Die Spannungen in kgf sind längs und quer geordnet. Ein einzelner Gesamtwert belegt nur das erste Feld. Abweichende Berichte mit eigener URL unter `alternate` speichern. `verifiedAt` ist der Tag der Quellenprüfung und sagt nichts über das Alter des Setups aus.
+- `data/pro-setups.json` trennt beworbenen und berichteten Rahmen. Die Spannungen in kgf sind längs und quer geordnet. Ein einzelner Gesamtwert belegt nur das erste Feld. Die Karte zeigt eine Quelle, kennzeichnet rein beworbene Modelle und lässt fehlende Spannungen weg. Gleiche Saiten oder Spannungen erscheinen nur einmal. Abweichende Berichte bleiben mit eigener URL unter `alternate` für die Redaktion erhalten. `verifiedAt` ist der Tag der Quellenprüfung und sagt nichts über das Alter des Setups aus.
 - Belege für Erklärtexte in `data/sources.json` ergänzen. Unbekannte Werte bleiben null. Der Build prüft Quellen, Datum, Herkunftskategorie und Felder in `validate.ts`. Keine Netzabfragen beim Build.
-- Texte für alle vier Sprachen liegen in den JSON-Dateien neben `Pages.tsx`. In den Listen für Bedienfelder trennt das Komma die Einträge, bei `sceneInfo` und `types` der Schrägstrich. Die Reihenfolge entspricht der Zuordnung in `model.ts` und `Lab.tsx`.
+- Texte für alle vier Sprachen liegen in den JSON-Dateien neben `Pages.tsx`. In den Listen für Bedienfelder trennt das Komma die Einträge, bei `sceneInfo` und `types` der Schrägstrich. Antworten und Beispiele im Finder sind durch Semikola getrennt. Die Reihenfolge von Antworten und zugehörigen Beispielen muss in allen Sprachen übereinstimmen.
 
 ## Grenzen und Prüfung
 

@@ -442,3 +442,302 @@
 .rg-panel button[draggable] {
   cursor: grab;
 }
+
+.rg .rg-hero .rg-showcase {
+  padding: 0;
+  position: relative;
+  align-self: stretch;
+  min-height: clamp(21rem, 35vw, 33rem);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 57% 45%, var(--tcw-navy-raised), transparent 72%);
+}
+.rg-showcase img {
+  width: 96%;
+  position: absolute;
+  top: 23%;
+  left: -3%;
+  filter: drop-shadow(0.45rem 0.75rem 0.85rem #02071577);
+  transform: rotate(-42deg);
+}
+.rg-showcase img + img {
+  transform: rotate(-21deg);
+  left: 4%;
+  top: 37%;
+}
+.rg-finder,
+.rg-library {
+  scroll-margin-top: 7rem;
+}
+.rg-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.1rem;
+}
+.rg-heading h2 {
+  margin: 0;
+}
+.rg-heading button {
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.rg-question {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  background: var(--color-surface-2);
+  border-radius: 0.8rem;
+}
+.rg-question h3 {
+  font-size: clamp(1.55rem, 2.4vw, 2.1rem);
+  margin: 0.65rem 0;
+}
+.rg-question progress {
+  height: 0.55rem;
+  margin-left: 1rem;
+  width: 28%;
+  accent-color: var(--color-accent);
+}
+.rg-question .rg-tools {
+  margin: 1rem 0 0;
+}
+.rg-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 1.35rem;
+}
+.rg-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  text-align: left;
+  padding: 0.95rem 1.2rem;
+}
+.rg-options button span {
+  color: var(--color-accent);
+  font-size: 1.4rem;
+}
+.rg-result article,
+.rg-result .rg-envelope,
+.rg-pick {
+  background: var(--color-surface);
+  padding: 1rem 1.25rem;
+}
+.rg-result article h3 {
+  font-size: 1.45rem;
+}
+.rg-result .rg-envelope,
+.rg-question .rg-split,
+.rg-pick {
+  margin-block: 1rem;
+}
+.rg-result small {
+  display: block;
+}
+.rg-stock {
+  display: grid;
+  grid-template-columns: clamp(12rem, 24vw, 19rem) 1fr;
+  align-items: center;
+  gap: clamp(0.65rem, 2.5vw, 2rem);
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+}
+.rg-stock img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0.32rem 0.25rem #10234428);
+  transition: transform 0.25s;
+}
+.rg-stock small {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.rg .rg-stock h3 {
+  font-size: clamp(1.35rem, 2.3vw, 1.8rem);
+  margin: 0.18rem 0;
+}
+.rg-stock b {
+  color: var(--color-accent-text);
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.rg-stock p {
+  margin: 0.2rem 0 0;
+  line-height: 1.45;
+  color: var(--color-text);
+  font-size: 1rem;
+}
+.rg .rg-row summary {
+  display: flex;
+  gap: 0.65rem;
+}
+.rg .rg-row summary:before {
+  order: 2;
+  font-size: 1.4em;
+}
+.rg .rg-row summary:hover img {
+  transform: scale(1.04) rotate(-3deg);
+}
+.rg-pick details {
+  padding-bottom: 0;
+}
+.rg .rg-row[open] {
+  background-color: var(--color-surface-2);
+  padding: 1rem;
+}
+.rg .rg-stock img {
+  background: radial-gradient(ellipse at center, #eaf0fc60, transparent 72%);
+}
+@media (max-width: 58rem) {
+  .rg .rg-hero .rg-showcase {
+    min-height: clamp(12rem, 60vw, 19rem);
+    width: min(100%, 28rem);
+    margin: auto;
+  }
+  .rg .rg-hero .rg-showcase img {
+    width: 91%;
+    left: 2%;
+  }
+  .rg .rg-hero .rg-showcase img + img {
+    left: 7%;
+  }
+  .rg-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rg-options button {
+    padding: 0.6rem 0.8rem;
+    line-height: 1.35;
+  }
+  .rg-heading {
+    gap: 0;
+  }
+  .rg-heading button {
+    padding-left: 0;
+  }
+}
+@media (max-width: 43rem) {
+  .rg-stock {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .rg-stock img {
+    width: min(100%, 16rem);
+    margin: auto;
+  }
+  .rg .rg-row summary {
+    align-items: flex-start;
+  }
+  .rg .rg-row summary:before {
+    margin-top: 2rem;
+  }
+  .rg-result .rg-split,
+  .rg-quarter {
+    grid-template-columns: 1fr;
+  }
+  .rg-pick,
+  .rg-result article,
+  .rg-result .rg-envelope {
+    padding: 0.85rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg .rg-row summary:hover img {
+    transform: none;
+  }
+}
+.rg-pro-line {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1.5fr 0.85fr;
+  gap: 1.2rem;
+  padding: 1rem 0.6rem;
+  border-bottom: 1px solid var(--color-border);
+  align-items: center;
+}
+.rg-pro-line small {
+  display: none;
+}
+.rg-pro-line h3 {
+  font-size: 1.35rem;
+}
+.rg-pro-line b {
+  color: var(--color-accent-text);
+}
+.rg-pro-line a,
+.rg-pro-line span {
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+}
+.rg-pro-header {
+  margin-top: 1rem;
+  background: var(--color-surface-2);
+  font-weight: 600;
+}
+@media (max-width: 54rem) {
+  .rg-pro-line {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    padding: 1.2rem 0;
+  }
+  .rg-pro-line > div {
+    display: grid;
+    grid-template-columns: minmax(6.6rem, 32%) 1fr;
+    gap: 0.15rem 0.55rem;
+  }
+  .rg-pro-line > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.3rem;
+    margin-bottom: 0.35rem;
+  }
+  .rg-pro-line > div:first-child a {
+    white-space: nowrap;
+  }
+  .rg-pro-line br,
+  .rg-pro-header {
+    display: none;
+  }
+  .rg-pro-line span {
+    grid-column: 2;
+  }
+  .rg-pro-line small {
+    display: block;
+    color: var(--color-text-muted);
+  }
+}
+.rg-options button strong,
+.rg-options button small {
+  display: block;
+}
+.rg-options button small {
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.35;
+  margin-top: 0.18rem;
+}
+.rg-options button strong {
+  font-size: 1.13rem;
+}
+.rg-options button > span:first-child {
+  color: inherit;
+}
+.rg-options button > span[aria-hidden] {
+  flex: none;
+}
+.rg-finder .rg-options button {
+  line-height: 1.3;
+}
+.rg-result summary {
+  justify-content: flex-start;
+}
+.rg-result details dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}

@@ -28,44 +28,6 @@ export function customise(frame: Frame, grams: number[]) {
   return { balance: moment / weight, weight, sw, tw };
 }
 
-export const defaultProfile = { level: 1, swing: 1, priority: 0, volume: 3, arm: false, limit: false };
-export function envelope(p: typeof defaultProfile) {
-  const easy = p.limit || p.swing === 0;
-  const soft = p.arm || p.priority === 3;
-  const cap = easy ? 290 : 295 + 5 * p.level + 5 * p.swing;
-  const swMax = (easy ? 315 : 315 + 5 * p.level + 5 * p.swing) - (p.volume >= 7 ? 4 : 0);
-  const swMin = easy ? 270 : 280 + 5 * p.swing;
-  const ra = soft ? 64 : 72;
-  const min = easy ? 250 : 255 + 5 * p.level;
-  const maxBalance = easy ? 338 : 345;
-  const patternsByGoal = [["18×20", "18×19", "16×20", "16×19"], ["16×19", "16×18"], ["16×19", "16×18"], patterns];
-  const allowed = patternsByGoal[p.priority] ?? patterns;
-  const minHead = p.priority === 1 ? 100 : 95;
-  const eligible = rackets.filter(
-    (r) =>
-      r.unstrung >= min &&
-      r.unstrung <= cap &&
-      r.head >= minHead &&
-      allowed.includes(r.pattern) &&
-      (r.sw === null || (r.sw >= swMin && r.sw <= swMax)) &&
-      (r.ra === null || r.ra <= ra) &&
-      (r.balance === null || (r.balance >= 310 && r.balance <= maxBalance)),
-  );
-  const missing = (r: Racket) => r.sw === null || r.ra === null || r.balance === null;
-  return {
-    min,
-    cap,
-    swMax,
-    swMin,
-    ra,
-    maxBalance,
-    minHead,
-    allowed,
-    matches: eligible.filter((r) => !missing(r)),
-    partial: eligible.filter(missing),
-  };
-}
-
 // Point-mass approximation for a single stroke, constant drag coefficient.
 // Spin lift is intentionally illustrative, independent of string tension.
 export function flight(degrees: number, kmh: number, rpm: number) {

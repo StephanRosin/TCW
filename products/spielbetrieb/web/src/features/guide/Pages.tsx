@@ -1,7 +1,8 @@
 import { useCopy } from "./copy.js";
-import { Drawing } from "./Drawing.js";
-import { defaults } from "./model.js";
-import { Finder, Library, Pros, Citation } from "./Catalogue.js";
+import { Finder } from "./Finder.js";
+
+import { Citation } from "./Stock.js";
+import { Library, Pros } from "./Catalogue.js";
 import { Lab } from "./Lab.js";
 import sources from "./data/sources.json";
 export const pages = ["home", "rackets", "strings", "pros", "physics"] as const;
@@ -37,7 +38,10 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
                 {t.labLink} <span>↗</span>
               </a>
             </div>
-            <Drawing scene={-1} setup={defaults} />
+            <div className="rg-showcase" aria-hidden="true">
+              <img src="/guide/frames/vcore-98-16x19.webp" alt="" />
+              <img src="/guide/frames/ezone-100-16x19.webp" alt="" />
+            </div>
           </section>
           <div className="rg-links">
             {(["rackets", "strings", "pros"] as const).map((id, i) => (
@@ -58,20 +62,19 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
       )}
       {page === "rackets" && (
         <>
-          <Lab scenes={[1, 0, 3]} print={print} />
           {!print && <Finder />}
+          <Library print={print} />
           <div className="rg-block rg-copy">
             <Article title={t.massTitle} text={t.mass} />
             <Article title={t.balanceTitle} text={t.balanceText} />
             <Article title={t.flexTitle} text={t.flex} />
             <Article title={t.test} text={t.trial} />
           </div>
-          <Library print={print} />
         </>
       )}
       {page === "strings" && (
         <>
-          <Lab scenes={[2, 4, 6]} print={print} />
+          {!print && <Finder cords />}
           <div className="rg-block rg-copy">
             <Article title={t.tensionTitle} text={t.tensionText} />
             <Article title={t.spinTitle} text={t.spinText} />
@@ -93,7 +96,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
       {page === "pros" && <Pros />}
       {page === "physics" && (
         <>
-          <Lab scenes={[5]} print={print} />
+          <Lab scenes={[5, 0, 2, 4, 6, 3, 1]} print={print} />
           <div className="rg-block rg-copy">
             <Article title={t.flightTitle} text={t.flight} />
             <Article title={t.spinTitle} text={t.spinText} />
@@ -102,14 +105,16 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
           </div>
         </>
       )}
-      <details className="rg-refs">
-        <summary>{t.refs}</summary>
-        {sources.map((s) => (
-          <p key={s.name}>
-            {s.name} · <Citation {...s} />
-          </p>
-        ))}
-      </details>
+      {page !== "pros" && (
+        <details className="rg-refs">
+          <summary>{t.refs}</summary>
+          {sources.map((s) => (
+            <p key={s.name}>
+              {s.name} · <Citation {...s} />
+            </p>
+          ))}
+        </details>
+      )}
     </div>
   );
 }
