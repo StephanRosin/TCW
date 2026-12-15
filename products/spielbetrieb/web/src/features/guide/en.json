@@ -5,7 +5,7 @@
   "rackets": "Rackets",
   "strings": "Strings",
   "pros": "Pro setups",
-  "physics": "Physics",
+  "physics": "Court tips",
   "finder": "Find a racket",
   "learn": "Understand strings",
   "guide": "Open guide",
@@ -171,5 +171,47 @@
   "alreadyPlaying": "Already using this string?",
   "previousTension": "Current tension with this string in the same racket",
   "newSetup": "New string or unknown",
-  "forehandTest": "Drive a few forehands down the line. Can you keep them in as you add pace?;Check how deep you can hit with your usual net clearance.;Hit high crosscourt forehands. Can you keep the ball deep with heavy spin?;Alternate a high crosscourt ball with a flat drive down the line. Can you place both?;Hit ten forehands at your usual pace and compare where they land."
+  "forehandTest": "Drive a few forehands down the line. Can you keep them in as you add pace?;Check how deep you can hit with your usual net clearance.;Hit high crosscourt forehands. Can you keep the ball deep with heavy spin?;Alternate a high crosscourt ball with a flat drive down the line. Can you place both?;Hit ten forehands at your usual pace and compare where they land.",
+  "practiceIntro": "Pick a situation and change one thing at a time.",
+  "why": "Why it helps",
+  "models3d": "Explore the physics in 3D",
+  "modelChoice": "Choose a model",
+  "practice": {
+    "long": {
+      "problem": "I keep hitting long",
+      "action": "Check your clearance over the net.",
+      "test": "Hit ten crosscourt forehands. Do clean shots launch too high and land long? If the string bed feels comfortable, try the same string 1 kg (2.2 lb) tighter within the recommended range. Count how many still go long.",
+      "reason": "At the same pace and spin, a small increase in launch angle can carry the ball past the baseline. If you already drive low, aiming lower leaves very little margin over the net."
+    },
+    "short": {
+      "problem": "My shots land short",
+      "action": "Give the ball a little more room over the net.",
+      "test": "Aim half a metre higher at your usual pace. Do more balls land beyond the service line? If you need that extra height for depth, try the same string 1 kg (2.2 lb) looser next time, within the recommended range.",
+      "reason": "A low drive has little time in the air. A higher arc can buy depth. With heavy topspin, the Magnus effect pulls the ball down even when it starts high."
+    },
+    "spin": {
+      "problem": "I’ve lost spin",
+      "action": "Look for mains caught in notches.",
+      "test": "Gently slide a middle main sideways and release it. If it catches in a groove, try your usual topspin forehand with a fresh set of the same strings.",
+      "reason": "The mains can slide back during contact and add spin. Notches can restrict that snapback. A finger check can reveal a snag, but it cannot tell you the spin rate of your shot."
+    },
+    "breaks": {
+      "problem": "My strings keep breaking",
+      "action": "Find the spot where the string broke.",
+      "test": "If you see deep notches in the middle, try the same string one gauge thicker, such as 1.30 instead of 1.25 mm. If it keeps breaking at the same frame hole, ask your stringer to check the grommet.",
+      "reason": "The strings rub against each other in the centre. At the edge, a split grommet can wear through the string. Going thicker is unlikely to fix a damaged grommet."
+    },
+    "late": {
+      "problem": "I’m late on returns",
+      "action": "Compare rackets with different swingweights.",
+      "test": "Try the standard and light versions of one frame with similar strings. Hit ten fast returns with each. Which lets you meet the ball out in front and still get depth?",
+      "reason": "Swingweight measures resistance to rotation. Lower swingweight can help you get the racket into position sooner. Unstrung mass alone won’t tell you how quickly it handles."
+    },
+    "twist": {
+      "problem": "My racket twists",
+      "action": "Check where you make contact.",
+      "test": "Block fast shots with your racket, then try a more stable frame of similar weight. Compare how far the ball veers off target on contacts to either side of centre.",
+      "reason": "An off-centre impact can rotate the frame around its long axis. Higher twistweight means more resistance to this rotation and can help keep the face steady."
+    }
+  }
 }

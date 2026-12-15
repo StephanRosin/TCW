@@ -163,3 +163,19 @@ test("tensions include the depth correction once and keep hybrid tensions indepe
   });
   assert.equal(tensionFor(stringPlan({ ...profile, feel: 0 })).full, 23);
 });
+
+test("court tips offer six tests, local links and optional models without scripts", async () => {
+  const { Pages } = await import("./Pages.js");
+  const { LanguageContext, copy } = await import("./copy.js");
+  for (const lang of Object.keys(copy) as (keyof typeof copy)[]) {
+    const html = renderToStaticMarkup(
+      createElement(LanguageContext.Provider, { value: lang }, createElement(Pages, { page: "physics", print: true })),
+    );
+    assert.equal(html.split('class="rg-case"').length, 7);
+    assert.equal(html.split('class="rg-drawing"').length, 8);
+    assert.ok(html.includes('<details class="rg-models">'));
+    assert.ok(html.includes('href="/' + lang + '/guide/strings.html"'));
+    assert.ok(html.includes('href="/' + lang + '/guide/rackets.html"'));
+    assert.doesNotMatch(html, /<canvas|<input|<script/);
+  }
+});

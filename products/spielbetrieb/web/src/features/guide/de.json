@@ -5,7 +5,7 @@
   "rackets": "Schläger",
   "strings": "Saiten",
   "pros": "Profi-Setups",
-  "physics": "Physik",
+  "physics": "Praxistipps",
   "finder": "Schläger finden",
   "learn": "Saiten verstehen",
   "guide": "Zum Guide",
@@ -171,5 +171,47 @@
   "alreadyPlaying": "Du spielst diese Saite bereits?",
   "previousTension": "Bisherige Spannung bei derselben Saite im selben Schläger",
   "newSetup": "Neue Saite oder unbekannt",
-  "forehandTest": "Spiele ein paar flache Vorhände die Linie entlang. Kannst du die Länge halten, wenn du schneller spielst?;Prüfe bei deiner normalen Vorhand, ob du mit etwas Abstand zum Netz noch tief ins Feld triffst.;Teste hohe Vorhände diagonal. Kommt der Ball mit viel Drall noch tief ins Feld?;Wechsle zwischen einer hohen Vorhand diagonal und einem flachen Ball der Linie entlang. Kontrollierst du beide?;Spiele zehn Vorhände in deinem gewohnten Tempo und vergleiche, wo sie landen."
+  "forehandTest": "Spiele ein paar flache Vorhände die Linie entlang. Kannst du die Länge halten, wenn du schneller spielst?;Prüfe bei deiner normalen Vorhand, ob du mit etwas Abstand zum Netz noch tief ins Feld triffst.;Teste hohe Vorhände diagonal. Kommt der Ball mit viel Drall noch tief ins Feld?;Wechsle zwischen einer hohen Vorhand diagonal und einem flachen Ball der Linie entlang. Kontrollierst du beide?;Spiele zehn Vorhände in deinem gewohnten Tempo und vergleiche, wo sie landen.",
+  "practiceIntro": "Wähle eine Situation. Ändere beim Test nur eine Sache.",
+  "why": "Warum das hilft",
+  "models3d": "Die Physik dahinter in 3D",
+  "modelChoice": "Was möchtest du dir ansehen?",
+  "practice": {
+    "long": {
+      "problem": "Meine Bälle sind zu lang",
+      "action": "Prüfe zuerst, wie hoch der Ball übers Netz fliegt.",
+      "test": "Spiele zehn Vorhände diagonal. Starten gut getroffene Bälle zu hoch und landen im Aus? Wenn sich deine Bespannung angenehm anfühlt, teste dieselbe Saite im empfohlenen Bereich 1 kg (2.2 lb) härter. Zähle erneut, wie viele Bälle zu lang sind.",
+      "reason": "Bei gleichem Tempo und Drall kann ein etwas höherer Abflugwinkel den Ball bis hinter die Grundlinie tragen. Ist die Flugbahn schon flach, lässt dir ein tieferes Ziel kaum noch Platz über dem Netz."
+    },
+    "short": {
+      "problem": "Meine Bälle sind zu kurz",
+      "action": "Teste zuerst etwas mehr Höhe über dem Netz.",
+      "test": "Ziele bei gleichem Tempo einen halben Meter höher. Landen jetzt mehr Bälle hinter der Aufschlaglinie? Wenn dir die Länge nur mit dieser zusätzlichen Höhe gelingt, teste beim nächsten Bespannen dieselbe Saite im empfohlenen Bereich 1 kg (2.2 lb) weicher.",
+      "reason": "Ein flacher Ball hat wenig Flugzeit. Etwas mehr Höhe kann dir Länge geben. Viel Topspin zieht den Ball durch den Magnus-Effekt wieder nach unten, auch wenn er hoch startet."
+    },
+    "spin": {
+      "problem": "Mir fehlt plötzlich Spin",
+      "action": "Schau nach, ob die Längssaiten in Kerben hängen.",
+      "test": "Schiebe eine mittlere Längssaite vorsichtig zur Seite und lass los. Bleibt sie in einer Kerbe stecken, vergleiche deine übliche Topspin-Vorhand mit einer frischen Bespannung desselben Typs.",
+      "reason": "Bewegliche Längssaiten können beim Kontakt zurückschnellen und dem Ball Drall mitgeben. Dieses Zurückschnellen heisst Snapback. Der Test mit dem Finger zeigt mögliche Blockaden. Wie viel Spin du spielst, lässt sich damit nicht messen."
+    },
+    "breaks": {
+      "problem": "Meine Saiten reissen oft",
+      "action": "Sieh nach, wo die Saite reisst.",
+      "test": "Bei deutlichen Kerben in der Mitte teste dieselbe Saite eine Stärke dicker, etwa 1.30 statt 1.25 mm. Reisst sie wiederholt am gleichen Loch am Rahmen, lass die Öse beim Bespannen prüfen.",
+      "reason": "In der Mitte reiben die Saiten bei jedem Schlag aneinander. Am Rand kann auch eine beschädigte Öse die Saite aufscheuern. Eine dickere Saite löst dieses Problem kaum."
+    },
+    "late": {
+      "problem": "Beim Return bin ich zu spät",
+      "action": "Teste einen Schläger, der sich leichter schwingen lässt.",
+      "test": "Teste die Standard- und die Light-Version einer Serie mit möglichst gleicher Bespannung. Spiele je zehn schnelle Returns. Mit welchem Schläger triffst du den Ball vor dem Körper und bringst ihn noch tief zurück?",
+      "reason": "Das Swingweight ist der Widerstand beim Schwingen. Ein niedrigerer Wert kann dir die Vorbereitung erleichtern. Das unbespannte Gewicht allein sagt wenig darüber aus, wie schnell du den Schläger ausrichten kannst."
+    },
+    "twist": {
+      "problem": "Mein Schläger verdreht sich",
+      "action": "Prüfe, wo du den Ball auf der Fläche triffst.",
+      "test": "Blocke schnelle Bälle zunächst mit deinem Schläger, dann mit einem ähnlich schweren, seitlich stabileren Modell. Vergleiche bei Treffern neben der Mitte, wie stark die Richtung abweicht.",
+      "reason": "Seitliche Treffer drehen den Rahmen um seine Längsachse. Ein höheres Twistweight, also mehr Widerstand gegen diese Drehung, kann die Schlagfläche stabilisieren."
+    }
+  }
 }

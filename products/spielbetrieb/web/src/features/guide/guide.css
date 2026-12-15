@@ -761,3 +761,102 @@
   margin-top: 0.5rem;
   max-width: 100%;
 }
+.rg .rg-practice {
+  padding-top: 0.3rem;
+  padding-bottom: 0;
+}
+.rg-practice > p {
+  margin-bottom: 1.4rem;
+}
+.rg .rg-case {
+  padding: 0;
+}
+.rg-case > summary {
+  display: grid;
+  gap: 0.35rem 1.1rem;
+  grid-template-columns: 3.1rem minmax(0, 0.84fr) minmax(0, 1.3fr) 1.5rem;
+  padding: 0.95rem 0;
+}
+.rg-case > summary::before {
+  grid-area: 1 / 4;
+  font-size: 1.35rem;
+  text-align: center;
+}
+.rg-case > summary b {
+  font: 600 1.4rem/1.16 var(--font-title);
+}
+.rg-case > summary span {
+  grid-column: 3;
+}
+.rg-cue {
+  width: 100%;
+  color: var(--color-link);
+}
+.rg-cue circle:last-child,
+.rg-cue path:last-child {
+  stroke: var(--color-accent-text);
+}
+.rg-cue circle:last-child {
+  fill: var(--color-accent-text);
+}
+.rg-case[open] > summary {
+  color: var(--color-accent-text);
+}
+.rg .rg-case[open] > summary {
+  margin-bottom: 0;
+}
+.rg-check {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  background: var(--color-surface-2);
+  border-left: 3px solid var(--color-accent);
+  padding: clamp(1rem, 2vw, 1.5rem);
+  margin-bottom: 1rem;
+}
+.rg-check h2 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+.rg-check p {
+  margin-block: 0.45rem;
+}
+.rg-check a {
+  font-weight: 600;
+}
+.rg .rg-models {
+  padding-block: 1.2rem;
+}
+.rg-models > summary {
+  justify-content: start;
+}
+.rg-models .rg-drawing {
+  background-color: var(--color-media-bg);
+}
+.rg-models .rg-lab,
+.rg-models h3 {
+  margin-top: 1.25rem;
+}
+.rg-models > section > label {
+  max-width: 23rem;
+}
+@media (max-width: 48rem) {
+  .rg-case > summary {
+    grid-template-columns: 2.25rem minmax(0, 1fr) 1.25rem;
+    gap: 0.3rem 0.65rem;
+  }
+  .rg-case > summary::before {
+    grid-column: 3;
+  }
+  .rg-case > summary span {
+    grid-column: 2;
+    font-size: 0.96rem;
+    line-height: 1.35;
+  }
+  .rg-case > summary b {
+    font-size: 1.28rem;
+  }
+  .rg-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

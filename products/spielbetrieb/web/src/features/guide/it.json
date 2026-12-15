@@ -5,7 +5,7 @@
   "rackets": "Racchette",
   "strings": "Corde",
   "pros": "Setup dei pro",
-  "physics": "Fisica",
+  "physics": "In campo",
   "finder": "Scegli la racchetta",
   "learn": "Conosci le corde",
   "guide": "Apri la guida",
@@ -171,5 +171,47 @@
   "alreadyPlaying": "Usi già questa corda?",
   "previousTension": "Tensione attuale con la stessa corda sulla stessa racchetta",
   "newSetup": "Corda nuova o tensione sconosciuta",
-  "forehandTest": "Prova il diritto piatto lungolinea. Riesci a tenere la palla in campo quando acceleri?;Controlla la profondità del diritto con il solito margine sopra la rete.;Gioca diritti alti in diagonale. Riesci a mantenere la profondità con molto topspin?;Alterna un diritto alto incrociato e uno piatto lungolinea. Li controlli entrambi?;Gioca dieci diritti al tuo ritmo e confronta i punti di rimbalzo."
+  "forehandTest": "Prova il diritto piatto lungolinea. Riesci a tenere la palla in campo quando acceleri?;Controlla la profondità del diritto con il solito margine sopra la rete.;Gioca diritti alti in diagonale. Riesci a mantenere la profondità con molto topspin?;Alterna un diritto alto incrociato e uno piatto lungolinea. Li controlli entrambi?;Gioca dieci diritti al tuo ritmo e confronta i punti di rimbalzo.",
+  "practiceIntro": "Scegli una situazione e cambia una cosa alla volta.",
+  "why": "Perché funziona",
+  "models3d": "La fisica in 3D",
+  "modelChoice": "Scegli un modello",
+  "practice": {
+    "long": {
+      "problem": "Gioco spesso lungo",
+      "action": "Controlla il margine sopra la rete.",
+      "test": "Gioca dieci diritti incrociati. Anche i colpi ben centrati partono alti e finiscono lunghi? Se il comfort è buono, prova la stessa corda con 1 kg (2,2 lb) in più entro i limiti consigliati. Conta di nuovo i colpi lunghi.",
+      "reason": "A parità di velocità e rotazione, basta un angolo di uscita poco più alto per superare la linea di fondo. Se giochi già a filo rete, hai poco margine per abbassare la traiettoria."
+    },
+    "short": {
+      "problem": "Gioco troppo corto",
+      "action": "Dai un po’ più di altezza alla palla.",
+      "test": "Mira mezzo metro più in alto al tuo solito ritmo. Quante palle in più superano la linea di servizio? Se ti serve questa altezza per giocare profondo, prova la stessa corda con 1 kg (2,2 lb) in meno entro i limiti consigliati.",
+      "reason": "Una palla tesa rimane poco in aria. Una parabola più alta può dare profondità. Con molto topspin, l’effetto Magnus riporta la palla verso il basso anche se parte alta."
+    },
+    "spin": {
+      "problem": "Ho perso rotazione",
+      "action": "Controlla se le verticali restano bloccate.",
+      "test": "Sposta delicatamente una verticale al centro e lasciala andare. Se resta in un solco, confronta il tuo diritto in topspin con la stessa incordatura nuova.",
+      "reason": "Il ritorno delle verticali durante il contatto può aumentare la rotazione. Gli intagli ostacolano il movimento. Con un dito puoi trovare un blocco, senza misurare lo spin."
+    },
+    "breaks": {
+      "problem": "Rompo spesso le corde",
+      "action": "Guarda dove si rompe la corda.",
+      "test": "Se trovi solchi profondi al centro, prova la stessa corda in un calibro maggiore, per esempio 1,30 invece di 1,25 mm. Se si rompe sempre nello stesso foro del telaio, fai controllare il passacorde.",
+      "reason": "Al centro le corde sfregano tra loro. Sul bordo un passacorde danneggiato può tagliare la corda. Aumentare il calibro difficilmente risolve questo problema."
+    },
+    "late": {
+      "problem": "Sono in ritardo in risposta",
+      "action": "Confronta due racchette con inerzia diversa.",
+      "test": "Prova la versione standard e quella leggera dello stesso modello con corde simili. Gioca dieci risposte veloci con ciascuna. Con quale riesci a colpire davanti al corpo mantenendo la profondità?",
+      "reason": "Un’inerzia minore può aiutarti a preparare prima la racchetta. Il peso senza corde da solo non indica quanto sia maneggevole."
+    },
+    "twist": {
+      "problem": "La racchetta mi si gira in mano",
+      "action": "Controlla dove colpisci sul piatto corde.",
+      "test": "Blocca palle veloci con la tua racchetta e poi con una più stabile alla torsione di peso simile. Sui colpi decentrati lateralmente confronta di quanto cambia la direzione.",
+      "reason": "Quando colpisci di lato rispetto al centro, il telaio ruota attorno al suo asse longitudinale. Una maggiore inerzia torsionale aiuta a mantenere stabile il piatto corde."
+    }
+  }
 }

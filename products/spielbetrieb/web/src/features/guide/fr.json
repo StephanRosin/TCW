@@ -5,7 +5,7 @@
   "rackets": "Raquettes",
   "strings": "Cordages",
   "pros": "Matériel des pros",
-  "physics": "Physique",
+  "physics": "Sur le court",
   "finder": "Choisir sa raquette",
   "learn": "Comprendre les cordages",
   "guide": "Ouvrir le guide",
@@ -171,5 +171,47 @@
   "alreadyPlaying": "Tu joues déjà avec ce cordage ?",
   "previousTension": "Tension actuelle avec ce cordage sur la même raquette",
   "newSetup": "Nouveau cordage ou tension inconnue",
-  "forehandTest": "Accélère à plat le long de la ligne. Gardes-tu la bonne longueur ?;Vérifie ta longueur avec ta marge habituelle au-dessus du filet.;Joue haut et croisé. Peux-tu jouer long même avec beaucoup de lift ?;Alterne un coup droit croisé haut et une frappe à plat le long de la ligne. Maîtrises-tu les deux ?;Joue dix coups droits à ton rythme et compare les points de chute."
+  "forehandTest": "Accélère à plat le long de la ligne. Gardes-tu la bonne longueur ?;Vérifie ta longueur avec ta marge habituelle au-dessus du filet.;Joue haut et croisé. Peux-tu jouer long même avec beaucoup de lift ?;Alterne un coup droit croisé haut et une frappe à plat le long de la ligne. Maîtrises-tu les deux ?;Joue dix coups droits à ton rythme et compare les points de chute.",
+  "practiceIntro": "Choisis une situation et ne change qu’une chose à la fois.",
+  "why": "Pourquoi ça aide",
+  "models3d": "La physique en 3D",
+  "modelChoice": "Choisis un modèle",
+  "practice": {
+    "long": {
+      "problem": "Je joue trop long",
+      "action": "Observe la marge au-dessus du filet.",
+      "test": "Joue dix coups droits croisés. Les balles bien centrées partent trop haut et sortent en longueur ? Si le confort est bon, essaie le même cordage avec 1 kg (2,2 lb) de plus dans la plage conseillée. Compte à nouveau les balles trop longues.",
+      "reason": "À vitesse et rotation égales, une légère hausse de l’angle de sortie peut suffire pour dépasser la ligne de fond. Si tu joues déjà à ras du filet, tu as peu de marge pour viser plus bas."
+    },
+    "short": {
+      "problem": "Je joue trop court",
+      "action": "Donne un peu plus de hauteur à la balle.",
+      "test": "Vise un demi-mètre plus haut au même rythme. Plus de balles dépassent la ligne de service ? Si tu as besoin de cette hauteur pour jouer long, essaie le même cordage avec 1 kg (2,2 lb) de moins dans la plage conseillée.",
+      "reason": "Une balle tendue reste peu de temps en vol. Une trajectoire plus haute peut allonger la frappe. Avec beaucoup de lift, l’effet Magnus fait replonger la balle même si elle part haut."
+    },
+    "spin": {
+      "problem": "Je mets moins de lift",
+      "action": "Vérifie si les montants restent coincés.",
+      "test": "Décale doucement un montant au centre et relâche-le. S’il reste dans une encoche, compare ton coup droit lifté habituel avec le même cordage neuf.",
+      "reason": "Le retour des montants pendant le contact peut accentuer la rotation. Les entailles gênent ce mouvement. Ce test permet de repérer un blocage, sans mesurer la rotation."
+    },
+    "breaks": {
+      "problem": "Je casse souvent",
+      "action": "Repère l’endroit de la casse.",
+      "test": "Si le centre est très entaillé, essaie le même cordage en 1,30 au lieu de 1,25 mm. Si la corde casse toujours au même trou du cadre, fais contrôler l’œillet à la prochaine pose.",
+      "reason": "Au centre, les cordes frottent entre elles. Près du cadre, un œillet abîmé peut couper la corde. Une jauge plus épaisse ne résout guère ce problème."
+    },
+    "late": {
+      "problem": "Je suis en retard en retour",
+      "action": "Compare deux raquettes d’inertie différente.",
+      "test": "Essaie les versions standard et légère du même modèle avec des cordages similaires. Joue dix retours rapides avec chacune. Laquelle te permet de frapper devant toi tout en gardant de la longueur ?",
+      "reason": "Une inertie plus faible facilite la mise en place de la raquette. Le poids non cordé ne suffit pas pour juger de sa maniabilité."
+    },
+    "twist": {
+      "problem": "Ma raquette tourne à l’impact",
+      "action": "Repère le point de contact sur le tamis.",
+      "test": "Bloque des balles rapides avec ta raquette, puis avec un modèle de poids proche plus stable en torsion. Compare les écarts de direction sur les frappes décentrées à gauche ou à droite.",
+      "reason": "Une frappe décalée sur le côté fait pivoter le cadre autour de son axe longitudinal. Une inertie en torsion plus élevée aide à maintenir l’orientation du tamis."
+    }
+  }
 }

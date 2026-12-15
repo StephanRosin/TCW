@@ -19,7 +19,10 @@ for (const lang of languages) {
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>{t[page] + " | " + t.title + " | TCW"}</title>
-          <meta name="description" content={page === "pros" ? t.prosIntro : t.principle} />
+          <meta
+            name="description"
+            content={page === "pros" ? t.prosIntro : page === "physics" ? t.practiceIntro : t.principle}
+          />
           {languages.map((code) => (
             <link key={code} rel="alternate" hrefLang={code} href={href(code)} />
           ))}

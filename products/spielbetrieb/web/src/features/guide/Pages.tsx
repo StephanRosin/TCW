@@ -3,7 +3,7 @@ import { Finder } from "./Finder.js";
 
 import { Citation } from "./Stock.js";
 import { Library, Pros } from "./Catalogue.js";
-import { Lab } from "./Lab.js";
+import { Practice } from "./Practice.js";
 import sources from "./data/sources.json";
 export const pages = ["home", "rackets", "strings", "pros", "physics"] as const;
 export type Page = (typeof pages)[number];
@@ -94,17 +94,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
         </>
       )}
       {page === "pros" && <Pros />}
-      {page === "physics" && (
-        <>
-          <Lab scenes={[5, 0, 2, 4, 6, 3, 1]} print={print} />
-          <div className="rg-block rg-copy">
-            <Article title={t.flightTitle} text={t.flight} />
-            <Article title={t.spinTitle} text={t.spinText} />
-            <Article title={t.tensionTitle} text={t.tensionText} />
-            <Article title={t.balanceTitle} text={t.balanceText} />
-          </div>
-        </>
-      )}
+      {page === "physics" && <Practice print={print} rackets={href("rackets")} strings={href("strings")} />}
       {page !== "pros" && (
         <details className="rg-refs">
           <summary>{t.refs}</summary>

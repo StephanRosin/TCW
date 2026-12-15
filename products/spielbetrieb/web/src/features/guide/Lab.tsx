@@ -52,7 +52,8 @@ function Hybrid({ setup: s, change }: SceneProps) {
       <Select title={t.mains} options={options} value={s.main} set={(main) => change({ main })} />
       <Select title={t.crosses} options={options} value={s.cross} set={(cross) => change({ cross })} />
       <label>
-        <input type="checkbox" checked={s.notch} onChange={(e) => change({ notch: e.target.checked })} /> {t.notch}
+        <input type="checkbox" checked={s.notch} onChange={(e) => change({ notch: e.target.checked })} />{" "}
+        {t.notch}
       </label>
       {(a.shape === null || b.shape === null) && <small>{t.unknownShape}</small>}
       {a.shape !== null && a.shape > 0 && a.kind === "poly" && b.kind !== "poly" && <b>{t.warn}</b>}
@@ -110,7 +111,14 @@ function Panel(props: SceneProps) {
             suffix={" in² (" + num(s.head * 6.4516, 0) + " cm²)"}
             set={(head) => change({ head })}
           />
-          <Slider title={t.beam} min={18} max={30} value={s.beam} suffix=" mm" set={(beam) => change({ beam })} />
+          <Slider
+            title={t.beam}
+            min={18}
+            max={30}
+            value={s.beam}
+            suffix=" mm"
+            set={(beam) => change({ beam })}
+          />
           <Slider
             title={t.length}
             min={660}
@@ -124,7 +132,12 @@ function Panel(props: SceneProps) {
     case 1:
       return (
         <>
-          <Select title={t.base} options={frames.map(label)} value={s.base} set={(base) => change({ base })} />
+          <Select
+            title={t.base}
+            options={frames.map(label)}
+            value={s.base}
+            set={(base) => change({ base })}
+          />
           <Metrics
             values={[
               [t.weight, m.weight + " g"],
@@ -168,7 +181,12 @@ function Panel(props: SceneProps) {
     case 2:
       return (
         <>
-          <Select title={t.pattern} options={patterns} value={s.pattern} set={(pattern) => change({ pattern })} />
+          <Select
+            title={t.pattern}
+            options={patterns}
+            value={s.pattern}
+            set={(pattern) => change({ pattern })}
+          />
           <Slider
             min={16}
             max={30}
@@ -251,18 +269,34 @@ function Panel(props: SceneProps) {
   }
 }
 
-export function Lab({ scenes, print = false }: { scenes: number[]; print?: boolean }) {
+const flightScene = 5;
+
+function FlightNote() {
+  const { t } = useCopy();
+  return (
+    <>
+      <h3>{t.flightTitle}</h3>
+      <p>{t.flight}</p>
+    </>
+  );
+}
+
+export function Lab({ print }: { print: boolean }) {
   const { t } = useCopy();
   const [interacted, setInteracted] = useState(false);
-  const [scene, setScene] = useState(scenes[0]!);
+  const [scene, setScene] = useState(flightScene);
+  const scenes = t.scenes.split(",");
   const [setup, setSetup] = useState(defaults);
   const [visible, setVisible] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!box.current) return;
-    const observer = new IntersectionObserver((entries) => setVisible(entries.some((e) => e.isIntersecting)), {
-      rootMargin: "100px",
-    });
+    const observer = new IntersectionObserver(
+      (entries) => setVisible(entries.some((e) => e.isIntersecting)),
+      {
+        rootMargin: "100px",
+      },
+    );
     observer.observe(box.current);
     return () => observer.disconnect();
   }, []);
@@ -280,24 +314,19 @@ export function Lab({ scenes, print = false }: { scenes: number[]; print?: boole
   if (print)
     return (
       <>
-        {scenes.map((i) => (
-          <section key={i}>
-            <h3>{t.scenes.split(",")[i]}</h3>
+        {scenes.map((name, i) => (
+          <section key={name}>
+            <h3>{name}</h3>
             <Drawing scene={i} setup={setup} />
             <p>{t.sceneInfo.split("/")[i]}</p>
+            {i === flightScene && <FlightNote />}
           </section>
         ))}
       </>
     );
   return (
-    <section className="rg-block" data-no-swipe="">
-      <div className="rg-tools">
-        {scenes.map((i) => (
-          <button key={i} aria-pressed={scene === i} onClick={() => setScene(i)}>
-            {t.scenes.split(",")[i]}
-          </button>
-        ))}
-      </div>
+    <section data-no-swipe="">
+      <Select title={t.modelChoice} options={scenes} value={scene} set={setScene} />
       <div
         className="rg-lab"
         onPointerDown={() => setInteracted(true)}
@@ -320,6 +349,7 @@ export function Lab({ scenes, print = false }: { scenes: number[]; print?: boole
         </div>
       </div>
       <p>{t.sceneInfo.split("/")[scene]}</p>
+      {scene === flightScene && <FlightNote />}
     </section>
   );
 }

@@ -81,7 +81,14 @@ export function validate() {
   ).parse(pros);
   list(record.extend({ name: text }).strict(), 1).parse(sources);
   for (const lang of [de, en, fr, it]) {
-    for (const key of Object.keys(de) as (keyof typeof de)[]) text.parse(lang[key]);
+    for (const key of Object.keys(de) as (keyof typeof de)[]) {
+      if (key !== "practice") text.parse(lang[key]);
+    }
+    const situation = z.object({ problem: text, action: text, test: text, reason: text }).strict();
+    for (const key of Object.keys(de.practice) as (keyof typeof de.practice)[]) {
+      situation.parse(lang.practice[key]);
+    }
+    if (lang.scenes.split(",").length !== 7 || lang.sceneInfo.split("/").length !== 7) throw Error("3D");
     for (const key of ["sceneInfo", "types"] as const)
       if (lang[key].split("/").length !== de[key].split("/").length) throw Error(key);
   }
