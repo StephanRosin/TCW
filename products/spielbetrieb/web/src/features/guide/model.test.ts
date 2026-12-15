@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import players from "./data/pro-setups.json";
+import { players } from "./data/pro-setups.json";
 import { Pros } from "./Catalogue.js";
 import { existsSync } from "node:fs";
 import { traits, recommend, stringPlan, plans, forehands, tensionFor } from "./play.js";
@@ -114,8 +114,13 @@ test("pro cards show one reference and omit missing tensions", () => {
     const card = cards[index]!;
     assert.equal(card.split("<a ").length, 2);
     assert.equal(card.includes(" kg"), player.kg[0] != null);
-    assert.equal(card.split(player.mains).length, 2);
-    assert.ok(card.includes(player.crosses));
+    assert.ok(card.includes('data-tour="' + player.tour + '"'));
+    assert.ok(card.includes(player.source));
+    const string = (name: string) => name.replace("Natural Gut", "Naturdarm");
+    if (player.mains) assert.equal(card.split(string(player.mains)).length, 2);
+    if (player.crosses) assert.ok(card.includes(string(player.crosses)));
+    if (player.combination) assert.ok(card.includes(player.combination.join(" + ")));
+    if (!player.mains && !player.combination) assert.ok(!card.includes("<small>Saiten</small>"));
   });
 });
 
@@ -203,4 +208,18 @@ test("court examples preserve the measured trade-offs and listed hybrid gauges",
     ["HEAD Velocity MLT", 1.3],
   ] as const)
     assert.ok(strings.find((s) => s.name === name)?.gauges.includes(gauge));
+});
+
+test("each tour covers ranks 1 through 20 with unranked examples kept separately", () => {
+  for (const tour of ["ATP", "WTA"]) {
+    const top = players.filter((p) => p.tour === tour && p.rank !== null);
+    assert.deepEqual(
+      top.map((p) => p.rank),
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
+  }
+  const print = renderToStaticMarkup(createElement(Pros, { print: true }));
+  assert.equal(print.split("<article ").length, players.length + 1);
+  assert.doesNotMatch(print, /<button|null|undefined/);
+  assert.ok(players.some((p) => p.name === "Adrian Mannarino" && !p.rank));
 });

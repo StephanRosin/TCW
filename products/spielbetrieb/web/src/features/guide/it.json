@@ -66,7 +66,7 @@
   "hybrid": "Per elasticità prova budello sulle verticali e mono liscio sulle orizzontali. Inverti per mantenere il tocco più secco del mono. Per il comfort a costo minore prova il multi in orizzontale. Un mono liscio e tondo aiuta le verticali sagomate a scorrere. Le orizzontali influiscono su attrito e rigidità.",
   "types": "Monofilamento rigido per chi accelera e cambia spesso. Evita di tenerlo per mesi./Fasci di fibre confortevoli a costo medio. Durano poco per chi rompe spesso./Fibre naturali elastiche con ottima tenuta di tensione. Sensibili all’umidità e costose./Nucleo in nylon avvolto. Economico ed equilibrato, resiste poco all’abrasione./Fibre molto resistenti per chi rompe di frequente. Troppo rigide se cerchi comfort.",
   "endorsed": "modello pubblicizzato",
-  "prosIntro": "Nei valori doppi le verticali vengono prima. Il setup può variare da un torneo all’altro.",
+  "prosIntro": "Verticali / orizzontali. Il segno «+» indica che l’ordine non è noto. Il setup può variare da un torneo all’altro.",
   "finderLink": "Quale racchetta fa per me?",
   "test": "Prova in campo",
   "trial": "Gioca dieci diagonali, cinque risposte e cinque servizi con il tuo setup. Cambia una sola variabile e ripeti con le stesse palle. Conta separatamente gli errori corti, lunghi e laterali. Inverti l’ordine a fine allenamento per capire se il modello leggero aiuta anche quando sei stanco.",
@@ -183,5 +183,8 @@
     }
   },
   "evaluation": "Il criterio di scelta",
-  "sampleNote": "Peso senza corde. SW e TW misurati con corde in kg·cm². I valori variano tra esemplari."
+  "sampleNote": "Peso senza corde. SW e TW misurati con corde in kg·cm². I valori variano tra esemplari.",
+  "singles": "Top 20 in singolare",
+  "morePros": "Altri professionisti",
+  "naturalGut": "Budello naturale"
 }

@@ -62,14 +62,18 @@ export function validate() {
       .strict(),
     60,
   ).parse(strings);
-  list(
+  z.object({ date: z.iso.date(), ATP: url, WTA: url }).strict().parse(pros.ranking);
+  const players = list(
     record
       .extend({
         name: text,
+        tour: z.enum(["ATP", "WTA"]),
+        rank: z.number().int().min(1).max(20).nullable(),
         retail: text,
         frame: text.nullable(),
-        mains: text,
-        crosses: text,
+        mains: text.nullable(),
+        crosses: text.nullable(),
+        combination: z.tuple([text, text]).optional(),
         weight: optional,
         balance: optional,
         sw: optional,
@@ -77,8 +81,20 @@ export function validate() {
         alternate: record.extend({ kg: z.array(n).max(2), strings: text.nullable() }).nullable(),
       })
       .strict(),
-    12,
-  ).parse(pros);
+    40,
+  ).parse(pros.players);
+  if (new Set(players.map((p) => p.name)).size !== players.length) throw Error("Doppelter Spieler");
+  for (const tour of ["ATP", "WTA"]) {
+    const ranks = players.filter((p) => p.tour === tour && p.rank !== null).map((p) => p.rank);
+    if (ranks.some((rank, i) => rank !== i + 1) || ranks.length !== 20)
+      throw Error(tour + " Top 20 unvollständig oder falsch sortiert");
+  }
+  for (const player of players) {
+    if ((player.crosses && !player.mains) || (player.combination && (player.mains || player.crosses)))
+      throw Error("Unklare Saitenangabe bei " + player.name);
+    if (player.kg[0] == null && player.kg[1] != null)
+      throw Error("Fehlende Längsspannung bei " + player.name);
+  }
   list(record.extend({ name: text }).strict(), 1).parse(sources);
   for (const lang of [de, en, fr, it]) {
     for (const key of Object.keys(de) as (keyof typeof de)[]) {

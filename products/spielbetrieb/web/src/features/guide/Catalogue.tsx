@@ -1,7 +1,7 @@
 import { useState } from "react";
 import rackets from "./data/rackets.json";
 import strings from "./data/strings.json";
-import players from "./data/pro-setups.json";
+import { players, ranking } from "./data/pro-setups.json";
 import { useCopy } from "./copy.js";
 import { Stock, FrameDetails, Citation } from "./Stock.js";
 import { stringExample, stringGroup, traits } from "./play.js";
@@ -49,7 +49,9 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
   );
   const list = strings.filter(
     (c) =>
-      contains(c.name) && (!group || stringGroup(c) === group - 1) && (!filter || c.kind === kinds[filter - 1]),
+      contains(c.name) &&
+      (!group || stringGroup(c) === group - 1) &&
+      (!filter || c.kind === kinds[filter - 1]),
   );
   const types = t.kinds.split(",");
   return (
@@ -105,7 +107,9 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
                   </span>
                 </summary>
                 <p>
-                  {example >= 0 ? t.stringExamples.split(";")[example] : t.cordTraits.split(";")[stringGroup(c)]}
+                  {example >= 0
+                    ? t.stringExamples.split(";")[example]
+                    : t.cordTraits.split(";")[stringGroup(c)]}
                 </p>
                 <p>
                   {c.gauges.map((v) => num(v, 2)).join(" / ")} mm · {t.shape} ·{" "}
@@ -114,8 +118,8 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
                 <p>{t.types.split("/")[kinds.indexOf(c.kind)]}</p>
                 {test ? (
                   <p>
-                    USRSA {test.code} · Ø {num(test.diameter, 2)} mm · {t.stiff} {test.stiffness} lb/in · {t.loss}{" "}
-                    {num(test.loss, 2)} lb
+                    USRSA {test.code} · Ø {num(test.diameter, 2)} mm · {t.stiff} {test.stiffness} lb/in ·{" "}
+                    {t.loss} {num(test.loss, 2)} lb
                     <br />
                     <Citation {...test} />
                   </p>
@@ -156,10 +160,90 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
     </section>
   );
 }
-export function Pros() {
+type ProSetup = (typeof players)[number];
+
+function ProCard({ player: p }: { player: ProSetup }) {
   const { t, num, lang } = useCopy();
+  const [m, c] = p.kg;
+  const frame = p.frame ?? p.retail;
+  const brand = p.retail.split(" ")[0]!;
+  const fullName = frame.toLowerCase().startsWith(brand.toLowerCase()) ? frame : brand + " " + frame;
+  const pair =
+    p.combination?.join(" + ") ??
+    (p.crosses && p.crosses !== p.mains ? p.mains + " / " + p.crosses : p.mains);
+  const tension = (factor: number) =>
+    (m == null ? "" : num(m * factor)) + (c != null && c !== m ? " / " + num(c * factor) : "");
+  return (
+    <article className="rg-pro-line">
+      <div>
+        <h3>
+          <span className="rg-tour" data-tour={p.tour}>
+            {p.tour}
+            {p.rank && " " + p.rank}
+          </span>
+          {p.name}
+        </h3>
+        <a
+          href={p.source}
+          target="_blank"
+          rel="noreferrer"
+          title={t.verified + " " + new Date(p.verifiedAt + "T12:00Z").toLocaleDateString(lang)}
+          aria-label={t.source + " · " + p.name}
+        >
+          {t.source} ↗
+        </a>
+      </div>
+      <div>
+        <small>{t.rackets}</small>
+        {p.frame ? fullName : fullName + " (" + t.endorsed + ")"}
+      </div>
+      {pair && (
+        <div>
+          <small>{t.strings}</small>
+          <div>{pair.replace("Natural Gut", t.naturalGut)}</div>
+        </div>
+      )}
+      {m != null && (
+        <div className="rg-pro-tension">
+          <small>{t.proTension}</small>
+          <b>{tension(1)} kg</b>
+          <br />
+          <span>{tension(2.20462)} lb</span>
+        </div>
+      )}
+    </article>
+  );
+}
+
+const tours = ["ATP", "WTA"] as const;
+
+export function Pros({ print = false }: { print?: boolean }) {
+  const { t, lang } = useCopy();
+  const [tour, setTour] = useState<"all" | (typeof tours)[number]>("all");
+  const visible = players.filter((p) => tour === "all" || tour === p.tour);
+  const ranked = visible.filter((p) => p.rank !== null);
+  const others = visible.filter((p) => p.rank === null);
   return (
     <section className="rg-block rg-pros">
+      <div className="rg-tour-bar">
+        <h2>
+          {t.singles} ·{" "}
+          <time dateTime={ranking.date}>
+            {new Date(ranking.date + "T00:00Z").toLocaleDateString(lang === "de" ? "de-CH" : lang, {
+              timeZone: "UTC",
+            })}
+          </time>
+        </h2>
+        {!print && (
+          <div className="rg-tools" role="group" aria-label={t.pros}>
+            {(["all", ...tours] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={tour === key} onClick={() => setTour(key)}>
+                {key === "all" ? t.all : key}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <small>{t.prosIntro}</small>
       <div className="rg-pro-line rg-pro-header" aria-hidden="true">
         <span>{t.player}</span>
@@ -167,46 +251,17 @@ export function Pros() {
         <span>{t.strings}</span>
         <span>{t.proTension}</span>
       </div>
-      {players.map((p) => {
-        const [m, c] = p.kg;
-        const frame = p.frame ?? p.retail;
-        const brand = p.retail.split(" ")[0]!;
-        const fullName = frame.toLowerCase().startsWith(brand.toLowerCase()) ? frame : brand + " " + frame;
-        const tension = (factor: number) =>
-          (m == null ? "" : num(m * factor)) + (c != null && c !== m ? " / " + num(c * factor) : "");
-        return (
-          <article className="rg-pro-line" key={p.name}>
-            <div>
-              <h3>{p.name}</h3>
-              <a
-                href={p.source}
-                target="_blank"
-                rel="noreferrer"
-                title={t.verified + " " + new Date(p.verifiedAt + "T12:00Z").toLocaleDateString(lang)}
-                aria-label={t.source + " · " + p.name}
-              >
-                {t.source} ↗
-              </a>
-            </div>
-            <div>
-              <small>{t.rackets}</small>
-              {p.frame ? fullName : fullName + " (" + t.endorsed + ")"}
-            </div>
-            <div>
-              <small>{t.strings}</small>
-              <div>{p.crosses === p.mains ? p.mains : p.mains + " / " + p.crosses}</div>
-            </div>
-            {m != null && (
-              <div>
-                <small>{t.proTension}</small>
-                <b>{tension(1)} kg</b>
-                <br />
-                <span>{tension(2.20462)} lb</span>
-              </div>
-            )}
-          </article>
-        );
-      })}
+      {ranked.map((p) => (
+        <ProCard key={p.name} player={p} />
+      ))}
+      {others.length > 0 && (
+        <>
+          <h2 className="rg-pro-extra">{t.morePros}</h2>
+          {others.map((p) => (
+            <ProCard key={p.name} player={p} />
+          ))}
+        </>
+      )}
     </section>
   );
 }

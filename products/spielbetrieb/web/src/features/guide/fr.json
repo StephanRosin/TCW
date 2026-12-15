@@ -66,7 +66,7 @@
   "hybrid": "Pour de l’élasticité, associe des montants en boyau à des travers en polyester lisse. Inverse pour garder un toucher ferme. Pour le confort à moindre coût, essaie du multi en travers. Le polyester rond et lisse favorise le glissement des montants profilés. Les travers règlent en partie frottement et rigidité.",
   "types": "Monofilament ferme pour geste rapide et remplacement fréquent. Évite de le garder des mois./Faisceaux de fibres confortables à coût modéré. Fragiles pour qui casse souvent./Fibres naturelles élastiques à bonne tenue de tension. Toucher fin, prix élevé et sensibilité à l’humidité./Âme en nylon entourée de filaments. Économique et équilibré, sensible à l’usure./Fibres très résistantes pour casse fréquente. Trop rigides pour privilégier le confort.",
   "endorsed": "modèle promu",
-  "prosIntro": "Les montants sont indiqués en premier. Le matériel peut varier selon le tournoi.",
+  "prosIntro": "Montants / travers. Le signe « + » indique un ordre inconnu. Le matériel peut varier selon le tournoi.",
   "finderLink": "Quelle raquette me convient ?",
   "test": "Test sur le court",
   "trial": "Joue dix diagonales, cinq retours et cinq services avec ta raquette habituelle. Change un seul paramètre et répète avec les mêmes balles. Compte séparément les fautes courtes, longues et latérales. Inverse l’ordre en fin de séance pour voir si le modèle léger te laisse plus de temps avec la fatigue.",
@@ -183,5 +183,8 @@
     }
   },
   "evaluation": "Le critère de choix",
-  "sampleNote": "Poids non cordé. SW et TW mesurés avec cordage en kg·cm². Les valeurs varient selon l’exemplaire."
+  "sampleNote": "Poids non cordé. SW et TW mesurés avec cordage en kg·cm². Les valeurs varient selon l’exemplaire.",
+  "singles": "Top 20 en simple",
+  "morePros": "Autres pros",
+  "naturalGut": "Boyau naturel"
 }

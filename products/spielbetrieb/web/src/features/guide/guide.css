@@ -553,9 +553,34 @@
     transform: none;
   }
 }
+.rg-tour-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+.rg-tour-bar h2,
+.rg .rg-pro-extra {
+  font-size: 1.55rem;
+  margin: 0;
+}
+.rg-tour-bar time {
+  font: 500 1rem var(--font-body);
+}
+.rg-tour-bar .rg-tools {
+  margin: 0;
+}
+.rg-tour-bar button {
+  min-width: 4rem;
+}
+.rg .rg-pro-extra {
+  margin-top: 2rem;
+}
 .rg-pro-line {
   display: grid;
-  grid-template-columns: 1fr 1.05fr 1.5fr 0.85fr;
+  grid-template-columns: 1.32fr 1.05fr 1.35fr 0.78fr;
   gap: 1.2rem;
   padding: 1rem 0.6rem;
   border-bottom: 1px solid var(--color-border);
@@ -565,7 +590,31 @@
   display: none;
 }
 .rg-pro-line h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
   font-size: 1.35rem;
+}
+.rg-pro-line .rg-tour {
+  flex: none;
+  border-radius: 0.3rem;
+  min-width: 3.8rem;
+  padding: 0.2rem 0.3rem;
+  background: #174882;
+  color: #fff;
+  font: 700 0.8rem/1.15 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.rg-pro-line [data-tour="WTA"] {
+  background: #733582;
+}
+.rg-pro-line > div:first-child a {
+  margin-inline-start: 4.35rem;
+}
+.rg-pro-tension {
+  grid-column: 4;
 }
 .rg-pro-line b {
   color: var(--color-accent-text);
@@ -601,13 +650,14 @@
     margin-bottom: 0.35rem;
   }
   .rg-pro-line > div:first-child a {
+    margin-inline-start: 0;
     white-space: nowrap;
   }
   .rg-pro-line br,
   .rg-pro-header {
     display: none;
   }
-  .rg-pro-line span {
+  .rg-pro-tension span {
     grid-column: 2;
   }
   .rg-pro-line small {

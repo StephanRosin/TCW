@@ -1,316 +1,944 @@
-[
-  {
-    "name": "Adrian Mannarino",
-    "retail": "Babolat Pure Aero",
-    "frame": "Aero Pro Drive",
-    "mains": "Luxilon ALU Power",
-    "crosses": "Luxilon ALU Power",
-    "kg": [
-      11.5,
-      11.5
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
+{
+  "ranking": {
+    "date": "2026-12-14",
+    "ATP": "https://deuceboard.com/rankings/atp/",
+    "WTA": "https://www.wtatennis.com/rankings/singles"
+  },
+  "players": [
+    {
+      "tour": "ATP",
+      "rank": 1,
+      "name": "Alexander Zverev",
+      "retail": "HEAD Gravity Pro",
+      "frame": "Gravity Pro • Pro stock",
+      "mains": "HEAD Hawk Touch 1.25",
+      "crosses": "Babolat VS Touch 1.30",
       "kg": [
-        9.5
-      ],
-      "strings": null,
-      "source": "https://www.tennismajors.com/others-news/mannarino-my-lowest-string-tension-has-been-8-kilos-827895.html",
-      "verifiedAt": "2026-12-15",
-      "confidence": "review"
-    },
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Carlos Alcaraz",
-    "retail": "Babolat Pure Aero VS",
-    "frame": "Pure Aero VS",
-    "mains": "Babolat RPM Blast",
-    "crosses": "Babolat RPM Blast",
-    "kg": [
-      25,
-      24
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
-      "kg": [
-        25,
-        24
-      ],
-      "strings": "Babolat RPM Team 1.30",
-      "source": "https://www.racketfit.app/pros",
-      "verifiedAt": "2026-12-15",
-      "confidence": "review"
-    },
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Jannik Sinner",
-    "retail": "HEAD Speed MP",
-    "frame": "HEAD TFT 01.4",
-    "mains": "HEAD Hawk Touch",
-    "crosses": "HEAD Hawk Touch",
-    "kg": [
-      27.7,
-      27.7
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
-      "kg": [
-        28
-      ],
-      "strings": "TGT 301.4 · Hawk Touch 1.30",
-      "source": "https://www.racketfit.app/pros",
-      "verifiedAt": "2026-12-15",
-      "confidence": "review"
-    },
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Novak Djokovic",
-    "retail": "HEAD Speed Pro",
-    "frame": "HEAD PT113B",
-    "mains": "Natural Gut 1.30",
-    "crosses": "Luxilon ALU Power Rough 16L",
-    "kg": [
-      27.2,
-      25.9
-    ],
-    "weight": 353,
-    "balance": 324,
-    "sw": 360,
-    "alternate": {
-      "kg": [],
-      "strings": "VS Touch / ALU Power Soft",
-      "source": "https://tennisyard.com/setups/",
-      "verifiedAt": "2026-12-15",
-      "confidence": "review"
-    },
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Iga Świątek",
-    "retail": "Tecnifibre TFight 300",
-    "frame": null,
-    "mains": "Luxilon ALU Power Soft 1.25",
-    "crosses": "Luxilon ALU Power Soft 1.25",
-    "kg": [
-      24,
-      null
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Aryna Sabalenka",
-    "retail": "Wilson Blade V10",
-    "frame": null,
-    "mains": "Luxilon ALU Power 1.25",
-    "crosses": "Luxilon Ace",
-    "kg": [
-      null,
-      null
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Casper Ruud",
-    "retail": "Yonex EZONE 100",
-    "frame": "Yonex DR 100 Plus",
-    "mains": "Yonex PolyTour Spin",
-    "crosses": "Yonex PolyTour Pro",
-    "kg": [
-      24.5,
-      24.5
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Daniil Medvedev",
-    "retail": "Tecnifibre TFight 305 RS",
-    "frame": "Tecnifibre Dynacore 305",
-    "mains": "Tecnifibre Razor Code Soft",
-    "crosses": "Tecnifibre Razor Code Soft",
-    "kg": [
-      21.8,
-      21.8
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
-      "kg": [
-        22
-      ],
-      "strings": "Natural Gut 1.30 / Razor Soft",
-      "source": "https://www.racketfit.app/pros",
-      "verifiedAt": "2026-12-15",
-      "confidence": "review"
-    },
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Ben Shelton",
-    "retail": "Yonex EZONE 98",
-    "frame": "Yonex EZONE 98",
-    "mains": "Yonex PolyTour Strike",
-    "crosses": "Yonex PolyTour Pro",
-    "kg": [
-      27.2,
-      25.9
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Roger Federer",
-    "retail": "Wilson Pro Staff RF97",
-    "frame": "Wilson Pro Staff RF97",
-    "mains": "Wilson Natural Gut",
-    "crosses": "Luxilon ALU Power Rough",
-    "kg": [
-      27,
-      25.5
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Rafael Nadal",
-    "retail": "Babolat Pure Aero",
-    "frame": "Babolat Aero Pro Drive",
-    "mains": "Babolat RPM Blast",
-    "crosses": "Babolat RPM Blast",
-    "kg": [
-      25,
-      25
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
-      "kg": [
+        24,
         25
       ],
-      "strings": "RPM Blast 1.35",
-      "source": "https://tennisyard.com/setups/",
+      "weight": 343,
+      "balance": 330,
+      "sw": 360,
+      "alternate": {
+        "kg": [
+          20.5,
+          21.5
+        ],
+        "strings": null,
+        "source": "https://tennisyard.com/setups/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.racketfit.app/pros",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
-    "source": "https://tenniscompanion.org/players/gear/",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Alexander Zverev",
-    "retail": "HEAD Gravity Pro",
-    "frame": "Gravity Pro • Pro stock",
-    "mains": "HEAD Hawk Touch 1.25",
-    "crosses": "Babolat VS Touch 1.30",
-    "kg": [
-      24,
-      25
-    ],
-    "weight": 343,
-    "balance": 330,
-    "sw": 360,
-    "alternate": {
+    {
+      "tour": "WTA",
+      "rank": 1,
+      "name": "Elena Rybakina",
+      "retail": "Yonex VCORE 2023",
+      "frame": "Yonex VCORE SV 100",
+      "mains": "Yonex PolyTour Fire 1.25",
+      "crosses": "Yonex PolyTour Fire 1.25",
       "kg": [
-        20.5,
-        21.5
+        25,
+        null
       ],
-      "strings": null,
-      "source": "https://tennisyard.com/setups/",
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.racketfit.app/pros",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Coco Gauff",
-    "retail": "HEAD Boom MP",
-    "frame": "HEAD PT 339.2",
-    "mains": "Luxilon ALU Power 1.25",
-    "crosses": "Luxilon ALU Power 1.25",
-    "kg": [
-      24,
-      null
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": {
-      "kg": [],
-      "strings": "HEAD Lynx Touch",
+    {
+      "tour": "ATP",
+      "rank": 2,
+      "name": "Jannik Sinner",
+      "retail": "HEAD Speed MP",
+      "frame": "HEAD TGT 301.4",
+      "mains": "HEAD Hawk Touch 1.30",
+      "crosses": "HEAD Hawk Touch 1.30",
+      "kg": [
+        28,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          28
+        ],
+        "strings": "TGT 301.4 · Hawk Touch 1.30",
+        "source": "https://www.racketfit.app/pros",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/jannik-sinners-racquet/23204",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 2,
+      "name": "Mirra Andreeva",
+      "retail": "Wilson Blade 100 Pro v10",
+      "frame": "Wilson Steam 100 BLX",
+      "mains": "Luxilon ALU Power",
+      "crosses": "Luxilon ALU Power",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/mirra-andreevas-racquet/31703",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 3,
+      "name": "Carlos Alcaraz",
+      "retail": "Babolat Pure Aero 98",
+      "frame": "Babolat Pure Aero 98",
+      "mains": "Babolat RPM Team 1.30",
+      "crosses": "Babolat RPM Team 1.30",
+      "kg": [
+        25,
+        23
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          25,
+          24
+        ],
+        "strings": "Babolat RPM Team 1.30",
+        "source": "https://www.racketfit.app/pros",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 3,
+      "name": "Aryna Sabalenka",
+      "retail": "Wilson Blade V10",
+      "frame": null,
+      "mains": "Luxilon ALU Power 1.25",
+      "crosses": "Luxilon Ace",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 4,
+      "name": "Ben Shelton",
+      "retail": "Yonex EZONE 98",
+      "frame": "Yonex EZONE 98",
+      "mains": "Yonex PolyTour Rev",
+      "crosses": "Yonex PolyTour Pro",
+      "kg": [
+        24.494,
+        25.855
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          27.2,
+          25.9
+        ],
+        "strings": "Yonex PolyTour Strike / Yonex PolyTour Pro",
+        "source": "https://tenniscompanion.org/players/gear/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 4,
+      "name": "Coco Gauff",
+      "retail": "HEAD Boom MP",
+      "frame": "HEAD PT 339.2",
+      "mains": "Luxilon ALU Power 1.25",
+      "crosses": "Luxilon ALU Power 1.25",
+      "kg": [
+        24,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [],
+        "strings": "HEAD Lynx Touch",
+        "source": "https://tenniscompanion.org/players/gear/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 5,
+      "name": "Daniil Medvedev",
+      "retail": "Tecnifibre T-Fight 305S",
+      "frame": "Tecnifibre T-Fight 305S",
+      "mains": "Tecnifibre Razor Soft 1.25",
+      "crosses": "Tecnifibre Razor Soft 1.25",
+      "kg": [
+        21,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          22
+        ],
+        "strings": "Natural Gut 1.30 / Razor Soft",
+        "source": "https://www.racketfit.app/pros",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 5,
+      "name": "Jessica Pegula",
+      "retail": "Yonex EZONE 98",
+      "frame": "Yonex EZONE 98",
+      "mains": "Luxilon ALU Power 1.25",
+      "crosses": "Luxilon ALU Power 1.25",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://iq.tennis/players/jessica-pegula",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 6,
+      "name": "Arthur Fils",
+      "retail": "Babolat Pure Aero 98",
+      "frame": "Babolat Pure Aero 98",
+      "mains": "Babolat RPM Blast",
+      "crosses": "Babolat RPM Blast",
+      "kg": [
+        24,
+        22
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 6,
+      "name": "Elina Svitolina",
+      "retail": "Diadem Signature Axis 98",
+      "frame": null,
+      "mains": "Diadem Pro X",
+      "crosses": "Diadem Pro X",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://diademsports.com/blogs/diademblog/diadem-sports-expands-partnership-with-elina-svitolina-launches-signature-axis-98-racket",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": 7,
+      "name": "Flavio Cobolli",
+      "retail": "HEAD Radical Pro",
+      "frame": "HEAD Radical Pro",
+      "mains": "Signum Pro Firestorm",
+      "crosses": "Signum Pro Firestorm",
+      "kg": [
+        25,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 7,
+      "name": "Linda Nosková",
+      "retail": "Yonex EZONE 98",
+      "frame": null,
+      "mains": "Yonex PolyTour Force 1.25",
+      "crosses": "Yonex PolyTour Force 1.25",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.yonex.com/news/different-journeys-one-memorable-wimbledon/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": 8,
+      "name": "Frances Tiafoe",
+      "retail": "Yonex Percept 97",
+      "frame": "Yonex Percept 97",
+      "mains": "Yonex PolyTour Pro 1.20",
+      "crosses": "Yonex PolyTour Pro 1.20",
+      "kg": [
+        19,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 8,
+      "name": "Karolína Muchová",
+      "retail": "HEAD Speed MP",
+      "frame": "HEAD Speed MP",
+      "mains": "HEAD Hawk Touch",
+      "crosses": "HEAD Hawk Touch",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://iq.tennis/players/karolina-muchova",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 9,
+      "name": "Taylor Fritz",
+      "retail": "HEAD Radical MP",
+      "frame": "HEAD IG Radical MP TGT260.3",
+      "mains": "HEAD Hawk",
+      "crosses": "Babolat VS Touch",
+      "kg": [
+        24,
+        25
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
       "source": "https://tenniscompanion.org/players/gear/",
       "verifiedAt": "2026-12-15",
       "confidence": "review"
     },
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  },
-  {
-    "name": "Elena Rybakina",
-    "retail": "Yonex VCORE 2023",
-    "frame": "Yonex VCORE SV 100",
-    "mains": "Yonex PolyTour Fire 1.25",
-    "crosses": "Yonex PolyTour Fire 1.25",
-    "kg": [
-      25,
-      null
-    ],
-    "weight": null,
-    "balance": null,
-    "sw": null,
-    "alternate": null,
-    "source": "https://www.racketfit.app/pros",
-    "verifiedAt": "2026-12-15",
-    "confidence": "review"
-  }
-]
+    {
+      "tour": "WTA",
+      "rank": 9,
+      "name": "Iga Świątek",
+      "retail": "Tecnifibre TFight 300",
+      "frame": null,
+      "mains": "Luxilon ALU Power Soft 1.25",
+      "crosses": "Luxilon ALU Power Soft 1.25",
+      "kg": [
+        24,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 10,
+      "name": "Rafael Jódar",
+      "retail": "HEAD Speed MP",
+      "frame": "HEAD Speed MP · Pro Stock",
+      "mains": "HEAD Lynx Tour 1.30",
+      "crosses": "HEAD Lynx Tour 1.30",
+      "kg": [
+        23,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/racquets-and-apparel-in-turin-atp-finals-gear-preview/70621",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 10,
+      "name": "Marta Kostyuk",
+      "retail": "Wilson Ultra 99 Pro v5",
+      "frame": "Wilson Steam 100 BLX",
+      "mains": "Luxilon 4G",
+      "crosses": "Luxilon 4G",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tweenersclub.com/guides/pro-tennis-player-rackets-strings/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 11,
+      "name": "Alex de Minaur",
+      "retail": "Wilson Steam 99",
+      "frame": "Wilson Steam 99",
+      "mains": "Natural Gut 1.25",
+      "crosses": "Luxilon 4G Rough 1.25",
+      "kg": [
+        19.504,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/pro-player-strings-from-monte-carlo/46750",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 11,
+      "name": "Diana Shnaider",
+      "retail": "Yonex EZONE 100",
+      "frame": null,
+      "mains": "Yonex PolyTour Fire 1.25",
+      "crosses": "Yonex PolyTour Fire 1.25",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.yonex.co.jp/tennis/players/Diana-Shnaider.html",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": 12,
+      "name": "Novak Djokovic",
+      "retail": "HEAD Speed Pro",
+      "frame": "HEAD PT113B",
+      "mains": "Natural Gut 1.30",
+      "crosses": "Luxilon ALU Power Rough 16L",
+      "kg": [
+        27.2,
+        25.9
+      ],
+      "weight": 353,
+      "balance": 324,
+      "sw": 360,
+      "alternate": {
+        "kg": [],
+        "strings": "VS Touch / ALU Power Soft",
+        "source": "https://tennisyard.com/setups/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://www.racketfit.app/pros",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 12,
+      "name": "Maja Chwalińska",
+      "retail": "HEAD Speed MP",
+      "frame": "HEAD Speed MP",
+      "mains": null,
+      "crosses": null,
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/maja-chwalinskas-racquet-player-profile/66377",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 13,
+      "name": "Tommy Paul",
+      "retail": "Yonex VCORE",
+      "frame": "Yonex VCORE",
+      "mains": "Luxilon ALU Power Rough",
+      "crosses": "Natural Gut",
+      "kg": [
+        22.68,
+        24.04
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/string-tensions-from-houston-atp-2026/64835",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 13,
+      "name": "Iva Jovic",
+      "retail": "Yonex VCORE 100",
+      "frame": "Yonex VCORE 100",
+      "mains": "Yonex PolyTour Strike",
+      "crosses": "Yonex PolyTour Strike",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/iva-jovics-racquet-player-profile/58222",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 14,
+      "name": "Jiří Lehečka",
+      "retail": "Wilson Six.One 95 18×20",
+      "frame": "Wilson Six.One 95 18×20",
+      "mains": "Luxilon ALU Power 1.30",
+      "crosses": "Luxilon ALU Power 1.30",
+      "kg": [
+        23.5,
+        21.5
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/pro-player-strings-from-monte-carlo/46750",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 14,
+      "name": "Elise Mertens",
+      "retail": "Yonex EZONE 100",
+      "frame": null,
+      "mains": "Yonex PolyTour Pro 1.25",
+      "crosses": "Yonex PolyTour Pro 1.25",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.yonex.com/news/different-journeys-one-memorable-wimbledon/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": 15,
+      "name": "Jakub Menšík",
+      "retail": "Wilson Blade 98 18×20 v10",
+      "frame": "Wilson Blade 98 18×20 v10",
+      "mains": "Luxilon ALU Power",
+      "crosses": "Luxilon ALU Power",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/jakub-mensiks-racquet-player-profile/41779",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 15,
+      "name": "Alexandra Eala",
+      "retail": "Babolat Pure Aero 2023",
+      "frame": "Babolat Pure Aero 2023",
+      "mains": "Babolat RPM Blast",
+      "crosses": "Babolat RPM Blast",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://iq.tennis/players/alexandra-eala",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 16,
+      "name": "Alejandro Davidovich Fokina",
+      "retail": "HEAD Extreme PT333.2",
+      "frame": "HEAD Extreme PT333.2",
+      "mains": "Luxilon ALU Power",
+      "crosses": "Luxilon ALU Power",
+      "kg": [
+        24,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/pro-player-strings-from-monte-carlo/46750",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 16,
+      "name": "Sorana Cîrstea",
+      "retail": "Yonex EZONE 100",
+      "frame": null,
+      "mains": null,
+      "crosses": null,
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://us.yonex.com/pages/athlete/sorana-cirstea",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": 17,
+      "name": "Félix Auger-Aliassime",
+      "retail": "Babolat Pure Aero",
+      "frame": "Babolat Pure Aero VS",
+      "mains": "Babolat RPM Blast",
+      "crosses": "Babolat RPM Blast",
+      "kg": [
+        23.1,
+        23.1
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 17,
+      "name": "Naomi Osaka",
+      "retail": "Yonex EZONE 98",
+      "frame": null,
+      "mains": null,
+      "crosses": null,
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.yonex.com/news/different-journeys-one-memorable-wimbledon/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer",
+      "combination": [
+        "Yonex PolyTour Force 1.25",
+        "Yonex PolyTour Pro 1.25"
+      ]
+    },
+    {
+      "tour": "ATP",
+      "rank": 18,
+      "name": "Casper Ruud",
+      "retail": "Yonex EZONE 100",
+      "frame": "Yonex DR 100 Plus",
+      "mains": "Yonex PolyTour Spin",
+      "crosses": "Yonex PolyTour Pro",
+      "kg": [
+        24.5,
+        24.5
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 18,
+      "name": "Leylah Fernandez",
+      "retail": "Babolat Pure Aero 98 (2026)",
+      "frame": "Babolat Pure Aero 98 (2026)",
+      "mains": "Babolat RPM Power",
+      "crosses": "Babolat RPM Power",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tennis-jorijori99.com/2026/10/23/leylah-fernandez-racket/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 19,
+      "name": "Brandon Nakashima",
+      "retail": "Yonex VCORE",
+      "frame": "Yonex VCORE",
+      "mains": "Babolat RPM",
+      "crosses": "Natural Gut",
+      "kg": [
+        23.587,
+        24.494
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/string-tensions-from-houston-atp-2026/64835",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 19,
+      "name": "Madison Keys",
+      "retail": "Yonex EZONE 98 (2025)",
+      "frame": "Yonex EZONE 98 (2025)",
+      "mains": "Yonex PolyTour Rev",
+      "crosses": "Yonex PolyTour Rev",
+      "kg": [
+        24.04,
+        23.133
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tennis-jorijori99.com/2026/10/18/keys-racket/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": 20,
+      "name": "Francisco Cerúndolo",
+      "retail": "HEAD PT57A 16×19",
+      "frame": "HEAD PT57A 16×19",
+      "mains": "Kirschbaum Max Power 1.30",
+      "crosses": "Natural Gut 1.30",
+      "kg": [
+        21.319,
+        22.226
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.tennisnerd.net/gear/racquets/pro-player-racquets/pro-player-strings-from-monte-carlo/46750",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "WTA",
+      "rank": 20,
+      "name": "Belinda Bencic",
+      "retail": "Yonex EZONE 100",
+      "frame": null,
+      "mains": "Yonex PolyTour Pro 1.25",
+      "crosses": "Yonex PolyTour Pro 1.25",
+      "kg": [
+        null,
+        null
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://www.yonex.co.jp/tennis/players/Belinda-Bencic.html",
+      "verifiedAt": "2026-12-15",
+      "confidence": "manufacturer"
+    },
+    {
+      "tour": "ATP",
+      "rank": null,
+      "name": "Adrian Mannarino",
+      "retail": "Babolat Pure Aero",
+      "frame": "Aero Pro Drive",
+      "mains": "Luxilon ALU Power",
+      "crosses": "Luxilon ALU Power",
+      "kg": [
+        11.5,
+        11.5
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          9.5
+        ],
+        "strings": null,
+        "source": "https://www.tennismajors.com/others-news/mannarino-my-lowest-string-tension-has-been-8-kilos-827895.html",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": null,
+      "name": "Roger Federer",
+      "retail": "Wilson Pro Staff RF97",
+      "frame": "Wilson Pro Staff RF97",
+      "mains": "Wilson Natural Gut",
+      "crosses": "Luxilon ALU Power Rough",
+      "kg": [
+        27,
+        25.5
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": null,
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    },
+    {
+      "tour": "ATP",
+      "rank": null,
+      "name": "Rafael Nadal",
+      "retail": "Babolat Pure Aero",
+      "frame": "Babolat Aero Pro Drive",
+      "mains": "Babolat RPM Blast",
+      "crosses": "Babolat RPM Blast",
+      "kg": [
+        25,
+        25
+      ],
+      "weight": null,
+      "balance": null,
+      "sw": null,
+      "alternate": {
+        "kg": [
+          25
+        ],
+        "strings": "RPM Blast 1.35",
+        "source": "https://tennisyard.com/setups/",
+        "verifiedAt": "2026-12-15",
+        "confidence": "review"
+      },
+      "source": "https://tenniscompanion.org/players/gear/",
+      "verifiedAt": "2026-12-15",
+      "confidence": "review"
+    }
+  ]
+}

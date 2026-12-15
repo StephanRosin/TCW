@@ -93,7 +93,7 @@ export function Pages({ page, print = false }: { page: Page; print?: boolean }) 
           <Library cords print={print} />
         </>
       )}
-      {page === "pros" && <Pros />}
+      {page === "pros" && <Pros print={print} />}
       {page === "tips" && <Practice rackets={href("rackets")} strings={href("strings")} />}
       {page !== "pros" && (
         <details className="rg-refs">

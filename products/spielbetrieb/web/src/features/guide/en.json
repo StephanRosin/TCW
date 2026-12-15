@@ -66,7 +66,7 @@
   "hybrid": "For elastic response try gut mains on smooth poly crosses. Reverse them to keep a firmer poly feel. Multi crosses offer a lower-cost comfort experiment. Pair shaped poly mains with smooth round poly to encourage sliding. Mains strongly influence feel, crosses affect both friction and stiffness.",
   "types": "Firm monofilament for fast swings and frequent restringing. Avoid leaving it in for months./Bundles of fibres give comfort at moderate cost. Heavy string breakers may fray it quickly./Elastic natural fibres hold tension well. Excellent feel at a high price. Protect from moisture./Wrapped nylon core. Affordable and balanced, with limited resistance to abrasion./High tensile fibres for chronic breakage. Very stiff and a poor fit for comfort.",
   "endorsed": "endorsed model",
-  "prosIntro": "Mains come first in pairs. Setups can vary by tournament.",
+  "prosIntro": "Mains / crosses. A plus sign means the order is unknown. Setups can vary by tournament.",
   "finderLink": "Which racket suits me?",
   "test": "Court test",
   "trial": "Start with ten crosscourt balls, five returns and five serves on your usual setup. Change one variable and repeat with the same balls. Count short, long and wide misses separately. Reverse the order at the end of practice to see if the lighter option still buys you time when tired.",
@@ -183,5 +183,8 @@
     }
   },
   "evaluation": "What to look for",
-  "sampleNote": "Unstrung mass. SW and TW measured strung in kg·cm². Individual frames vary."
+  "sampleNote": "Unstrung mass. SW and TW measured strung in kg·cm². Individual frames vary.",
+  "singles": "Top 20 singles",
+  "morePros": "More pro setups",
+  "naturalGut": "Natural gut"
 }

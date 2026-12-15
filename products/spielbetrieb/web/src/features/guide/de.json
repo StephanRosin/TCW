@@ -66,7 +66,7 @@
   "hybrid": "Für mehr Elastizität bei guter Rückstellung probiere Darm längs und glatte Poly quer. Umgekehrt bleibt das direktere Poly-Gefühl. Für mehr Komfort bei kleinerem Budget teste Multi quer. Für bewegliche profilierte Längssaiten teste glatte runde Poly quer. Die Längssaiten prägen das Gefühl, die Quersaiten beeinflussen Reibung und Steifigkeit.",
   "types": "Monofil, oft steif und kerbfest. Für schnelle Schwünge und häufigen Wechsel. Weniger passend, wenn du selten neu bespannst./Viele feine Fasern, weiches Gefühl, mittlerer Preis. Für Komfort, weniger für häufige Saitenreisser./Elastische Naturfasern halten die Spannung gut. Für Gefühl und Komfort, teuer und feuchtigkeitsempfindlich./Nylonkern mit Wicklung. Preiswerter Einstieg mit ausgewogenem Gefühl, begrenzte Abriebfestigkeit./Extrem zugfeste Fasern für hohen Verschleiss. Sehr steif, für Komfort ungeeignet.",
   "endorsed": "beworbenes Modell",
-  "prosIntro": "Bei zwei Werten stehen die Längssaiten zuerst. Die Angaben können je nach Turnier abweichen.",
+  "prosIntro": "Längs / quer. Bei «+» ist die Reihenfolge offen. Das Setup kann je nach Turnier variieren.",
   "finderLink": "Welcher Schläger passt zu mir?",
   "test": "Platztest",
   "trial": "Spiele mit deinem gewohnten Schläger zehn Crossbälle, fünf Returns und fünf Aufschläge. Wechsle nur eine Eigenschaft und wiederhole die Serie mit denselben Bällen. Zähle kurze, lange und seitliche Fehler getrennt. Wiederhole den Vergleich am Ende der Einheit in umgekehrter Reihenfolge. So merkst du, ob dir eine leichte Variante auch bei Müdigkeit mehr Zeit lässt.",
@@ -183,5 +183,8 @@
     }
   },
   "evaluation": "Was entscheidet?",
-  "sampleNote": "Gewicht unbespannt. SW und TW bespannt in kg·cm². Die Messwerte können je nach Exemplar abweichen."
+  "sampleNote": "Gewicht unbespannt. SW und TW bespannt in kg·cm². Die Messwerte können je nach Exemplar abweichen.",
+  "singles": "Top 20 im Einzel",
+  "morePros": "Weitere Profi-Setups",
+  "naturalGut": "Naturdarm"
 }
