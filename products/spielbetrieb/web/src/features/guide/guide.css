@@ -4,7 +4,6 @@
   background: var(--color-surface);
   border-radius: 1.1rem;
   overflow: clip;
-  line-height: 1.52;
   font: normal 1.05rem/1.55 var(--font-body);
   margin-block: 1rem 3rem;
   overflow-wrap: anywhere;

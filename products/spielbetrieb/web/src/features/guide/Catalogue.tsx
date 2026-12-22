@@ -38,7 +38,7 @@ export function Library({ cords = false, print = false }: { cords?: boolean; pri
   const [band, setBand] = useState(0);
   const [filter, setFilter] = useState(0);
   const [chosen, setChosen] = useState<Racket[]>([]);
-  const brands = [...new Set(rackets.map((r) => r.brand))].sort();
+  const brands = [...new Set(rackets.map((r) => r.brand))].sort((a, b) => a.localeCompare(b));
   const contains = (value: string) => value.toLowerCase().includes(query.trim().toLowerCase());
   const frames = rackets.filter(
     (r) =>

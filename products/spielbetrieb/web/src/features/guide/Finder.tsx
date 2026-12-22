@@ -63,7 +63,7 @@ function StringResult({ profile }: { profile: StringProfile }) {
   const describe = (name: string) => {
     const c = strings.find((cord) => cord.name === name)!;
     const target = plan === 4 || c.kind !== "poly" ? 1.3 : 1.25;
-    const gauge = c.gauges.reduce((a, b) => (Math.abs(target - a) < Math.abs(target - b) ? a : b));
+    const gauge = c.gauges.reduce((a, b) => (Math.abs(target - a) < Math.abs(target - b) ? a : b), c.gauges[0]!);
     return name + " · " + num(gauge, 2) + " mm";
   };
   return (
