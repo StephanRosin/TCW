@@ -1,9 +1,14 @@
+import { batchFixtures } from './batch.js';
+import { createViews } from './views.js';
 import * as THREE from 'three';
 import { createScene, createSky, createLights, createGround } from './world.js';
 import { buildCourtRow } from './tennis.js';
-import { buildForest, buildTerracePlateau, buildClubhouse, buildRestaurant } from './props.js';
+import { buildTerracePlateau, buildClubhouse, buildRestaurant } from './props.js';
 import { buildEntrance } from './entrance.js';
 import { buildScreens } from './screens.js';
+import { buildCars } from './vehicles.js';
+import { buildSite } from './site.js';
+import { buildPark } from './park.js';
 import { createPlayer } from './player.js';
 import { createBalls } from './balls.js';
 import { groundHeight } from './collision.js';
@@ -13,13 +18,16 @@ const app = document.getElementById('app');
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
+// The site and sun are fixed. Only moving balls change, so they stay out of the static shadow map.
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.8;
+renderer.toneMappingExposure = 1.03;
 app.appendChild(renderer.domElement);
 
 // --- Scene / sky / lights / ground ---
@@ -32,30 +40,23 @@ createGround(scene);
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1200);
 
 // --- Facility ---
-const { courtX } = buildCourtRow(scene);
-
-// Note: the clubhouse lives on the north side of the courts (see buildClubhouse
-// below), which is why the north fence has no windscreen there (clear sightline
-// from the clubhouse/terrace onto the courts).
-
-// --- Terrace plateau (Task 6): ground-height model + grandstand steps ---
+buildCourtRow(scene);
 buildTerracePlateau(scene);
-
-// --- Clubhouse + pergola terrace (Task 7) ---
+const panes = buildSite(scene);
+const carFinishes = buildCars(scene);
 buildClubhouse(scene);
-
-// --- Restaurant: second long building spanning courts 4-6, east of the clubhouse ---
 buildRestaurant(scene);
 
 // --- Entrance portal: stone arch, TCW logo, Waidcup poster, forecourt plaza ---
 const { startPos, lookTarget } = buildEntrance(scene);
+batchFixtures(scene);
 
 // --- Standing screens on the tennis-club terrace (placeholder panels; ---
-// wired up for a future companion WebApp via window.__tcw.setScreen).
+// wired up for the Waidcup host via window.__tcw.setScreen).
 const screenPanels = buildScreens(scene);
 
 // --- Forest ring ---
-buildForest(scene, 1000, 64, 230);
+buildPark(scene);
 
 // --- Player ---
 const player = createPlayer(camera, renderer.domElement, startPos, lookTarget);
@@ -73,38 +74,46 @@ document.addEventListener('pointerlockchange', () => { if (!isLocked()) balls.ca
 window.addEventListener('blur', () => balls.cancel());
 
 // --- Terrace music: positional speaker on the bar wall, alternating tracks.
-// Playback only starts on the "Rundgang starten" click (autoplay policy).
-const music = initMusic(camera, scene);
+// Playback only starts on the "Rundgang" click (autoplay policy).
+const music = location.pathname.includes('/tcw3d/') ? null : initMusic(camera, scene);
 
-// --- Overlay wiring ---
-const overlay = document.getElementById('overlay');
-const playBtn = document.getElementById('play');
+const views = createViews({camera,dom,player,startPos,lookTarget,music});
 const loading = document.getElementById('loading');
-
-playBtn.addEventListener('click', () => {
-  overlay.classList.add('hidden');
-  player.start();
-  music.start();   // resumes AudioContext + kicks off the track chain (guarded against double-start)
-});
-player.onStop = () => overlay.classList.remove('hidden');
+// A single static capture of the grounds supplies reflections to paint, glass and rims.
+THREE.DefaultLoadingManager.onLoad = () => {
+  THREE.DefaultLoadingManager.onLoad = undefined;
+  const reflection = new THREE.WebGLCubeRenderTarget(128);
+  const probe = new THREE.CubeCamera(.5, 500, reflection);
+  probe.position.set(1, 5, -27);
+  probe.update(renderer, scene);
+  for (const material of [panes, ...carFinishes]) {
+    material.envMap = reflection.texture;
+    material.envMapIntensity = material === panes ? 2.1 : 1.65;
+    material.needsUpdate = true;
+  }
+  renderer.shadowMap.needsUpdate = true;
+  views.invalidate();
+};
 
 // --- Resize ---
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  views.resize();
 });
 
 // Debug handle (harmless; handy for inspecting the scene from the console).
-window.__tcw = { scene, camera, renderer, music: music.audio };
+window.__tcw = { scene, camera, renderer, music: music?.audio };
 
 window.__tcw.teleport = (x, z, yawDeg = 0) => {
   camera.position.set(x, 1.7 + groundHeight(x, z), z);
   camera.rotation.set(0, yawDeg * Math.PI / 180, 0);
-  player.setView?.(x, z, yawDeg);   // keeps the controller's yaw/pitch in sync with the teleport
+  player.setView(x,z,yawDeg);
+  views.teleport();
 };
 
-// --- Standing-screen API (for a future companion WebApp) ----------------
+// --- Standing-screen API (for the Waidcup host) ----------------
 // `screens[i]` is the panel Mesh (east -> west, i = 0..3). `setScreen(i, source)`
 // accepts a THREE.Texture, HTMLCanvasElement, HTMLImageElement or
 // HTMLVideoElement, wraps it in the right texture type, sets sRGB colour
@@ -118,6 +127,7 @@ window.__tcw.teleport = (x, z, yawDeg = 0) => {
 // caller-supplied THREE.Texture is never disposed by this API.
 window.__tcw.screens = screenPanels;
 window.__tcw.setScreen = (i, source) => {
+  views.invalidate();
   const panel = screenPanels[i];
   if (!panel) { console.warn(`setScreen: invalid screen index ${i}`); return; }
 
@@ -159,13 +169,13 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  player.update(dt);
+  if (!views.update(dt) && !balls.hasActiveBalls() && !screenPanels.some(panel => panel.material.map?.isVideoTexture)) return;
   balls.update(dt);
   renderer.render(scene, camera);
 }
 
 // Hide the loading screen once the first frame is ready.
 requestAnimationFrame(() => {
-  loading.classList.add('hidden');
   animate();
+  loading.classList.add('hidden');
 });

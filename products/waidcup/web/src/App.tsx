@@ -49,9 +49,11 @@ function Layout(): JSX.Element {
   const { t } = useI18n();
   const { hash, navigate } = useHashRoute();
 
+  const view = viewFromHash(hash);
+  const planning = view === "planung-2027";
   useEffect(() => {
-    document.title = t("app.documentTitle");
-  }, [t]);
+    document.title = planning ? `${t("nav.planning")} | Waidcup` : t("app.documentTitle");
+  }, [t, planning]);
 
   const kioskTarget = parseKioskTarget(hash);
   if (kioskTarget) {
@@ -62,17 +64,19 @@ function Layout(): JSX.Element {
     return <AdminView />;
   }
 
-  const view = viewFromHash(hash);
   return (
     <div className="layout club-layout">
       <SkipLink />
       <SiteHeader nav={<TabBar activeView={view} onSelect={(next) => navigate(next)} />} />
       <main id={MAIN_ID} tabIndex={-1} className="container">
-        <div className="season">
-          <div><div className="season__year">{t("app.season", { year: 2026 })}</div><h1>Waidcup</h1></div>
-        </div>
-        {/* The welcome page shows its photos as the scene; every other view sits in one glass pane. */}
-        {view === "location" ? <ActiveView view={view} /> : <div className="glass-pane"><ActiveView view={view} /></div>}
+        {planning ? <AdminView planning /> : (
+          <>
+            <div className="season">
+              <div><div className="season__year">{t("app.season", { year: 2026 })}</div><h1>Waidcup</h1></div>
+            </div>
+            {view === "location" ? <ActiveView view={view} /> : <div className="glass-pane"><ActiveView view={view} /></div>}
+          </>
+        )}
       </main>
       <SiteFooter />
     </div>

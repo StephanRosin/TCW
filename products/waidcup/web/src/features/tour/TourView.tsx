@@ -1,8 +1,4 @@
-/**
- * „3D Tour"-Tab: zeigt zuerst nur einen Start-Button (der 22-MB-Rundgang und der
- * Pointer-Lock sollen erst auf ausdrückliche Nutzergeste laden). Nach dem Start
- * läuft die 3D-App in einem iframe; useScreenDriver bespielt ihre vier Screens.
- */
+/** Die Vorschau lädt nur ein Standbild. Die Tour und ihre vier Displays starten auf Klick. */
 import { useCallback, useRef, useState, type JSX } from "react";
 import { useI18n } from "@tcw/tournament-ui";
 import { useIsMobile } from "../../hooks/useIsMobile.js";
@@ -14,9 +10,9 @@ export function TourView(): JSX.Element {
   const [failed, setFailed] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  const getWindow = useCallback(() => iframeRef.current?.contentWindow ?? null, []);
-  useScreenDriver(getWindow, t, language, started && !failed);
   const isMobile = useIsMobile();
+  const getWindow = useCallback(() => iframeRef.current?.contentWindow ?? null, []);
+  useScreenDriver(getWindow, t, language, started && !failed && !isMobile);
 
   if (isMobile) {
     return (
@@ -29,9 +25,11 @@ export function TourView(): JSX.Element {
 
   if (!started) {
     return (
-      <section className="tour tour--intro">
-        <h2 className="tour__title">{t("nav.tour")}</h2>
-        <p className="tour__lead">{t("tour.startHint")}</p>
+      <section className="tour tour--preview">
+        <div>
+          <h2 className="tour__title">TC Waidberg</h2>
+          <p className="tour__lead">{t("tour.startHint")}</p>
+        </div>
         <button type="button" className="tcw-btn tcw-btn--primary tour__start" onClick={() => setStarted(true)}>
           {t("tour.start")}
         </button>
@@ -52,9 +50,15 @@ export function TourView(): JSX.Element {
         <iframe
           ref={iframeRef}
           className="tour__frame"
-          src="/tcw3d/index.html"
+          key={language}
+          src={`/tcw3d/index.html?lang=${language}`}
           title={t("nav.tour")}
-          allow="pointer-lock; fullscreen"
+          allow="fullscreen"
+          onLoad={() => {
+            const tour = getWindow();
+            if (tour && "__tcw" in tour) iframeRef.current?.scrollIntoView({ block: "nearest" });
+            else setFailed(true);
+          }}
           onError={() => setFailed(true)}
         />
       )}

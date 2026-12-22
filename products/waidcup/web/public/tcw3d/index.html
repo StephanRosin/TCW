@@ -4,76 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Tennisclub — Rundgang</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #87b7e8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    #app { position: fixed; inset: 0; }
-    canvas { display: block; }
-
-    /* Fadenkreuz */
-    #crosshair {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 6px; height: 6px; border-radius: 50%;
-      background: rgba(255,255,255,0.85); box-shadow: 0 0 0 1px rgba(0,0,0,0.35);
-      pointer-events: none; opacity: 0; transition: opacity .2s;
-    }
-    body.locked #crosshair { opacity: 1; }
-
-    /* Ladeanzeige als Ring um das Crosshair */
-    #power-ring {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 42px; height: 42px; border-radius: 50%;
-      background: conic-gradient(var(--ring-color, #3fd15f) calc(var(--charge, 0) * 360deg), rgba(255,255,255,0.14) 0);
-      -webkit-mask: radial-gradient(farthest-side, transparent 60%, #000 62%);
-              mask: radial-gradient(farthest-side, transparent 60%, #000 62%);
-      opacity: 0; transition: opacity .12s; pointer-events: none; z-index: 5;
-    }
-    #power-ring.active { opacity: .95; }
-
-    /* HUD */
-    #hud {
-      position: fixed; left: 14px; bottom: 12px; color: #fff;
-      font-size: 12px; line-height: 1.5; text-shadow: 0 1px 3px rgba(0,0,0,.6);
-      opacity: 0; transition: opacity .3s; pointer-events: none;
-    }
-    body.locked #hud { opacity: .9; }
-    #hud b { color: #ffe08a; }
-
-    /* Start-Overlay */
-    #overlay {
-      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(1200px 600px at 50% 30%, rgba(20,40,70,.55), rgba(8,16,28,.85));
-      backdrop-filter: blur(2px); z-index: 10; transition: opacity .4s;
-    }
-    #overlay.hidden { opacity: 0; pointer-events: none; }
-    .card {
-      max-width: 460px; width: calc(100% - 40px);
-      background: rgba(16,26,40,.75); border: 1px solid rgba(255,255,255,.12);
-      border-radius: 18px; padding: 30px 32px; text-align: center; color: #eaf1fb;
-      box-shadow: 0 24px 60px rgba(0,0,0,.5);
-    }
-    .card h1 { font-size: 22px; letter-spacing: .3px; margin-bottom: 6px; }
-    .card .sub { font-size: 13px; color: #9db4d4; margin-bottom: 22px; }
-    .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; text-align: left; font-size: 13px; margin: 0 auto 24px; max-width: 300px; }
-    .keys .k { display: inline-block; min-width: 24px; padding: 2px 8px; text-align: center;
-      background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.18);
-      border-radius: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
-    .keys .d { color: #b9c9e2; align-self: center; }
-    #play {
-      appearance: none; border: none; cursor: pointer;
-      background: linear-gradient(180deg, #4da3ff, #2c7de0); color: #fff;
-      font-size: 15px; font-weight: 600; padding: 13px 30px; border-radius: 12px;
-      box-shadow: 0 8px 22px rgba(44,125,224,.45);
-    }
-    #play:hover { filter: brightness(1.06); }
-    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      color: #eaf1fb; font-size: 14px; z-index: 20; background: #0a1420; transition: opacity .5s; }
-    #loading.hidden { opacity: 0; pointer-events: none; }
-    .spinner { width: 34px; height: 34px; border-radius: 50%; margin-right: 12px;
-      border: 3px solid rgba(255,255,255,.2); border-top-color: #4da3ff; animation: spin 1s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
+  <link rel="icon" href="./assets/logos/tcw-logo.jpg" />
+  <link rel="stylesheet" href="./js/tour.css" />
 
   <!-- Three.js vendored locally (no CDN needed — works offline / on any static host) -->
   <script type="importmap">
@@ -90,30 +22,54 @@
   <div id="crosshair"></div>
   <div id="power-ring"></div>
 
-  <div id="hud">
-    <div><b>WASD</b> / Pfeiltasten — laufen &nbsp;·&nbsp; <b>Maus</b> — umschauen &nbsp;·&nbsp; <b>Shift</b> — rennen &nbsp;·&nbsp; <b>ESC</b> — Menü</div>
-  </div>
-
-  <div id="loading"><div class="spinner"></div><span>Anlage wird geladen …</span></div>
-
+  <div id="loading" role="status"><div class="spinner"></div><span data-t="loading">TC Waidberg</span></div>
+  <div id="hud"></div>
   <div id="overlay">
-    <div class="card">
-      <h1>🎾 TC Waidberg</h1>
-      <div class="sub">Ein Rundgang über die Anlage · 6 Sandplätze</div>
-      <div class="keys">
-        <div><span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span></div>
-        <div class="d">Bewegen (auch Pfeiltasten)</div>
-        <div><span class="k">Maus</span></div>
-        <div class="d">Umschauen</div>
-        <div><span class="k">Shift</span></div>
-        <div class="d">Rennen</div>
-        <div><span class="k">ESC</span></div>
-        <div class="d">Zeiger freigeben / Menü</div>
-      </div>
-      <button id="play">Rundgang starten</button>
+    <header>
+      <img src="assets/logos/tcw-logo.jpg" alt="" width="46" height="46" />
+      <div><small>ZÜRICH · WAIDCUP</small><h1>TC Waidberg</h1></div>
+    </header>
+    <div class="tools">
+      <button id="help" aria-expanded="false" aria-controls="guide">?</button>
+      <button id="fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
     </div>
+    <div id="guide" hidden></div>
+    <div id="pins">
+      <button data-view="club" data-t="club"></button>
+      <button data-view="grotto">Tessin Grotto</button>
+      <button data-view="parking" data-t="parking"></button>
+    </div>
+    <div id="zoom">
+      <button id="plus">+</button>
+      <button id="minus">−</button>
+    </div>
+    <nav>
+      <button id="home" data-view="home">
+        <svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5-10-5Zm0 5 10 5 10-5"/></svg>
+        <span data-t="home"></span>
+      </button>
+      <button id="club" data-view="club">
+        <svg viewBox="0 0 24 24"><path d="m2 10 10-7 10 7m-17-2v12h5v-7h4v7h5V8"/></svg>
+        <span data-t="club"></span>
+      </button>
+      <button id="balcony" data-view="balcony">
+        <svg viewBox="0 0 24 24"><path d="M2 12 12 4l10 8H2Zm10 0v8m-4 0h8"/></svg>
+        <span data-t="balcony"></span>
+      </button>
+      <button id="courts" data-view="courts">
+        <svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 8h20M2 16h20M12 5v14M7 8v8m10-8v8M7 12h10"/></svg>
+        <span data-t="courts"></span>
+      </button>
+      <button id="grotto" data-view="grotto">
+        <svg viewBox="0 0 24 24"><path d="M4 4v5q3 4 6 0V4M7 4v16m11 0V4q-5 2-4 9h4"/></svg>
+        <span>Tessin Grotto</span>
+      </button>
+      <button id="play">
+        <svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="1.65"/><path d="m5 13 2-4 5-1 3 4 4 1m-7-5-2 6 5 3 1 5m-6-8-1 4-4 3"/></svg>
+        <span data-t="walk"></span>
+      </button>
+    </nav>
   </div>
-
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

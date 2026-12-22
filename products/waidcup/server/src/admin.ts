@@ -20,6 +20,7 @@ import {
   type TournamentConfig,
 } from "@tcw/core";
 import { isBoundedText } from "@tcw/shared";
+import { registerPlanning } from "./planning.js";
 
 const COOKIE = "wc_admin";
 const ADMIN_USER = "admin";
@@ -120,6 +121,8 @@ export function registerWaidcupAdmin(
     if ((request.routeOptions.url ?? "").startsWith("/api/waidcup/admin/")) reply.header("Cache-Control", "no-store");
     done(null, payload);
   });
+
+  registerPlanning(app, (request) => enabled && isAuthed(request, secret));
 
   app.get("/api/waidcup/admin/session", async (request) => ({
     enabled,

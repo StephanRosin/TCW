@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { addBox, PLATEAU, RAMPS, LAWN, LAWN_STAIR, GROTTO_WALK, groundHeight } from './collision.js';
-import { pbr, loadTex } from './textures.js';
+import { addBox, COURT_ONE, SHRUBS, GARDEN, PLATEAU, RAMPS, LAWN, LAWN_STAIR, GROTTO_WALK } from './collision.js';
+import { pbr } from './textures.js';
 
 export const wood = (c = 0x8a5a33) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0 });
 export const metalDark = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.5, metalness: 0.6 });
@@ -10,7 +10,7 @@ export function buildTable(scene, x, z, color = 0xf3f1ea, y = 0, r = 0.42) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   const topMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1 });
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.05, 24), topMat);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r-.012, 0.038, 40), topMat);
   top.position.y = 0.72; top.castShadow = true; g.add(top);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 10), metalDark);
   stem.position.y = 0.36; g.add(stem);
@@ -41,73 +41,81 @@ export function buildRectTable(scene, x, z, w = 0.8, d = 1.6, color = 0xf3f1ea, 
   return new THREE.Vector3(x, y + 0.72, z);
 }
 
-/** A simple chair. */
+/** Open slats and a slightly reclined back on a tubular café chair. */
 export function buildChair(scene, x, z, rotY = 0, color = 0x3a4a5a, y = 0) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.1 });
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.44), mat);
-  seat.position.y = 0.46; seat.castShadow = true; g.add(seat);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.05), mat);
-  back.position.set(0, 0.68, -0.2); g.add(back);
-  const legMat = metalDark;
-  for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 6), legMat);
-    leg.position.set(lx, 0.23, lz); g.add(leg);
+  const frame = new THREE.MeshStandardMaterial({color, roughness: 0.49, metalness: 0.25});
+  function piece(geo, mat, px, py, pz, tilt) {
+    const part = new THREE.Mesh(geo, mat);
+    part.position.set(px, py, pz);
+    part.rotation.x = tilt;
+    part.castShadow = part.receiveShadow = true;
+    g.add(part);
+  }
+  const slat = new THREE.BoxGeometry(.425, .024, .076);
+  for (let i = 0; i < 5; i++) piece(slat, frame, 0, .45, i*.087-.174, -.04);
+  for (let i = 0; i < 3; i++) piece(slat, frame, 0, .67+i*.09, -.22-i*.019, Math.PI/2-.19);
+  for(const dx of [-.193,.193]) {
+    piece(new THREE.CylinderGeometry(.015,.012,.47,8),metalDark,dx,.233,.186,-.14);
+    piece(new THREE.CylinderGeometry(.015,.012,.47,8),metalDark,dx,.233,-.19,.14);
+    piece(new THREE.CylinderGeometry(.016,.016,.47,8),metalDark,dx,.66,-.22,-.22);
+    piece(new THREE.BoxGeometry(.028,.036,.42),metalDark,dx,.42,0,0);
   }
   scene.add(g);
 }
 
-/** A parasol / umbrella. */
-export function buildUmbrella(scene, x, z, color = 0x2f6fb0, y = 0) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 10), wood(0x6b6b6b));
-  pole.position.y = 1.15; g.add(pole);
-  // Rounded canopy: a shallow polar cap of a sphere (dome), replacing the old cone shape.
-  const canopyR = 1.6;
-  const canopyBaseY = 1.8;
-  const canopy = new THREE.Mesh(
-    new THREE.SphereGeometry(canopyR, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.6),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide })
-  );
-  canopy.position.y = canopyBaseY; canopy.castShadow = true; g.add(canopy);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), wood(0x555555));
-  cap.position.y = canopyBaseY + canopyR + 0.05; g.add(cap);
-  scene.add(g);
-  addBox(x - 0.12, z - 0.12, x + 0.12, z + 0.12);
+// Sewn fabric panels. The fabric hangs slightly between the ribs at the hem.
+function canopyGeometry(radius) {
+  const geometry = new THREE.BufferGeometry();
+  const points=[], triangles=[];
+  const sections = 8, segments = 6;
+  for(let i=0; i<sections; i++){
+    const a=Math.PI*2*i/sections,b=Math.PI*2*(i+1)/sections;
+    const base=points.length/3;
+    for(let j=0;j<=segments;j++){
+      const t=j/segments, sag=Math.sin(t*Math.PI);
+      const x=radius*THREE.MathUtils.lerp(Math.cos(a),Math.cos(b),t);
+      const z=radius*THREE.MathUtils.lerp(Math.sin(a),Math.sin(b),t);
+      for (const [r,h] of [[0,.59],[.28,.355],[.72,.115],[1,0],[1,.036*sag-.147]]) {
+        points.push(r*x,h-sag*r*.048,r*z);
+      }
+      if(j===0)continue;
+      for(let k=0;k<4;k++){
+        const v=base+j*5+k;
+        triangles.push(v-5,v,v+1,v-5,v+1,v-4);
+      }
+    }
+  }
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geometry.setIndex(triangles);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const canopies = new Map();
+export function buildUmbrella(scene, x, z, color, y = 0, radius = 1.48) {
+  const rim = radius > 2 ? 2.55 : 2.04;
+  if(!canopies.has(radius))canopies.set(radius,canopyGeometry(radius));
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.034,.042,rim+.66,12),wood(0x654737));
+  pole.position.set(x,y+(rim+.66)/2,z);
+  const roof = new THREE.Mesh(canopies.get(radius),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide,roughness:.96}));
+  roof.position.set(x,y+rim,z);
+  roof.castShadow=roof.receiveShadow=true;
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),metalDark);
+  cap.position.set(x,y+rim+.623,z);
+  scene.add(pole,roof,cap);
+  const ribGeo = new THREE.CylinderGeometry(.012,.015,Math.hypot(radius,.27),6);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    const rib = new THREE.Mesh(ribGeo,metalDark);
+    rib.position.set(x+radius*.5*Math.cos(a),y+rim+.102,z+radius*.5*Math.sin(a));
+    rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(radius*Math.cos(a),-.27,radius*Math.sin(a)).normalize());
+    scene.add(rib);
+  }
+  addBox(x-.08,z-.08,x+.08,z+.08);
 }
 
-/**
- * A large parasol (scaled-up variant of buildUmbrella) for the round table:
- * canopy radius ~2.2, rim height ~3.2 above the terrace floor so players
- * can walk under it. Only the pole gets a (small) collider.
- */
-export function buildBigUmbrella(scene, x, z, color = 0xc03030, y = 0) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  const canopyR = 2.2;
-  const thetaLength = Math.PI / 2.6;
-  // Rim (bottom edge of the spherical-cap canopy) sits at canopyBaseY +
-  // canopyR*cos(thetaLength); solved so the rim lands at ~3.2 m.
-  const rimY = 3.2;
-  const canopyBaseY = rimY - canopyR * Math.cos(thetaLength);
-  const poleH = canopyBaseY + 0.5;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, poleH, 10), wood(0x6b6b6b));
-  pole.position.y = poleH / 2; g.add(pole);
-  const canopy = new THREE.Mesh(
-    new THREE.SphereGeometry(canopyR, 16, 8, 0, Math.PI * 2, 0, thetaLength),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide })
-  );
-  canopy.position.y = canopyBaseY; canopy.castShadow = true; g.add(canopy);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), wood(0x555555));
-  cap.position.y = canopyBaseY + canopyR + 0.06; g.add(cap);
-  scene.add(g);
-  addBox(x - 0.15, z - 0.15, x + 0.15, z + 0.15);   // pole-only collider
-}
-
-/** A backless wooden bench (seat slats + legs only, no backrest). */
 export function buildBenchBackless(scene, x, z, rotY = 0, y = 0) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
@@ -209,9 +217,8 @@ export function buildScoreboard(scene, x, z, rotY = 0) {
  * on top, except in the RAMPS X-range where sitting steps (grandstand)
  * lead down to ground level — the walkable ramp aligned with the west
  * north-fence gate; `groundHeight()` in collision.js provides the smooth Y
- * ramp players actually walk on. The plateau is bounded on the west, north
- * and east by thin colliders (forest side / clubhouse back / court-side
- * retaining wall); the south edge is either the ramp or the retaining wall.
+ * ramp players actually walk on. The west side connects to the garden,
+ * and the Grotto promenade reaches the parking aisle via a ramp.
  */
 export function buildTerracePlateau(scene) {
   const p = PLATEAU;
@@ -222,8 +229,8 @@ export function buildTerracePlateau(scene) {
   const depth = p.maxZ - p.minZ;
 
   // --- Top deck: paving over the whole plateau -----------------------------
-  const pavingTop = pbr({ dir: 'assets/textures/paving', color: 0xb7b0a0, repeat: [18, 9], roughness: 0.95 });
-  const concreteSide = pbr({ dir: 'assets/textures/concrete', color: 0x9a958c, repeat: [20, 1.5], roughness: 0.9 });
+  const pavingTop = pbr({ dir: 'assets/textures/paving', color: 0xfff4e1, repeat: [18, 9], roughness: 0.95 });
+  const concreteSide = pbr({ dir: 'assets/textures/concrete', color: 0xede6d3, repeat: [20, 1.5], roughness: 0.9 });
 
   const deckGeo = new THREE.BoxGeometry(width, deckH, depth);
   // Face order: +x, -x, +y (top), -y (bottom), +z, -z
@@ -232,90 +239,31 @@ export function buildTerracePlateau(scene) {
   deck.castShadow = true; deck.receiveShadow = true;
   scene.add(deck);
 
-  // --- South retaining wall + hedge, full height (1.5 m) only west of the
-  // stairs — the strip in between (LAWN.minX..LAWN.maxX) is the half-height
-  // lawn terrace built further below, which gets its own (shorter) edge
-  // treatment instead of this wall. East of the lawn (x -12..10, behind the
-  // entrance wall) gets a Mäuerchen-style parapet instead of a hedge — see
-  // below. ------------------------------------------------------------
-  const wallSegments = [
-    { minX: p.minX, maxX: RAMPS[0].minX },        // -48..-33 (west of the stairs)
-    // x=10..48 has no edge wall/hedge here — the plateau itself extends all
-    // the way to the court fence there (the Grotto walkway, built below).
-  ];
-
-  const wallMat = pbr({ dir: 'assets/textures/concrete', color: 0x9a958c, repeat: [8, 1], roughness: 0.9 });
+  const wallMat = pbr({ dir: 'assets/textures/concrete', color: 0xede6d3, repeat: [8, 1], roughness: 0.9 });
   const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x3d6b2e, roughness: 1 });
-  const wallThickness = 0.3, hedgeH = 0.5, hedgeDepth = 0.5;
-  // Every parapet-style wall built on top of a floor/retaining surface sinks
-  // this far below that surface's nominal top (instead of sitting exactly
-  // coplanar with it), so there's never a hairline gap or z-fighting seam
-  // where the two meshes meet — the visible top height is unaffected since
-  // only the hidden bottom shifts down.
-  const parapetSink = 0.1;
-
-  for (const seg of wallSegments) {
-    const w = seg.maxX - seg.minX;
-    const segCx = (seg.minX + seg.maxX) / 2;
-
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, deckH, wallThickness), wallMat);
-    wall.position.set(segCx, deckH / 2, p.maxZ);
-    wall.castShadow = true; wall.receiveShadow = true;
-    scene.add(wall);
-
-    const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, hedgeH, hedgeDepth), hedgeMat);
-    hedge.position.set(segCx, deckH + hedgeH / 2, p.maxZ);
-    hedge.castShadow = true; hedge.receiveShadow = true;
-    scene.add(hedge);
-
-    // Thin collider along the south edge/railing (fixed sliver: hugs p.maxZ).
-    addBox(seg.minX, p.maxZ - 0.3, seg.maxX, p.maxZ + 0.15);
+  const hedgeH = 0.5, hedgeDepth = 0.5;
+  // The paved terrace reaches the fence at court 1. Courts 3 and 4 have
+  // a planted bed at the same elevation instead of a lower seating strip.
+  function extendDeck(edge, surface) {
+    const w = edge.maxX - edge.minX;
+    const d = edge.maxZ - p.maxZ;
+    const extension = new THREE.Mesh(
+      new THREE.BoxGeometry(w, deckH, d),
+      [concreteSide, concreteSide, surface, concreteSide, concreteSide, concreteSide]
+    );
+    extension.position.set(edge.minX + w / 2, deckH / 2, p.maxZ + d / 2);
+    extension.castShadow = true;
+    extension.receiveShadow = true;
+    scene.add(extension);
   }
+  extendDeck(COURT_ONE, pbr({ dir: 'assets/textures/paving', color: 0xfff4e1, repeat: [3, 1] }));
+  addBox(COURT_ONE.maxX - 0.08, p.maxZ, COURT_ONE.maxX, COURT_ONE.maxZ, deckH);
+  extendDeck(SHRUBS, hedgeMat);
+  addBox(SHRUBS.minX, SHRUBS.minZ, SHRUBS.maxX, SHRUBS.maxZ, deckH + 1.25);
 
-  // --- Retaining wall face only (no hedge) east of the lawn, x -12..10
-  // (behind the entrance wall): the plaza-edge parapet built just below
-  // replaces the hedge that used to sit here, but the structural retaining
-  // wall holding up the plateau itself stays exactly as before. -----------
-  {
-    const rMinX = LAWN.maxX, rMaxX = GROTTO_WALK.minX;   // -12..10
-    const rw = rMaxX - rMinX, rCx = (rMinX + rMaxX) / 2;
-    const retWall = new THREE.Mesh(new THREE.BoxGeometry(rw, deckH, wallThickness), wallMat);
-    retWall.position.set(rCx, deckH / 2, p.maxZ);
-    retWall.castShadow = true; retWall.receiveShadow = true;
-    scene.add(retWall);
-    addBox(rMinX, p.maxZ - 0.3, rMaxX, p.maxZ + 0.15);
-  }
-
-  // --- Plaza-edge parapet (x -11.65..10, behind the entrance wall): a
-  // Mäuerchen-style wall (0.8 m above the plateau floor, same look/height as
-  // the walkway end walls built below) replacing what used to be a thin
-  // hedge here. Centered exactly on the plateau's ground-texture change line
-  // (z = PLATEAU.maxZ = -21, i.e. p.maxZ) rather than offset south of it like
-  // the old hedge, which left a visible sliver of paving showing south of
-  // the planting. Butts flush against the entrance wall's south jamb at its
-  // west end (x=-11.65, matching entrance.js's south-jamb collider) and
-  // against the walkway's west end-wall at its east end (x=10, matching
-  // GROTTO_WALK.minX) — one continuous barrier line, no corner gaps. The
-  // retaining wall face at z=-21 (holding up the plateau itself) is
-  // untouched; this only adds the parapet-level barrier on top of it.
-  {
-    const plazaWallMinX = -11.65, plazaWallMaxX = GROTTO_WALK.minX;   // -11.65..10
-    const pw = plazaWallMaxX - plazaWallMinX, pCx = (plazaWallMinX + plazaWallMaxX) / 2;
-    const pH = 0.8, pThick = 0.25, pZ = GROTTO_WALK.minZ;   // -21.05; top at world y = deckH + pH = 2.3
-    const plazaMat = pbr({ dir: 'assets/textures/concrete', color: 0x9a958c, repeat: [pw / 5, 1], roughness: 0.9 });
-    const plazaWall = new THREE.Mesh(new THREE.BoxGeometry(pw, pH + parapetSink, pThick), plazaMat);
-    plazaWall.position.set(pCx, deckH + pH / 2 - parapetSink / 2, pZ);
-    plazaWall.castShadow = true; plazaWall.receiveShadow = true;
-    scene.add(plazaWall);
-    addBox(plazaWallMinX, pZ - pThick / 2, plazaWallMaxX, pZ + pThick / 2);
-  }
-
-  // --- East retaining wall (plateau's east edge, facing the courts) ------
-  // Extended south to GROTTO_WALK.maxZ (-18.3) so it keeps facing the courts
-  // along the full depth of the Grotto walkway extension, not just the
-  // original plateau depth.
-  const eastWallH = 1.5;
-  const eastMinZ = p.minZ, eastMaxZ = GROTTO_WALK.maxZ;
+  // Stop at the end of the hedge. The promenade continues east onto the ramp.
+  const eastWallH = deckH;
+  const eastMinZ = p.minZ, eastMaxZ = GROTTO_WALK.minZ;
   const eastDepth = eastMaxZ - eastMinZ, eastCz = (eastMinZ + eastMaxZ) / 2;
   const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, eastWallH, eastDepth), wallMat);
   eastWall.position.set(p.maxX, eastWallH / 2, eastCz);
@@ -323,85 +271,17 @@ export function buildTerracePlateau(scene) {
   scene.add(eastWall);
   addBox(p.maxX - 0.3, eastMinZ, p.maxX + 0.35, eastMaxZ);
 
-  // Hedge on top of the east wall only runs the original plateau depth —
-  // south of z=-21 that's the open-view walkway along the fence, not a
-  // planted edge.
   const eastHedge = new THREE.Mesh(new THREE.BoxGeometry(0.5, hedgeH, depth), hedgeMat);
   eastHedge.position.set(p.maxX, eastWallH + hedgeH / 2, cz);
   eastHedge.castShadow = true; eastHedge.receiveShadow = true;
   scene.add(eastHedge);
 
-  // --- Grotto walkway extension (x 10..48): the plateau pushed out to the
-  // court fence, flush with the terrace above (no ramp, same 1.5 m height —
-  // see GROTTO_WALK in collision.js). Paving deck + a south retaining face
-  // at the new edge (z=-18.3) + a west "step" wall at x=10 closing the gap
-  // against the shorter plateau (behind the entrance wall) to its west. ---
-  {
-    const gw = GROTTO_WALK.maxX - GROTTO_WALK.minX;
-    const gcx = (GROTTO_WALK.minX + GROTTO_WALK.maxX) / 2;
-    const gd = GROTTO_WALK.maxZ - GROTTO_WALK.minZ;
-    const gcz = (GROTTO_WALK.minZ + GROTTO_WALK.maxZ) / 2;
-    const walkDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(gw, deckH, gd),
-      [concreteSide, concreteSide, pavingTop, concreteSide, concreteSide, concreteSide]
-    );
-    walkDeck.position.set(gcx, deckH / 2, gcz);
-    walkDeck.castShadow = true; walkDeck.receiveShadow = true;
-    scene.add(walkDeck);
+  // The walkway continues from the planted strip to the parking ramp.
+  extendDeck(GROTTO_WALK, pbr({ dir: 'assets/textures/paving', color: 0xfff4e1, repeat: [7, 1] }));
+  addBox(GROTTO_WALK.minX, GROTTO_WALK.maxZ - 0.15, GROTTO_WALK.maxX, GROTTO_WALK.maxZ + 0.15);
 
-    // South retaining face (visible from the courts) + fall collider —
-    // covers the full width of the walkway, so it never has an unguarded edge.
-    addBox(GROTTO_WALK.minX, GROTTO_WALK.maxZ - 0.15, GROTTO_WALK.maxX, GROTTO_WALK.maxZ + 0.15);
-
-    // West step wall: closes the cliff at x=10 where the walkway (1.5 m)
-    // meets the shorter ground-level strip to its west (behind the
-    // entrance wall, x -12..10 at z -21..-18.3). Fall collider straddles
-    // x=10 for the walkway's z-span only (-21..-18.3) — it does NOT block
-    // the plateau->walkway transition, which happens further north: the
-    // plateau top (z<=-21) is contiguous across x=10 (both PLATEAU and
-    // GROTTO_WALK read 1.5 there), so players walk onto the walkway by
-    // crossing x=10 while still north of z=-21, then turning south.
-    const stepWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, deckH, gd), wallMat);
-    stepWall.position.set(GROTTO_WALK.minX, deckH / 2, gcz);
-    stepWall.castShadow = true; stepWall.receiveShadow = true;
-    scene.add(stepWall);
-    addBox(9.7, GROTTO_WALK.minZ, 10.3, GROTTO_WALK.maxZ);
-
-    // East end cap: the "East retaining wall" built above already blocks
-    // movement past x=48 (its collider spans the full z depth, including
-    // this walkway strip), but that wall's top is flush with the walkway
-    // surface (both sit at y=1.5) — standing on the walkway there is no
-    // parapet above floor level, so the view reads as an open edge straight
-    // into the forest at ground level beyond. This low parapet (matching
-    // the Grotto Mäuerchen: 0.8 m, same concrete) closes that visual gap;
-    // its own collider is added too, redundant with the east wall's but
-    // harmless (belt-and-braces for this specific strip).
-    const capH = 0.8;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.3, capH + parapetSink, gd), wallMat);
-    cap.position.set(GROTTO_WALK.maxX, deckH + capH / 2 - parapetSink / 2, gcz);
-    cap.castShadow = true; cap.receiveShadow = true;
-    scene.add(cap);
-    addBox(GROTTO_WALK.maxX - 0.3, GROTTO_WALK.minZ, GROTTO_WALK.maxX + 0.35, GROTTO_WALK.maxZ);
-
-    // West end cap: mirrors the east end cap above. The "stepWall" built
-    // earlier in this block already closes the cliff at x=10 down to ground
-    // level, but its top is flush with the walkway floor (both at deckH),
-    // so — same as the east end before its cap was added — walking west
-    // along the walkway reads as an open edge with no barrier above floor
-    // level. This low parapet (matching the Grotto Mäuerchen: 0.8 m, same
-    // concrete) closes that visual gap. It spans z -21..-18.3 only (the
-    // walkway's own footprint, same as the existing fall collider at x=10
-    // added above), so it does NOT block the plaza->walkway route, which
-    // crosses x=10 further north (z<=-21, outside this span).
-    const westCap = new THREE.Mesh(new THREE.BoxGeometry(0.3, capH + parapetSink, gd), wallMat);
-    westCap.position.set(GROTTO_WALK.minX, deckH + capH / 2 - parapetSink / 2, gcz);
-    westCap.castShadow = true; westCap.receiveShadow = true;
-    scene.add(westCap);
-    addBox(GROTTO_WALK.minX - 0.35, GROTTO_WALK.minZ, GROTTO_WALK.minX + 0.3, GROTTO_WALK.maxZ);
-  }
-
-  // West / north edge colliders (forest side / clubhouse-back side stay solid boundaries).
-  addBox(p.minX - 0.3, p.minZ, p.minX + 0.3, p.maxZ);
+  // The west side joins the lawn all the way from the clubhouse to the hedge.
+  addBox(p.minX - 0.3, p.minZ, p.minX + 0.3, -36);
   addBox(p.minX, p.minZ - 0.3, p.maxX, p.minZ + 0.3);
 
   // --- Main staircase (the single RAMPS zone) ------------------------------
@@ -559,7 +439,7 @@ function buildPergola(scene, cx, cz, w, d, y = 0) {
   for (let i = 0; i <= n; i++) {
     const x = -hw + (i / n) * w;
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, d + 0.2), beamMat);
-    slat.position.set(x, top + 0.08, 0); g.add(slat);
+    slat.position.set(x, top + 0.08, 0); slat.castShadow = true; g.add(slat);
   }
 
   return g;
@@ -590,127 +470,10 @@ function buildRailing(scene, minX, maxX, z, baseY) {
   addBox(minX, z - 0.3, maxX, z + 0.3);
 }
 
-/**
- * Shared shell for the two long terrace-side buildings (clubhouse and
- * restaurant): a 42x7 m dark wood-slat block with a flat overhanging roof
- * and a white window band + glass insets on the south (court-facing)
- * facade. `opts.signage(scene, cx, baseY, southZ)` adds whatever goes on
- * the facade beyond the window band (a logo rondell, a sign board, ...).
- * Returns the footprint so the caller can add its own furniture/terrace.
- */
-function buildLongBuilding(scene, cx, cz, { signage, floors = 1 } = {}) {
-  const p = PLATEAU;
-  const baseY = p.h;   // 1.5 — plateau top
-  const bw = 42, bd = 7, floorH = 3.6, bh = floorH * floors;
-  const southZ = cz + bd / 2;   // facing the courts, +Z
-  const northZ = cz - bd / 2;   // back of the building
-
-  // Note: the wood diff.jpg texture already carries a dark-brown photographic
-  // colour, so the tint here must stay light (it multiplies the texture,
-  // not replace it) — 0x4a3826 previously double-darkened the facade to
-  // near-black under normal daylight; 0xb0925f keeps a "dark wood-slat" look
-  // while still reading clearly.
-  const facadeMat = pbr({ dir: 'assets/textures/wood', color: 0xb0925f, repeat: [8, 1.5], roughness: 0.85 });
-  const building = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), facadeMat);
-  building.position.set(cx, baseY + bh / 2, cz);
-  building.castShadow = true; building.receiveShadow = true;
-  scene.add(building);
-  addBox(cx - bw / 2, northZ, cx + bw / 2, southZ);
-
-  // Flat overhanging roof
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 1, 0.25, bd + 1),
-    new THREE.MeshStandardMaterial({ color: 0x3c3630, roughness: 0.8 }));
-  roof.position.set(cx, baseY + bh + 0.1, cz);
-  roof.castShadow = true; scene.add(roof);
-
-  // Satteldach oben drauf (First entlang der Längsseite). Als Dreiecks-Prisma
-  // per ExtrudeGeometry gebaut, mit leichtem Dach- und Giebelüberstand.
-  const roofPeak = 2.4;
-  const halfD = bd / 2 + 0.6;
-  const gableLen = bw + 1.2;
-  const gableShape = new THREE.Shape();
-  gableShape.moveTo(-halfD, 0);
-  gableShape.lineTo(halfD, 0);
-  gableShape.lineTo(0, roofPeak);
-  gableShape.lineTo(-halfD, 0);
-  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: gableLen, bevelEnabled: false });
-  gableGeo.translate(0, 0, -gableLen / 2);
-  gableGeo.rotateY(Math.PI / 2);
-  const gable = new THREE.Mesh(gableGeo, new THREE.MeshStandardMaterial({ color: 0x6b4a38, roughness: 0.85 }));
-  gable.position.set(cx, baseY + bh + 0.2, cz);
-  gable.castShadow = true; gable.receiveShadow = true;
-  scene.add(gable);
-
-  // Darker glass insets over the band. depthWrite: false + a later
-  // renderOrder keeps this transparent pane from competing unpredictably
-  // with other transparent objects (e.g. the court lines/net used to lose
-  // that sort and disappear when viewed through the glass).
-  const bandMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.6, emissive: 0x2a281f, emissiveIntensity: 0.12 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x6fa0c8, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.65, depthWrite: false });
-  const insetCount = 7, insetW = 3.6, bandW = 38;
-  // Fensterband + Glaseinsätze nur im Erdgeschoss – die obere Etage (falls
-  // vorhanden) bleibt bewusst fensterlos.
-  {
-    const bandY = baseY + 2.1;
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(38, 1.0), bandMat);
-    band.position.set(cx, bandY, southZ + 0.02);
-    scene.add(band);
-    for (let i = 0; i < insetCount; i++) {
-      const t = (i + 0.5) / insetCount - 0.5;
-      const inset = new THREE.Mesh(new THREE.PlaneGeometry(insetW, 0.8), glassMat);
-      inset.position.set(cx + t * bandW, bandY, southZ + 0.03);
-      inset.renderOrder = 1;
-      scene.add(inset);
-    }
-  }
-
-  signage?.(scene, cx, baseY, southZ);
-
-  return { bw, bd, bh, baseY, southZ, northZ };
-}
-
-/** Draws `text` onto a canvas texture — same recipe as the fence sponsor banners. */
-function signTexture(text, { bg = '#26313a', fg = '#ffffff', fontSize = 110 } = {}) {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
-  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 6; g.strokeRect(8, 8, 1008, 240);
-  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `bold ${fontSize}px Arial`; g.fillText(text, 512, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-}
-
-/**
- * The clubhouse: the shared long-building shell set back at the north edge
- * of the deepened terrace plateau, with a TCW logo rondell on the south
- * facade, a bare wooden pergola over the four rect terrace tables, a
- * walk-in bar niche behind a high wooden wall, a terrace-edge hedge, and a
- * wooden barrier along the plateau's back (north) edge.
- */
+/** Timber pergola, seating and bar in front of the clubhouse. */
 export function buildClubhouse(scene) {
   const p = PLATEAU;
-  const bx = -23.4, bz = -39.5;
-
-  const { baseY } = buildLongBuilding(scene, bx, bz, {
-    floors: 2,
-    signage: (scene, cx, baseY, southZ) => {
-      // TCW logo rondell on the south facade (faces +Z toward the courts, no
-      // rotation needed) — true colours, no tinting/transparency.
-      const logoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-      logoMat.map = loadTex('assets/logos/tcw-logo.jpg', {
-        srgb: true,
-        onError: () => { logoMat.map = null; logoMat.color.set(0x26418f); logoMat.needsUpdate = true; },
-      });
-      const logo = new THREE.Mesh(new THREE.CircleGeometry(0.7, 32), logoMat);
-      logo.position.set(cx, baseY + 1.9, southZ + 0.06);
-      scene.add(logo);
-    },
-  });
-
-  // --- Pergola over the 4 rect tables (see below) -----------------------
+  const baseY = p.h;
   buildPergola(scene, -21, -30, 15, 4.5, baseY);
 
   // --- Terrace furniture, laid out per the TCWLayout2 sketch --------------
@@ -809,65 +572,31 @@ export function buildClubhouse(scene) {
       const czp = rz + Math.cos(a) * chairDist;
       buildChair(scene, cxp, czp, a + Math.PI, chairColor, baseY);   // faces back toward the table centre
     }
-    buildBigUmbrella(scene, rx - 1.1, rz, 0xc03030, baseY);
+    buildUmbrella(scene, rx - 1.1, rz, 0xffecc0, baseY, 2.85);
   }
 
-  // (The old planter hedges flanking the stair mouth were removed: they
-  // pre-dated the narrow gated staircase + lawn hedge-gap and one of them
-  // sat directly across the new small-stair passage, blocking it. The
-  // terrace-edge hedge built in buildTerracePlateau now flanks both stairs.)
-
-  // --- Barrier behind the clubhouse (plateau north edge; spans the whole
-  // terrace width, so it is only built once here, not again for the
-  // restaurant building to its east). -----------------------------------
+  // Two facing benches and a table on the terrace above court 1.
+  buildRectTable(scene, -39, -21.4, 0.85, 1.95, 0xbf9167, baseY);
+  for (const dx of [-1, 1]) buildBenchBackless(scene, -39 + dx, -21.4, Math.PI / 2, baseY);
+  for (const x of [-24, -19]) buildUmbrella(scene, x, -19.49, 0xd73557, LAWN.h, 1.21);
+  buildUmbrella(scene, -58, -10, 0xffeacb, GARDEN.h, 2.9);
   buildRailing(scene, p.minX, p.maxX, -44, baseY);
 }
 
-/**
- * The restaurant: a second long building spanning courts 4-6 (mirrored
- * east of the clubhouse), the shared long-building shell with a
- * "TESSIN GROTTO" sign board instead of the TCW rondell, and a restaurant
- * terrace of tables/chairs/umbrellas in front of it. A low concrete wall
- * (with a plaza-side gap) separates the terrace from the walkway that
- * passes it on the courts side, so furniture stays north of z=-26.5.
- */
+/** Grotto terrace facing the upper three courts. */
 export function buildRestaurant(scene) {
-  const bx = 23.4, bz = -39.5;
-
-  const { baseY } = buildLongBuilding(scene, bx, bz, {
-    signage: (scene, cx, baseY, southZ) => {
-      const signMat = new THREE.MeshBasicMaterial({ map: signTexture('TESSIN GROTTO', { fontSize: 78 }), side: THREE.FrontSide });
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.8), signMat);
-      sign.position.set(cx, baseY + 2.8, southZ + 0.06);
-      scene.add(sign);
-    },
-  });
-
-  // Low wall (Mäuerchen) separating the Grotto terrace from the walkway
-  // that now runs along the court fence (the Grotto walkway extension in
-  // buildTerracePlateau, x 10..48, z -21.05..-18.3): a "natural boundary",
-  // not a real barrier, so it stays low (0.8 m). It runs the full x 10..48
-  // span except a single 1.6 m gap (x 11.6..13.2) as the terrace's
-  // pedestrian entrance from the walkway/plaza side. Centered on z=-21.05 —
-  // the SAME centerline as the plaza-edge parapet built in
-  // buildTerracePlateau (GROTTO_WALK.minZ) — so the whole run from the
-  // entrance wall to the Mäuerchen's east end (x=44) reads as one
-  // continuous straight parapet, only interrupted by this entrance gap; at
-  // x=10 the walkway's west end-cap wall runs south from this same line to
-  // close the walkway (see buildTerracePlateau).
+  const baseY = PLATEAU.h;
+  // Leave the west end of the low wall open for the turn towards the clubhouse.
   {
-    const mSegments = [ { minX: 10, maxX: 11.6 }, { minX: 13.2, maxX: 44 } ];
-    const mH = 0.8, mThick = 0.25, mZ = GROTTO_WALK.minZ;   // -21.05
-    const mSink = 0.1;   // embed the base so it never reads as floating (see parapetSink above)
-    const mMat = pbr({ dir: 'assets/textures/concrete', color: 0x9a958c, repeat: [6, 1], roughness: 0.9 });
-    for (const seg of mSegments) {
-      const mW = seg.maxX - seg.minX, mCx = (seg.minX + seg.maxX) / 2;
-      const mauerchen = new THREE.Mesh(new THREE.BoxGeometry(mW, mH + mSink, mThick), mMat);
-      mauerchen.position.set(mCx, baseY + mH / 2 - mSink / 2, mZ);
-      mauerchen.castShadow = true; mauerchen.receiveShadow = true;
-      scene.add(mauerchen);
-      addBox(seg.minX, mZ - mThick / 2, seg.maxX, mZ + mThick / 2);
-    }
+    const left = 13.45, right = 44, depth = 0.25, height = 0.8, sink = 0.1;
+    const z = GROTTO_WALK.minZ;
+    const material = pbr({ dir: 'assets/textures/concrete', color: 0xede6d3, repeat: [6, 1], roughness: 0.9 });
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(right - left, height + sink, depth), material);
+    wall.position.set((left + right) / 2, baseY + (height - sink) / 2, z);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    scene.add(wall);
+    addBox(left, z - depth / 2, right, z + depth / 2, baseY + height);
   }
 
   // Restaurant terrace (x 10..40): enlarged with the walkway move — an
@@ -875,7 +604,7 @@ export function buildRestaurant(scene) {
   // Mäuerchen (z -35..-22.5 is the gained space), all still north of the
   // Mäuerchen (z=-21.5) so nothing pokes into the walkway.
   const chairColor = 0x3a4a5a;
-  const northRowZ = -33, midRowZ = -27.3, southRowZ = -23.5;
+  const northRowZ = -31.35, midRowZ = -27.3, southRowZ = -23.5;
   const cols = [14, 20, 27, 34];
 
   for (const x of cols) {
@@ -894,123 +623,10 @@ export function buildRestaurant(scene) {
     buildChair(scene, x + 0.7, southRowZ, -Math.PI / 2, chairColor, baseY);
   }
 
-  buildUmbrella(scene, 14, midRowZ, 0xc03030, baseY);
-  buildUmbrella(scene, 20, northRowZ, 0xc03030, baseY);
-  buildUmbrella(scene, 27, midRowZ, 0xc03030, baseY);
-  buildUmbrella(scene, 34, northRowZ, 0xc03030, baseY);
-  buildUmbrella(scene, 16, southRowZ, 0xc03030, baseY);
-  buildUmbrella(scene, 32, southRowZ, 0xc03030, baseY);
-}
-
-/**
- * A ring of trees around the facility using three instanced meshes (dark
- * conifers, rounded broadleaf, tall spruce) plus a handful of individual
- * trees placed close behind the south/west fence for a "forest right at
- * the courts" feel matching the reference photos. Ring trees are placed in
- * an annulus so the interior stays clear; every tree's foot sits at
- * `groundHeight(x, z)` so none float or sink (matters near the plateau
- * edge, cheap insurance everywhere else since the ground is flat there).
- */
-export function buildForest(scene, count = 650, innerR = 75, outerR = 220) {
-  // Mischwald: ausschliesslich runde Laubbaum-Kronen (keine Nadelbäume/Tannen),
-  // in drei Grössen für Form- und Höhenvariation – insgesamt deutlich höher.
-  // (Die drei Slot-Namen bleiben aus Kompatibilität, meinen aber alle Laubbäume.)
-  const coniferGeo = new THREE.IcosahedronGeometry(4.0, 0);
-  coniferGeo.translate(0, 9.5, 0);
-  const coniferMat = new THREE.MeshStandardMaterial({ color: 0x3f7532, roughness: 1, flatShading: true });
-
-  const broadGeo = new THREE.IcosahedronGeometry(3.3, 0);
-  broadGeo.translate(0, 8, 0);
-  const broadMat = new THREE.MeshStandardMaterial({ color: 0x4c8a3a, roughness: 1, flatShading: true });
-
-  // Grosse, hohe Krone für markante Höhe an der Baumgrenze.
-  const spruceGeo = new THREE.IcosahedronGeometry(5.2, 0);
-  spruceGeo.translate(0, 12.5, 0);
-  const spruceMat = new THREE.MeshStandardMaterial({ color: 0x356a2c, roughness: 1, flatShading: true });
-
-  const trunkGeo = new THREE.CylinderGeometry(0.3, 0.44, 7, 6);
-  trunkGeo.translate(0, 3.5, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4127, roughness: 1 });
-
-  // 8-10 individual trees close behind the south/west fence (outside the
-  // court enclosure and off the plateau), on top of the ring capacity.
-  const extraTrees = [
-    { x: -20, z: -62 }, { x: -8, z: -64 }, { x: 5, z: -63 }, { x: 18, z: -61 }, { x: -30, z: -63 },
-    { x: -62, z: -20 }, { x: -64, z: -8 }, { x: -63, z: 5 }, { x: -61, z: 18 }, { x: -61, z: -28 },
-  ];
-  const capacity = count + extraTrees.length;
-
-  // Allocate full capacity for all three canopy types; unused slots are
-  // parked far below ground.
-  const conifer = new THREE.InstancedMesh(coniferGeo, coniferMat, capacity);
-  const broad = new THREE.InstancedMesh(broadGeo, broadMat, capacity);
-  const spruce = new THREE.InstancedMesh(spruceGeo, spruceMat, capacity);
-  const trunk = new THREE.InstancedMesh(trunkGeo, trunkMat, capacity);
-  conifer.castShadow = broad.castShadow = spruce.castShadow = true;
-  conifer.receiveShadow = broad.receiveShadow = spruce.receiveShadow = true;
-
-  const dummy = new THREE.Object3D();
-  // deterministic pseudo-random (no Math.random dependency issues), seeded by index
-  const rand = (n) => {
-    const s = Math.sin(n * 12.9898) * 43758.5453;
-    return s - Math.floor(s);
-  };
-
-  const tmpColor = new THREE.Color();
-  /** Sets `mesh`'s instance colour at `index` to `baseHex` scaled by a deterministic 0.85..1.15 factor. */
-  const setVariedColor = (mesh, index, baseHex, seed) => {
-    const factor = 0.85 + rand(seed) * 0.3;
-    tmpColor.set(baseHex).multiplyScalar(factor);
-    mesh.setColorAt(index, tmpColor);
-  };
-
-  let ci = 0, bi = 0, si = 0, ti = 0;
-  const placeTree = (i, x, z) => {
-    const s = 0.95 + rand(i + 3.1) * 0.9;
-    const rot = rand(i + 5.5) * Math.PI * 2;
-
-    dummy.position.set(x, groundHeight(x, z), z);
-    dummy.rotation.set(0, rot, 0);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    trunk.setMatrixAt(ti++, dummy.matrix);
-
-    const typeRoll = rand(i + 9.9);
-    if (typeRoll < 0.4) {
-      conifer.setMatrixAt(ci, dummy.matrix);
-      setVariedColor(conifer, ci, 0x3f7532, i + 11.2);
-      ci++;
-    } else if (typeRoll < 0.72) {
-      broad.setMatrixAt(bi, dummy.matrix);
-      setVariedColor(broad, bi, 0x4c8a3a, i + 11.2);
-      bi++;
-    } else {
-      spruce.setMatrixAt(si, dummy.matrix);
-      setVariedColor(spruce, si, 0x356a2c, i + 11.2);
-      si++;
-    }
-  };
-
-  for (let i = 0; i < count; i++) {
-    const ang = rand(i + 1) * Math.PI * 2;
-    const rad = innerR + rand(i + 7.3) * (outerR - innerR);
-    placeTree(i, Math.cos(ang) * rad, Math.sin(ang) * rad);
-  }
-  extraTrees.forEach((t, k) => placeTree(count + k, t.x, t.z));
-
-  // Park unused instance slots far below ground so they never render.
-  const hide = new THREE.Object3D();
-  hide.position.set(0, -1000, 0); hide.updateMatrix();
-  for (; ci < capacity; ci++) conifer.setMatrixAt(ci, hide.matrix);
-  for (; bi < capacity; bi++) broad.setMatrixAt(bi, hide.matrix);
-  for (; si < capacity; si++) spruce.setMatrixAt(si, hide.matrix);
-
-  conifer.instanceMatrix.needsUpdate = true;
-  broad.instanceMatrix.needsUpdate = true;
-  spruce.instanceMatrix.needsUpdate = true;
-  trunk.instanceMatrix.needsUpdate = true;
-  if (conifer.instanceColor) conifer.instanceColor.needsUpdate = true;
-  if (broad.instanceColor) broad.instanceColor.needsUpdate = true;
-  if (spruce.instanceColor) spruce.instanceColor.needsUpdate = true;
-  scene.add(conifer, broad, spruce, trunk);
+  buildUmbrella(scene, 14, midRowZ, 0xffecc0, baseY);
+  buildUmbrella(scene, 20, northRowZ, 0xffecc0, baseY);
+  buildUmbrella(scene, 27, midRowZ, 0xffecc0, baseY);
+  buildUmbrella(scene, 34, northRowZ, 0xffecc0, baseY);
+  buildUmbrella(scene, 16, southRowZ, 0xffecc0, baseY);
+  buildUmbrella(scene, 32, southRowZ, 0xffecc0, baseY);
 }

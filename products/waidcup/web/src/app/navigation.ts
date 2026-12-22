@@ -2,7 +2,7 @@
  * Hauptnavigation der Waidcup-Seite (Tabs) plus chromelose Kiosk-Route.
  * „Standort" ist zugleich die Willkommensseite und damit der Default.
  */
-export const MAIN_VIEWS = ["location", "infos", "gallery", "helpers", "brackets", "matches", "orderofplay", "live", "webcam", "tour"] as const;
+export const MAIN_VIEWS = ["location", "infos", "gallery", "planung-2027", "helpers", "brackets", "matches", "orderofplay", "live", "webcam", "tour"] as const;
 
 export type MainView = (typeof MAIN_VIEWS)[number];
 
@@ -35,6 +35,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { view: "location", labelKey: "nav.location" },
   { view: "infos", labelKey: "nav.infos" },
   { view: "gallery", labelKey: "nav.gallery" },
+  { view: "planung-2027", labelKey: "nav.planning" },
   // { view: "helpers", labelKey: "nav.helpers" }, // ab ~Juni 2027 wieder aktivieren
   { view: "brackets", labelKey: "nav.brackets" },
   { view: "matches", labelKey: "nav.matches" },

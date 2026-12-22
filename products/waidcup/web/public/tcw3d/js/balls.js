@@ -55,7 +55,7 @@ export function createBalls(scene, camera, ringEl) {
     origin.y -= 0.2;                                 // knapp unter Augenhöhe abwerfen
     const mesh = new THREE.Mesh(geo, baseMat.clone());
     mesh.position.copy(origin);
-    mesh.castShadow = true;
+    mesh.castShadow = false;
     scene.add(mesh);
     balls.push({
       mesh,
@@ -102,5 +102,5 @@ export function createBalls(scene, camera, ringEl) {
     }
   }
 
-  return { update, startCharge, release, cancel };
+  return { update, startCharge, release, cancel, hasActiveBalls: () => balls.length > 0 };
 }

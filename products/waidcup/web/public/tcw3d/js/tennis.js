@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addBox } from './collision.js';
+import { addBox, STAND } from './collision.js';
 import { pbr, loadTex } from './textures.js';
 import { wood, metalDark, buildBenchBackless, buildUmbrella, buildScoreboard } from './props.js';
 
@@ -12,7 +12,7 @@ const SERVICE_FROM_NET = 6.40;
 // --- Row layout: 6 courts side by side, sharing one enclosure ---
 export const COURT_PITCH = 15.6;
 export const ROW_COURTS = 6;
-export const ENC = { minX: -48.8, maxX: 48.8, minZ: -18, maxZ: 18, h: 4 };
+export const ENC = { minX: -48.8, maxX: 48.8, minZ: -18, maxZ: 18, fenceHeight: 4.8 };
 
 // Gate gap in the north fence (world x, half-width 1.1 m each).
 // -31.2: main access, between courts 1 and 2 — lands at the raised terrace's
@@ -55,9 +55,9 @@ function brushMaterial() {
  * gerastert (mit MSAA), ohne das Mipmap-Verschwinden/Stricheln einer Textur.
  */
 function buildCourtLines(group, cx) {
-  const lw = 0.05;                        // Linienbreite (m)
+  const lw = 0.095;                        // Linienbreite (m)
   const dW = COURT_W / 2, sW = SINGLES_W / 2, hL = COURT_L / 2, svc = SERVICE_FROM_NET;
-  const mat = new THREE.MeshBasicMaterial({ color: 0xf4f4f0 });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xfff9ea, toneMapped: false });
   const strip = (x, z, w, l) => {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat);
     s.rotation.x = -Math.PI / 2;         // flach auf den Platz legen
@@ -83,22 +83,50 @@ function addCourtMarkings(group, cx) {
   addNet(group, cx);
 }
 
+let matchNet;
+function tennisMesh() {
+  if (matchNet) return matchNet;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#171715';
+  for(let i=0;i<128;i+=16){
+    ctx.fillRect(i,0,2,128);
+    ctx.fillRect(0,i,128,2);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(36,3);
+  map.anisotropy = 4;
+  map.colorSpace = THREE.SRGBColorSpace;
+  matchNet = new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,transparent:true,depthWrite:false});
+  return matchNet;
+}
+
 function addNet(group, cx) {
   const halfLen = 6.4;   // net extends slightly past doubles sidelines
   const netH = 1.07;
 
-  // Net fabric
-  const net = new THREE.Mesh(new THREE.PlaneGeometry(halfLen * 2, netH), netMaterial());
-  net.position.set(cx, netH / 2, 0);
-  net.renderOrder = 1;
-  group.add(net);
-
-  // White tape top (Kopfband)
-  const topTape = new THREE.Mesh(
-    new THREE.BoxGeometry(halfLen * 2, 0.06, 0.03),
-    new THREE.MeshBasicMaterial({ color: 0xf2f2ee })
-  );
-  topTape.position.set(cx, netH, 0);
+  const centerH = 0.914;
+  const width = halfLen * 2;
+  function drape(height, tape) {
+    const geometry = new THREE.PlaneGeometry(width, height, 32, 1);
+    const points = geometry.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const t = points.getX(i) / halfLen;
+      const edge = centerH + (netH - centerH) * t * t;
+      const v = points.getY(i);
+      points.setY(i, tape ? edge + v : (v > 0 ? edge : 0.02));
+    }
+    return geometry;
+  }
+  const fabric = new THREE.Mesh(drape(netH, false), tennisMesh());
+  fabric.position.x = cx;
+  fabric.renderOrder = 1;
+  group.add(fabric);
+  const topTape = new THREE.Mesh(drape(.053,true),
+    new THREE.MeshStandardMaterial({color:0xf2efde,side:THREE.DoubleSide}));
+  topTape.position.x = cx;
   topTape.castShadow = true;
   group.add(topTape);
 
@@ -119,14 +147,18 @@ function addNet(group, cx) {
     group.add(post);
   }
   // Centre strap
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, netH, 0.02),
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, centerH, 0.02),
     new THREE.MeshBasicMaterial({ color: 0xf2f2ee }));
-  strap.position.set(cx, netH / 2, 0);
+  strap.position.set(cx, centerH / 2, 0);
   group.add(strap);
 
   // Kollision: dünne Box entlang des Netzes, damit man nicht hindurchlaufen kann
   // (um das Netz herum bleibt über die Platzlücken frei).
-  addBox(cx - halfLen, -0.06, cx + halfLen, 0.06, netH);   // netH ≈ 1.07: Ball fliegt drüber
+  for(let i=0; i<8; i++){
+    const start=cx-halfLen+width*i/8;
+    const t=(i+.5)/4-1;
+    addBox(start,-.04,start+width/8,.04,centerH+(netH-centerH)*t*t);
+  }
 }
 
 /** Visual door frame (uprights + lintel) marking a gate opening in the fence. */
@@ -170,7 +202,7 @@ function netCanvas() {
 }
 
 /** Netzwand als Plane mit gekachelter Rautenmaschen-Textur, unrotiert. */
-function netMesh(len, height) {
+export function netMesh(len, height) {
   const tex = new THREE.CanvasTexture(netCanvas());
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -180,19 +212,17 @@ function netMesh(len, height) {
 }
 
 function buildEnclosureFence(group) {
-  const { minX, maxX, minZ, maxZ, h } = ENC;
-  const fenceH = h * 1.2;   // Zäune 20% höher als die Grundhöhe h
+  const { minX, maxX, minZ, maxZ, fenceHeight: fenceH } = ENC;
   const postMat = new THREE.MeshStandardMaterial({ color: 0x3a3f3a, roughness: 0.7, metalness: 0.3 });
 
-  // Umzäunung als Rautennetz-Wand über die volle (erhöhte) Höhe fenceH.
-  const buildSide = (x1, z1, x2, z2) => {
+  const buildSide = (x1, z1, x2, z2, height = fenceH) => {
     const len = Math.hypot(x2 - x1, z2 - z1);
     if (len <= 0.01) return;
     const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
     const angle = Math.atan2(z2 - z1, x2 - x1);
 
-    const net = netMesh(len, fenceH);
-    net.position.set(mx, fenceH / 2, mz);
+    const net = netMesh(len, height);
+    net.position.set(mx, height / 2, mz);
     net.rotation.y = -angle;
     group.add(net);
 
@@ -202,17 +232,33 @@ function buildEnclosureFence(group) {
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const px = x1 + (x2 - x1) * t, pz = z1 + (z2 - z1) * t;
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, fenceH, 8), postMat);
-      p.position.set(px, fenceH / 2, pz);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, height, 8), postMat);
+      p.position.set(px, height / 2, pz);
       p.castShadow = true;
       group.add(p);
     }
   };
 
-  // South, west, east — durchgehende Seiten.
-  buildSide(minX, maxZ, maxX, maxZ);   // south
-  buildSide(minX, minZ, minX, maxZ);   // west
-  buildSide(maxX, minZ, maxX, maxZ);   // east
+  buildSide(minX, maxZ, maxX, maxZ);
+  buildSide(maxX, minZ, maxX, maxZ);
+  buildSide(minX, minZ, minX, STAND.minZ);
+  buildSide(minX, STAND.minZ, minX, STAND.maxZ, STAND.fenceHeight);
+  buildSide(minX, STAND.maxZ, minX, maxZ);
+
+  // Keep the sight line from the spectator steps clear.
+  const green = new THREE.MeshStandardMaterial({color:0x176050,side:THREE.DoubleSide});
+  for (const [x,z,w,rotation] of [
+    [0, maxZ, maxX - minX, 0],
+    [minX, (minZ + STAND.minZ)/2, STAND.minZ - minZ, Math.PI/2],
+    [minX, (maxZ + STAND.maxZ)/2, maxZ - STAND.maxZ, Math.PI/2],
+    [maxX, 0, maxZ - minZ, Math.PI/2],
+  ]) {
+    const fabric = new THREE.Mesh(new THREE.PlaneGeometry(w,2.18),green);
+    fabric.position.set(x,1.23,z);
+    fabric.rotation.y = rotation;
+    fabric.receiveShadow = true;
+    group.add(fabric);
+  }
 
   // North (Klubhaus-Seite) — zwei Segmente, an der Tor-Lücke offen.
   buildSide(minX, minZ, GATE_X[0] - GATE_W / 2, minZ);
@@ -237,7 +283,9 @@ function addFenceColliders() {
   const { minX, maxX, minZ, maxZ } = ENC;
 
   addBox(minX - 0.1, maxZ - 0.1, maxX + 0.1, maxZ + 0.1);   // south
-  addBox(minX - 0.1, minZ - 0.1, minX + 0.1, maxZ + 0.1);   // west
+  addBox(minX - 0.1, minZ - 0.1, minX + 0.1, STAND.minZ, ENC.fenceHeight);
+  addBox(minX - 0.1, STAND.minZ, minX + 0.1, STAND.maxZ, STAND.fenceHeight);
+  addBox(minX - 0.1, STAND.maxZ, minX + 0.1, maxZ + 0.1, ENC.fenceHeight);
   addBox(maxX - 0.1, minZ - 0.1, maxX + 0.1, maxZ + 0.1);   // east
 
   // north, split into 2 segments around the gate gap
@@ -295,7 +343,7 @@ function bannerTexture({ text, bg = '#1c5c34', fg = '#ffffff', sub = '' }) {
 const WAIDCUP_BANNER = { text: 'WAIDCUP', sub: '18.–26. Juli 2026', bg: '#3d8f3d' };
 
 // Windscreen band is 2.2 m tall (see buildEnclosureFence) — banners sit centred in it.
-const BANNER_Y = ENC.h * 0.8;   // ~2/3 der erhöhten Zaunhöhe (fenceH = h*1.2)
+const BANNER_Y = 1.3;
 const SCREEN_OFFSET = 0.06;   // clearance off the windscreen, toward the court interior
 
 function makeBannerMesh(banner, w = 6, h = 1.5) {
@@ -348,9 +396,9 @@ function buildBanners(group) {
     group.add(mesh);
   });
 
-  // West — WAIDCUP text banner, mid-side, facing +X into the enclosure.
+  // West banner on the remaining full-height windscreen.
   const west = makeBannerMesh(WAIDCUP_BANNER);
-  west.position.set(minX + SCREEN_OFFSET, BANNER_Y, 0);
+  west.position.set(minX + SCREEN_OFFSET, BANNER_Y, (STAND.maxZ + maxZ) / 2);
   west.rotation.y = Math.PI / 2;
   group.add(west);
 
@@ -473,7 +521,35 @@ export function buildCourtRow(scene) {
   // One continuous sand surface across the whole enclosure (as seen in the aerial photos).
   const clay = new THREE.Mesh(
     new THREE.PlaneGeometry(ENC.maxX - ENC.minX, ENC.maxZ - ENC.minZ),
-    pbr({ dir: 'assets/textures/clay', color: 0xb0532e, repeat: [24, 9] }));
+    pbr({ dir: 'assets/textures/clay', color: 0xffc3a0, repeat: [24, 9] }));
+  // Irregular pale traces from shoes and the drag mat around each baseline.
+  const marks = document.createElement('canvas');
+  marks.width = 768;
+  marks.height = 1536;
+  const brush = marks.getContext('2d');
+  let seed = 319;
+  const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0)/4294967296);
+  for(const side of [-1,1]){
+    for(let i=0;i<1350;i++){
+      const x=384+(rand()+rand()-1)*258;
+      const z=768+side*(515+(rand()+rand()-1)*81);
+      brush.strokeStyle = rand()>.42 ? 'rgba(255,213,169,.09)' : 'rgba(79,42,27,.09)';
+      brush.lineWidth = rand()*5+1;
+      brush.beginPath();
+      brush.moveTo(x,z);
+      brush.quadraticCurveTo(x+9,z+rand()*4,x+rand()*31,z+rand()*11-5);
+      brush.stroke();
+    }
+  }
+  const map=new THREE.CanvasTexture(marks);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.wrapS=THREE.RepeatWrapping;
+  map.repeat.x=(ENC.maxX-ENC.minX)/COURT_PITCH;
+  map.offset.x=(ROW_COURTS-map.repeat.x)/2;
+  const wear=new THREE.Mesh(clay.geometry,new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  wear.rotation.x=-Math.PI/2;
+  wear.position.y=.026;
+  group.add(wear);
   clay.rotation.x = -Math.PI / 2;
   clay.position.y = 0.02;
   clay.receiveShadow = true;

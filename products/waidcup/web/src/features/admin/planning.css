@@ -1,0 +1,29 @@
+.wc-planning {
+  margin-block: 1rem;
+  color: var(--color-on-photo);
+}
+.wc-planning__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-bottom: .75rem;
+  text-shadow: var(--photo-text-shadow);
+}
+.wc-planning__bar h1 {
+  margin: 0;
+  font: 700 1.65rem/1.15 var(--font-title);
+}
+.wc-planning .wc-admin__card {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.wc-planning__slides {
+  display: block;
+  border: 0;
+  border-radius: 1rem;
+  width: 100%;
+  height: max(28rem, 100dvh - 12rem);
+  box-shadow: var(--glass-shadow);
+}

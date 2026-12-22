@@ -6,6 +6,7 @@
 import { useEffect, useState, type FormEvent, type JSX } from "react";
 import { waidcupApi } from "../../api/client.js";
 import { DeskPanel } from "./DeskPanel.js";
+import "./planning.css";
 
 type Phase = "loading" | "disabled" | "anon" | "authed" | "error";
 type AdminTab = "desk" | "refresh";
@@ -112,7 +113,7 @@ function RefreshTab(): JSX.Element {
   );
 }
 
-export function AdminView(): JSX.Element {
+export function AdminView({ planning = false }: Readonly<{ planning?: boolean }>): JSX.Element {
   const [phase, setPhase] = useState<Phase>("loading");
   const [tab, setTab] = useState<AdminTab>("desk");
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -142,6 +143,51 @@ export function AdminView(): JSX.Element {
   };
 
   const authed = phase === "authed";
+
+  const access = (
+    <>
+      {phase === "loading" ? <div className="wc-admin__note">Lädt …</div> : null}
+      {phase === "error" ? (
+        <div className="wc-admin__error" role="alert">
+          Anmeldestatus konnte nicht geprüft werden.{" "}
+          <button type="button" className="link-btn" onClick={loadSession}>
+            Erneut versuchen
+          </button>
+        </div>
+      ) : null}
+      {logoutError ? (
+        <div className="wc-admin__error" role="alert">
+          {logoutError}
+        </div>
+      ) : null}
+      {phase === "disabled" ? (
+        <div className="wc-admin__note">Die Adminseite ist auf diesem Server nicht konfiguriert.</div>
+      ) : null}
+      {phase === "anon" ? <LoginForm onSuccess={() => setPhase("authed")} /> : null}
+    </>
+  );
+
+  if (planning) {
+    return (
+      <section className="wc-planning" aria-label="Planung 2027">
+        <div className="wc-planning__bar">
+          <h1>Planung 2027</h1>
+          {authed ? (
+            <button className="tcw-btn" type="button" onClick={() => void logout()}>Abmelden</button>
+          ) : <span>Für das OK mit Waidcup-Admin-Login</span>}
+        </div>
+        {access}
+        {authed && (
+          <iframe
+            className="wc-planning__slides"
+            src="/api/waidcup/admin/planung-2027"
+            title="Waidcup 2027 · OK-Sitzung"
+            allow="fullscreen"
+          />
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="layout">
@@ -190,24 +236,7 @@ export function AdminView(): JSX.Element {
       ) : null}
 
       <main className="container wc-admin__main">
-        {phase === "loading" ? <div className="wc-admin__note">Lädt …</div> : null}
-        {phase === "error" ? (
-          <div className="wc-admin__error" role="alert">
-            Anmeldestatus konnte nicht geprüft werden.{" "}
-            <button type="button" className="link-btn" onClick={loadSession}>
-              Erneut versuchen
-            </button>
-          </div>
-        ) : null}
-        {logoutError ? (
-          <div className="wc-admin__error" role="alert">
-            {logoutError}
-          </div>
-        ) : null}
-        {phase === "disabled" ? (
-          <div className="wc-admin__note">Die Adminseite ist auf diesem Server nicht konfiguriert.</div>
-        ) : null}
-        {phase === "anon" ? <LoginForm onSuccess={() => setPhase("authed")} /> : null}
+        {access}
         {authed && tab === "desk" ? <DeskPanel /> : null}
         {authed && tab === "refresh" ? <RefreshTab /> : null}
       </main>

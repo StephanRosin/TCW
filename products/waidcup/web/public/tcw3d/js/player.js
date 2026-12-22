@@ -44,6 +44,7 @@ export function createPlayer(camera, dom, startPos, lookAt) {
 
   const keys = Object.create(null);
   window.addEventListener('keydown', (e) => {
+    if (!started) return;
     keys[e.code] = true;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (e.code === 'Escape') stop();
@@ -136,6 +137,8 @@ export function createPlayer(camera, dom, startPos, lookAt) {
   function stop() {
     if (!started) return;
     started = false;
+    velocity.set(0,0,0);
+    for (const key in keys) keys[key] = false;
     dragging = false;
     document.body.classList.remove('locked');
     if (isLocked()) document.exitPointerLock?.();
@@ -145,8 +148,8 @@ export function createPlayer(camera, dom, startPos, lookAt) {
   const velocity = new THREE.Vector3();
 
   function update(dt) {
-    camera.rotation.set(pitch, yaw, 0);
     if (!started) { velocity.set(0, 0, 0); return; }
+    camera.rotation.set(pitch, yaw, 0);
 
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
     const fwd = { x: -sinY, z: -cosY };   // horizontal forward
@@ -183,7 +186,7 @@ export function createPlayer(camera, dom, startPos, lookAt) {
     stop,
     set onStop(fn) { onStop = fn; },
     setView(x, z, yawDeg) {
-      camera.position.x = x; camera.position.z = z;
+      camera.position.set(x,EYE_HEIGHT+groundHeight(x,z),z);
       yaw = yawDeg * Math.PI / 180; pitch = 0;
     },
   };

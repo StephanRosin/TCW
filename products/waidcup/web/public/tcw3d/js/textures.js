@@ -10,7 +10,7 @@ const _texCache = new Map();
 
 // Directories where a nor.jpg 404 has already been observed — remembered so
 // we don't keep re-requesting (and re-logging) a normal map that doesn't exist.
-const _noNormalMap = new Set();
+const _noNormalMap = new Set(['assets/textures/concrete']);
 
 export function loadTex(path, { repeat = [1, 1], srgb = false, onError } = {}) {
   const key = `${path}|${repeat[0]},${repeat[1]}|${srgb}`;
@@ -96,4 +96,36 @@ export function pbr({ dir, color = 0xffffff, repeat = [1, 1], roughness = 1, met
   });
 
   return mat;
+}
+
+// Tiled surface grain for the drive and roof. Generated once at load time.
+export function surfaceTexture(kind) {
+  const tile = kind === 'tile';
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const pixels = ctx.createImageData(512,512);
+  let seed = 315;
+  for (let y=0;y<512;y++) {
+    for (let x=0;x<512;x++) {
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      const noise=seed/4294967296-.5;
+      const i=4*(y*512+x);
+      const joint = y%32;
+      const u = (x+Math.floor(y/32)*16)%32;
+      const value=tile ? 151+14*noise+16*Math.sin(u*Math.PI/16)-(joint<3 || u<2 ? 36 : 0)
+        : 95+noise*48+3*Math.sin((x+y)*Math.PI/64)+2*Math.cos(y*Math.PI/32);
+      pixels.data[i]=value;
+      pixels.data[i+1]=tile ? value*.55 : value*1.015;
+      pixels.data[i+2]=tile ? value*.36 : value*1.04;
+      pixels.data[i+3]=255;
+    }
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.repeat.set(tile?4:3,tile?1:14);
+  texture.anisotropy=8;
+  texture.colorSpace=THREE.SRGBColorSpace;
+  return texture;
 }
