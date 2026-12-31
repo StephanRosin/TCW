@@ -1,106 +1,85 @@
 /**
- * DrawResults → Bracket-Grid. Übernimmt Zelltypen (Team/Result/Text), die
- * Bracket-Linien (border-bottom/right) und das "*"-Heimteam-Kennzeichen.
+ * draw-results → Bracket-Grid.
+ *
+ * Die API nennt Zellen nur mit Position: Spalte 1 die Teams, danach je Begegnung eine Zelle mit
+ * Sieger und Resultat. Der Sieger steht dort, das Resultat eine Zeile tiefer; die Verbindungslinien
+ * ergeben sich aus den beiden Zulieferern in der Spalte davor.
  */
-import { OWN_CLUB_NAME, type BracketCell, type BracketResponse, type ResultType } from "@tcw/shared";
-import { asArray, cleanText, toNumber } from "./normalize.js";
+import { OWN_CLUB_NAME, type BracketCell, type BracketResponse } from "@tcw/shared";
+import { cleanText, toNumber } from "./normalize.js";
 
-interface RawText {
-  Anchor?: number;
-  content?: string;
-  Link?: string;
+interface RawLink {
+  label?: string;
+  searchParams?: string;
+  linkPath?: string;
 }
-interface RawCell {
-  colNb?: number;
-  rowNb?: number;
-  roundNb?: number;
-  Text?: RawText | string;
-  "border-bottom"?: number;
-  "border-right"?: number;
+interface RawItem {
+  position?: { column?: number; row?: number };
+  team?: RawLink;
+  score?: RawLink;
 }
 
-const ENCOUNT_ID_PATTERN = /EncountId=(\d+)/;
+const EMPTY_CELL: BracketCell = {
+  kind: "empty",
+  text: "",
+  isHome: false,
+  isOwn: false,
+  isPending: false,
+  encountId: 0,
+  resultType: "encount",
+  borderBottom: false,
+  borderRight: false,
+};
 
-interface ParsedCell {
-  rawContent: string;
-  link: string;
-  anchor: number | null;
-  isTextObject: boolean;
-}
-
-function parseText(text: RawText | string | undefined): ParsedCell {
-  if (text && typeof text === "object") {
-    return {
-      rawContent: cleanText(text.content ?? ""),
-      link: text.Link ?? "",
-      anchor: text.Anchor ?? null,
-      isTextObject: true,
-    };
-  }
-  return { rawContent: cleanText(text ?? ""), link: "", anchor: null, isTextObject: false };
-}
-
-function buildCell(raw: RawCell): BracketCell | null {
-  const parsed = parseText(raw.Text);
-  const borderBottom = raw["border-bottom"] === 1;
-  const borderRight = raw["border-right"] === 1;
-  const hasBorder = borderBottom || borderRight;
-  if (parsed.rawContent === "" && !hasBorder) {
-    return null;
-  }
-
-  const isTeamCell = raw.roundNb != null;
-  const isResult = parsed.link.includes("EncountId=");
-  const isTeam = isTeamCell || (parsed.isTextObject && parsed.anchor != null && !isResult);
-  const displayName = parsed.rawContent.replace(/^\*/, "").trim();
-  const encountMatch = ENCOUNT_ID_PATTERN.exec(parsed.link);
-  const resultType: ResultType = parsed.link.includes("TableauResults") ? "tableau" : "encount";
-
-  const nonTeamKind = isResult ? "result" : "text";
-  const kind = isTeam ? "team" : nonTeamKind;
+function teamCell(team: RawLink | undefined): BracketCell {
+  const label = cleanText(team?.label);
+  const name = label.replace(/^\*/, "").trim();
   return {
-    kind,
-    text: isTeam ? displayName : parsed.rawContent,
-    isHome: parsed.rawContent.startsWith("*"),
-    isOwn: displayName === OWN_CLUB_NAME,
-    isPending: isTeamCell && parsed.anchor == null,
-    encountId: encountMatch ? Number(encountMatch[1]) : 0,
-    resultType,
-    borderBottom,
-    borderRight,
+    ...EMPTY_CELL,
+    kind: "team",
+    text: name,
+    isHome: label.startsWith("*"),
+    isOwn: name === OWN_CLUB_NAME,
+    isPending: !/TeamId=\d/.test(team?.searchParams ?? ""),
+    borderBottom: true,
+  };
+}
+
+function scoreCell(score: RawLink): BracketCell {
+  return {
+    ...EMPTY_CELL,
+    kind: "result",
+    text: cleanText(score.label),
+    encountId: toNumber(/EncountId=(\d+)/.exec(score.searchParams ?? "")?.[1]),
+    resultType: score.linkPath === "tableau-results" ? "tableau" : "encount",
   };
 }
 
 export function mapDrawResults(payload: unknown): BracketResponse {
-  const table = (payload as { I2cm?: { DrawResults?: { Table?: unknown } } }).I2cm?.DrawResults
-    ?.Table as { Row?: unknown; nbRows?: number; nbCols?: number } | undefined;
-  const nbCols = toNumber(table?.nbCols);
-  const nbRows = toNumber(table?.nbRows);
-  if (!table || nbCols <= 0 || nbRows <= 0) {
+  const raw = payload as { results?: RawItem[] } | null;
+  const items = (raw?.results ?? [])
+    .map((item) => ({ ...item, col: toNumber(item.position?.column) - 1, row: toNumber(item.position?.row) - 1 }))
+    .filter((item) => item.col >= 0 && item.row >= 0);
+  if (items.length === 0) {
     return { rows: 0, cols: 0, grid: [] };
   }
 
-  const fullGrid: Array<Array<BracketCell | null>> = Array.from({ length: nbRows }, () =>
-    Array.from({ length: nbCols }, () => null),
-  );
-  for (const row of asArray<{ Cell?: unknown }>(table.Row as never)) {
-    for (const rawCell of asArray<RawCell>(row.Cell as never)) {
-      const rowIndex = toNumber(rawCell.rowNb) - 1;
-      const colIndex = toNumber(rawCell.colNb) - 1;
-      if (rowIndex >= 0 && rowIndex < nbRows && colIndex >= 0 && colIndex < nbCols) {
-        fullGrid[rowIndex]![colIndex] = buildCell(rawCell);
-      }
+  const cols = Math.max(...items.map((item) => item.col)) + 1;
+  // Eine Zeile mehr: Das Resultat steht unter dem Sieger.
+  const rows = Math.max(...items.map((item) => item.row + (item.score ? 1 : 0))) + 1;
+  const grid: Array<Array<BracketCell | null>> = Array.from({ length: rows }, () => Array.from({ length: cols }, () => null));
+  for (const item of items) {
+    grid[item.row]![item.col] = teamCell(item.team);
+    if (item.score) grid[item.row + 1]![item.col] = scoreCell(item.score);
+  }
+  for (const item of items) {
+    const feeders = items.filter((other) => other.col === item.col - 1).map((other) => other.row);
+    const above = Math.max(...feeders.filter((row) => row < item.row));
+    const below = Math.min(...feeders.filter((row) => row > item.row));
+    if (!Number.isFinite(above) || !Number.isFinite(below)) continue;
+    for (let row = above + 1; row <= below; row++) {
+      grid[row]![item.col - 1] = { ...(grid[row]![item.col - 1] ?? EMPTY_CELL), borderRight: true };
     }
   }
-
-  // Führende und abschliessende komplett leere Zeilen entfernen (Geometrie bleibt erhalten).
-  const hasContent = (cells: Array<BracketCell | null>): boolean => cells.some((cell) => cell !== null);
-  const first = fullGrid.findIndex(hasContent);
-  let last = fullGrid.length - 1;
-  while (last >= 0 && !hasContent(fullGrid[last]!)) last -= 1;
-  if (first < 0) {
-    return { rows: 0, cols: nbCols, grid: [] };
-  }
-  const grid = fullGrid.slice(first, last + 1);
-  return { rows: grid.length, cols: nbCols, grid };
+  return { rows, cols, grid };
 }

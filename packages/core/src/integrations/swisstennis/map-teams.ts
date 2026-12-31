@@ -1,8 +1,8 @@
 /**
- * EntryPage → Liste der Interclub-Teams eines Jahres (jahresspezifische TeamIDs).
+ * club-teams → Liste der Interclub-Teams eines Jahres (jahresspezifische TeamIDs).
  */
 import type { Gender, ResultsTeam } from "@tcw/shared";
-import { asArray, cleanText, toNumber } from "./normalize.js";
+import { cleanText, toNumber } from "./normalize.js";
 
 interface SplitLiga {
   gender: Gender | "";
@@ -53,31 +53,27 @@ function genderRank(gender: Gender | ""): number {
   return 9;
 }
 
-interface RawEntryTeam {
-  teamId?: number | string;
-  icLigue?: { IcLigue?: { lgName?: string } };
-  icTeamPoolSet?: { IcTeamPool?: { icPool?: { IcPool?: { poolName2?: unknown } } } };
+interface RawClubTeam {
+  id?: number;
+  ligue?: { name?: { de?: string } };
+  group?: number;
 }
 
-export function mapEntryPageToTeams(payload: unknown): ResultsTeam[] {
-  const root = payload as { I2cm?: { Mitglied?: { icTeamSet?: { IcTeam?: unknown } } } };
-  const rawTeams = asArray<RawEntryTeam>(
-    root.I2cm?.Mitglied?.icTeamSet?.IcTeam as RawEntryTeam | RawEntryTeam[] | undefined,
-  );
+/** `payload` ist `null`, solange die neue Saison eröffnet, aber noch leer ist. */
+export function mapClubTeams(payload: unknown): ResultsTeam[] {
+  const rawTeams = (payload as { teams?: RawClubTeam[] } | null)?.teams ?? [];
 
   const teams: ResultsTeam[] = rawTeams
     .map((item) => {
-      const teamId = toNumber(item.teamId, 0);
-      const liga = cleanText(item.icLigue?.IcLigue?.lgName ?? "–") || "–";
+      const liga = cleanText(item.ligue?.name?.de) || "–";
       const { gender, prefix } = splitLigaName(liga);
-      const group = item.icTeamPoolSet?.IcTeamPool?.icPool?.IcPool?.poolName2;
       return {
-        teamId,
+        teamId: toNumber(item.id),
         liga,
         label: liga,
         gender,
         prefix,
-        group: group == null ? "" : cleanText(group),
+        group: cleanText(item.group),
       };
     })
     .filter((team) => team.teamId > 0);

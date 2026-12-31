@@ -1,6 +1,6 @@
 /**
- * TeamResults → Gruppenspiele, Rangliste (poolRank-Hybrid) und – sofern die
- * Gruppenphase abgeschlossen ist – die zu ladende Auf-/Abstiegsrunde.
+ * team-results → Gruppenspiele, Rangliste und – sofern die Gruppenphase
+ * abgeschlossen ist – die zu ladende Auf-/Abstiegsrunde.
  */
 import {
   OWN_CLUB_NAME,
@@ -9,116 +9,71 @@ import {
   type StandingRow,
   type TeamResultsResponse,
 } from "@tcw/shared";
-import { asArray, cleanText, clubNameFromIcTeam, toNumber } from "./normalize.js";
+import { cleanText, toNumber } from "./normalize.js";
 
 interface RawStanding {
-  poolRank?: number;
-  nbMatch?: number;
-  nbWonSet?: number;
-  nbLostSet?: number;
-  nbSetDiff?: number;
-  nbGameDiff?: number;
-  icTeam?: unknown;
+  rank?: number;
+  teamName?: string;
+  points?: number;
+  sets?: string;
 }
 
-interface RawDate {
-  day?: number;
-  month?: number;
-  hour?: number;
-  minute?: number;
+interface RawEncounter {
+  encounterId?: number;
+  round?: string;
+  date?: string;
+  homeTeamName?: string;
+  visitTeamName?: string;
+  homeTeamScore?: number;
+  visitTeamScore?: number;
 }
 
-interface RawEncount {
-  encountId?: number;
-  nbRound?: number;
-  validated?: number | string;
-  enDate?: RawDate;
-  enPlannedTime?: RawDate;
-  icTeamHomeTeam?: unknown;
-  icTeamVisitTeam?: unknown;
-  homeTmWonMatch?: number;
-  visitTmWonMatch?: number;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function formatMatchDate(encount: RawEncount): string {
-  const date = encount.enDate;
-  if (date?.day == null || date?.month == null) {
-    return "–";
-  }
-  const base = `${pad2(date.day)}.${pad2(date.month + 1)}`;
-  const time = encount.enPlannedTime;
-  if (time && (time.hour ?? 0) + (time.minute ?? 0) > 0) {
-    return `${base} · ${time.hour}:${pad2(time.minute ?? 0)}`;
-  }
-  return base;
-}
-
-function isValidated(value: number | string | undefined): boolean {
-  return value === 1 || value === "1";
-}
-
-function sortStandings(rows: RawStanding[]): RawStanding[] {
-  const ranks = rows.map((row) => toNumber(row.poolRank, 0));
-  const allPositive = ranks.every((rank) => rank > 0);
-  const allUnique = new Set(ranks).size === ranks.length;
-  if (allPositive && allUnique) {
-    return [...rows].sort((a, b) => toNumber(a.poolRank) - toNumber(b.poolRank));
-  }
-  return [...rows].sort((a, b) => {
-    const byMatch = toNumber(b.nbMatch) - toNumber(a.nbMatch);
-    if (byMatch !== 0) return byMatch;
-    const bySet = toNumber(b.nbSetDiff) - toNumber(a.nbSetDiff);
-    if (bySet !== 0) return bySet;
-    const byGame = toNumber(b.nbGameDiff) - toNumber(a.nbGameDiff);
-    if (byGame !== 0) return byGame;
-    return clubNameFromIcTeam(a.icTeam).localeCompare(clubNameFromIcTeam(b.icTeam), "de-CH", {
-      sensitivity: "base",
-    });
-  });
+interface RawTeamResults {
+  leagueId?: string;
+  group?: number;
+  subtitle?: { de?: string };
+  results?: RawEncounter[];
+  ranking?: RawStanding[];
+  tableau?: { results?: unknown[] };
 }
 
 function toStandingRow(raw: RawStanding, index: number): StandingRow {
-  const teamName = clubNameFromIcTeam(raw.icTeam);
+  const teamName = cleanText(raw.teamName) || "–";
   return {
     rank: index + 1,
     teamName,
-    points: String(toNumber(raw.nbMatch)),
-    sets: `${toNumber(raw.nbWonSet)}-${toNumber(raw.nbLostSet)}`,
+    points: String(toNumber(raw.points)),
+    sets: cleanText(raw.sets).replaceAll(" ", ""),
     isOwn: teamName === OWN_CLUB_NAME,
   };
 }
 
-function toGroupMatch(raw: RawEncount): GroupMatch {
-  const home = clubNameFromIcTeam(raw.icTeamHomeTeam);
-  const away = clubNameFromIcTeam(raw.icTeamVisitTeam);
-  const validated = isValidated(raw.validated);
+function toGroupMatch(raw: RawEncounter, times: ReadonlyMap<number, string>): GroupMatch {
+  const home = cleanText(raw.homeTeamName) || "–";
+  const away = cleanText(raw.visitTeamName) || "–";
+  const homeScore = toNumber(raw.homeTeamScore);
+  const awayScore = toNumber(raw.visitTeamScore);
+  // Ein Feld "gespielt" gibt es nicht. 0:0 ist als Endstand unmöglich, jede Partie zählt für eine Seite.
+  const validated = homeScore + awayScore > 0;
+  const encountId = toNumber(raw.encounterId);
+  const date = cleanText(raw.date) || "–";
+  const time = times.get(encountId);
   return {
-    round: String(toNumber(raw.nbRound)),
-    date: formatMatchDate(raw),
+    round: cleanText(raw.round),
+    date: time ? `${date} · ${time.replace(/^0/, "")}` : date,
     home,
     away,
     homeIsOwn: home === OWN_CLUB_NAME,
     awayIsOwn: away === OWN_CLUB_NAME,
     validated,
-    result: validated ? `${toNumber(raw.homeTmWonMatch)}:${toNumber(raw.visitTmWonMatch)}` : "",
-    encountId: toNumber(raw.encountId),
+    result: validated ? `${homeScore}:${awayScore}` : "",
+    encountId,
   };
 }
 
 function isThirdLeague(lgName: string): boolean {
   const normalized = lgName.replace(/\s+/g, "").toUpperCase();
   return normalized.includes("3L") || normalized.includes("3.LIGA");
-}
-
-function isGroupPhaseComplete(ended: number, encounts: RawEncount[]): boolean {
-  if (ended === 1) {
-    return true;
-  }
-  return encounts.length > 0 && encounts.every((encount) => isValidated(encount.validated));
 }
 
 function determineBracket(
@@ -147,37 +102,20 @@ function determineBracket(
   return null;
 }
 
+/** @param times Uhrzeiten je Begegnung ("09:00"); team-results nennt nur den Tag. */
 export function mapTeamResults(
   payload: unknown,
-  _year: string,
-  options: { brackets?: boolean } = {},
+  options: { brackets?: boolean; times?: ReadonlyMap<number, string> } = {},
 ): TeamResultsResponse {
-  const withBrackets = options.brackets ?? true;
-  const root = (payload as { I2cm?: Record<string, unknown> }).I2cm ?? {};
-  const pool = root.IcPool as
-    | { ended?: number; poolName2?: unknown; icTeamPoolSet?: { IcTeamPool?: unknown } }
-    | undefined;
-  const ligue = root.IcLigue as { ligueId?: number; lgName?: string } | undefined;
+  const raw = payload as RawTeamResults;
+  const matches = (raw.results ?? []).map((encounter) => toGroupMatch(encounter, options.times ?? new Map()));
+  const standings = [...(raw.ranking ?? [])]
+    .sort((a, b) => toNumber(a.rank) - toNumber(b.rank))
+    .map(toStandingRow);
 
-  const encounts = asArray<RawEncount>(root.IcEncount as RawEncount | RawEncount[] | undefined);
-  const sortedEncounts = [...encounts].sort((a, b) => {
-    const byRound = toNumber(a.nbRound, 999) - toNumber(b.nbRound, 999);
-    if (byRound !== 0) return byRound;
-    return toNumber(a.enDate?.day, 99) - toNumber(b.enDate?.day, 99);
-  });
-  const matches = sortedEncounts.map(toGroupMatch);
+  const liga = cleanText(raw.subtitle?.de);
+  const complete = (raw.tableau?.results ?? []).length > 0 || (matches.length > 0 && matches.every((match) => match.validated));
+  const bracket = (options.brackets ?? true) ? determineBracket(standings, toNumber(raw.leagueId), liga, complete) : null;
 
-  const rawStandings = asArray<RawStanding>(
-    pool?.icTeamPoolSet?.IcTeamPool as RawStanding | RawStanding[] | undefined,
-  );
-  const standings = sortStandings(rawStandings).map((standing, index) => toStandingRow(standing, index));
-
-  const liga = cleanText(ligue?.lgName ?? "");
-  const group = pool?.poolName2 == null ? "" : cleanText(pool.poolName2);
-  const complete = isGroupPhaseComplete(toNumber(pool?.ended), sortedEncounts);
-  const bracket = withBrackets
-    ? determineBracket(standings, toNumber(ligue?.ligueId), liga, complete)
-    : null;
-
-  return { title: liga, liga, group, matches, standings, bracket };
+  return { title: liga, liga, group: cleanText(raw.group), matches, standings, bracket };
 }

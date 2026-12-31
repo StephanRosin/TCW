@@ -86,19 +86,19 @@ export async function refreshOrderOfPlay(
   const tournamentId = tournamentConfig.swisstennisTournamentId;
   // Eigener Client mit TTL 0 ⇒ immer frischer Abruf (umgeht den 30-Min-Cache).
   const client = new SwisstennisClient(0, config.swisstennisTimeoutMs);
-  const meta = mapTournamentMeta(await client.fetchTournamentData(tournamentInfoUrl(tournamentId)));
+  const meta = mapTournamentMeta(await client.fetchData(tournamentInfoUrl(tournamentId)));
 
   // Termine kommen aus dem Spielplan, und der liefert nur einzelne Tage.
   // Hier reichen heute und morgen - genau die Tage, um die es geht.
   const dates = orderOfPlayDates(now, 1);
-  const schedule = await loadGamePlanDays((url) => client.fetchTournamentData(url), tournamentId, dates);
+  const schedule = await loadGamePlanDays((url) => client.fetchData(url), tournamentId, dates);
 
   const records: MatchRecord[] = [];
   const extras: EventExtras[] = [];
   for (const eventMeta of meta.events) {
     const matchesUrl = matchesUrlFor(eventMeta);
     if (!matchesUrl) continue;
-    const payload = await client.fetchTournamentData(matchesUrl);
+    const payload = await client.fetchData(matchesUrl);
     const isDouble = eventMeta.isDouble;
     records.push(
       ...mapEventMatches(payload, eventMeta.mode, eventMeta.eventName, eventMeta.eventId, isDouble, schedule),

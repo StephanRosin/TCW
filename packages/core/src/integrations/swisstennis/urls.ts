@@ -1,14 +1,10 @@
 /**
- * URL-Bildung für die Swisstennis-Wettbewerbs-Endpunkte.
- *
- * Beide Wettbewerbe nutzen dieselben Servlets, nur mit eigenem Pfad-Präfix:
- * Interclub `/ic.../`, Team-Challenge `/hic.../`. Die laufende SwissTennis-Saison
- * liegt unter dem Pfad ohne Jahr (`/ic/`), archivierte Saisons mit Jahr
- * (`/ic{YYYY}/`) – siehe `seasonServlet`.
+ * URL-Bildung für Interclub (`ic`) und Team-Challenge (`hic`) auf der API, die mytennis.ch benutzt.
+ * Beide Wettbewerbe haben dieselben Endpunkte und unterscheiden sich nur im Parameter `competition`.
  */
 import { OWN_CLUB_ID, type ResultType } from "@tcw/shared";
 
-const BASE = "https://comp.swisstennis.ch";
+const BASE = "https://low-scalability.microservices.swisstennis.ch/interclub";
 
 function currentYear(): string {
   return String(new Date().getFullYear());
@@ -23,42 +19,48 @@ export function normalizeYear(year: string | undefined): string {
 /**
  * Kandidaten-URLs einer Saison, in Abrufreihenfolge.
  *
- * Swisstennis führt die laufende Saison unter `/ic/` und verschiebt sie nach
- * `/ic{YYYY}/`, sobald die nächste Saison eröffnet ist – nicht zum Jahreswechsel.
- * Im Dezember 2026 war `/ic/` bereits leer, 2026 nur noch unter `/ic2026/`.
- * Für das laufende Jahr wird deshalb zuerst der Jahrespfad versucht und nur bei
- * HTTP 404 (Saison noch nicht archiviert) der Pfad ohne Jahr.
+ * Mit `year` liefert Swisstennis nur archivierte Saisons, die laufende ohne `year`. Archiviert wird,
+ * sobald die nächste Saison eröffnet ist, nicht zum Jahreswechsel. Für das laufende Jahr wird deshalb
+ * zuerst mit Jahr gefragt und nur bei 404 (noch nicht archiviert) ohne.
  */
-function seasonServlet(competition: string, year: string | undefined, path: string): string[] {
+function seasonUrls(competition: string, year: string | undefined, path: string, params: Record<string, string | number>): string[] {
   const normalized = normalizeYear(year);
-  const archived = `${BASE}/${competition}${normalized}/servlet/${path}`;
-  return normalized === currentYear() ? [archived, `${BASE}/${competition}/servlet/${path}`] : [archived];
+  const url = (extra: Record<string, string>): string => {
+    const query = new URLSearchParams({ competition, lang: "de", ...extra });
+    for (const [key, value] of Object.entries(params)) query.set(key, String(value));
+    return `${BASE}/${path}?${query.toString()}`;
+  };
+  const archived = url({ year: normalized });
+  return normalized === currentYear() ? [archived, url({})] : [archived];
 }
 
-export function entryPageUrl(competition: string, year: string | undefined): string[] {
-  return seasonServlet(competition, year, `EntryPage?ClubName=${OWN_CLUB_ID}&outputFormat=XML`);
+export function clubTeamsUrl(competition: string, year: string | undefined): string[] {
+  return seasonUrls(competition, year, "club-teams", { clubId: OWN_CLUB_ID });
 }
 
-export function clubResultUrl(competition: string, year: string | undefined): string[] {
-  return seasonServlet(competition, year, `ClubResult?ClubName=${OWN_CLUB_ID}&Lang=de&outputFormat=XML`);
+export function clubResultsUrl(competition: string, year: string | undefined): string[] {
+  return seasonUrls(competition, year, "club-results", { clubName: OWN_CLUB_ID });
 }
 
 /**
- * DrawResults nach EncountId (Playoff-Metadaten der Spieltermine), unter derselben Saison-Adresse
- * wie der ClubResult, der geantwortet hat – so stammen Termine und Playoff-Daten nie aus zwei Saisons.
+ * Tableau-Begegnung in derselben Saison wie die Vereinsresultate, die geantwortet haben –
+ * so stammen Termine und Playoff-Daten nie aus zwei Saisons.
  */
-export function drawMetaByEncountUrl(clubResultUrl: string, encountId: number): string {
-  const servletBase = clubResultUrl.slice(0, clubResultUrl.indexOf("/servlet/") + "/servlet/".length);
-  return `${servletBase}DrawResults?EncountId=${encountId}&Lang=D&outputFormat=XML`;
+export function tableauUrlOfSeason(answeredClubResultsUrl: string, encountId: number): string {
+  const url = new URL(answeredClubResultsUrl.replace("/club-results?", "/tableau-results?"));
+  url.searchParams.delete("clubName");
+  url.searchParams.set("encounterId", String(encountId));
+  return url.toString();
 }
 
-/** Öffentliche (HTML-)Seite zu einer ClubResult-Abfrage. */
-export function clubResultPageUrl(clubResultUrl: string): string {
-  return clubResultUrl.replace("&outputFormat=XML", "");
+/** Öffentliche Seite auf mytennis.ch zu einer Abfrage der Vereinsresultate. */
+export function clubResultPageUrl(answeredClubResultsUrl: string, mytennisPath: string): string {
+  const year = new URL(answeredClubResultsUrl).searchParams.get("year");
+  return `https://www.mytennis.ch/de/${mytennisPath}/vereinsergebnisse?clubId=${OWN_CLUB_ID}${year ? `&year=${year}` : ""}`;
 }
 
 export function teamResultsUrl(competition: string, teamId: number, year: string | undefined): string[] {
-  return seasonServlet(competition, year, `TeamResults?TeamId=${teamId}&Lang=de&outputFormat=XML`);
+  return seasonUrls(competition, year, "team-results", { teamId });
 }
 
 export function encountResultsUrl(
@@ -67,8 +69,7 @@ export function encountResultsUrl(
   year: string | undefined,
   type: ResultType,
 ): string[] {
-  const servletName = type === "tableau" ? "TableauResults" : "EncountResults";
-  return seasonServlet(competition, year, `${servletName}?EncountId=${encountId}&Lang=de&outputFormat=XML`);
+  return seasonUrls(competition, year, type === "tableau" ? "tableau-results" : "encounter-results", { encounterId: encountId });
 }
 
 export function drawResultsUrl(
@@ -77,9 +78,5 @@ export function drawResultsUrl(
   promotion: 0 | 1,
   year: string | undefined,
 ): string[] {
-  return seasonServlet(
-    competition,
-    year,
-    `DrawResults?LigueId=${ligueId}&Promotion=${promotion}&Lang=de&outputFormat=XML`,
-  );
+  return seasonUrls(competition, year, "draw-results", { leagueId: ligueId, promotion });
 }

@@ -17,6 +17,8 @@ const DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/;
 // ab, sodass On-Demand-Abrufe keine zusätzlichen Logins auslösen.
 const CACHE_TTL_MS = 65 * 60 * 1000;
 const MAX_OFFSET_DAYS = 14;
+/** Nach einem Fehler so lange kein neuer Login durch Seitenaufrufe: GotCourts stuft gehäufte Logins als Bot ein. */
+const RETRY_AFTER_MS = 30 * 60 * 1000;
 
 interface CacheEntry {
   fetchedAt: number;
@@ -50,21 +52,36 @@ function resolveTarget(atIso: string | undefined): { date: string; nowSec: numbe
 
 export class GotCourtsService {
   private readonly cache = new Map<string, CacheEntry>();
+  private failedAt = 0;
 
   constructor(private readonly credentials: GotCourtsCredentials | null) {}
 
-  private async listForDate(date: string): Promise<GotCourtsReservationList> {
+  /** Einziger Weg zu GotCourts, damit jeder Fehler die Pause startet. */
+  private async load(date: string): Promise<GotCourtsReservationList> {
+    try {
+      const list = await fetchReservationList(this.credentials!, date);
+      this.failedAt = 0;
+      this.cache.set(date, { fetchedAt: Date.now(), list });
+      return list;
+    } catch (error) {
+      this.failedAt = Date.now();
+      throw error;
+    }
+  }
+
+  /** `null` während der Pause nach einem Fehler. */
+  private async listForDate(date: string): Promise<GotCourtsReservationList | null> {
     const cached = this.cache.get(date);
     const now = Date.now();
     if (cached && now - cached.fetchedAt < CACHE_TTL_MS) {
       return cached.list;
     }
-    const list = await fetchReservationList(this.credentials!, date);
+    if (now - this.failedAt < RETRY_AFTER_MS) return null;
+    const list = await this.load(date);
     // Abgelaufene Tage entfernen, sonst waechst der Cache mit jedem Kalendertag.
     for (const [key, entry] of this.cache) {
       if (now - entry.fetchedAt >= CACHE_TTL_MS) this.cache.delete(key);
     }
-    this.cache.set(date, { fetchedAt: now, list });
     return list;
   }
 
@@ -76,23 +93,21 @@ export class GotCourtsService {
   /** Erneuert die heutige Tagesliste aktiv (vom stündlichen :59-Job genutzt). */
   async refreshToday(): Promise<void> {
     if (!this.credentials) return;
-    const date = localDate(new Date());
-    const list = await fetchReservationList(this.credentials, date);
-    this.cache.set(date, { fetchedAt: Date.now(), list });
+    await this.load(localDate(new Date()));
   }
 
   /** Liefert die Belegungs-Blöcke; `atIso` überschreibt den Zeitpunkt (Tests). */
   async getOccupancy(atIso?: string): Promise<CourtsResponse> {
     const { date, nowSec } = resolveTarget(atIso);
-    if (!this.credentials) {
-      return { date, available: false, blocks: [], courts: [], hours: [] };
-    }
+    const unavailable = { date, available: false, blocks: [], courts: [], hours: [] };
+    if (!this.credentials) return unavailable;
     try {
       const list = await this.listForDate(date);
+      if (list === null) return unavailable;
       return { date, available: true, blocks: buildCourtBlocks(list, nowSec), ...buildCourtDay(list) };
     } catch (error) {
       console.warn(`GotCourts: Belegung für ${date} nicht abrufbar: ${(error as Error).message}`);
-      return { date, available: false, blocks: [], courts: [], hours: [] };
+      return unavailable;
     }
   }
 }

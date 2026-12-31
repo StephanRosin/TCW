@@ -27,9 +27,3 @@ export function cleanText(value: unknown): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-/** Liefert den Clubnamen aus einem `icTeam`-Knoten. */
-export function clubNameFromIcTeam(node: unknown): string {
-  const team = node as { IcTeam?: { mitglied?: { Mitglied?: { icName?: string } } } } | undefined;
-  return cleanText(team?.IcTeam?.mitglied?.Mitglied?.icName ?? "–");
-}

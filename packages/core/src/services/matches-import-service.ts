@@ -1,22 +1,19 @@
 /**
- * Import der Spieltermine aus der Swisstennis-ClubResult-API.
+ * Import der Spieltermine aus der Swisstennis-API (`club-results`).
  *
  * Ersetzt den bisherigen stündlichen `import_clubresult.py`-Cronjob. Idempotent:
  * Bei Erfolg werden die Spieltermine des Jahres atomar ersetzt; schlägt der
  * Abruf fehl, bleiben die bestehenden Daten erhalten.
  */
-import { toErrorMessage } from "@tcw/shared";
+import { OWN_CLUB_NAME, toErrorMessage } from "@tcw/shared";
 import type { AppConfig } from "../config.js";
 import { sql } from "kysely";
 import type { TcwDb } from "../db/kysely.js";
 import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
-import { clubResultUrl, drawMetaByEncountUrl, normalizeYear } from "../integrations/swisstennis/urls.js";
-import { asArray, cleanText, toNumber } from "../integrations/swisstennis/normalize.js";
-
-const MONTHS_DE = [
-  "Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember",
-];
+import { clubResultsUrl, normalizeYear, tableauUrlOfSeason } from "../integrations/swisstennis/urls.js";
+import { mapClubResults, MONTHS_DE, type ClubEncounter } from "../integrations/swisstennis/map-club-results.js";
+import { encountTitleParts } from "../integrations/swisstennis/map-encount.js";
+import { toNumber } from "../integrations/swisstennis/normalize.js";
 
 const NO_RESULT = "–:–";
 const MATCHES_LOCK = 72_390_004;
@@ -26,19 +23,6 @@ const MATCHES_LOCK = 72_390_004;
  * Spieltermine veröffentlicht. Es wird nichts geschrieben, die gespeicherten Termine bleiben.
  */
 export class MatchesNotPublishedError extends Error {}
-
-interface RawScheduleMatch {
-  HomeTeam?: { content?: string };
-  VisitTeam?: { content?: string };
-  validated?: number;
-  Schedule?: { Month?: number; Day?: number; Hour?: number; Minute?: number };
-  nbRound?: number;
-  Ligue?: { Text?: string };
-  id?: number;
-  Date?: string;
-  home?: boolean;
-  Result?: { Text?: string };
-}
 
 interface ImportedMatch {
   year: string;
@@ -58,88 +42,64 @@ interface ImportedMatch {
   playoffLigueId: number;
   sortMonth: number;
   sortDay: number;
-  sortHour: number;
-  sortMinute: number;
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function formatTime(schedule: RawScheduleMatch["Schedule"]): string {
-  if (schedule?.Hour == null) {
-    return "";
-  }
-  return `${pad2(schedule.Hour)}:${pad2(schedule.Minute ?? 0)}`;
-}
-
-function formatResult(match: RawScheduleMatch): string {
-  if (match.validated !== 1) {
-    return NO_RESULT;
-  }
-  const text = cleanText(match.Result?.Text ?? "").replace(" : ", ":");
-  return text || NO_RESULT;
-}
-
-function formatUpdatedAt(today: { day?: number; month?: number; year?: number } | undefined): string {
-  if (today?.day == null || today?.month == null || today?.year == null) {
-    return "";
-  }
-  const monthName = MONTHS_DE[today.month] ?? "";
-  return monthName ? `${today.day}. ${monthName} ${today.year}` : "";
+function formatUpdatedAt(today: Date): string {
+  return `${today.getDate()}. ${MONTHS_DE[today.getMonth()]} ${today.getFullYear()}`;
 }
 
 async function loadPlayoffMeta(
   client: SwisstennisClient,
   encountId: number,
-  clubResultUrl: string,
+  answeredUrl: string,
 ): Promise<{ type: string; title: string; ligueId: number }> {
   if (encountId <= 0) {
     return { type: "", title: "", ligueId: 0 };
   }
   // No catch: a failed lookup fails the import (data stays) instead of blanking the playoff fields.
-  const payload = (await client.fetchData(drawMetaByEncountUrl(clubResultUrl, encountId))) as {
-    I2cm?: { DrawResults?: { Promotion?: number; Title?: string; LigueId?: number } };
+  const payload = (await client.fetchData(tableauUrlOfSeason(answeredUrl, encountId))) as { title?: string; leagueId?: number } | null;
+  // "NLC Herren,\n Abstieg Runde 4,\n Landskron - Waidberg ZH,\n 7:2"
+  const [liga = "", round = ""] = encountTitleParts(payload?.title);
+  const direction = /^(Aufstieg|Abstieg)\b/.exec(round)?.[1];
+  if (!direction) {
+    throw new Error(`Auf-/Abstiegsspiel ${encountId}: Richtung im Titel nicht erkannt („${payload?.title ?? ""}“).`);
+  }
+  return {
+    type: direction === "Aufstieg" ? "promotion" : "relegation",
+    title: `${liga}: ${direction}`,
+    ligueId: toNumber(payload?.leagueId),
   };
-  const draw = payload.I2cm?.DrawResults;
-  const promotion = toNumber(draw?.Promotion, -1);
-  const nonPromotion = promotion === 0 ? "relegation" : "";
-  const type = promotion === 1 ? "promotion" : nonPromotion;
-  return { type, title: cleanText(draw?.Title ?? ""), ligueId: toNumber(draw?.LigueId) };
 }
 
 async function toImportedMatch(
-  raw: RawScheduleMatch,
+  encounter: ClubEncounter,
   isPlayoff: boolean,
   year: string,
   client: SwisstennisClient,
-  clubResultUrl: string,
+  answeredUrl: string,
 ): Promise<ImportedMatch> {
-  const encountId = toNumber(raw.id);
   const playoffMeta = isPlayoff
-    ? await loadPlayoffMeta(client, encountId, clubResultUrl)
+    ? await loadPlayoffMeta(client, encounter.encountId, answeredUrl)
     : { type: "", title: "", ligueId: 0 };
-  const schedule = raw.Schedule;
   return {
     year,
-    round: raw.nbRound == null ? "" : String(raw.nbRound),
-    date: cleanText(raw.Date ?? ""),
-    time: formatTime(schedule),
-    liga: cleanText(raw.Ligue?.Text ?? ""),
-    home: cleanText(raw.HomeTeam?.content ?? ""),
-    away: cleanText(raw.VisitTeam?.content ?? ""),
-    result: formatResult(raw),
-    encountId,
-    validated: raw.validated === 1 ? 1 : 0,
-    isHomeOwn: raw.home ? 1 : 0,
+    round: encounter.round,
+    date: encounter.date,
+    time: encounter.time,
+    liga: encounter.liga,
+    home: encounter.home,
+    away: encounter.away,
+    result: encounter.result || NO_RESULT,
+    encountId: encounter.encountId,
+    validated: encounter.result ? 1 : 0,
+    // startsWith: ein zweites Team in derselben Liga heisst "Waidberg ZH 2".
+    isHomeOwn: encounter.home.startsWith(OWN_CLUB_NAME) ? 1 : 0,
     playoff: isPlayoff ? 1 : 0,
     playoffType: playoffMeta.type,
     playoffTitle: playoffMeta.title,
     playoffLigueId: playoffMeta.ligueId,
-    sortMonth: toNumber(schedule?.Month, 99),
-    sortDay: toNumber(schedule?.Day, 99),
-    sortHour: toNumber(schedule?.Hour, 99),
-    sortMinute: toNumber(schedule?.Minute, 99),
+    sortMonth: encounter.month,
+    sortDay: encounter.day,
   };
 }
 
@@ -147,8 +107,8 @@ function compareMatches(a: ImportedMatch, b: ImportedMatch): number {
   return (
     a.sortMonth - b.sortMonth ||
     a.sortDay - b.sortDay ||
-    a.sortHour - b.sortHour ||
-    a.sortMinute - b.sortMinute ||
+    // Ohne Uhrzeit ans Ende des Tages.
+    (a.time || "99").localeCompare(b.time || "99") ||
     Number(a.round || 99) - Number(b.round || 99) ||
     a.playoff - b.playoff
   );
@@ -205,7 +165,7 @@ async function writeMatches(
 
 /**
  * Doppelt-Schutz: SwissTennis-Begegnungs-Ids sind saisonübergreifend eindeutig. Stehen sie schon unter
- * einem anderen Jahr, liefert `/ic/` noch die alte Saison (Wechsel bei SwissTennis noch nicht erfolgt) –
+ * einem anderen Jahr, liefert SwissTennis noch die alte Saison (Wechsel bei SwissTennis noch nicht erfolgt) –
  * gespeichert unter dem neuen Jahr wären alle Spiele doppelt.
  */
 async function yearAlreadyHolding(database: TcwDb, year: string, encountIds: number[]): Promise<string | undefined> {
@@ -250,26 +210,14 @@ export function createMatchesImporter(config: AppConfig, database: TcwDb): Match
     async importMatches(yearInput) {
       const year = normalizeYear(yearInput);
       try {
-        const season = await client.fetchSeason(clubResultUrl("ic", year));
-        const payload = season.payload as {
-          I2cm?: {
-            Today?: { day?: number; month?: number; year?: number };
-            Encounts?: { Encount?: unknown };
-            Tableaux?: { Encount?: unknown };
-          };
-        };
-        const root = payload.I2cm;
-        if (root === undefined) {
-          throw new Error("ClubResult lieferte keine lesbare Antwort.");
-        }
-        const group = asArray<RawScheduleMatch>(root.Encounts?.Encount as never);
-        const tableaux = asArray<RawScheduleMatch>(root.Tableaux?.Encount as never);
-        if (group.length === 0 && tableaux.length === 0) {
+        const season = await client.fetchSeason(clubResultsUrl("ic", year));
+        const { group, playoff } = mapClubResults(season.payload);
+        if (group.length === 0 && playoff.length === 0) {
           throw new MatchesNotPublishedError(
             `SwissTennis hat für ${year} noch keine Interclub-Spieltermine veröffentlicht. Die bisherigen Spieltermine bleiben auf der Webseite.`,
           );
         }
-        const heldBy = await yearAlreadyHolding(database, year, [...group, ...tableaux].map((raw) => toNumber(raw.id)));
+        const heldBy = await yearAlreadyHolding(database, year, [...group, ...playoff].map((encounter) => encounter.encountId));
         if (heldBy !== undefined) {
           throw new MatchesNotPublishedError(
             `SwissTennis zeigt noch die Spieltermine ${heldBy}, die Saison ${year} ist dort noch nicht eröffnet. Nichts importiert, damit keine Spiele doppelt gespeichert werden.`,
@@ -277,14 +225,14 @@ export function createMatchesImporter(config: AppConfig, database: TcwDb): Match
         }
 
         const matches: ImportedMatch[] = [];
-        for (const raw of group) {
-          matches.push(await toImportedMatch(raw, false, year, client, season.url));
+        for (const encounter of group) {
+          matches.push(await toImportedMatch(encounter, false, year, client, season.url));
         }
-        for (const raw of tableaux) {
-          matches.push(await toImportedMatch(raw, true, year, client, season.url));
+        for (const encounter of playoff) {
+          matches.push(await toImportedMatch(encounter, true, year, client, season.url));
         }
         matches.sort(compareMatches);
-        await writeMatches(database, year, matches, formatUpdatedAt(root.Today));
+        await writeMatches(database, year, matches, formatUpdatedAt(new Date()));
         return matches.length;
       } catch (error) {
         if (!(error instanceof MatchesNotPublishedError)) await recordImportError(database, toErrorMessage(error));

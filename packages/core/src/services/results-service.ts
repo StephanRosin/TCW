@@ -15,15 +15,16 @@ import { SwisstennisClient } from "../integrations/swisstennis/raw-client.js";
 import { INTERCLUB, type Competition } from "../integrations/swisstennis/competition.js";
 import {
   clubResultPageUrl,
-  clubResultUrl,
+  clubResultsUrl,
+  clubTeamsUrl,
   drawResultsUrl,
   encountResultsUrl,
-  entryPageUrl,
   normalizeYear,
   teamResultsUrl,
 } from "../integrations/swisstennis/urls.js";
-import { mapEntryPageToTeams } from "../integrations/swisstennis/map-teams.js";
+import { mapClubTeams } from "../integrations/swisstennis/map-teams.js";
 import { mapTeamResults } from "../integrations/swisstennis/map-team-results.js";
+import { mapClubTimes } from "../integrations/swisstennis/map-club-results.js";
 import { mapEncountDetail } from "../integrations/swisstennis/map-encount.js";
 import { mapDrawResults } from "../integrations/swisstennis/map-draw.js";
 
@@ -44,7 +45,7 @@ export function createResultsService(
     config.resultsCacheTtlSeconds * 1000,
     config.swisstennisTimeoutMs,
   );
-  const { urlPrefix, hasBrackets, mytennisPath, normalize } = competition;
+  const { code, hasBrackets, mytennisPath } = competition;
   const pageTtlMs = config.resultsCacheTtlSeconds * 1000;
   const pages = new Map<string, { url: string; until: number }>();
   const resolving = new Map<string, Promise<string>>();
@@ -56,8 +57,8 @@ export function createResultsService(
     const job = client
       .fetchSeason(candidates)
       .then(
-        ({ url }) => ({ url: clubResultPageUrl(url), ttl: pageTtlMs }),
-        () => ({ url: pages.get(year)?.url ?? clubResultPageUrl(candidates.at(-1)!), ttl: 5 * 60_000 }),
+        ({ url }) => ({ url: clubResultPageUrl(url, mytennisPath), ttl: pageTtlMs }),
+        () => ({ url: pages.get(year)?.url ?? clubResultPageUrl(candidates.at(-1)!, mytennisPath), ttl: 5 * 60_000 }),
       )
       .then(({ url, ttl }) => {
         pages.set(year, { url, until: Date.now() + ttl });
@@ -68,23 +69,39 @@ export function createResultsService(
     return job;
   }
 
+  /** team-results nennt nur den Tag, die Uhrzeit unserer Begegnungen steht in den Vereinsresultaten. */
+  async function clubTimes(year: string): Promise<ReadonlyMap<number, string>> {
+    try {
+      return mapClubTimes(await client.fetchSeasonData(clubResultsUrl(code, year)));
+    } catch (error) {
+      console.warn(`Swisstennis: Uhrzeiten nicht abrufbar, zeige nur das Datum. ${(error as Error).message}`);
+      return new Map();
+    }
+  }
+
+  /** Eine unbekannte Id beantwortet die API mit 200 und `null`. */
+  async function fetchExisting(urls: string[]): Promise<unknown> {
+    const payload = await client.fetchSeasonData(urls);
+    if (payload === null) throw new Error(`Swisstennis kennt den Eintrag nicht: ${urls[0]}`);
+    return payload;
+  }
+
   return {
     async listTeams(year) {
-      const payload = normalize(await client.fetchSeasonData(entryPageUrl(urlPrefix, year)));
-      return { items: mapEntryPageToTeams(payload) };
+      return { items: mapClubTeams(await client.fetchSeasonData(clubTeamsUrl(code, year))) };
     },
     async getTeamResults(teamId, year) {
-      const payload = normalize(await client.fetchSeasonData(teamResultsUrl(urlPrefix, teamId, year)));
-      return mapTeamResults(payload, normalizeYear(year), { brackets: hasBrackets });
+      const [payload, times] = await Promise.all([fetchExisting(teamResultsUrl(code, teamId, year)), clubTimes(year)]);
+      return mapTeamResults(payload, { brackets: hasBrackets, times });
     },
     async getEncountDetail(encountId, year, type) {
-      const payload = normalize(await client.fetchSeasonData(encountResultsUrl(urlPrefix, encountId, year, type)));
+      const payload = await fetchExisting(encountResultsUrl(code, encountId, year, type));
       return mapEncountDetail(payload, encountId, normalizeYear(year), type, mytennisPath);
     },
     async clubResultPage(year) {
-      const candidates = clubResultUrl(urlPrefix, year);
-      if (candidates.length === 1) return clubResultPageUrl(candidates[0]!);
-      // Laufendes Jahr: ob die Saison schon archiviert ist, weiss nur SwissTennis (siehe seasonServlet).
+      const candidates = clubResultsUrl(code, year);
+      if (candidates.length === 1) return clubResultPageUrl(candidates[0]!, mytennisPath);
+      // Laufendes Jahr: ob die Saison schon archiviert ist, weiss nur SwissTennis (siehe seasonUrls).
       // A known link is answered at once and refreshed in the background: /api/matches never waits on SwissTennis.
       const year4 = normalizeYear(year);
       const known = pages.get(year4);
@@ -93,8 +110,7 @@ export function createResultsService(
       return known.url;
     },
     async getDraw(ligueId, promotion, year) {
-      const payload = normalize(await client.fetchSeasonData(drawResultsUrl(urlPrefix, ligueId, promotion, year)));
-      return mapDrawResults(payload);
+      return mapDrawResults(await client.fetchSeasonData(drawResultsUrl(code, ligueId, promotion, year)));
     },
   };
 }

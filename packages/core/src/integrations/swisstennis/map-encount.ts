@@ -1,5 +1,5 @@
 /**
- * EncountResults/TableauResults → Begegnungsdetail mit Einzel- und
+ * encounter-results/tableau-results → Begegnungsdetail mit Einzel- und
  * Doppeltabellen, Klassierungen, Gewinner- und Walkover-Erkennung.
  */
 import {
@@ -8,118 +8,93 @@ import {
   type EncountMatch,
   type ResultType,
 } from "@tcw/shared";
-import { asArray, cleanText, toNumber } from "./normalize.js";
+import { cleanText, toNumber } from "./normalize.js";
 
-interface RawPlayer {
-  name?: string;
-  class?: string;
-}
-interface RawSideScore {
+interface RawSide {
+  members?: Array<{ name?: string }>;
   wo?: number;
-  sg1?: number;
-  sg2?: number;
-  sg3?: number;
 }
 interface RawMatch {
-  name?: number | string;
-  Scores?: { Home?: RawSideScore; Visit?: RawSideScore };
-  Players?: { Home?: { Player?: RawPlayer | RawPlayer[] }; Visit?: { Player?: RawPlayer | RawPlayer[] } };
+  position?: number;
+  players?: { home?: RawSide; away?: RawSide };
+  results?: string[];
+}
+interface RawTeam {
+  name?: string;
+  clubNumber?: number;
+  points?: number;
+}
+interface RawEncounter {
+  title?: string;
+  subtitle?: string;
+  homeTeam?: RawTeam;
+  awayTeam?: RawTeam;
+  singles?: RawMatch[];
+  doubles?: RawMatch[];
+  groupId?: number;
+}
+type SetScore = readonly [home: number, away: number];
+
+const MONTHS = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
+
+/**
+ * "Farsky David N4 (145)" → "Farsky David (N4)"; die Zahl ist die nationale Position.
+ * Achtung: Die API nennt die heutige Klassierung, nicht die vom Spieltag.
+ */
+function formatPlayer(raw: string | undefined): string {
+  const text = cleanText(raw) || "–";
+  const match = /^(.+) (\S+)$/.exec(text.replace(/ \(\d+\)$/, ""));
+  return match && isRankingToken(match[2]!) ? `${match[1]} (${match[2]})` : text;
 }
 
-const NO_SET = -1;
-const SET_KEYS: ReadonlyArray<keyof RawSideScore> = ["sg1", "sg2", "sg3"];
-
-function formatPlayer(player: RawPlayer): string {
-  const name = cleanText(player.name ?? "–");
-  const klass = cleanText(player.class ?? "");
-  return klass && isRankingToken(klass) ? `${name} (${klass})` : name;
+function sideNames(side: RawSide | undefined): string[] {
+  return (side?.members ?? []).map((member) => formatPlayer(member.name));
 }
 
-function sideNames(side: { Player?: RawPlayer | RawPlayer[] } | undefined): string[] {
-  return asArray<RawPlayer>(side?.Player).map(formatPlayer);
-}
-
-function isWalkover(home: RawSideScore, visit: RawSideScore): boolean {
-  return home.wo === 1 || visit.wo === 1;
-}
-
-/** Gespielte Sätze als "h:v"-Liste (ungespielte Sätze mit -1 werden übersprungen). */
-function playedSets(home: RawSideScore, visit: RawSideScore): string {
-  const sets: string[] = [];
-  let hasPlayed = false;
-  for (const key of SET_KEYS) {
-    const homeGames = toNumber(home[key], NO_SET);
-    const visitGames = toNumber(visit[key], NO_SET);
-    if (homeGames < 0 || visitGames < 0) {
-      continue;
-    }
-    if (homeGames > 0 || visitGames > 0) {
-      hasPlayed = true;
-    }
-    sets.push(`${homeGames}:${visitGames}`);
-  }
-  return hasPlayed ? sets.join(" ") : "";
-}
-
-function formatScore(home: RawSideScore, visit: RawSideScore): string {
-  const sets = playedSets(home, visit);
-  // Bei Aufgabe/Walkover zeigt Swisstennis das Teilergebnis plus "w.o." an.
-  if (isWalkover(home, visit)) {
-    return sets ? `${sets} w.o.` : "w.o.";
-  }
-  return sets || "–";
-}
-
-function determineHomeWinner(home: RawSideScore, visit: RawSideScore): boolean | null {
-  // wo=1 markiert die Gewinnerseite (die Begegnung wird ihr per Walkover/Aufgabe
-  // zugesprochen) – nicht die Seite, die aufgegeben hat.
-  if (home.wo === 1) return true;
-  if (visit.wo === 1) return false;
-  let homeSets = 0;
-  let visitSets = 0;
-  for (const key of SET_KEYS) {
-    const homeGames = toNumber(home[key], NO_SET);
-    const visitGames = toNumber(visit[key], NO_SET);
-    if (homeGames < 0 || visitGames < 0) continue;
-    if (homeGames > visitGames) homeSets += 1;
-    else if (visitGames > homeGames) visitSets += 1;
-  }
-  if (homeSets === 0 && visitSets === 0) {
-    return null;
-  }
-  if (homeSets >= 2) return true;
-  if (visitSets >= 2) return false;
-  return null;
+/** Gespielte Sätze; ungespielte liefert die API als leeren Text. */
+function playedSets(raw: RawMatch): SetScore[] {
+  return (raw.results ?? []).flatMap((set) => {
+    const match = /^(\d+)\s*:\s*(\d+)$/.exec(cleanText(set));
+    return match ? [[Number(match[1]), Number(match[2])] as const] : [];
+  });
 }
 
 function toEncountMatch(raw: RawMatch): EncountMatch {
-  const home = raw.Scores?.Home ?? {};
-  const visit = raw.Scores?.Visit ?? {};
-  const score = formatScore(home, visit);
+  // wo=1 markiert die Gewinnerseite (die Partie wird ihr per Walkover/Aufgabe
+  // zugesprochen) – nicht die Seite, die aufgegeben hat.
+  const homeByWalkover = raw.players?.home?.wo === 1;
+  const walkover = homeByWalkover || raw.players?.away?.wo === 1;
+  const sets = playedSets(raw);
+  const setText = sets.some(([home, away]) => home + away > 0) ? sets.map((set) => set.join(":")).join(" ") : "";
+  const homeSets = sets.filter(([home, away]) => home > away).length;
+  const awaySets = sets.filter(([home, away]) => away > home).length;
+
+  let homeWon: boolean | null = null;
+  if (walkover) homeWon = homeByWalkover;
+  else if (homeSets >= 2) homeWon = true;
+  else if (awaySets >= 2) homeWon = false;
+
   return {
-    position: String(raw.name ?? ""),
-    homeNames: sideNames(raw.Players?.Home),
-    awayNames: sideNames(raw.Players?.Visit),
-    score,
-    homeWon: score === "–" ? null : determineHomeWinner(home, visit),
-    walkover: isWalkover(home, visit),
+    position: String(raw.position ?? ""),
+    homeNames: sideNames(raw.players?.home),
+    awayNames: sideNames(raw.players?.away),
+    // Bei Aufgabe/Walkover zeigt Swisstennis das Teilergebnis plus "w.o." an.
+    score: [setText, walkover ? "w.o." : ""].filter(Boolean).join(" ") || "–",
+    homeWon,
+    walkover,
   };
 }
 
-interface RawEncountInfo {
-  Played?: { Date?: { day?: number; month?: number; year?: number } };
-  Home?: { Team?: { name?: string; clubNb?: number }; EncountResult?: { matches?: number } };
-  Visit?: { Team?: { name?: string }; EncountResult?: { matches?: number } };
-  Ligue?: { lgDEName?: string; lgShortName?: string };
-  groupNb?: string;
+/** "02. Mai 2026" / "30. Aug. 2026" → "2.5.2026". */
+function formatEncountDate(subtitle: string | undefined): string {
+  const match = /^(\d{1,2})\. (\p{L}{3})\S* (\d{4})$/u.exec(cleanText(subtitle));
+  const month = MONTHS.indexOf(match?.[2]?.toLowerCase() ?? "") + 1;
+  return match && month > 0 ? `${Number(match[1])}.${month}.${match[3]}` : "";
 }
 
-function formatEncountDate(date: RawEncountInfo["Played"]): string {
-  const value = date?.Date;
-  if (value?.day == null || value?.month == null || value?.year == null) {
-    return "";
-  }
-  return `${value.day}.${value.month + 1}.${value.year}`;
+/** Der Titel beginnt mit der Liga: "NLC Herren,\n Gruppe 1, Runde 1,\n Waidberg ZH - Horgen,\n 2:7". */
+export function encountTitleParts(title: string | undefined): string[] {
+  return cleanText(title).split(",").map((part) => part.trim());
 }
 
 function buildSwisstennisUrl(
@@ -139,28 +114,18 @@ export function mapEncountDetail(
   resultType: ResultType,
   mytennisPath = "interclub",
 ): EncountDetailResponse {
-  const encount =
-    (payload as { I2cm?: { EncountResults?: { Encount?: Record<string, unknown> } } }).I2cm
-      ?.EncountResults?.Encount ?? {};
-  const info = (encount.EncountInfo ?? {}) as RawEncountInfo;
-
-  const singles = asArray<RawMatch>(
-    (encount.Singles as { Match?: RawMatch | RawMatch[] } | undefined)?.Match,
-  ).map(toEncountMatch);
-  const doubles = asArray<RawMatch>(
-    (encount.Doubles as { Match?: RawMatch | RawMatch[] } | undefined)?.Match,
-  ).map(toEncountMatch);
-
+  const raw = payload as RawEncounter;
   return {
-    homeTeam: cleanText(info.Home?.Team?.name ?? "–"),
-    awayTeam: cleanText(info.Visit?.Team?.name ?? "–"),
-    homeClubNb: toNumber(info.Home?.Team?.clubNb),
-    totalResult: `${toNumber(info.Home?.EncountResult?.matches)}:${toNumber(info.Visit?.EncountResult?.matches)}`,
-    date: formatEncountDate(info.Played),
-    liga: cleanText(info.Ligue?.lgDEName ?? info.Ligue?.lgShortName ?? ""),
-    group: cleanText(info.groupNb ?? ""),
-    singles,
-    doubles,
+    homeTeam: cleanText(raw.homeTeam?.name) || "–",
+    awayTeam: cleanText(raw.awayTeam?.name) || "–",
+    homeClubNb: toNumber(raw.homeTeam?.clubNumber),
+    totalResult: `${toNumber(raw.homeTeam?.points)}:${toNumber(raw.awayTeam?.points)}`,
+    date: formatEncountDate(raw.subtitle),
+    liga: encountTitleParts(raw.title)[0] ?? "",
+    // Auf-/Abstiegsspiele tragen -1.
+    group: toNumber(raw.groupId) > 0 ? String(raw.groupId) : "",
+    singles: (raw.singles ?? []).map(toEncountMatch),
+    doubles: (raw.doubles ?? []).map(toEncountMatch),
     swisstennisUrl: buildSwisstennisUrl(mytennisPath, encountId, year, resultType),
     resultType,
     year,

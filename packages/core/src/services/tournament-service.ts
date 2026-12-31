@@ -122,7 +122,7 @@ export function createTournamentService(config: AppConfig, database: TcwDb): Tou
     resolvePlayerUrls: boolean,
     schedule: ScheduleIndex,
   ): Promise<EventImport> {
-    const registrationsPayload = await client.fetchTournamentData(categoryInfoUrl(eventMeta.eventId));
+    const registrationsPayload = await client.fetchData(categoryInfoUrl(eventMeta.eventId));
     const rawRegistrations = mapEventRegistrations(registrationsPayload);
     const registrations = await mapWithLimit(rawRegistrations, URL_RESOLVE_CONCURRENCY, (record) =>
       enrichRegistration(record, existingUrls.get(record.playerKey), resolvePlayerUrls),
@@ -131,7 +131,7 @@ export function createTournamentService(config: AppConfig, database: TcwDb): Tou
     const isDouble = eventMeta.isDouble;
     const rrUrl = eventMeta.mode === "Round-robin" ? poolsUrl(eventMeta.eventId) : null;
     const matchesUrl = eventMeta.mode === "Draw" ? drawUrl(eventMeta.eventId) : rrUrl;
-    const matchesPayload = matchesUrl ? await client.fetchTournamentData(matchesUrl) : null;
+    const matchesPayload = matchesUrl ? await client.fetchData(matchesUrl) : null;
     const matches = matchesPayload
       ? mapEventMatches(matchesPayload, eventMeta.mode, eventMeta.eventName, eventMeta.eventId, isDouble, schedule)
       : [];
@@ -151,7 +151,7 @@ export function createTournamentService(config: AppConfig, database: TcwDb): Tou
   ): Promise<TournamentRefreshResult> {
     const tournamentId = tournamentConfig.swisstennisTournamentId;
     try {
-      const meta = mapTournamentMeta(await client.fetchTournamentData(tournamentInfoUrl(tournamentId)));
+      const meta = mapTournamentMeta(await client.fetchData(tournamentInfoUrl(tournamentId)));
       if (meta.events.length === 0) {
         return { tournamentId, events: 0, players: 0, matches: 0 };
       }
@@ -159,7 +159,7 @@ export function createTournamentService(config: AppConfig, database: TcwDb): Tou
       // Termine stehen nicht mehr bei der Partie, sondern nur im Spielplan.
       // Einmal je Turnier laden und ueber die Namen zuordnen.
       const schedule = await loadTournamentSchedule(
-        (url) => client.fetchTournamentData(url, { allowStale: false }),
+        (url) => client.fetchData(url, { allowStale: false }),
         tournamentId,
         meta.startTime,
         meta.endTime,

@@ -24,7 +24,7 @@ test("Fehlender Spieltag erhält offene Partien und verhindert den nächsten Imp
   t.after(close);
   const now = new Date("2027-07-17T12:00Z");
   let outage = false;
-  t.mock.method(SwisstennisClient.prototype, "fetchTournamentData", async (url: string) => {
+  t.mock.method(SwisstennisClient.prototype, "fetchData", async (url: string) => {
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith("/info")) {
       return { name: "Test", startTime: "7/16/2027", endTime: "7/18/2027",
