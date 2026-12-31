@@ -17,7 +17,7 @@ export class SwisstennisHttpError extends Error {
     url: string,
     reason = "",
   ) {
-    super(`Swisstennis antwortete mit HTTP ${status} für ${url}${reason ? `: ${reason}` : ""}`);
+    super([`Swisstennis antwortete mit HTTP ${status} für ${url}`, reason].filter(Boolean).join(": "));
     this.name = "SwisstennisHttpError";
   }
 }

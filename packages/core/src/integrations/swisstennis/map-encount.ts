@@ -38,7 +38,7 @@ type SetScore = readonly [home: number, away: number];
 const MONTHS = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
 
 /**
- * "Farsky David N4 (145)" → "Farsky David (N4)"; die Zahl ist die nationale Position.
+ * "Muster Max N4 (145)" → "Muster Max (N4)"; die Zahl ist die nationale Position.
  * Achtung: Die API nennt die heutige Klassierung, nicht die vom Spieltag.
  */
 function formatPlayer(raw: string | undefined): string {

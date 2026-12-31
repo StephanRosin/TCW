@@ -56,7 +56,8 @@ export function tableauUrlOfSeason(answeredClubResultsUrl: string, encountId: nu
 /** Öffentliche Seite auf mytennis.ch zu einer Abfrage der Vereinsresultate. */
 export function clubResultPageUrl(answeredClubResultsUrl: string, mytennisPath: string): string {
   const year = new URL(answeredClubResultsUrl).searchParams.get("year");
-  return `https://www.mytennis.ch/de/${mytennisPath}/vereinsergebnisse?clubId=${OWN_CLUB_ID}${year ? `&year=${year}` : ""}`;
+  const page = `https://www.mytennis.ch/de/${mytennisPath}/vereinsergebnisse?clubId=${OWN_CLUB_ID}`;
+  return year ? `${page}&year=${year}` : page;
 }
 
 export function teamResultsUrl(competition: string, teamId: number, year: string | undefined): string[] {

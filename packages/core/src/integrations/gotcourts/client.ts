@@ -87,10 +87,8 @@ async function login(credentials: GotCourtsCredentials): Promise<{ jar: CookieJa
   });
   // Ein abgelehnter Login kommt ebenfalls mit HTTP 200, der Grund steht nur im Text (z. B. Bot-Schutz).
   const loginJson = (await loginResponse.json()) as { response?: { error?: string } };
-  const reason = loginJson.response?.error;
-  if (reason || !loginResponse.ok) {
-    throw new Error(`GotCourts-Login abgelehnt: ${reason ?? `HTTP ${loginResponse.status}`}`);
-  }
+  const reason = loginJson.response?.error ?? (loginResponse.ok ? "" : `HTTP ${loginResponse.status}`);
+  if (reason) throw new Error(`GotCourts-Login abgelehnt: ${reason}`);
 
   const keyResponse = await request(jar, "/user/apikey", { timeoutMs: credentials.timeoutMs });
   const keyJson = (await keyResponse.json()) as { apiKey?: string };

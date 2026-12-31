@@ -36,7 +36,7 @@ export interface ClubEncounter {
 function toClubEncounter(raw: RawClubEncounter): ClubEncounter {
   const [date = "", time = ""] = cleanText(raw.date).split(" - ");
   const day = /^(\d{1,2})\.? (\p{L}+)/u.exec(date);
-  const month = MONTHS_DE.findIndex((name) => name === day?.[2]);
+  const month = MONTHS_DE.indexOf(day?.[2] ?? "");
   const score = /^(\d+) ?: ?(\d+)$/.exec(cleanText(raw.results));
   return {
     encountId: toNumber(raw.encounterId),

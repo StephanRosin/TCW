@@ -111,7 +111,7 @@ export function mapTeamResults(
   const matches = (raw.results ?? []).map((encounter) => toGroupMatch(encounter, options.times ?? new Map()));
   const standings = [...(raw.ranking ?? [])]
     .sort((a, b) => toNumber(a.rank) - toNumber(b.rank))
-    .map(toStandingRow);
+    .map((row, index) => toStandingRow(row, index));
 
   const liga = cleanText(raw.subtitle?.de);
   const complete = (raw.tableau?.results ?? []).length > 0 || (matches.length > 0 && matches.every((match) => match.validated));
